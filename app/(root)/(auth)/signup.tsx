@@ -87,8 +87,8 @@ export default function SignUpScreen() {
     if (!password) {
       setPasswordError("Create a password.");
       hasError = true;
-    } else if (password.length < 8) {
-      setPasswordError("Password must be at least 8 characters.");
+    } else if (password.length < 12) {
+      setPasswordError("Password must be at least 12 characters.");
       hasError = true;
     }
 
@@ -213,7 +213,7 @@ export default function SignUpScreen() {
           ref={passwordRef}
           label="Password"
           icon="lock-closed-outline"
-          placeholder="At least 8 characters"
+          placeholder="At least 12 characters"
           secureTextEntry
           value={password}
           onChangeText={(text) => {

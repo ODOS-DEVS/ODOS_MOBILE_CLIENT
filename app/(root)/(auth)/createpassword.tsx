@@ -80,8 +80,8 @@ export default function CreatePasswordScreen() {
       return;
     }
 
-    if (password.length < 8) {
-      setPasswordError("Password must be at least 8 characters.");
+    if (password.length < 12) {
+      setPasswordError("Password must be at least 12 characters.");
       return;
     }
 
@@ -160,7 +160,7 @@ export default function CreatePasswordScreen() {
         <TextInputField
           label="New password"
           icon="lock-closed-outline"
-          placeholder="At least 8 characters"
+          placeholder="At least 12 characters"
           secureTextEntry
           value={password}
           onChangeText={(text) => {
