@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # No build step here on purpose. A release build is an EAS job that
+      # needs Expo credentials, and running it on every push would burn build
+      # minutes and require secrets this read-only workflow should not hold.
+      # Type checking catches what a build would catch for this codebase.
+      - name: Type check
+        run: npx tsc --noEmit
+
+      # Reported, not gating -- for now.
+      #
+      # There are 146 pre-existing lint errors here, almost all from React
+      # Compiler rules the project adopted after this code was written:
+      # ~79 react-hooks/refs ("cannot access refs during render") and ~33
+      # set-state-in-effect. They are real and worth fixing, but they are not
+      # this workflow's to fix, and a CI that is red from its first run is a
+      # CI everyone learns to ignore.
+      #
+      # Running it anyway keeps the number visible on every push, so the debt
+      # cannot quietly grow. Remove continue-on-error once the count is zero;
+      # that is the point at which lint starts protecting the app instead of
+      # just describing it.
+      - name: Lint (reported, not blocking)
+        continue-on-error: true
+        run: npm run lint
