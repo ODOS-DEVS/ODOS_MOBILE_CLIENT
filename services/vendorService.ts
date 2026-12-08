@@ -495,6 +495,42 @@ function requireAccessToken(session: VendorSessionContext) {
   return session.accessToken;
 }
 
+export type BusinessCategoryOption = {
+  slug: string;
+  title: string;
+  subtitle: string;
+};
+
+/**
+ * The categories the application form may offer.
+ *
+ * This screen used to show eight labels from `constants/vendor.ts` —
+ * "Fashion & Accessories", "Electronics", "Home & Living" — and the catalogue
+ * carried none of them. Whatever was chosen was stored verbatim, so an approved
+ * shop was filed under a heading no shopper could browse to. These come from the
+ * taxonomy itself, including the categories an admin has switched off, because a
+ * dormant one is exactly the aisle a new shop might reopen.
+ */
+export async function fetchBusinessCategories(session: VendorSessionContext) {
+  const accessToken = requireAccessToken(session);
+  const response = await fetch(`${API_BASE_URL}/vendor/applications/categories`, {
+    headers: buildHeaders(accessToken),
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseErrorMessage(response));
+  }
+
+  const payload = await parseResponse<
+    { slug: string; title: string; subtitle: string }[]
+  >(response);
+  return (payload ?? []).map((row) => ({
+    slug: row.slug,
+    title: row.title,
+    subtitle: row.subtitle,
+  })) satisfies BusinessCategoryOption[];
+}
+
 export async function fetchMyVendorApplication(session: VendorSessionContext) {
   const accessToken = requireAccessToken(session);
   const response = await fetch(`${API_BASE_URL}/vendor/applications/me`, {

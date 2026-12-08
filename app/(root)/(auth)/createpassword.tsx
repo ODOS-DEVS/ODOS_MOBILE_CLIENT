@@ -20,7 +20,7 @@ import {
 } from "@/utils/passwordResetSession";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View, type TextInputInstance } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View, type TextInputInstance } from "react-native";
 
 export default function CreatePasswordScreen() {
   const { colors } = useTheme();
