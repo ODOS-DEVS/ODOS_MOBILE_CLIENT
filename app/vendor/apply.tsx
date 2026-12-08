@@ -18,6 +18,13 @@ import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useMarkets } from "@/hooks/useCommerce";
 import { useVendorSession } from "@/hooks/useVendorSession";
+import {
+  GHANA_CARD_DIGITS,
+  formatGhanaCard,
+  ghanaCardError,
+  isCompleteGhanaCard,
+  visibleGhanaCardDigits,
+} from "@/utils/ghanaCard";
 import { fetchBusinessCategories, type BusinessCategoryOption } from "@/services/vendorService";
 import { useVendorStore } from "@/stores/vendorStore";
 import { rMS, rS, rV, useResponsive } from "@/styles/responsive";
@@ -86,6 +93,14 @@ function validateForm(values: VendorApplicationInput) {
   );
   if (storeLocationError) {
     errors.storeLocation = storeLocationError;
+  }
+
+  // Optional, so blank is fine -- but half a card number is not. The server
+  // rejects anything that is not exactly ten digits with a 422, and losing a
+  // filled-in form to that is a worse way to find out.
+  if (values.ghanaCardNumber?.trim() && !isCompleteGhanaCard(values.ghanaCardNumber)) {
+    errors.ghanaCardNumber =
+      "Enter all ten digits from your card, or clear the field to skip it.";
   }
 
   return errors;
@@ -564,6 +579,51 @@ export default function VendorApplyScreen() {
                   );
                 })}
               </View>
+            </View>
+
+            {/* Optional, and said so plainly. The backend treats an absent Ghana
+                Card as absent rather than invalid, and an application without one
+                still goes through -- so demanding it here would block people the
+                server would have accepted. What it buys them is named instead. */}
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionTitle}>Verification</Text>
+              <Text style={styles.helperText}>
+                Optional, but it speeds up your review. We only use these to confirm who you are.
+              </Text>
+
+              <TextInputField
+                label="Ghana Card Number"
+                icon="card-outline"
+                prefix="GHA-"
+                placeholder="123456789-0"
+                keyboardType="number-pad"
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={GHANA_CARD_DIGITS + 1}
+                value={visibleGhanaCardDigits(form.ghanaCardNumber ?? "")}
+                onChangeText={(text) =>
+                  handleChange("ghanaCardNumber", formatGhanaCard(text))
+                }
+                errorMessage={
+                  fieldErrors.ghanaCardNumber ?? ghanaCardError(form.ghanaCardNumber ?? "")
+                }
+                helperText="The ten digits printed on your card."
+              />
+
+              <TextInputField
+                label="Business Registration Number"
+                icon="document-text-outline"
+                placeholder="e.g. CS123456789"
+                autoCapitalize="characters"
+                autoCorrect={false}
+                maxLength={120}
+                value={form.businessRegistrationNumber ?? ""}
+                onChangeText={(text) =>
+                  handleChange("businessRegistrationNumber", text)
+                }
+                errorMessage={fieldErrors.businessRegistrationNumber}
+                helperText="If you are registered. You can upload the certificate itself once your shop is open."
+              />
             </View>
 
             <View style={styles.sectionCard}>
