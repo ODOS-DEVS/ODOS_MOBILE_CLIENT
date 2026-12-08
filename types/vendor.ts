@@ -42,12 +42,22 @@ export type VendorApplicationInput = {
   storeDescription?: string;
   ghanaCardNumber?: string;
   businessRegistrationNumber?: string;
+  /**
+   * Local URI of a photo of the business certificate.
+   *
+   * A photo rather than a file: the app has an image picker and no document
+   * picker, and photographing the paper copy is how this document usually
+   * arrives anyway. The web accepts a PDF as well.
+   */
+  businessCertificate?: string;
   logoImage?: string;
   bannerImage?: string;
   shopImage?: string;
 };
 
 export type VendorApplication = VendorApplicationInput & {
+  /** Whether a certificate is already stored, so a reapply can say so. */
+  hasBusinessCertificate?: boolean;
   id: string;
   userId: string;
   status: VendorStatus;

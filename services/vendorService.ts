@@ -25,6 +25,7 @@ type VendorApplicationApi = {
   status?: string;
   submitted_at?: string;
   reviewed_at?: string | null;
+  has_business_certificate?: boolean | null;
   rejection_reason?: string | null;
   business_name?: string;
   business_category?: string;
@@ -261,6 +262,7 @@ function mapApplication(
     ghanaCardNumber: payload.ghana_card_number ?? undefined,
     businessRegistrationNumber:
       payload.business_registration_number ?? undefined,
+    hasBusinessCertificate: Boolean(payload.has_business_certificate),
     logoImage: payload.logo_image_url ?? undefined,
     bannerImage: payload.banner_image_url ?? undefined,
     shopImage: payload.shop_image_url ?? undefined,
@@ -603,6 +605,12 @@ export async function submitVendorApplication(
       input.businessRegistrationNumber.trim(),
     );
   }
+  appendImageToFormData(
+    formData,
+    "business_certificate",
+    input.businessCertificate,
+    "business-certificate",
+  );
   appendImageToFormData(formData, "logo_image", input.logoImage, "vendor-logo");
   appendImageToFormData(formData, "banner_image", input.bannerImage, "vendor-banner");
   appendImageToFormData(formData, "shop_image", input.shopImage, "vendor-shop");
