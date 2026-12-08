@@ -30,9 +30,10 @@ import { useVendorStore } from "@/stores/vendorStore";
 import { rMS, rS, rV, useResponsive } from "@/styles/responsive";
 import type { VendorApplicationInput } from "@/types/vendor";
 import { getStoreLocationValidationError } from "@/utils/location";
-import { pickCroppedImage } from "@/utils/imagePicker";
+import { pickChatImage, pickCroppedImage } from "@/utils/imagePicker";
 import { resolveImageSource } from "@/utils/media";
 import CommerceImage from "@/components/media/CommerceImage";
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -327,6 +328,28 @@ export default function VendorApplyScreen() {
       return;
     }
     handleChange(field, result.uri);
+  };
+
+  // A reapply keeps whatever was stored last time. Without this the row looks
+  // empty and invites someone to re-photograph a document we already hold.
+  const alreadyOnFile = Boolean(vendorApplication?.hasBusinessCertificate);
+
+  const handlePickCertificate = async () => {
+    // Uncropped, unlike the store images above: cropping a document is how you
+    // cut the registration number off it.
+    const result = await pickChatImage();
+    if (!result.granted) {
+      showWarningToast("Allow photo access to add your certificate.");
+      return;
+    }
+    if (result.tooLarge) {
+      showWarningToast("That photo is too large. Please choose one under 10MB.");
+      return;
+    }
+    if (result.canceled || !result.asset?.uri) {
+      return;
+    }
+    handleChange("businessCertificate", result.asset.uri);
   };
 
   const topCard = (
@@ -624,6 +647,48 @@ export default function VendorApplyScreen() {
                 errorMessage={fieldErrors.businessRegistrationNumber}
                 helperText="If you are registered. You can upload the certificate itself once your shop is open."
               />
+
+              {/* A photo rather than a file: this app has an image picker and no
+                  document picker, and photographing the paper copy is how the
+                  certificate usually arrives. The web takes a PDF too. */}
+              <Text style={styles.fieldLabel}>Business Certificate</Text>
+              <TouchableOpacity
+                style={styles.certificateRow}
+                onPress={handlePickCertificate}
+                activeOpacity={0.82}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  form.businessCertificate
+                    ? "Replace the business certificate photo"
+                    : "Add a photo of your business certificate"
+                }
+              >
+                <Ionicons
+                  name={form.businessCertificate || alreadyOnFile ? "checkmark-circle" : "camera-outline"}
+                  size={20}
+                  color={form.businessCertificate || alreadyOnFile ? colors.successText : colors.iconMuted}
+                />
+                <Text style={styles.certificateLabel} numberOfLines={1}>
+                  {form.businessCertificate
+                      ? "Photo added — tap to replace"
+                      : alreadyOnFile
+                        ? "Already on file — tap to replace"
+                        : "Add a photo of your certificate"}
+                </Text>
+                {form.businessCertificate ? (
+                  <TouchableOpacity
+                    onPress={() => handleChange("businessCertificate", "")}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove the certificate photo"
+                  >
+                    <Ionicons name="close-circle" size={18} color={colors.iconMuted} />
+                  </TouchableOpacity>
+                ) : null}
+              </TouchableOpacity>
+              <Text style={styles.fieldHint}>
+                Optional, and only ODOS sees it. Supplying it is what lets us verify your shop.
+              </Text>
             </View>
 
             <View style={styles.sectionCard}>
@@ -812,6 +877,25 @@ function createStyles(colors: ThemeColors) {
       color: colors.textSecondary,
       fontFamily: Fonts.text,
       fontSize: rMS(12),
+    },
+    certificateRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: rS(10),
+      marginBottom: rV(4),
+      borderRadius: rMS(12),
+      borderWidth: 1,
+      borderStyle: "dashed",
+      borderColor: colors.inputBorder,
+      paddingHorizontal: rS(14),
+      paddingVertical: rV(12),
+      backgroundColor: colors.inputBg,
+    },
+    certificateLabel: {
+      flex: 1,
+      color: colors.text,
+      fontFamily: Fonts.text,
+      fontSize: rMS(14),
     },
     categorySearch: {
       marginBottom: rV(10),
