@@ -25,6 +25,7 @@ type VendorApplicationApi = {
   status?: string;
   submitted_at?: string;
   reviewed_at?: string | null;
+  has_business_certificate?: boolean | null;
   rejection_reason?: string | null;
   business_name?: string;
   business_category?: string;
@@ -261,6 +262,7 @@ function mapApplication(
     ghanaCardNumber: payload.ghana_card_number ?? undefined,
     businessRegistrationNumber:
       payload.business_registration_number ?? undefined,
+    hasBusinessCertificate: Boolean(payload.has_business_certificate),
     logoImage: payload.logo_image_url ?? undefined,
     bannerImage: payload.banner_image_url ?? undefined,
     shopImage: payload.shop_image_url ?? undefined,
@@ -495,6 +497,42 @@ function requireAccessToken(session: VendorSessionContext) {
   return session.accessToken;
 }
 
+export type BusinessCategoryOption = {
+  slug: string;
+  title: string;
+  subtitle: string;
+};
+
+/**
+ * The categories the application form may offer.
+ *
+ * This screen used to show eight labels from `constants/vendor.ts` —
+ * "Fashion & Accessories", "Electronics", "Home & Living" — and the catalogue
+ * carried none of them. Whatever was chosen was stored verbatim, so an approved
+ * shop was filed under a heading no shopper could browse to. These come from the
+ * taxonomy itself, including the categories an admin has switched off, because a
+ * dormant one is exactly the aisle a new shop might reopen.
+ */
+export async function fetchBusinessCategories(session: VendorSessionContext) {
+  const accessToken = requireAccessToken(session);
+  const response = await fetch(`${API_BASE_URL}/vendor/applications/categories`, {
+    headers: buildHeaders(accessToken),
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseErrorMessage(response));
+  }
+
+  const payload = await parseResponse<
+    { slug: string; title: string; subtitle: string }[]
+  >(response);
+  return (payload ?? []).map((row) => ({
+    slug: row.slug,
+    title: row.title,
+    subtitle: row.subtitle,
+  })) satisfies BusinessCategoryOption[];
+}
+
 export async function fetchMyVendorApplication(session: VendorSessionContext) {
   const accessToken = requireAccessToken(session);
   const response = await fetch(`${API_BASE_URL}/vendor/applications/me`, {
@@ -567,6 +605,12 @@ export async function submitVendorApplication(
       input.businessRegistrationNumber.trim(),
     );
   }
+  appendImageToFormData(
+    formData,
+    "business_certificate",
+    input.businessCertificate,
+    "business-certificate",
+  );
   appendImageToFormData(formData, "logo_image", input.logoImage, "vendor-logo");
   appendImageToFormData(formData, "banner_image", input.bannerImage, "vendor-banner");
   appendImageToFormData(formData, "shop_image", input.shopImage, "vendor-shop");

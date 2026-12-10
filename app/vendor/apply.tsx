@@ -14,23 +14,32 @@ import {
 } from "@/components/vendor/VendorUi";
 import Fonts from "@/constants/Fonts";
 import type { ThemeColors } from "@/constants/theme";
-import { vendorBusinessCategories } from "@/constants/vendor";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useMarkets } from "@/hooks/useCommerce";
 import { useVendorSession } from "@/hooks/useVendorSession";
+import {
+  GHANA_CARD_DIGITS,
+  formatGhanaCard,
+  ghanaCardError,
+  isCompleteGhanaCard,
+  visibleGhanaCardDigits,
+} from "@/utils/ghanaCard";
+import { fetchBusinessCategories, type BusinessCategoryOption } from "@/services/vendorService";
 import { useVendorStore } from "@/stores/vendorStore";
 import { rMS, rS, rV, useResponsive } from "@/styles/responsive";
 import type { VendorApplicationInput } from "@/types/vendor";
 import { getStoreLocationValidationError } from "@/utils/location";
-import { pickCroppedImage } from "@/utils/imagePicker";
+import { pickChatImage, pickCroppedImage } from "@/utils/imagePicker";
 import { resolveImageSource } from "@/utils/media";
 import CommerceImage from "@/components/media/CommerceImage";
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -87,6 +96,14 @@ function validateForm(values: VendorApplicationInput) {
     errors.storeLocation = storeLocationError;
   }
 
+  // Optional, so blank is fine -- but half a card number is not. The server
+  // rejects anything that is not exactly ten digits with a 422, and losing a
+  // filled-in form to that is a worse way to find out.
+  if (values.ghanaCardNumber?.trim() && !isCompleteGhanaCard(values.ghanaCardNumber)) {
+    errors.ghanaCardNumber =
+      "Enter all ten digits from your card, or clear the field to skip it.";
+  }
+
   return errors;
 }
 
@@ -111,6 +128,13 @@ export default function VendorApplyScreen() {
 
   const [form, setForm] = useState<VendorApplicationInput>(initialForm(user?.phone_number));
   const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
+  // The categories a shopper can actually browse. This screen used to offer
+  // eight labels from `constants/vendor.ts` that existed nowhere in the
+  // catalogue, so an approved shop was filed under a heading no shopper could
+  // reach. There are far more than eight, hence the filter.
+  const [categories, setCategories] = useState<BusinessCategoryOption[]>([]);
+  const [categoriesFailed, setCategoriesFailed] = useState(false);
+  const [categoryQuery, setCategoryQuery] = useState("");
 
   useEffect(() => {
     if (isHydrating) {
@@ -124,6 +148,61 @@ export default function VendorApplyScreen() {
 
     void refreshVendorState(session);
   }, [isHydrating, refreshVendorState, session, user]);
+
+  useEffect(() => {
+    if (isHydrating || !session?.accessToken) {
+      return;
+    }
+
+    let cancelled = false;
+    fetchBusinessCategories(session)
+      .then((rows) => {
+        if (cancelled) {
+          return;
+        }
+        setCategories(rows);
+        setCategoriesFailed(false);
+        // A saved application stores the category's title, while this form holds
+        // its slug. Without this, reopening a draft would show nothing selected
+        // and quietly clear a choice already made.
+        setForm((current) => {
+          const saved = current.businessCategory.trim();
+          if (!saved || rows.some((row) => row.slug === saved)) {
+            return current;
+          }
+          const match = rows.find(
+            (row) => row.title.toLowerCase() === saved.toLowerCase(),
+          );
+          return match ? { ...current, businessCategory: match.slug } : current;
+        });
+      })
+      .catch(() => {
+        // Surfaced in the form rather than as a toast: nothing is lost, the
+        // applicant just cannot choose a category until it loads.
+        if (!cancelled) {
+          setCategoriesFailed(true);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isHydrating, session]);
+
+  const visibleCategories = useMemo(() => {
+    const term = categoryQuery.trim().toLowerCase();
+    if (!term) {
+      return categories;
+    }
+    return categories.filter(
+      (category) =>
+        category.title.toLowerCase().includes(term) ||
+        category.subtitle.toLowerCase().includes(term),
+    );
+  }, [categories, categoryQuery]);
+
+  const chosenCategoryTitle =
+    categories.find((category) => category.slug === form.businessCategory)?.title ?? null;
 
   useEffect(() => {
     if (user?.phone_number) {
@@ -251,6 +330,28 @@ export default function VendorApplyScreen() {
     handleChange(field, result.uri);
   };
 
+  // A reapply keeps whatever was stored last time. Without this the row looks
+  // empty and invites someone to re-photograph a document we already hold.
+  const alreadyOnFile = Boolean(vendorApplication?.hasBusinessCertificate);
+
+  const handlePickCertificate = async () => {
+    // Uncropped, unlike the store images above: cropping a document is how you
+    // cut the registration number off it.
+    const result = await pickChatImage();
+    if (!result.granted) {
+      showWarningToast("Allow photo access to add your certificate.");
+      return;
+    }
+    if (result.tooLarge) {
+      showWarningToast("That photo is too large. Please choose one under 10MB.");
+      return;
+    }
+    if (result.canceled || !result.asset?.uri) {
+      return;
+    }
+    handleChange("businessCertificate", result.asset.uri);
+  };
+
   const topCard = (
     <View style={styles.heroCard}>
       <View style={styles.heroRow}>
@@ -338,28 +439,57 @@ export default function VendorApplyScreen() {
               />
 
               <Text style={styles.fieldLabel}>Business Category *</Text>
-              <View style={styles.chipsRow}>
-                {vendorBusinessCategories.map((category) => {
-                  const isSelected = form.businessCategory === category;
-                  return (
-                    <TouchableOpacity
-                      key={category}
-                      style={[styles.chip, isSelected && styles.chipSelected]}
-                      onPress={() => handleChange("businessCategory", category)}
-                      activeOpacity={0.82}
-                    >
-                      <Text
-                        style={[
-                          styles.chipLabel,
-                          isSelected && styles.chipLabelSelected,
-                        ]}
-                      >
-                        {category}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              {categoriesFailed ? (
+                <Text style={styles.fieldError}>
+                  We couldn&apos;t load the categories. Pull down to retry — your application is not
+                  submitted until you press the button at the bottom.
+                </Text>
+              ) : categories.length === 0 ? (
+                <Text style={styles.fieldHint}>Loading categories…</Text>
+              ) : (
+                <>
+                  {categories.length > 8 ? (
+                    <TextInput
+                      value={categoryQuery}
+                      onChangeText={setCategoryQuery}
+                      placeholder="Search categories — hair, phones, baby…"
+                      placeholderTextColor={colors.textSecondary}
+                      style={styles.categorySearch}
+                      autoCorrect={false}
+                      returnKeyType="search"
+                    />
+                  ) : null}
+                  <View style={styles.chipsRow}>
+                    {visibleCategories.map((category) => {
+                      const isSelected = form.businessCategory === category.slug;
+                      return (
+                        <TouchableOpacity
+                          key={category.slug}
+                          style={[styles.chip, isSelected && styles.chipSelected]}
+                          onPress={() => handleChange("businessCategory", category.slug)}
+                          activeOpacity={0.82}
+                        >
+                          <Text
+                            style={[styles.chipLabel, isSelected && styles.chipLabelSelected]}
+                          >
+                            {category.title}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                  {visibleCategories.length === 0 ? (
+                    <Text style={styles.fieldHint}>
+                      Nothing matches that. Clear the search to browse them all.
+                    </Text>
+                  ) : null}
+                  {chosenCategoryTitle ? (
+                    <Text style={styles.fieldHint}>
+                      Shoppers will find your shop under {chosenCategoryTitle}.
+                    </Text>
+                  ) : null}
+                </>
+              )}
               {fieldErrors.businessCategory ? (
                 <Text style={styles.fieldError}>{fieldErrors.businessCategory}</Text>
               ) : null}
@@ -472,6 +602,93 @@ export default function VendorApplyScreen() {
                   );
                 })}
               </View>
+            </View>
+
+            {/* Optional, and said so plainly. The backend treats an absent Ghana
+                Card as absent rather than invalid, and an application without one
+                still goes through -- so demanding it here would block people the
+                server would have accepted. What it buys them is named instead. */}
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionTitle}>Verification</Text>
+              <Text style={styles.helperText}>
+                Optional, but it speeds up your review. We only use these to confirm who you are.
+              </Text>
+
+              <TextInputField
+                label="Ghana Card Number"
+                icon="card-outline"
+                prefix="GHA-"
+                placeholder="123456789-0"
+                keyboardType="number-pad"
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={GHANA_CARD_DIGITS + 1}
+                value={visibleGhanaCardDigits(form.ghanaCardNumber ?? "")}
+                onChangeText={(text) =>
+                  handleChange("ghanaCardNumber", formatGhanaCard(text))
+                }
+                errorMessage={
+                  fieldErrors.ghanaCardNumber ?? ghanaCardError(form.ghanaCardNumber ?? "")
+                }
+                helperText="The ten digits printed on your card."
+              />
+
+              <TextInputField
+                label="Business Registration Number"
+                icon="document-text-outline"
+                placeholder="e.g. CS123456789"
+                autoCapitalize="characters"
+                autoCorrect={false}
+                maxLength={120}
+                value={form.businessRegistrationNumber ?? ""}
+                onChangeText={(text) =>
+                  handleChange("businessRegistrationNumber", text)
+                }
+                errorMessage={fieldErrors.businessRegistrationNumber}
+                helperText="If you are registered. You can upload the certificate itself once your shop is open."
+              />
+
+              {/* A photo rather than a file: this app has an image picker and no
+                  document picker, and photographing the paper copy is how the
+                  certificate usually arrives. The web takes a PDF too. */}
+              <Text style={styles.fieldLabel}>Business Certificate</Text>
+              <TouchableOpacity
+                style={styles.certificateRow}
+                onPress={handlePickCertificate}
+                activeOpacity={0.82}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  form.businessCertificate
+                    ? "Replace the business certificate photo"
+                    : "Add a photo of your business certificate"
+                }
+              >
+                <Ionicons
+                  name={form.businessCertificate || alreadyOnFile ? "checkmark-circle" : "camera-outline"}
+                  size={20}
+                  color={form.businessCertificate || alreadyOnFile ? colors.successText : colors.iconMuted}
+                />
+                <Text style={styles.certificateLabel} numberOfLines={1}>
+                  {form.businessCertificate
+                      ? "Photo added — tap to replace"
+                      : alreadyOnFile
+                        ? "Already on file — tap to replace"
+                        : "Add a photo of your certificate"}
+                </Text>
+                {form.businessCertificate ? (
+                  <TouchableOpacity
+                    onPress={() => handleChange("businessCertificate", "")}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove the certificate photo"
+                  >
+                    <Ionicons name="close-circle" size={18} color={colors.iconMuted} />
+                  </TouchableOpacity>
+                ) : null}
+              </TouchableOpacity>
+              <Text style={styles.fieldHint}>
+                Optional, and only ODOS sees it. Supplying it is what lets us verify your shop.
+              </Text>
             </View>
 
             <View style={styles.sectionCard}>
@@ -652,6 +869,43 @@ function createStyles(colors: ThemeColors) {
     },
     chipLabelSelected: {
       color: colors.onPrimary,
+    },
+    fieldHint: {
+      marginTop: rV(6),
+      marginBottom: rV(12),
+      paddingLeft: rS(8),
+      color: colors.textSecondary,
+      fontFamily: Fonts.text,
+      fontSize: rMS(12),
+    },
+    certificateRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: rS(10),
+      marginBottom: rV(4),
+      borderRadius: rMS(12),
+      borderWidth: 1,
+      borderStyle: "dashed",
+      borderColor: colors.inputBorder,
+      paddingHorizontal: rS(14),
+      paddingVertical: rV(12),
+      backgroundColor: colors.inputBg,
+    },
+    certificateLabel: {
+      flex: 1,
+      color: colors.text,
+      fontFamily: Fonts.text,
+      fontSize: rMS(14),
+    },
+    categorySearch: {
+      marginBottom: rV(10),
+      borderRadius: rMS(12),
+      paddingHorizontal: rS(14),
+      paddingVertical: rV(10),
+      backgroundColor: colors.pill,
+      color: colors.text,
+      fontFamily: Fonts.text,
+      fontSize: rMS(14),
     },
     fieldError: {
       marginTop: -rV(4),

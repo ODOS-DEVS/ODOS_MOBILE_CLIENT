@@ -26,6 +26,15 @@ type TextInputFieldProps = Omit<TextInputProps, "style"> & {
   icon?: keyof typeof Ionicons.glyphMap;
   errorMessage?: string;
   helperText?: string;
+  /**
+   * Fixed text drawn inside the border, before the input.
+   *
+   * For the part of a value that is always the same and so should not be
+   * something to type -- the `GHA-` on a Ghana Card number, where the
+   * placeholder used to invite people to type three letters that were then
+   * discarded, making the field look broken.
+   */
+  prefix?: string;
 };
 
 const TextInputField = forwardRef<TextInputInstance, TextInputFieldProps>(function TextInputField(
@@ -35,6 +44,7 @@ const TextInputField = forwardRef<TextInputInstance, TextInputFieldProps>(functi
     secureTextEntry = false,
     errorMessage,
     helperText,
+    prefix,
     autoCapitalize = "sentences",
     autoCorrect = true,
     editable = true,
@@ -68,6 +78,17 @@ const TextInputField = forwardRef<TextInputInstance, TextInputFieldProps>(functi
             color={colors.iconMuted}
             style={styles.icon}
           />
+        ) : null}
+
+        {prefix ? (
+          // Not focusable and not read aloud on its own: it is part of the
+          // field's value, and the accessible name already carries the label.
+          <Text
+            style={[styles.prefix, { color: colors.textSecondary }]}
+            importantForAccessibility="no"
+          >
+            {prefix}
+          </Text>
         ) : null}
 
         <TextInput
@@ -148,6 +169,11 @@ const styles = StyleSheet.create({
   },
   icon: {
     marginRight: rS(8),
+  },
+  prefix: {
+    paddingRight: 2,
+    fontSize: 15,
+    fontVariant: ["tabular-nums"],
   },
   input: {
     flex: 1,
