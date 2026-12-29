@@ -44,7 +44,7 @@ export function ThreadRow({
           <Txt weight={unread ? "semibold" : "medium"} numberOfLines={1} style={styles.name}>
             {name}
           </Txt>
-          <Txt variant="caption" color={unread ? "accent" : "muted"} tabular>
+          <Txt variant="caption" color={unread ? "accentInk" : "muted"} tabular>
             {when}
           </Txt>
         </View>

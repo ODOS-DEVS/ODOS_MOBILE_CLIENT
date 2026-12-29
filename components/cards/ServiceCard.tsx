@@ -124,7 +124,7 @@ export default function ServiceCard({
         </Txt>
         {showBooking ? (
           <View style={styles.fact}>
-            {instant ? <Icon name="zap" size={13} color={colors.accent} filled /> : null}
+            {instant ? <Icon name="zap" size={13} color={colors.accentInk} filled /> : null}
             <Txt variant="small" weight={instant ? "medium" : "regular"} color={instant ? "foreground" : "muted"}>
               {BOOKING[service.bookingType]}
             </Txt>

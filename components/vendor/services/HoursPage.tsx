@@ -166,7 +166,7 @@ export function HoursPage({ serviceId }: { serviceId: string }) {
               <Txt tabular weight={item === current ? "semibold" : "regular"} style={styles.fill}>
                 {formatTimeLabel(item)}
               </Txt>
-              {item === current ? <Icon name="check" size={20} color={colors.accent} /> : null}
+              {item === current ? <Icon name="check" size={20} color={colors.accentInk} /> : null}
             </Press>
           )}
         />

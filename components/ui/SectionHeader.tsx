@@ -45,7 +45,7 @@ export function SectionHeader({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 4, marginBottom: 14 },
+  wrap: { gap: 3, marginBottom: 16 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16 },
   title: { flex: 1 },
   action: { flexDirection: "row", alignItems: "center", gap: 2, minHeight: 36 },

@@ -7,7 +7,7 @@ import { StyleSheet, View, type ImageSourcePropType, type StyleProp, type ViewSt
 
 const STOCK_PHOTO = resolveCatalogImage(null);
 
-// The website's oklch(0.58 0.1 hue) wheel, as hex. White reads on every one.
+// White reads on every one.
 const TINTS = ["#b0606a", "#ad6445", "#977331", "#768234", "#4d8b53", "#1f8e79", "#128a9a", "#4181b0", "#6876b4", "#8b6aa8", "#a4618e"];
 
 function tintFor(name: string) {

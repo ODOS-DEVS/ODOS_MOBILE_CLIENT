@@ -33,7 +33,7 @@ export function SetupChecklist({ steps, onHide }: { steps: SetupStep[]; onHide: 
           <ListRow
             title={step.title}
             description={index === 0 ? step.detail : undefined}
-            leading={<Icon name="circle" size={20} color={index === 0 ? colors.accent : colors.muted} />}
+            leading={<Icon name="circle" size={20} color={index === 0 ? colors.accentInk : colors.muted} />}
             onPress={() => router.push(step.href as never)}
           />
         </React.Fragment>

@@ -9,7 +9,7 @@ export function CountBadge({ count, style }: { count: number; style?: StyleProp<
   if (count < 1) return null;
   return (
     <View pointerEvents="none" style={[styles.badge, { backgroundColor: colors.accent }, style]}>
-      <Txt color="accentForeground" weight="semibold" tabular maxFontSizeMultiplier={1.1} style={styles.count}>
+      <Txt color="accentForeground" weight="bold" tabular maxFontSizeMultiplier={1.1} style={styles.count}>
         {count > 99 ? "99+" : count}
       </Txt>
     </View>

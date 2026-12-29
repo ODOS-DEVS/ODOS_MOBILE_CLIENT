@@ -37,7 +37,7 @@ export const ProductRow = memo(function ProductRow({ product, sold, revenue, sel
         accessibilityHint={selecting ? undefined : "Opens the product. Press and hold to select several."}
         style={styles.main}
       >
-        {selecting ? <Icon name={selected ? "circle-check" : "circle"} size={22} color={selected ? colors.accent : colors.muted} /> : null}
+        {selecting ? <Icon name={selected ? "circle-check" : "circle"} size={22} color={selected ? colors.accentInk : colors.muted} /> : null}
         <Media source={product.imageUrl} name={product.name} style={styles.photo} />
         <View style={styles.words}>
           <Txt weight="medium" numberOfLines={2}>

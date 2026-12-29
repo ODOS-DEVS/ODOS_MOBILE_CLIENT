@@ -44,8 +44,7 @@ export function Chip({
       style={[
         styles.chip,
         {
-          backgroundColor: selected ? colors.foreground : colors.surface,
-          borderColor: selected ? colors.foreground : colors.line,
+          backgroundColor: selected ? colors.foreground : colors.surfaceMuted,
         },
         style,
       ]}
@@ -162,16 +161,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    minHeight: 40,
+    minHeight: 42,
     minWidth: 48,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     borderRadius: 999,
-    borderWidth: 1,
   },
   row: { flexGrow: 0, flexShrink: 0 },
   rowContent: { gap: 8, alignItems: "center", paddingVertical: 2 },
   segments: { borderRadius: radius.md + 3, padding: 3 },
   track: { flexDirection: "row" },
-  thumb: { position: "absolute", top: 0, bottom: 0, left: 0, borderRadius: radius.md, boxShadow: "0 1px 3px rgba(22,20,15,0.12)" },
+  thumb: { position: "absolute", top: 0, bottom: 0, left: 0, borderRadius: radius.md, boxShadow: "0 1px 3px rgba(23,20,31,0.12)" },
   segment: { flexGrow: 1, flexBasis: 0, minHeight: 42, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
 });

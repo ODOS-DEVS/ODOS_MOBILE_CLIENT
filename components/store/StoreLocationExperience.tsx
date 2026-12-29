@@ -75,7 +75,7 @@ export default function StoreLocationExperience({ store }: { store: StoreItem })
           <Txt variant="title" style={styles.shrink}>
             {store.title}
           </Txt>
-          {store.verified ? <Icon name="badge-check" size={20} color={colors.accent} /> : null}
+          {store.verified ? <Icon name="badge-check" size={20} color={colors.accentInk} /> : null}
         </View>
         {address ? (
           <View style={styles.address}>

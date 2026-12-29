@@ -63,7 +63,7 @@ export function ServiceSearchBox({
               <Txt weight={item === place ? "semibold" : "regular"} style={styles.words}>
                 {item}
               </Txt>
-              {item === place ? <Icon name="check" size={20} color={colors.accent} /> : null}
+              {item === place ? <Icon name="check" size={20} color={colors.accentInk} /> : null}
             </Press>
           )}
         />

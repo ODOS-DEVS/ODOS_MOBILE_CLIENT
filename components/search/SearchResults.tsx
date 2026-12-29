@@ -106,7 +106,7 @@ export function SearchResults({
               <Press onPress={() => onSearch(didYouMean)} accessibilityLabel={`Search for ${didYouMean} instead`} style={styles.mean}>
                 <Txt>
                   Did you mean{" "}
-                  <Txt weight="semibold" color="accent">
+                  <Txt weight="semibold" color="accentInk">
                     {didYouMean}
                   </Txt>
                   ?

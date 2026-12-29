@@ -14,7 +14,7 @@ export function DateTile({ booking, muted = false }: { booking: Pick<Booking, "s
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[styles.tile, { backgroundColor: colors.surfaceMuted, opacity: muted ? 0.6 : 1 }]}>
       {date ? (
         <>
-          <Txt variant="caption" weight="semibold" color="accent" maxFontSizeMultiplier={1.2}>
+          <Txt variant="caption" weight="semibold" color="accentInk" maxFontSizeMultiplier={1.2}>
             {date.toLocaleDateString("en-GB", { month: "short" })}
           </Txt>
           <Txt variant="heading" tabular maxFontSizeMultiplier={1.2}>

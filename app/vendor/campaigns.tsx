@@ -79,7 +79,7 @@ function CampaignCard({ campaign }: { campaign: Campaign }) {
         <Txt variant="heading">{campaign.title}</Txt>
         {campaign.subtitle ? <Txt color="muted">{campaign.subtitle}</Txt> : null}
         {terms.length ? <Txt variant="small">{terms.join(", ").replace(/^./, (letter) => letter.toUpperCase())}</Txt> : null}
-        <Txt variant="label" weight="semibold" color="accent" style={styles.enter}>
+        <Txt variant="label" weight="semibold" color="accentInk" style={styles.enter}>
           Choose products
         </Txt>
       </View>

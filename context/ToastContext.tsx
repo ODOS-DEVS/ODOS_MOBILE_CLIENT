@@ -39,11 +39,11 @@ type ToastContextType = {
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
 /** A title only where the message alone might be missed. */
-const LOOK: Record<ToastVariant, { title: string; icon: IconName; ink: "success" | "danger" | "warning" | "foreground" }> = {
-  success: { title: "", icon: "circle-check", ink: "success" },
-  error: { title: "", icon: "circle-alert", ink: "danger" },
-  warning: { title: "", icon: "triangle-alert", ink: "warning" },
-  info: { title: "", icon: "info", ink: "foreground" },
+const LOOK: Record<ToastVariant, { title: string; icon: IconName; ink: string }> = {
+  success: { title: "", icon: "circle-check", ink: "#5edba0" },
+  error: { title: "", icon: "circle-alert", ink: "#ff8b90" },
+  warning: { title: "", icon: "triangle-alert", ink: "#ffcb5c" },
+  info: { title: "", icon: "info", ink: "#ffffff" },
 };
 const HIDDEN = -24;
 
@@ -102,7 +102,7 @@ function normalizeToastInput(
 
 export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { isDark } = useTheme();
   const reduced = useReducedMotion();
   const [toast, setToast] = useState<(Required<ToastInput> & { variant: ToastVariant }) | null>(
     null,
@@ -233,16 +233,16 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
             accessibilityRole="alert"
             accessibilityLiveRegion="assertive"
             accessibilityHint="Tap to close"
-            style={[styles.banner, { backgroundColor: colors.surface, borderColor: colors.line }]}
+            style={[styles.banner, { backgroundColor: isDark ? "#2b2635" : "#17141f" }]}
           >
-            <Icon name={look.icon} size={20} color={colors[look.ink]} style={styles.icon} />
+            <Icon name={look.icon} size={20} color={look.ink} style={styles.icon} />
             <View style={styles.words}>
               {toast.title ? (
-                <Txt variant="label" weight="semibold">
+                <Txt variant="label" weight="bold" color="onImage">
                   {toast.title}
                 </Txt>
               ) : null}
-              <Txt variant="label" weight={toast.title ? "regular" : "medium"}>
+              <Txt variant="label" color="onImage" weight={toast.title ? "medium" : "semibold"}>
                 {toast.message}
               </Txt>
             </View>
@@ -267,11 +267,11 @@ const styles = StyleSheet.create({
     minHeight: 52,
     flexDirection: "row",
     gap: 10,
-    borderWidth: 1,
     borderRadius: radius.lg,
+    borderCurve: "continuous",
     paddingHorizontal: 14,
     paddingVertical: 14,
-    boxShadow: "0 8px 28px rgba(22,20,15,0.16)",
+    boxShadow: "0 8px 28px rgba(23,20,31,0.28)",
   },
   icon: { marginTop: 1 },
   words: { flex: 1, gap: 2, justifyContent: "center" },

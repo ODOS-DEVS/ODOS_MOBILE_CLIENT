@@ -1,5 +1,5 @@
 /** The floating bar. */
-export const TAB_BAR_HEIGHT = 62;
+export const TAB_BAR_HEIGHT = 68;
 /** On a tablet the tabs stay within reach of each other. */
 export const TAB_BAR_MAX_WIDTH = 440;
 /** Between the bar and the last thing on a page. */

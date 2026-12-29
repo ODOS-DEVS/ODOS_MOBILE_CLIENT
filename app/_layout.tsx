@@ -1,3 +1,4 @@
+import { DotFlightProvider } from "@/components/brand/DotFlight";
 import FloatingHub from "@/components/chat/FloatingHub";
 import RootErrorBoundary from "@/components/RootErrorBoundary";
 import { installWorkletCrashGuard } from "@/utils/workletCrashGuard";
@@ -82,6 +83,7 @@ export default function RootLayout() {
                           <BehaviorTrackingProvider>
                             <CartProvider>
                               <WishlistProvider>
+                                <DotFlightProvider>
                                 <ThemedAppShell>
                                   <Stack
                                     screenOptions={{
@@ -92,6 +94,7 @@ export default function RootLayout() {
                                     }}
                                   />
                                 </ThemedAppShell>
+                                </DotFlightProvider>
                               </WishlistProvider>
                             </CartProvider>
                           </BehaviorTrackingProvider>

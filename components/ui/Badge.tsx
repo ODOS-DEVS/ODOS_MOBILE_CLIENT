@@ -9,7 +9,7 @@ export type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger";
 
 const TONE: Record<BadgeTone, [fill: keyof ThemeTokens, ink: keyof ThemeTokens]> = {
   neutral: ["surfaceMuted", "foreground"],
-  accent: ["accentSoft", "accent"],
+  accent: ["accent", "accentForeground"],
   success: ["successSoft", "success"],
   warning: ["warningSoft", "warning"],
   danger: ["dangerSoft", "danger"],
@@ -32,7 +32,7 @@ export function Badge({
   return (
     <View style={[styles.badge, { backgroundColor: colors[fill] }, style]}>
       {icon ? <Icon name={icon} size={13} color={colors[ink]} /> : null}
-      <Txt variant="caption" weight="medium" color={ink} numberOfLines={1} style={styles.label}>
+      <Txt variant="caption" weight="bold" color={ink} numberOfLines={1} style={styles.label}>
         {label}
       </Txt>
     </View>
@@ -47,8 +47,8 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
     gap: 4,
     borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
   },
   label: { flexShrink: 1 },
 });

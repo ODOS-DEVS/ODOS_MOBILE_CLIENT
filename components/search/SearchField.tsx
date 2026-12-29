@@ -3,7 +3,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Press } from "@/components/ui/Press";
 import { Txt } from "@/components/ui/Txt";
 import Fonts from "@/constants/Fonts";
-import { radius, TOUCH } from "@/constants/theme";
+import { TOUCH } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useResponsive } from "@/styles/responsive";
 import React, { useState } from "react";
@@ -42,17 +42,17 @@ export default function SearchField({
 
   const box = [
     styles.box,
-    { borderColor: focused ? colors.foreground : colors.line, backgroundColor: colors.surface },
+    { borderColor: focused ? colors.foreground : "transparent", backgroundColor: colors.surfaceMuted },
     embedded ? styles.embedded : { marginTop: 12, marginHorizontal: horizontalPadding },
     containerStyle,
   ];
-  const glass = <Icon name="search" size={18} color={colors.muted} />;
+  const glass = <Icon name="search" size={21} strokeWidth={2.4} color={colors.foreground} />;
 
   if (onPress && !onChangeText) {
     return (
       <Press sink={0.99} onPress={onPress} accessibilityRole="search" accessibilityLabel={placeholder} style={box}>
         {glass}
-        <Txt color="muted" numberOfLines={1} style={styles.words}>
+        <Txt color="muted" weight="medium" numberOfLines={1} style={styles.words}>
           {placeholder}
         </Txt>
       </Press>
@@ -86,17 +86,18 @@ export default function SearchField({
 
 const styles = StyleSheet.create({
   box: {
-    minHeight: TOUCH,
+    minHeight: 56,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
+    borderWidth: 2,
+    borderRadius: 20,
+    borderCurve: "continuous",
+    paddingHorizontal: 16,
   },
   embedded: { alignSelf: "stretch", width: "100%" },
   words: { flex: 1 },
   // Browsers draw their own focus ring; the border already answers focus.
-  input: { flex: 1, minWidth: 0, minHeight: TOUCH - 2, paddingVertical: 0, fontFamily: Fonts.regular, fontSize: 15, outlineWidth: 0 },
+  input: { flex: 1, minWidth: 0, minHeight: TOUCH - 2, paddingVertical: 0, fontFamily: Fonts.medium, fontSize: 16, outlineWidth: 0 },
   clear: { marginRight: -8 },
 });

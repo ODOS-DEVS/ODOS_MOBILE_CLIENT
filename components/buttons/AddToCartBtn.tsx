@@ -1,3 +1,4 @@
+import { useDotFlight } from "@/components/brand/DotFlight";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/components/ui/haptics";
 import { IconButton } from "@/components/ui/IconButton";
@@ -7,8 +8,8 @@ import { useToast } from "@/context/ToastContext";
 import { MAX_LINE_QUANTITY } from "@/utils/cartLines";
 import { openProductDetail } from "@/utils/productNavigation";
 import { cleanOptions, initialOption, needsChoosing } from "@/utils/variantChoice";
-import React from "react";
-import { View, type ColorValue, type StyleProp, type ViewStyle } from "react-native";
+import React, { useRef } from "react";
+import { AccessibilityInfo, View, type ColorValue, type StyleProp, type ViewInstance, type ViewStyle } from "react-native";
 
 interface AddToCartBtnProps {
   item: {
@@ -30,7 +31,7 @@ interface AddToCartBtnProps {
   buttonSize?: number;
   /** `icon` sits on a photo or in a row; `stepper` turns into a quantity once added. */
   variant?: "icon" | "stepper";
-  iconVariant?: "overlay" | "outline";
+  iconVariant?: "accent" | "overlay" | "outline";
   stepperLayout?: "fixed" | "fluid";
   stepperTone?: "solid" | "soft" | "accent" | "compact";
   stepperIdleLabel?: string;
@@ -42,15 +43,17 @@ const AddToCartBtn = ({
   item,
   containerStyle,
   iconSize = 18,
-  buttonSize = 36,
+  buttonSize = 38,
   variant = "icon",
-  iconVariant = "overlay",
+  iconVariant = "accent",
   stepperLayout = "fixed",
   stepperTone = "solid",
   stepperIdleLabel = "Add to cart",
 }: AddToCartBtnProps) => {
   const { cart, addToCart, setQuantity, removeItem, getItemQuantity } = useCart();
-  const { showSuccessToast, showErrorToast } = useToast();
+  const { showErrorToast } = useToast();
+  const { throwToCart } = useDotFlight();
+  const at = useRef<ViewInstance>(null);
   const quantity = getItemQuantity(item.id);
   const lines = cart.filter((line) => line.id === item.id);
   const sizes = cleanOptions(item.sizeOptions);
@@ -72,15 +75,16 @@ const AddToCartBtn = ({
       showErrorToast(item.stock && item.stock <= most ? `You already have all ${most} in your cart.` : `You can buy ${most} of one item at a time.`);
       return;
     }
+    // The dot carries the news into the cart, so no message has to cover the page.
+    throwToCart(at.current);
     void addToCart({ ...item, selectedSize: initialOption(sizes), selectedColor: initialOption(colors) });
-    haptic.success();
-    showSuccessToast(quantity === 0 ? "Added to cart" : `${quantity + 1} in your cart`);
+    AccessibilityInfo.announceForAccessibility(quantity === 0 ? "Added to cart" : `${quantity + 1} in your cart`);
   };
 
   if (variant === "stepper") {
     const fluid = stepperLayout === "fluid";
     return (
-      <View style={[fluid ? { alignSelf: "stretch" } : null, containerStyle]}>
+      <View ref={at} collapsable={false} style={[fluid ? { alignSelf: "stretch" } : null, containerStyle]}>
         {/* With two sizes in the cart there is no one quantity to change here. */}
         {lines.length === 1 ? (
           <QuantityStepper
@@ -106,8 +110,9 @@ const AddToCartBtn = ({
   }
 
   return (
+    <View ref={at} collapsable={false}>
     <IconButton
-      icon="shopping-bag"
+      icon={quantity > 0 ? "shopping-bag" : "plus"}
       variant={iconVariant}
       size={buttonSize}
       iconSize={iconSize}
@@ -116,6 +121,7 @@ const AddToCartBtn = ({
       onPress={add}
       style={containerStyle}
     />
+    </View>
   );
 };
 

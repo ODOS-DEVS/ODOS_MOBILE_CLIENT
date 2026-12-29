@@ -1,11 +1,12 @@
-/** The website's Montserrat weights: 400, 500, 600 and 700. */
+/** Montserrat throughout. Extra bold is for page names and big numbers only. */
 const Fonts = {
   regular: "Montserrat-Regular",
   medium: "Montserrat-Medium",
   semibold: "Montserrat-SemiBold",
   bold: "Montserrat-Bold",
+  extrabold: "Montserrat-ExtraBold",
 
-  // Older names. The website keeps headings at 600, so the extra bold ones settle there.
+  // Older names.
   text: "Montserrat-Regular",
   textLight: "Montserrat-Regular",
   title: "Montserrat-Medium",

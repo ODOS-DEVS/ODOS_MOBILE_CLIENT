@@ -115,7 +115,7 @@ export default function StoreHoursEditor({ value, onChange }: { value: BusinessH
               <Txt tabular weight={item === current ? "semibold" : "regular"} style={styles.day}>
                 {formatTimeLabel(item)}
               </Txt>
-              {item === current ? <Icon name="check" size={20} color={colors.accent} /> : null}
+              {item === current ? <Icon name="check" size={20} color={colors.accentInk} /> : null}
             </Press>
           )}
         />

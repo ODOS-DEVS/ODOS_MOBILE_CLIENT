@@ -1,80 +1,41 @@
-# ODOS app: look and shared parts
+# ODOS app: look, parts and rules
 
-The app and the website share one look. The website decides it: `web_odos/app/globals.css`.
+A phone app in its own right. Never port a web page: think of the thumb, one job per screen, things that respond to touch.
+
+## The idea: the dot
+The logo is "odos" and an orange dot. The dot is the app's one character. It gathers the splash into the logo, opens each page of the tour, hops between tabs, flies into the cart. Use it for moments of progress or success (a step reached, a payment landed), never as decoration.
 
 ## Colour
-`constants/tokens.json` holds the website's values, light and dark. `useTheme().colors` and the Tailwind classes both read it. No hex in screens.
-
-| Token | For |
-|---|---|
-| `background` | the page |
-| `surface`, `surfaceMuted` | cards, sheets and fields; quiet fills and photos still loading |
-| `foreground`, `muted` | words; second-level words and icons |
-| `line` | borders and dividers |
-| `accent`, `accentForeground`, `accentSoft` | the one step forward; sale prices; the chosen tab |
-| `success`, `warning`, `danger`, each with `...Soft` | states: the ink on its own soft fill |
-| `chart1`, `chartGrid` | charts |
-| `panel`, `onPanel`, `onPanelMuted`, `panelRaised` | a dark panel with light words in both themes, such as a balance |
-| `onImage`, `scrim`, `alwaysDark`, `accentOnDark` | words over photos, the same in both themes |
-
-Older names (`screen`, `card`, `text`, `primary`, `inverseSurface`...) still work and point at these. `primary` is ink, not orange, and turns light in the dark theme, so what sits on it is `onPrimary`, never white. When you rebuild a screen, use the token names.
-
-Orange is scarce: one `accent` button per screen, for the step that moves a purchase or form forward (Add to cart, Checkout, Pay, Send application). Other main actions are ink.
+`constants/tokens.json`, light and dark. No hex in screens.
+- White page, deep ink words, soft grey-lilac panels (`surfaceMuted`). No borders to make boxes: a fill or space does it.
+- `accent` is a FILL (orange, with `accentForeground` ink on it). Words or icons in orange use `accentInk`. One accent button per screen: the step forward.
+- `cloth` / `clothFor(name, index)` from `constants/theme`: flat bright fills (maize, rose, sky, dot, leaf, indigo, night), each with its `ink`. For things with an identity (a category, a wallet, a voucher, a level, an empty state). One big field of cloth per screen is strong; six small ones is noise, except in a grid of categories.
+- States keep `success/warning/danger` + `Soft`.
 
 ## Type
-Montserrat 400, 500, 600 and 700. Use `Txt`: `display` 36 (the one number a page is about), `title` 28, `heading` 20, `subheading` 16, `body` 15, `label` 14, `small` 13, `caption` 12. Titles are 700 and everything else stops at 600. Text grows with the phone's setting, so use `minHeight`, not `height`.
+Montserrat. `Txt`: `hero` 40 (one-line moments), `display` 38 (the one number), `title` 30 (page names), `heading` 21, `subheading` 16.5, `body` 15, `label` 14, `small` 13, `caption` 12. Big, tight and extra bold at the top of a page; quiet below it. Sentence case.
 
-## Shape and space
-`radius` from `constants/theme`: `md` 8 for buttons and fields, `lg` 12 for photos and cards, `sheet` 16, `full` for chips, badges and round icons. `space` goes in fours. Page margin is `useResponsive().horizontalPadding`. Touch targets are 48.
+## Shape
+`radius`: sm 10, md 16, lg 22, xl 28, sheet 32. Photos are the design: large, `lg`/`xl` corners, no outline, no shadow. Only what floats has a shadow. Page margin `useResponsive().horizontalPadding`. Touch 48+. Main buttons 58 high.
 
-Products, stores and services are a photo with words under it: no box, no shadow. `Card` is for things with their own actions, such as an order or an address. Only what floats has a shadow.
-
-## Parts
-`import { Button, Txt } from "@/components/ui"`
-
-| Part | Props worth knowing |
-|---|---|
-| `Txt` | `variant weight color align tabular` |
-| `Button` | `label onPress variant=primary/accent/outline/ghost/danger size=sm/md/lg icon loading disabled full` |
-| `IconButton` | `icon label onPress variant=plain/soft/outline/overlay/accent selected count size` |
-| `Press` | any other pressable: `onPress sink style`, sinks under the finger |
-| `Icon` | `name size color filled`. Lucide names; Ionicons names also work |
-| `TextField` | every `TextInput` prop, plus `label errorMessage helperText hint icon prefix trailing containerStyle` |
-| `Badge`, `CountBadge` | `label tone=neutral/accent/success/warning/danger icon`; `count` |
-| `Chip`, `ChipRow` | `label selected onPress icon count onRemove`; `inset` |
-| `Segmented` | `options=[{value,label,count}] value onChange`, two to four |
-| `Sheet` | `open onClose title description footer scroll` |
-| `confirm()` | `await confirm({ title, message, confirmLabel, destructive })`, the phone's dialog |
-| `ListRow`, `ToggleRow`, `RowGroup` | `title description icon leading value badge trailing onPress destructive divider` |
-| `Card`, `Rule` | a bordered panel; a hairline |
-| `Notice` | `message title tone=info/success/warning/danger action`, in the page |
-| `EmptyState` | `icon title message action={label,onPress} secondary compact` |
-| `ErrorState` | `error onRetry retrying compact`, picks its own words |
-| `Skeleton`, `CardSkeleton`, `RowSkeleton` | `width height round`; `ratio` |
-| `Money`, `Price` | `value`, with pesewas; `value compareAt size=sm/md/lg` |
-| `formatMoney`, `formatPrice` | the same as text: `GH₵1,240.00`, `GH₵40` |
-| `Rating`, `QuantityStepper` | `value count`; `value onChange min max label` |
-| `Media` | `source name style alt`: a photo, or the name's initials |
-| `SectionHeader` | `title description actionLabel onAction` |
-| `ScreenHeader` | `title subtitle actions onBack inset`, top of a pushed screen |
-| `BottomBar` | `children note`, the main action, after the ScrollView |
-| `Glass` | the floating tab bar only |
-| `useToast()` | `showSuccessToast("Added to cart")`, for what has just happened |
-
-Cards, in `components/cards`: `ProductCard` (a tile; `ProductTile` underneath takes `corner`, `onPhoto` and `footer`), `RecommendationCard` (the same as a row), `StoreCard`, `ServiceCard`, `CartItemCard`, `OrderCard` with `OrderStateBadge`, `VoucherTile`. `SearchField` is the one search box.
-
-NativeWind drops `style={({ pressed }) => ...}` without a word. Use `Press`.
-
-## Tabs
-Home, Categories, Search, Cart, Account, as on the website. Sellers: Home, Orders, Products, Inventory, Business. The bar floats over the page. End every tab screen's scroll with `paddingBottom: useTabBarContentInsetFromContext()`, and put anything docked at the bottom above the same number. The items and badges are in `app/(root)/(tabs)/_layout.tsx`; a tab page that is not on the bar, such as Wishlist, leaves every tab unlit.
+## Page patterns
+- Tab page: big `title` in the scroll, then content. Pushed page: `ScreenHeader` (round soft back button), its `title` large in the page when the page is a place, small in the header when it is a task.
+- The main action docks in `BottomBar` in thumb reach. Choices open in a `Sheet`, not a new page, unless they need a keyboard and more than two fields.
+- Long forms are short steps. Never a wall of fields.
+- A status page leads with a cloth panel that says in plain words where things stand and what is next.
+- Lists: rows on the page with space between, or one soft `RowGroup`. Not a stack of outlined cards.
+- Empty state: a cloth panel or big type with one clear action. Loading: skeletons in the real shape.
+- Every tab screen ends with `paddingBottom: useTabBarContentInsetFromContext()`.
 
 ## Motion
-From `components/ui/motion`: `ease.snap`, 160 ms for a press, 200 for a change, 280 for a sheet. It answers a touch or shows what changed. Lists do not fade in card by card. `useReducedMotion()` gives the end state straight away; the parts above already do this. Haptics come from `haptic`: `tap` for a choice, `press` for a button, `success` and `error` for a result.
+Reanimated, with `spring` (`drop`, `settle`, `quick`) from `@/components/ui`. `Reveal order` for a page's 2 to 4 main parts on first arrival, `Pop` for something that lands (both in `components/brand/Reveal`). Never on every card of a list, never looping, except in the tour. `useReducedMotion()` must give the end state. `haptic` on choices and results. `useDotFlight().throwToCart(ref.current)` for anything added to the cart; `useCartCatcher()` for a cart icon on a pushed screen.
 
 ## Words
-Plain and short, sentence case. A button says what happens and keeps its name through the flow. Errors say what to do next. Same names as the website: Wishlist, Negotiations, Orders, Seller Center. No capitals for style, no "A · B" strings, no arrows on buttons, no emoji.
+Short, plain, human. A button says what happens. Errors say what to do next. No "A · B" strings, no ALL CAPS labels, no arrows typed in text, no emoji, no marketing filler, no explaining what is obvious.
+
+## Parts
+`import { … } from "@/components/ui"`: Txt, Button (primary/accent/outline/ghost/danger; sm/md/lg; full, loading), IconButton (plain/soft/outline/overlay/accent), Press, Icon, TextField, Badge, CountBadge, Chip, ChipRow, Segmented, Sheet, confirm(), ListRow, ToggleRow, RowGroup, Card, Rule, Notice, EmptyState, ErrorState, Skeleton, Money, Price, formatMoney, formatPrice, Rating, QuantityStepper, Media, SectionHeader, ScreenHeader, BottomBar, CarouselDots, ShowMoreButton. `Wordmark`, `Reveal`, `Pop`, `DotFlight` in `@/components/brand`.
+NativeWind drops `style={({ pressed }) => …}` silently: use `Press`.
 
 ## Sizes
-From 320 to tablets, upright and on its side, both themes, large text. Prices, names and buttons wrap before they shrink.
-
-For an animated number use `useAnimatedValue` from `@/components/ui/motion`, not the one in `react-native`: that one is missing in browsers and breaks the web preview.
+320 to 430 wide, both themes, large text. Prices, names and buttons wrap before they shrink.

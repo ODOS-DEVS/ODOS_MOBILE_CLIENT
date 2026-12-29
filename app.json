@@ -7,7 +7,7 @@
     "scheme": "odosmobileexpo",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#fbfaf7",
+    "backgroundColor": "#ffffff",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.paul.odos",
@@ -24,12 +24,12 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "monochromeImage": "./assets/images/adaptive-icon-monochrome.png",
-        "backgroundColor": "#c23d0e"
+        "backgroundColor": "#ff6a2b"
       },
-      "backgroundColor": "#fbfaf7"
+      "backgroundColor": "#ffffff"
     },
     "web": {
-      "output": "static",
+      "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -37,17 +37,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#fbfaf7",
+          "backgroundColor": "#ff6a2b",
           "dark": {
-            "backgroundColor": "#12110e"
-          },
-          "android": {
-            "image": "./assets/images/splash.png",
-            "imageWidth": 200,
-            "resizeMode": "contain",
-            "dark": {
-              "image": "./assets/images/splash-dark.png"
-            }
+            "backgroundColor": "#ff6a2b"
           }
         }
       ],
@@ -57,7 +49,7 @@
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#c23d0e",
+          "color": "#ff6a2b",
           "defaultChannel": "default",
           "sounds": [
             "./assets/sounds/vendor_order.wav"

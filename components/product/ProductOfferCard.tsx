@@ -37,7 +37,7 @@ export function ProductOfferCard({ offer, note, onMake }: { offer: ProductOffer;
   return (
     <View style={[styles.card, { backgroundColor: agreed ? colors.successSoft : colors.accentSoft }]}>
       <View style={styles.head}>
-        <Icon name="handshake" size={22} color={agreed ? colors.success : colors.accent} />
+        <Icon name="handshake" size={22} color={agreed ? colors.success : colors.accentInk} />
         <Txt weight="semibold" style={styles.title}>
           {title}
         </Txt>

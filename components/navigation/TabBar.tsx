@@ -1,15 +1,16 @@
-import { CountBadge } from "@/components/ui/CountBadge";
-import { Glass } from "@/components/ui/Glass";
-import { haptic } from "@/components/ui/haptics";
-import { Icon, type IconName } from "@/components/ui/Icon";
-import { duration, ease, useReducedMotion, useAnimatedValue } from "@/components/ui/motion";
-import { Txt } from "@/components/ui/Txt";
+import { useCartCatcher } from "@/components/brand/DotFlight";
 import { useTabBarMetricsContext } from "@/components/navigation/TabBarMetricsContext";
 import { TAB_BAR_HEIGHT, TAB_BAR_MAX_WIDTH } from "@/components/navigation/tabBarMetrics";
+import { CountBadge } from "@/components/ui/CountBadge";
+import { haptic } from "@/components/ui/haptics";
+import { Icon, type IconName } from "@/components/ui/Icon";
+import { spring, useReducedMotion } from "@/components/ui/motion";
+import { Txt } from "@/components/ui/Txt";
 import { useTheme } from "@/context/ThemeContext";
 import type { BottomTabBarProps } from "expo-router/build/react-navigation/bottom-tabs/types";
 import React, { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Keyboard, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Keyboard, Platform, Pressable, StyleSheet, View } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
 
 export type TabItem = {
   /** The route's file name. */
@@ -25,8 +26,11 @@ export type TabItem = {
   onDoubleTap?: () => void;
 };
 
-const PAD = 5;
 const DOUBLE_TAP_MS = 280;
+const DOT = 6;
+/** Bone on ink, in both themes: the bar is the one dark thing on a light page. */
+const INK = "#ffffff";
+const INK_QUIET = "rgba(255,255,255,0.62)";
 
 function useKeyboardOpen() {
   const [open, setOpen] = useState(false);
@@ -42,9 +46,10 @@ function useKeyboardOpen() {
   return open;
 }
 
-/** The tabs on a floating bar of glass. Pages run underneath and leave `contentBottomInset` at their end. */
+/** The tabs, on a floating bar of ink. Pages run underneath and leave `contentBottomInset` at their end. */
 export function TabBar({ state, emitter, navigateToTab, items }: Pick<BottomTabBarProps, "state" | "emitter" | "navigateToTab"> & { items: TabItem[] }) {
   const { lift } = useTabBarMetricsContext();
+  const { isDark } = useTheme();
   const typing = useKeyboardOpen();
   const [track, setTrack] = useState(0);
 
@@ -67,72 +72,63 @@ export function TabBar({ state, emitter, navigateToTab, items }: Pick<BottomTabB
 
   return (
     <View pointerEvents="box-none" style={[styles.dock, { bottom: lift }]}>
-      <Glass radius={TAB_BAR_HEIGHT / 2} style={styles.bar}>
+      <View style={[styles.bar, isDark ? styles.barDark : styles.barLight]}>
         <View accessibilityRole="tablist" style={styles.row} onLayout={(event) => setTrack(event.nativeEvent.layout.width)}>
-          {active >= 0 ? <Lens index={active} step={track / items.length} /> : null}
           {items.map((item, index) => (
             <Tab key={item.name} item={item} narrow={track > 0 && track < 330} focused={index === active} onPress={() => press(item)} />
           ))}
+          {active >= 0 && track ? <Hopper index={active} step={track / items.length} /> : null}
         </View>
-      </Glass>
+      </View>
     </View>
   );
 }
 
-/** The light patch behind the chosen tab. It stretches a little on the way, like a drop being pulled. */
-function Lens({ index, step }: { index: number; step: number }) {
-  const { isDark } = useTheme();
+/** The logo's dot, sitting under the tab you are on. It jumps to the next one. */
+function Hopper({ index, step }: { index: number; step: number }) {
+  const { colors } = useTheme();
   const reduced = useReducedMotion();
-  const at = useAnimatedValue(index);
-  const pull = useAnimatedValue(0);
+  const x = useSharedValue(index * step);
+  const hop = useSharedValue(0);
+  const squash = useSharedValue(0);
   const was = useRef(index);
 
   useEffect(() => {
-    if (was.current === index) return;
-    was.current = index;
-    if (reduced) {
-      at.setValue(index);
+    const to = index * step;
+    if (was.current === index || reduced) {
+      was.current = index;
+      x.set(to);
       return;
     }
-    Animated.parallel([
-      Animated.timing(at, { toValue: index, duration: duration.travel, easing: ease.snap, useNativeDriver: true }),
-      Animated.sequence([
-        Animated.timing(pull, { toValue: 1, duration: 110, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-        Animated.timing(pull, { toValue: 0, duration: 210, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      ]),
-    ]).start();
-  }, [at, index, pull, reduced]);
+    was.current = index;
+    x.set(withTiming(to, { duration: 360, easing: Easing.bezier(0.45, 0, 0.3, 1) }));
+    hop.set(withSequence(withTiming(1, { duration: 170, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 190, easing: Easing.in(Easing.quad) })));
+    squash.set(withSequence(withTiming(0, { duration: 350 }), withTiming(1, { duration: 60 }), withSpring(0, spring.drop)));
+  }, [hop, index, reduced, squash, step, x]);
 
-  if (!step) return null;
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        styles.lens,
-        isDark ? styles.lensDark : styles.lensLight,
-        {
-          width: step,
-          transform: [
-            { translateX: Animated.multiply(at, step) },
-            { scaleX: pull.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] }) },
-            { scaleY: pull.interpolate({ inputRange: [0, 1], outputRange: [1, 0.94] }) },
-          ],
-        },
-      ]}
-    />
-  );
+  const style = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: x.value + step / 2 - DOT / 2 },
+      { translateY: -hop.value * 44 },
+      { scaleX: 1 + squash.value * 0.9 },
+      { scaleY: 1 - squash.value * 0.35 },
+    ],
+  }));
+  return <Animated.View pointerEvents="none" style={[styles.dot, { backgroundColor: colors.accent }, style]} />;
 }
 
 function Tab({ item, narrow, focused, onPress }: { item: TabItem; narrow: boolean; focused: boolean; onPress: () => void }) {
-  const { colors } = useTheme();
   const reduced = useReducedMotion();
-  const scale = useAnimatedValue(1);
-  const sink = (to: number) => {
-    if (reduced) return;
-    Animated.timing(scale, { toValue: to, duration: to < 1 ? 90 : 180, easing: ease.snap, useNativeDriver: true }).start();
-  };
+  const catcher = useCartCatcher(item.name === "cart");
+  const rise = useSharedValue(focused ? 1 : 0);
+  const down = useSharedValue(0);
   const count = item.count ?? 0;
   const lastTap = useRef(0);
+
+  useEffect(() => {
+    rise.set(reduced ? (focused ? 1 : 0) : withSpring(focused ? 1 : 0, spring.quick));
+  }, [focused, reduced, rise]);
+
   const tapped = () => {
     const now = Date.now();
     const again = now - lastTap.current < DOUBLE_TAP_MS;
@@ -141,31 +137,30 @@ function Tab({ item, narrow, focused, onPress }: { item: TabItem; narrow: boolea
     else onPress();
   };
 
+  const face = useAnimatedStyle(() => ({ transform: [{ translateY: -rise.value * 4 }, { scale: 1 - down.value * 0.12 }] }));
+
   return (
     <Pressable
       accessibilityRole="tab"
       accessibilityState={{ selected: focused }}
       accessibilityLabel={count > 0 ? `${item.title}, ${item.countLabel ?? count}` : item.title}
-      onPressIn={() => sink(0.9)}
-      onPressOut={() => sink(1)}
+      onPressIn={() => down.set(withTiming(reduced ? 0 : 1, { duration: 80 }))}
+      onPressOut={() => down.set(withSpring(0, spring.quick))}
       onPress={tapped}
       style={styles.tab}
     >
-      <Animated.View style={[styles.face, { transform: [{ scale }] }]}>
-        <View style={styles.icon}>
-          {item.face ? (
-            item.face(focused)
-          ) : (
-            <Icon name={item.icon} size={23} color={focused ? colors.accent : colors.foreground} strokeWidth={focused ? 2.4 : 1.9} />
-          )}
-          <CountBadge count={count} style={styles.count} />
-        </View>
+      <Animated.View style={[styles.face, face]}>
+        <Animated.View style={catcher.style}>
+          <View ref={catcher.ref} collapsable={false} style={styles.icon}>
+            {item.face ? item.face(focused) : <Icon name={item.icon} size={23} color={focused ? INK : INK_QUIET} strokeWidth={focused ? 2.5 : 2} />}
+            <CountBadge count={count} style={styles.count} />
+          </View>
+        </Animated.View>
         <Txt
-          color={focused ? "accent" : "foreground"}
-          weight={focused ? "semibold" : "medium"}
+          weight={focused ? "bold" : "medium"}
           numberOfLines={1}
           maxFontSizeMultiplier={narrow ? 1 : 1.15}
-          style={[styles.title, narrow ? styles.titleNarrow : null]}
+          style={[styles.title, { color: focused ? INK : INK_QUIET }, narrow ? styles.titleNarrow : null]}
         >
           {item.title}
         </Txt>
@@ -175,17 +170,17 @@ function Tab({ item, narrow, focused, onPress }: { item: TabItem; narrow: boolea
 }
 
 const styles = StyleSheet.create({
-  dock: { position: "absolute", left: 0, right: 0, alignItems: "center", paddingHorizontal: 12 },
-  bar: { width: "100%", maxWidth: TAB_BAR_MAX_WIDTH, height: TAB_BAR_HEIGHT, padding: PAD },
+  dock: { position: "absolute", left: 0, right: 0, alignItems: "center", paddingHorizontal: 14 },
+  bar: { width: "100%", maxWidth: TAB_BAR_MAX_WIDTH, height: TAB_BAR_HEIGHT, paddingHorizontal: 6, borderRadius: 26, borderCurve: "continuous" },
+  barLight: { backgroundColor: "#17141f", boxShadow: "0 14px 34px rgba(23,20,31,0.30)" },
+  barDark: { backgroundColor: "#2b2635", boxShadow: "0 14px 34px rgba(0,0,0,0.55)" },
   row: { flex: 1, flexDirection: "row" },
   tab: { flexGrow: 1, flexBasis: 0, minWidth: 0, alignItems: "center", justifyContent: "center" },
-  face: { alignItems: "center", gap: 2, maxWidth: "100%" },
-  icon: { height: 24, alignItems: "center", justifyContent: "center" },
-  title: { fontSize: 10.5, lineHeight: 14 },
+  face: { alignItems: "center", gap: 3, maxWidth: "100%" },
+  icon: { height: 24, minWidth: 24, alignItems: "center", justifyContent: "center" },
+  title: { fontSize: 10.5, lineHeight: 14, letterSpacing: 0 },
   // "Categories" has to fit a fifth of a 320 wide screen.
   titleNarrow: { fontSize: 9.5, letterSpacing: -0.3 },
-  count: { position: "absolute", top: -6, left: 13 },
-  lens: { position: "absolute", top: 0, bottom: 0, left: 0, borderRadius: (TAB_BAR_HEIGHT - PAD * 2) / 2 },
-  lensLight: { backgroundColor: "rgba(22,20,15,0.07)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.45)" },
-  lensDark: { backgroundColor: "rgba(255,255,255,0.13)", boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.12)" },
+  count: { position: "absolute", top: -7, left: 14 },
+  dot: { position: "absolute", left: 0, bottom: 7, width: DOT, height: DOT, borderRadius: DOT / 2 },
 });

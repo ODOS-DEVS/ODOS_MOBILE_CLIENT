@@ -38,7 +38,7 @@ export function Price({
       accessibilityLabel={onSale ? `${formatPrice(value)}, was ${formatPrice(compareAt)}` : formatPrice(value)}
       style={[styles.row, style]}
     >
-      <Txt tabular weight="semibold" color={onSale ? "accent" : "foreground"} style={{ fontSize: now, lineHeight: now * 1.35 }}>
+      <Txt tabular weight="semibold" color={onSale ? "accentInk" : "foreground"} style={{ fontSize: now, lineHeight: now * 1.35 }}>
         {formatPrice(value)}
       </Txt>
       {onSale ? (

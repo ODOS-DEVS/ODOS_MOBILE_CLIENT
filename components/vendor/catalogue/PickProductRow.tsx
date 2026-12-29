@@ -34,7 +34,7 @@ export function PickProductRow({
         accessibilityLabel={`${product.name}, ${formatMoney(product.price)}${badge ? `, ${badge.label}` : ""}`}
         style={styles.row}
       >
-        <Icon name={picked ? "circle-check" : "circle"} size={22} color={picked ? colors.accent : locked ? colors.line : colors.muted} />
+        <Icon name={picked ? "circle-check" : "circle"} size={22} color={picked ? colors.accentInk : locked ? colors.line : colors.muted} />
         <Media source={product.imageUrl} name={product.name} style={styles.photo} />
         <View style={styles.words}>
           <Txt weight="medium" numberOfLines={2}>

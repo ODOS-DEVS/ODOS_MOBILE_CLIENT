@@ -127,7 +127,7 @@ export function SelectField({
                     </Txt>
                   ) : null}
                 </View>
-                {selected ? <Icon name="check" size={20} color={colors.accent} /> : null}
+                {selected ? <Icon name="check" size={20} color={colors.accentInk} /> : null}
               </Press>
             );
           }}

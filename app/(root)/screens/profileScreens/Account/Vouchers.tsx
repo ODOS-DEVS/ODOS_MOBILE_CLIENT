@@ -175,7 +175,7 @@ function SavedVoucher({ voucher }: { voucher: VoucherWalletItem }) {
   return (
     <Card style={active ? styles.card : styles.spent}>
       <View style={styles.head}>
-        <Txt variant="heading" color={active ? "accent" : "muted"} style={styles.grow}>
+        <Txt variant="heading" color={active ? "accentInk" : "muted"} style={styles.grow}>
           {voucher.rewardText}
         </Txt>
         {from ? <Badge label={from} /> : null}

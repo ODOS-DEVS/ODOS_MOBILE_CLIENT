@@ -102,7 +102,7 @@ function Receipt({ order }: { order: Order }) {
       <View style={styles.head}>
         <View style={styles.grow}>
           <Txt variant="heading" weight="bold">
-            odos<Txt variant="heading" weight="bold" color="accent">.</Txt>
+            odos<Txt variant="heading" weight="bold" color="accentInk">.</Txt>
           </Txt>
           <Txt variant="small" color="muted">
             ODOS receipt

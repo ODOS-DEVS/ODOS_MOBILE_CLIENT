@@ -35,7 +35,7 @@ export function ScreenHeader({
   };
   return (
     <View style={[styles.header, { backgroundColor: colors.background, paddingTop: inset ? insets.top + 4 : 4 }, style]}>
-      {back ? <IconButton icon="arrow-left" label="Back" onPress={goBack} /> : <View style={styles.edge} />}
+      {back ? <IconButton icon="arrow-left" variant="soft" label="Back" onPress={goBack} /> : <View style={styles.edge} />}
       <View style={styles.titles}>
         {title ? (
           <Txt variant="subheading" accessibilityRole="header" numberOfLines={1}>
@@ -54,7 +54,7 @@ export function ScreenHeader({
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 52, paddingHorizontal: 8, paddingBottom: 4 },
+  header: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 16, paddingBottom: 6 },
   edge: { width: 8 },
   titles: { flex: 1, minWidth: 0 },
 });

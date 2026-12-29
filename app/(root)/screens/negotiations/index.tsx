@@ -149,7 +149,7 @@ function NegotiationRow({ row, viewer, divider }: { row: Negotiation; viewer: Ne
         <Txt variant="small" color="muted" numberOfLines={2}>
           {variant ? `${who}, ${variant}` : who}
         </Txt>
-        <Txt variant="small" weight={mine ? "semibold" : "regular"} color={mine ? "accent" : row.status === "agreed" ? "success" : "muted"}>
+        <Txt variant="small" weight={mine ? "semibold" : "regular"} color={mine ? "accentInk" : row.status === "agreed" ? "success" : "muted"}>
           {summary}
         </Txt>
       </View>

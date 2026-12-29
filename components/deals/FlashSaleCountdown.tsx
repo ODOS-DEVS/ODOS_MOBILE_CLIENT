@@ -24,8 +24,8 @@ export function FlashSaleCountdown({ endsAt }: { endsAt?: string | null }) {
   const live = left > 0;
   return (
     <View style={[styles.tag, { backgroundColor: live ? colors.accentSoft : colors.surfaceMuted }]}>
-      <Icon name="zap" size={13} color={live ? colors.accent : colors.muted} filled />
-      <Txt variant="caption" weight="semibold" tabular color={live ? "accent" : "muted"} numberOfLines={1}>
+      <Icon name="zap" size={13} color={live ? colors.accentInk : colors.muted} filled />
+      <Txt variant="caption" weight="semibold" tabular color={live ? "accentInk" : "muted"} numberOfLines={1}>
         {words(left)}
       </Txt>
     </View>

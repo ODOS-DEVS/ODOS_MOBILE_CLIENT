@@ -179,7 +179,8 @@ export function PushNotificationsProvider({
 
       if (!handledColdStartRef.current) {
         handledColdStartRef.current = true;
-        const lastResponse = await Notifications.getLastNotificationResponseAsync();
+        // Browsers have no such call, and a preview should not stop on it.
+        const lastResponse = Platform.OS === "web" ? null : await Notifications.getLastNotificationResponseAsync();
         if (lastResponse) {
           const data = lastResponse.notification.request.content.data;
           queuePushNavigation(

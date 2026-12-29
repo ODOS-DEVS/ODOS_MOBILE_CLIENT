@@ -47,7 +47,7 @@ export default function SupportChatScreen() {
         face={{ name: "ODOS Support", detail: thread?.subject || undefined }}
         leading={
           <View style={[styles.face, { backgroundColor: colors.accentSoft }]}>
-            <Icon name="headset" size={20} color={colors.accent} />
+            <Icon name="headset" size={20} color={colors.accentInk} />
           </View>
         }
       />

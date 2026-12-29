@@ -4,12 +4,12 @@ import React from "react";
 import { StyleSheet, View, type ViewProps } from "react-native";
 
 /**
- * A bordered panel for something with its own actions: an order, an address, a
+ * A soft panel for something with its own actions: an order, an address, a
  * form. Products, stores and services are photos with words under them, not cards.
  */
 export function Card({ style, ...rest }: ViewProps) {
-  const { colors } = useTheme();
-  return <View {...rest} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }, style]} />;
+  const { colors, isDark } = useTheme();
+  return <View {...rest} style={[styles.card, { backgroundColor: isDark ? colors.surface : colors.surfaceMuted }, style]} />;
 }
 
 export function Rule({ style }: Pick<ViewProps, "style">) {
@@ -18,6 +18,6 @@ export function Rule({ style }: Pick<ViewProps, "style">) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius.lg, padding: 16 },
+  card: { borderRadius: radius.lg, borderCurve: "continuous", padding: 18 },
   rule: { height: 1, alignSelf: "stretch" },
 });

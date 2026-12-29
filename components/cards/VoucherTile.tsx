@@ -53,7 +53,7 @@ export function VoucherTile({
   return (
     <View style={[styles.card, { width, borderColor: colors.line, backgroundColor: colors.surface }, style]}>
       <View style={styles.body}>
-        <Txt variant="heading" color="accent" numberOfLines={1} adjustsFontSizeToFit>
+        <Txt variant="heading" color="accentInk" numberOfLines={1} adjustsFontSizeToFit>
           {offer.rewardText}
         </Txt>
         <Txt variant="label" numberOfLines={2}>

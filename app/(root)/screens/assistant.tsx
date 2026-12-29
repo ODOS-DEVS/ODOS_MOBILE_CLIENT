@@ -59,7 +59,7 @@ export default function AssistantScreen() {
         face={{ name: "ODOS Assistant", detail: context?.product_title || context?.store_name || undefined }}
         leading={
           <View style={[styles.face, { backgroundColor: colors.accentSoft }]}>
-            <Icon name="sparkles" size={20} color={colors.accent} />
+            <Icon name="sparkles" size={20} color={colors.accentInk} />
           </View>
         }
         actions={
@@ -85,7 +85,7 @@ export default function AssistantScreen() {
             <View style={styles.opening}>
               {nudge ? (
                 <Press sink={0.99} onPress={() => void send(nudge.prompt)} style={[styles.nudge, { backgroundColor: colors.accentSoft }]}>
-                  <Txt variant="label" color="accent">
+                  <Txt variant="label" color="accentInk">
                     {nudge.message}
                   </Txt>
                 </Press>

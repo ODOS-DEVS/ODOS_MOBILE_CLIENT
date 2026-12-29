@@ -22,7 +22,7 @@ export function InlineText({ text }: { text: string }) {
         }
         if (token.type === "link" && canOpenLink(token.href)) {
           return (
-            <Txt key={index} weight="medium" color="accent" accessibilityRole="link" onPress={() => openLink(token.href)} style={[styles.prose, styles.link]}>
+            <Txt key={index} weight="medium" color="accentInk" accessibilityRole="link" onPress={() => openLink(token.href)} style={[styles.prose, styles.link]}>
               {token.text}
             </Txt>
           );

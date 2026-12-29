@@ -150,7 +150,7 @@ export default function VendorFlashSaleNominateScreen() {
                 title={entry.title}
                 description={entry.startsAt ? `Starts ${longDay(entry.startsAt)}` : undefined}
                 divider={index < all.length - 1}
-                trailing={chosen ? <Icon name="check" size={20} color={colors.accent} /> : <View />}
+                trailing={chosen ? <Icon name="check" size={20} color={colors.accentInk} /> : <View />}
                 onPress={() => {
                   setEvent(entry.id ? { id: entry.id, title: entry.title } : null);
                   setChoosing(null);

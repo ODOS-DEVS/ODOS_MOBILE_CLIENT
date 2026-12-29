@@ -82,7 +82,7 @@ export function StoreTop({
           <Txt variant="title" style={styles.shrink}>
             {store.title}
           </Txt>
-          {store.verified ? <Icon name="badge-check" size={22} color={colors.accent} /> : null}
+          {store.verified ? <Icon name="badge-check" size={22} color={colors.accentInk} /> : null}
         </View>
         <View style={styles.about}>
           {rated ? <Rating value={store.rating!} /> : <Txt variant="small">New on ODOS</Txt>}

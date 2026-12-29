@@ -102,11 +102,11 @@ export function Sheet({ open, onClose, title, description, children, footer, scr
             },
           ]}
         >
-          <View {...pan.panHandlers} style={[styles.header, { borderBottomColor: colors.line }]}>
+          <View {...pan.panHandlers} style={[styles.header]}>
             <View style={[styles.grabber, { backgroundColor: colors.line }]} />
             <View style={styles.titleRow}>
               <View style={styles.titles}>
-                <Txt variant="subheading" accessibilityRole="header">
+                <Txt variant="heading">
                   {title}
                 </Txt>
                 {description ? (
@@ -115,7 +115,7 @@ export function Sheet({ open, onClose, title, description, children, footer, scr
                   </Txt>
                 ) : null}
               </View>
-              <IconButton icon="x" label="Close" onPress={onClose} />
+              <IconButton icon="x" variant="soft" size={40} label="Close" onPress={onClose} />
             </View>
           </View>
           {scroll ? (
@@ -130,7 +130,7 @@ export function Sheet({ open, onClose, title, description, children, footer, scr
             <View style={styles.shrink}>{children}</View>
           )}
           {footer ? (
-            <View style={[styles.footer, { borderTopColor: colors.line, paddingBottom: safeBottom }]}>{footer}</View>
+            <View style={[styles.footer, { paddingBottom: safeBottom }]}>{footer}</View>
           ) : null}
         </Animated.View>
       </KeyboardAvoidingView>
@@ -146,12 +146,13 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
+    borderCurve: "continuous",
   },
-  header: { paddingTop: 8, borderBottomWidth: 1 },
-  grabber: { alignSelf: "center", width: 36, height: 4, borderRadius: 2 },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingLeft: 20, paddingRight: 8, paddingBottom: 4 },
+  header: { paddingTop: 10 },
+  grabber: { alignSelf: "center", width: 44, height: 5, borderRadius: 3 },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingLeft: 24, paddingRight: 16, paddingTop: 6, paddingBottom: 4 },
   titles: { flex: 1, gap: 1, paddingVertical: 4 },
   shrink: { flexShrink: 1 },
-  body: { paddingHorizontal: 20, paddingTop: 20, gap: 16 },
-  footer: { borderTopWidth: 1, paddingHorizontal: 20, paddingTop: 12, gap: 10 },
+  body: { paddingHorizontal: 24, paddingTop: 14, gap: 16 },
+  footer: { paddingHorizontal: 24, paddingTop: 12, gap: 10 },
 });

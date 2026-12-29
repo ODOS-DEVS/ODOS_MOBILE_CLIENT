@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 /** Room to leave at the end of a scroll that runs under a one-button `BottomBar`. */
 export function useBottomBarSpace() {
-  return Math.max(useSafeAreaInsets().bottom, 12) + 52 + 12 + 24;
+  return Math.max(useSafeAreaInsets().bottom, 12) + 58 + 14 + 24;
 }
 
 /**
@@ -29,7 +29,7 @@ export function BottomBar({
     <View
       style={[
         styles.bar,
-        { backgroundColor: colors.background, borderTopColor: colors.line, paddingBottom: Math.max(insets.bottom, 12) },
+        { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 12) },
         style,
       ]}
     >
@@ -42,7 +42,7 @@ export function BottomBar({
 }
 
 const styles = StyleSheet.create({
-  bar: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 12 },
+  bar: { borderTopLeftRadius: 28, borderTopRightRadius: 28, borderCurve: "continuous", paddingHorizontal: 16, paddingTop: 14, boxShadow: "0 -6px 24px rgba(23,20,31,0.08)" },
   inner: { width: "100%", maxWidth: 720, alignSelf: "center", gap: 10 },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
 });

@@ -16,7 +16,7 @@ export { ListRow, RowGroup, ToggleRow, type ListRowProps } from "./ListRow";
 export { Media, type MediaProps } from "./Media";
 export { Money, Price } from "./Money";
 export { discountPercent, formatMoney, formatPrice } from "./formatMoney";
-export { duration, ease, useReducedMotion } from "./motion";
+export { duration, ease, spring, useReducedMotion } from "./motion";
 export { Notice, type NoticeTone } from "./Notice";
 export { Press, type PressProps } from "./Press";
 export { QuantityStepper } from "./QuantityStepper";

@@ -80,7 +80,7 @@ const StoreCard = React.memo(function StoreCard({ store, width, distance }: Stor
         <Txt variant="label" weight="semibold" numberOfLines={1} style={styles.shrink}>
           {title}
         </Txt>
-        {verified ? <Icon name="badge-check" size={16} color={colors.accent} strokeWidth={2.25} /> : null}
+        {verified ? <Icon name="badge-check" size={16} color={colors.accentInk} strokeWidth={2.25} /> : null}
       </View>
       {rated || place ? (
         <View style={styles.about}>

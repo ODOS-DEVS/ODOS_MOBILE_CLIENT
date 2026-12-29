@@ -1,25 +1,24 @@
-import { MarketScene, type StreetPart } from "@/components/onboarding/scene/MarketScene";
+import { Wordmark } from "@/components/brand/Wordmark";
 import { IconButton } from "@/components/ui/IconButton";
 import { Txt } from "@/components/ui/Txt";
-import { useReducedMotion } from "@/components/ui/motion";
+import { spring, useReducedMotion } from "@/components/ui/motion";
+import { cloth, radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
-import { useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React, { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import React, { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
-import { Easing, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeepInView, keepFieldInView, useKeyboardOpen } from "./keyboard";
 
-/** Where on the market street each screen stands. */
+/** Each step of getting in has its own cloth. */
 const PLACES = {
-  shop: { at: 0, from: 0, part: "shop" },
-  bargain: { at: 1, from: 1, part: "shop" },
-  ride: { at: 2, from: 2, part: "door" },
-  door: { at: 3, from: 3, part: "locked" },
-  // Good news: the rider pulls up and the door opens.
-  home: { at: 3, from: 2.3, part: "door" },
-} as const satisfies Record<string, { at: number; from: number; part: StreetPart }>;
+  shop: cloth.dot,
+  bargain: cloth.maize,
+  ride: cloth.sky,
+  door: cloth.rose,
+  home: cloth.leaf,
+} as const;
 
 type AuthScreenLayoutProps = {
   place: keyof typeof PLACES;
@@ -36,8 +35,8 @@ type AuthScreenLayoutProps = {
 };
 
 /**
- * The frame of every sign-in screen: a view of the market street, the form, and
- * one button that stays put. The street takes whatever room the form leaves.
+ * The frame of every sign-in screen: its name in big type on a field of colour,
+ * the form on a sheet that rises over it, and one button that stays put.
  *
  * KeyboardAvoidingView has to be the outermost view, or it measures itself too
  * short and the keyboard covers the button.
@@ -48,7 +47,6 @@ export default function AuthScreenLayout({ place, title, subtitle, onBack, corne
   const insets = useSafeAreaInsets();
   const typing = useKeyboardOpen();
   const reduced = useReducedMotion();
-  const focused = useIsFocused();
 
   const wide = width >= 640 && width > height;
   const short = height < 700;
@@ -61,31 +59,18 @@ export default function AuthScreenLayout({ place, title, subtitle, onBack, corne
     requestAnimationFrame(() => keepFieldInView(scroll.current, visible.current));
   }, []);
 
-  // The street keeps the size it had before the keyboard came, and is only covered up.
-  const [streetHeight, setStreetHeight] = useState(0);
   // A line above the button says there is more form beneath it.
   const [room, setRoom] = useState(0);
   const [length, setLength] = useState(0);
 
-  const { at, from, part } = PLACES[place];
-  const progress = useSharedValue<number>(reduced ? at : from);
+  const { fill, ink, soft } = PLACES[place];
+  const rise = useSharedValue(reduced ? 1 : 0);
   useEffect(() => {
-    progress.value = reduced ? at : withTiming(at, { duration: 1500, easing: Easing.bezier(0.45, 0.05, 0.25, 1) });
-  }, [at, progress, reduced]);
-
-  const street = useMemo(
-    () => (
-      <MarketScene
-        progress={progress}
-        isDark={isDark}
-        still={reduced}
-        riding={focused && !typing && place === "ride"}
-        part={part}
-        clear={wide ? 0 : insets.top}
-      />
-    ),
-    [focused, insets.top, isDark, part, place, progress, reduced, typing, wide],
-  );
+    rise.set(reduced ? 1 : withDelay(60, withSpring(1, spring.settle)));
+  }, [reduced, rise]);
+  const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - rise.value) * 70 }] }));
+  const ball = useAnimatedStyle(() => ({ transform: [{ scale: 0.5 + rise.value * 0.5 }] }));
+  const ballSize = Math.min(width * 0.62, 280);
 
   // On the smallest phones the form matters more than the line above it.
   const line = short && !wide && corner ? null : subtitle;
@@ -93,25 +78,36 @@ export default function AuthScreenLayout({ place, title, subtitle, onBack, corne
   const links = typing ? null : footer;
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: colors.background }]}>
-      <StatusBar style={isDark ? "light" : "dark"} />
+    <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: fill }]}>
+      <StatusBar style={ink === "#ffffff" ? "light" : "dark"} />
       <View style={[styles.fill, wide && styles.sides]}>
         <View
-          onLayout={(e) => {
-            const now = Math.round(e.nativeEvent.layout.height);
-            if (!typing && now !== streetHeight) setStreetHeight(now);
-          }}
           style={[
-            styles.street,
-            wide
-              ? { width: insets.left + width * 0.4 }
-              : { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: insets.top + (typing ? (onBack ? 56 : 0) : short ? 96 : 150) },
+            styles.banner,
+            { paddingTop: insets.top + 64, paddingHorizontal: gutter },
+            wide ? { width: insets.left + width * 0.4, justifyContent: "flex-end" } : null,
+            typing && !wide ? styles.bannerTyping : null,
           ]}
         >
-          <View style={wide ? StyleSheet.absoluteFill : [styles.top, { height: Math.max(streetHeight, 1) }]}>{street}</View>
+          <Animated.View
+            pointerEvents="none"
+            style={[{ position: "absolute", right: -ballSize * 0.32, top: -ballSize * 0.24, width: ballSize, height: ballSize, borderRadius: ballSize / 2, backgroundColor: soft }, ball]}
+          />
+          <View style={styles.head}>
+            <Txt variant="hero" maxFontSizeMultiplier={1.2} style={[{ color: ink }, short || typing ? styles.shortTitle : null]}>
+              {title}
+            </Txt>
+            {typeof line === "string" ? (
+              typing ? null : (
+                <Txt weight="medium" maxFontSizeMultiplier={1.4} style={{ color: ink }}>
+                  {line}
+                </Txt>
+              )
+            ) : null}
+          </View>
         </View>
 
-        <View style={wide ? styles.fill : styles.form}>
+        <Animated.View style={[styles.form, wide ? styles.fill : null, { backgroundColor: colors.background }, sheet]}>
           <ScrollView
             ref={scroll}
             onLayout={(e) => {
@@ -122,12 +118,12 @@ export default function AuthScreenLayout({ place, title, subtitle, onBack, corne
               if (shrank) keepFieldInView(scroll.current, now);
             }}
             onContentSizeChange={(_w, h) => setLength(h)}
-            style={wide ? styles.fill : styles.scroll}
+            style={styles.fill}
             contentContainerStyle={[
               { paddingHorizontal: gutter, paddingRight: gutter + (wide ? insets.right : 0) },
               wide
                 ? { flexGrow: 1, justifyContent: "center", paddingTop: insets.top + (short ? 16 : 40), paddingBottom: 12 }
-                : { paddingTop: short || typing ? 16 : 24, paddingBottom: 8 },
+                : { paddingTop: short || typing ? 20 : 28, paddingBottom: 8 },
             ]}
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets={false}
@@ -135,12 +131,7 @@ export default function AuthScreenLayout({ place, title, subtitle, onBack, corne
             bounces={false}
           >
             <View style={styles.column}>
-              <View style={[styles.head, { marginBottom: short ? 14 : 20 }]}>
-                <Txt variant="title" maxFontSizeMultiplier={1.5} style={short ? styles.shortTitle : null}>
-                  {title}
-                </Txt>
-                {typeof line === "string" ? <Txt color="muted">{line}</Txt> : line}
-              </View>
+              {line && typeof line !== "string" ? <View style={styles.told}>{line}</View> : null}
               <KeepInView.Provider value={reveal}>{children}</KeepInView.Provider>
             </View>
           </ScrollView>
@@ -162,22 +153,24 @@ export default function AuthScreenLayout({ place, title, subtitle, onBack, corne
               </View>
             </View>
           ) : null}
-        </View>
+          {/* Under the sheet while it springs, so no colour shows below its foot. */}
+          <View pointerEvents="none" style={[styles.underlay, { backgroundColor: colors.background }]} />
+        </Animated.View>
       </View>
 
-      {onBack || corner ? (
+      {
         <View
           pointerEvents="box-none"
           style={[
             styles.corners,
-            { top: insets.top + 6, left: insets.left + 14, right: wide ? undefined : insets.right + 14 },
+            { top: insets.top + 8, left: insets.left + gutter, right: wide ? undefined : insets.right + gutter },
             wide && { width: width * 0.4 - 28 },
           ]}
         >
-          {onBack ? <IconButton icon="arrow-left" label="Back" variant="overlay" onPress={onBack} /> : <View />}
+          {onBack ? <IconButton icon="arrow-left" label="Back" variant="overlay" onPress={onBack} /> : <Wordmark size={27} ink={ink} dot={place === "shop" ? "#ffffff" : undefined} />}
           {typing && !wide ? null : corner}
         </View>
-      ) : null}
+      }
     </KeyboardAvoidingView>
   );
 }
@@ -185,12 +178,13 @@ export default function AuthScreenLayout({ place, title, subtitle, onBack, corne
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   sides: { flexDirection: "row" },
-  street: { overflow: "hidden" },
-  top: { position: "absolute", left: 0, right: 0, top: 0 },
-  form: { flexShrink: 1 },
-  scroll: { flexGrow: 0, flexShrink: 1 },
+  banner: { overflow: "hidden", paddingBottom: 30 },
+  bannerTyping: { paddingBottom: 18 },
+  form: { flex: 1, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderCurve: "continuous" },
+  underlay: { position: "absolute", left: 0, right: 0, bottom: -90, height: 90 },
   column: { width: "100%", maxWidth: 440, alignSelf: "center" },
-  head: { gap: 6 },
-  shortTitle: { fontSize: 24, lineHeight: 30 },
-  corners: { position: "absolute", flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  head: { gap: 8, maxWidth: 420 },
+  told: { marginBottom: 20 },
+  shortTitle: { fontSize: 30, lineHeight: 34, letterSpacing: -1.2 },
+  corners: { position: "absolute", flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 48 },
 });

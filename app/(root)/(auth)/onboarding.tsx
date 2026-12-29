@@ -1,40 +1,53 @@
-import { ONBOARDING_STOPS } from "@/components/onboarding/copy";
-import { OnboardingWords, RoadTrack } from "@/components/onboarding/OnboardingWords";
-import { MarketScene } from "@/components/onboarding/scene/MarketScene";
+import { BagScene } from "@/components/onboarding/BagScene";
+import { TOUR } from "@/components/onboarding/copy";
+import { GoScene } from "@/components/onboarding/GoScene";
+import { PriceScene } from "@/components/onboarding/PriceScene";
+import { RoadScene } from "@/components/onboarding/RoadScene";
+import type { SceneProps } from "@/components/onboarding/scene";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/components/ui/haptics";
-import { useReducedMotion } from "@/components/ui/motion";
+import { Icon } from "@/components/ui/Icon";
+import { spring, useReducedMotion } from "@/components/ui/motion";
+import { Press } from "@/components/ui/Press";
+import { Txt } from "@/components/ui/Txt";
 import { useAuth } from "@/context/AuthContext";
-import { useTheme } from "@/context/ThemeContext";
 import { useBlockBackNavigation } from "@/hooks/useBlockBackNavigation";
 import { exitAuthToHome, goToSignIn, goToSignUp } from "@/utils/authNavigation";
 import { markOnboardingComplete } from "@/utils/onboardingStorage";
 import { useIsFocused, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, BackHandler, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { BackHandler, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   Easing,
+  interpolate,
   runOnJS,
   useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
   withTiming,
+  type SharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const LAST = ONBOARDING_STOPS.length - 1;
+const LAST = TOUR.length - 1;
+const SCENES: React.ComponentType<SceneProps>[] = [BagScene, PriceScene, RoadScene, GoScene];
+const TURN_MS = 620;
+const BUTTON = 76;
+const GUTTER = 28;
 
-/** Pressing Next plays the stretch to the next stop at a pace you can follow. */
-const RIDE_MS = 1700;
-/** Letting go of a swipe only has to finish what the thumb started. */
-const SETTLE_MS = 760;
+type Frame = { width: number; height: number; top: number; bottom: number; cx: number; cy: number };
 
+/**
+ * Four pages of colour. The round button at the foot is the next page, seen
+ * through a hole its own size: pressing it, or swiping, opens the hole until the
+ * page is all there is.
+ */
 export default function OnboardingScreen() {
   const router = useRouter();
   const { user } = useAuth();
-  const { colors, isDark } = useTheme();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
@@ -42,19 +55,19 @@ export default function OnboardingScreen() {
   useBlockBackNavigation(true);
 
   const progress = useSharedValue(0);
-  const target = useSharedValue(0);
   const start = useSharedValue(0);
   const [stop, setStop] = useState(0);
-  const [awake, setAwake] = useState(AppState.currentState !== "background");
   const leaving = useRef(false);
 
-  const wide = width >= 640 && width > height;
-  const short = height < 700;
-
-  useEffect(() => {
-    const sub = AppState.addEventListener("change", (state) => setAwake(state === "active"));
-    return () => sub.remove();
-  }, []);
+  const bottom = Math.max(insets.bottom, 16) + 8;
+  const frame: Frame = {
+    width,
+    height,
+    top: insets.top,
+    bottom,
+    cx: width - GUTTER - BUTTON / 2,
+    cy: height - bottom - BUTTON / 2,
+  };
 
   useAnimatedReaction(
     () => Math.round(progress.value),
@@ -73,10 +86,9 @@ export default function OnboardingScreen() {
   const goTo = useCallback(
     (next: number) => {
       const to = Math.max(0, Math.min(LAST, next));
-      target.set(to);
-      progress.set(reduced ? to : withTiming(to, { duration: RIDE_MS, easing: Easing.bezier(0.45, 0.05, 0.25, 1) }));
+      progress.set(reduced ? to : withTiming(to, { duration: TURN_MS, easing: Easing.bezier(0.6, 0, 0.2, 1) }));
     },
-    [progress, reduced, target],
+    [progress, reduced],
   );
 
   useEffect(() => {
@@ -96,16 +108,14 @@ export default function OnboardingScreen() {
     })
     .onUpdate((e) => {
       if (reduced) return;
-      const at = start.value - e.translationX / (width * 0.9);
-      // A little give at both ends, so the edge is felt and not hit.
-      progress.set(at < 0 ? at * 0.25 : at > LAST ? LAST + (at - LAST) * 0.25 : at);
+      const at = start.value - e.translationX / (width * 0.95);
+      progress.set(Math.max(0, Math.min(LAST, at)));
     })
     .onEnd((e) => {
       const from = Math.round(start.value);
       const moved = -e.translationX / width - e.velocityX / 1800;
       const to = Math.max(0, Math.min(LAST, from + (moved > 0.28 ? 1 : moved < -0.28 ? -1 : 0)));
-      target.set(to);
-      progress.set(reduced ? to : withTiming(to, { duration: SETTLE_MS, easing: Easing.bezier(0.22, 0.8, 0.3, 1) }));
+      progress.set(reduced ? to : withTiming(to, { duration: 380, easing: Easing.bezier(0.22, 0.8, 0.3, 1) }));
     });
 
   const leave = useCallback((go: () => void) => {
@@ -121,92 +131,175 @@ export default function OnboardingScreen() {
   const lookAround = () => leave(() => exitAuthToHome(router, user));
 
   const last = stop === LAST;
-  const guest = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, (progress.value - LAST + 0.5) * 2)) }));
-  const skip = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, (LAST - 0.5 - progress.value) * 2)) }));
-
-  // The sky turns to dusk at the door, where dark status icons would be lost.
-  const lightBar = isDark || (last && !wide);
-  const gutter = width < 360 ? 20 : 24;
+  const early = useAnimatedStyle(() => ({ opacity: interpolate(progress.value, [LAST - 0.7, LAST - 0.3], [1, 0], "clamp") }));
+  const ending = useAnimatedStyle(() => {
+    const k = interpolate(progress.value, [LAST - 0.35, LAST], [0, 1], "clamp");
+    return { opacity: k, transform: [{ translateY: (1 - k) * 40 }] };
+  });
+  const ink = TOUR[stop].cloth.ink;
 
   return (
     <GestureDetector gesture={swipe}>
-      <View style={[styles.screen, wide && styles.sides, { backgroundColor: colors.background }]}>
-        <StatusBar style={lightBar ? "light" : "dark"} />
-
-        <View style={styles.scene}>
-          <MarketScene progress={progress} isDark={isDark} still={reduced} riding={focused && awake && stop === 2} />
-        </View>
-
-        <View
-          style={
-            wide
-              ? { width: Math.max(320, Math.min(440, width * 0.42)) + insets.right }
-              : { maxHeight: height * 0.62 }
-          }
-        >
-          <ScrollView
-            bounces={false}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={[
-              styles.panel,
-              wide && styles.panelWide,
-              {
-                paddingLeft: gutter,
-                paddingRight: gutter + (wide ? insets.right : 0),
-                paddingTop: wide ? insets.top + 56 : short ? 16 : 22,
-                paddingBottom: Math.max(insets.bottom, short ? 8 : 14),
-              },
-            ]}
-          >
-            <View style={[styles.column, { gap: short ? 14 : 20 }]}>
-              <RoadTrack progress={progress} stop={stop} />
-              <OnboardingWords progress={progress} stop={stop} small={short || width < 360} />
-              <View>
-                <Button
-                  variant="accent"
-                  size="lg"
-                  full
-                  label={last ? "Create an account" : "Next"}
-                  onPress={last ? createAccount : () => goTo(Math.round(target.value) + 1)}
-                />
-                <View style={styles.links}>
-                  <Button variant="ghost" label="Log in" onPress={logIn} />
-                  <Animated.View
-                    style={guest}
-                    pointerEvents={last ? "auto" : "none"}
-                    accessibilityElementsHidden={!last}
-                    importantForAccessibility={last ? "auto" : "no-hide-descendants"}
-                    aria-hidden={!last}
-                  >
-                    <Button variant="ghost" label="Look around first" onPress={lookAround} />
-                  </Animated.View>
-                </View>
-              </View>
-            </View>
-          </ScrollView>
-        </View>
+      <View style={[styles.screen, { backgroundColor: TOUR[0].cloth.fill }]}>
+        <StatusBar style={ink === "#ffffff" ? "light" : "dark"} />
+        <Page index={0} progress={progress} stop={stop} frame={frame} live={focused} still={reduced} />
+        {TOUR.slice(1).map((page, index) => (
+          <Porthole key={page.key} index={index + 1} progress={progress} frame={frame}>
+            <Page index={index + 1} progress={progress} stop={stop} frame={frame} live={focused} still={reduced} />
+          </Porthole>
+        ))}
 
         <Animated.View
-          style={[styles.skip, { top: insets.top + 6, right: insets.right + 14 }, skip]}
-          pointerEvents={last ? "none" : "auto"}
+          pointerEvents={last ? "none" : "box-none"}
           accessibilityElementsHidden={last}
           importantForAccessibility={last ? "no-hide-descendants" : "auto"}
           aria-hidden={last}
+          style={[StyleSheet.absoluteFill, early]}
         >
-          <Button variant="outline" size="sm" label="Skip" accessibilityLabel="Skip and start shopping" onPress={lookAround} />
+          <Press onPress={lookAround} accessibilityLabel="Skip and start shopping" hitSlop={10} style={[styles.skip, { top: insets.top + 10 }]}>
+            <Txt variant="label" weight="bold" style={{ color: ink }}>
+              Skip
+            </Txt>
+          </Press>
+          <View pointerEvents="none" accessible accessibilityLabel={`Page ${stop + 1} of ${TOUR.length}`} style={[styles.steps, { bottom: bottom + BUTTON / 2 - 5 }]}>
+            {TOUR.map((page, index) => (
+              <Step key={page.key} index={index} progress={progress} ink={ink} />
+            ))}
+          </View>
+          <Press
+            onPress={() => goTo(stop + 1)}
+            accessibilityLabel="Next"
+            sink={0.9}
+            style={[styles.next, { left: frame.cx - BUTTON / 2, top: frame.cy - BUTTON / 2 }]}
+          >
+            <Icon name="arrow-right" size={30} strokeWidth={2.6} color={TOUR[Math.min(LAST, stop + 1)].cloth.ink} />
+          </Press>
+        </Animated.View>
+
+        <Animated.View
+          pointerEvents={last ? "auto" : "none"}
+          accessibilityElementsHidden={!last}
+          importantForAccessibility={last ? "auto" : "no-hide-descendants"}
+          aria-hidden={!last}
+          style={[styles.ending, { bottom }, ending]}
+        >
+          <Button variant="accent" size="lg" full label="Start looking around" onPress={lookAround} />
+          <View style={styles.pair}>
+            <Press onPress={createAccount} accessibilityLabel="Create an account" style={styles.quiet}>
+              <Txt variant="label" weight="bold" align="center" color="onImage">Create an account</Txt>
+            </Press>
+            <Press onPress={logIn} accessibilityLabel="Log in" style={styles.quiet}>
+              <Txt variant="label" weight="bold" align="center" color="onImage">Log in</Txt>
+            </Press>
+          </View>
         </Animated.View>
       </View>
     </GestureDetector>
   );
 }
 
+/** The hole the next page shows through: the button at rest, the whole screen when open. */
+function Porthole({ index, progress, frame, children }: { index: number; progress: SharedValue<number>; frame: Frame; children: React.ReactNode }) {
+  const { width, height, cx, cy } = frame;
+  const far = Math.hypot(cx, cy) + 24;
+  const radius = (p: number) => {
+    "worklet";
+    const open = p - (index - 1);
+    if (open >= 0) return BUTTON / 2 + (far - BUTTON / 2) * Math.min(1, open);
+    // The button after this one pops up as this page finishes opening.
+    return (BUTTON / 2) * Math.max(0, Math.min(1, (open + 0.3) / 0.3));
+  };
+  const hole = useAnimatedStyle(() => {
+    const r = radius(progress.value);
+    return { left: cx - r, top: cy - r, width: r * 2, height: r * 2, borderRadius: r };
+  });
+  const inner = useAnimatedStyle(() => {
+    const r = radius(progress.value);
+    return { transform: [{ translateX: r - cx }, { translateY: r - cy }] };
+  });
+  return (
+    <Animated.View style={[styles.hole, { backgroundColor: TOUR[index].cloth.fill }, hole]}>
+      <Animated.View style={[{ position: "absolute", left: 0, top: 0, width, height }, inner]}>{children}</Animated.View>
+    </Animated.View>
+  );
+}
+
+function Page({ index, progress, stop, frame, live, still }: { index: number; progress: SharedValue<number>; stop: number; frame: Frame; live: boolean; still: boolean }) {
+  const { width, height, top, bottom } = frame;
+  const page = TOUR[index];
+  const Scene = SCENES[index];
+  const current = stop === index;
+  // What is left once the words and buttons have their room.
+  const foot = bottom + (index === LAST ? 128 : BUTTON) + 26;
+  const words = width < 360 || height < 700 ? 150 : 186;
+  const scene = Math.min(width - GUTTER * 2, height - top - 54 - foot - words, 400);
+  const small = width < 360 || height < 700;
+
+  const shown = useAnimatedStyle(() => {
+    const away = progress.value - index;
+    // Behind a button-sized hole there is only colour.
+    return { opacity: away < -0.9 ? 0 : 1, transform: [{ translateX: away < 0 ? -away * 60 : -away * 30 }] };
+  });
+
+  return (
+    <Animated.View
+      accessibilityElementsHidden={!current}
+      importantForAccessibility={current ? "auto" : "no-hide-descendants"}
+      aria-hidden={!current}
+      style={[{ width, height, paddingTop: top + 54, paddingBottom: foot, paddingHorizontal: GUTTER }, shown]}
+    >
+      <View style={styles.scene}>
+        <Scene active={current && live} still={still} size={Math.max(160, scene)} />
+      </View>
+      <Words title={page.title} body={page.body} ink={page.cloth.ink} current={current} still={still} small={small} />
+    </Animated.View>
+  );
+}
+
+function Words({ title, body, ink, current, still, small }: { title: string; body: string; ink: string; current: boolean; still: boolean; small: boolean }) {
+  const up = useSharedValue(current ? 1 : 0);
+  useEffect(() => {
+    up.set(still ? 1 : current ? withSpring(1, spring.settle) : withTiming(0, { duration: 200 }));
+  }, [current, still, up]);
+  const first = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - up.value) * 44 }] }));
+  const second = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - up.value) * 72 }] }));
+  return (
+    <View style={styles.words}>
+      <Animated.View style={first}>
+        <Txt variant="hero" maxFontSizeMultiplier={1.15} style={[{ color: ink }, small ? styles.heroSmall : styles.hero]}>
+          {title}
+        </Txt>
+      </Animated.View>
+      <Animated.View style={second}>
+        <Txt weight="medium" maxFontSizeMultiplier={1.3} style={[styles.body, { color: ink }]}>
+          {body}
+        </Txt>
+      </Animated.View>
+    </View>
+  );
+}
+
+function Step({ index, progress, ink }: { index: number; progress: SharedValue<number>; ink: string }) {
+  const style = useAnimatedStyle(() => {
+    const near = Math.max(0, 1 - Math.abs(progress.value - index));
+    return { width: 10 + near * 22, opacity: 0.28 + near * 0.72 };
+  });
+  return <Animated.View style={[styles.step, { backgroundColor: ink }, style]} />;
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  sides: { flexDirection: "row" },
-  scene: { flex: 1, minHeight: 140 },
-  panel: { flexGrow: 1 },
-  panelWide: { justifyContent: "center" },
-  column: { width: "100%", maxWidth: 480, alignSelf: "center" },
-  links: { flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap", marginTop: 4, marginHorizontal: -20 },
-  skip: { position: "absolute" },
+  screen: { flex: 1, overflow: "hidden" },
+  hole: { position: "absolute", overflow: "hidden" },
+  scene: { flex: 1, alignItems: "center", justifyContent: "center" },
+  words: { gap: 12, maxWidth: 460 },
+  hero: { fontSize: 46, lineHeight: 48, letterSpacing: -2.2 },
+  heroSmall: { fontSize: 36, lineHeight: 38, letterSpacing: -1.6 },
+  body: { fontSize: 16, lineHeight: 24, maxWidth: 320 },
+  skip: { position: "absolute", right: GUTTER, minHeight: 44, justifyContent: "center" },
+  steps: { position: "absolute", left: GUTTER, flexDirection: "row", gap: 6 },
+  step: { height: 10, borderRadius: 5 },
+  next: { position: "absolute", width: BUTTON, height: BUTTON, borderRadius: BUTTON / 2, alignItems: "center", justifyContent: "center" },
+  ending: { position: "absolute", left: GUTTER, right: GUTTER, gap: 10 },
+  pair: { flexDirection: "row", gap: 8 },
+  quiet: { flex: 1, minHeight: 56, alignItems: "center", justifyContent: "center" },
 });

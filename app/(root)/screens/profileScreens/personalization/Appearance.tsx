@@ -25,7 +25,7 @@ export default function AppearanceScreen() {
               description={look.description}
               divider={index < LOOKS.length - 1}
               accessibilityLabel={selected ? `${look.label}, chosen` : look.label}
-              trailing={selected ? <Icon name="check" size={20} color={colors.accent} /> : <View />}
+              trailing={selected ? <Icon name="check" size={20} color={colors.accentInk} /> : <View />}
               onPress={() => {
                 haptic.tap();
                 void choosePreference(look.value);

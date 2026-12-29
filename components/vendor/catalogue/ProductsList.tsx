@@ -197,7 +197,7 @@ export function ProductsList({ initialFilter = "all" }: { initialFilter?: Produc
               key={entry.value}
               title={entry.label}
               divider={index < PRODUCT_SORTS.length - 1}
-              trailing={entry.value === sort ? <Icon name="check" size={20} color={colors.accent} /> : <View />}
+              trailing={entry.value === sort ? <Icon name="check" size={20} color={colors.accentInk} /> : <View />}
               onPress={() => {
                 setSort(entry.value);
                 setSorting(false);

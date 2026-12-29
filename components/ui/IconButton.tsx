@@ -40,11 +40,11 @@ export function IconButton({
   const fill = {
     plain: "transparent",
     soft: colors.surfaceMuted,
-    outline: colors.surface,
+    outline: colors.surfaceMuted,
     overlay: colors.surface,
     accent: colors.accent,
   }[variant];
-  const ink = selected ? colors.accent : variant === "accent" ? colors.accentForeground : colors.foreground;
+  const ink = selected ? colors.accentInk : variant === "accent" ? colors.accentForeground : colors.foreground;
 
   return (
     <Press
@@ -53,14 +53,13 @@ export function IconButton({
         onPress?.();
       }}
       disabled={disabled}
-      sink={0.92}
+      sink={0.86}
       hitSlop={Math.max(0, Math.ceil((TOUCH - size) / 2))}
       accessibilityLabel={count > 0 ? `${label}, ${count}` : label}
       accessibilityState={{ disabled, selected }}
       style={[
         styles.base,
         { width: size, height: size, borderRadius: size / 2, backgroundColor: fill },
-        variant === "outline" ? { borderWidth: 1, borderColor: colors.line } : null,
         variant === "overlay" ? styles.lifted : null,
         style,
       ]}
@@ -75,6 +74,6 @@ export function IconButton({
 
 const styles = StyleSheet.create({
   base: { alignItems: "center", justifyContent: "center" },
-  lifted: { boxShadow: "0 1px 4px rgba(22,20,15,0.16)" },
+  lifted: { boxShadow: "0 2px 10px rgba(23,20,31,0.16)" },
   count: { position: "absolute", top: -7, left: 11 },
 });

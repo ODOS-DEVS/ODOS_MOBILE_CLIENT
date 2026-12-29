@@ -61,7 +61,7 @@ function Headline({ view }: { view: LiveView }) {
         </Txt>
       </Animated.View>
       {view.detail ? (
-        <Txt weight="medium" color={view.stale ? "warning" : "accent"} tabular>
+        <Txt weight="medium" color={view.stale ? "warning" : "accentInk"} tabular>
           {view.detail}
         </Txt>
       ) : null}
@@ -153,7 +153,7 @@ export function LiveDelivery({
             onPress={() => router.push("/(root)/screens/profileScreens/Account/Addresses")}
             style={styles.link}
           >
-            <Txt variant="label" color="accent">
+            <Txt variant="label" color="accentInk">
               Add a map pin to your address for next time
             </Txt>
           </Pressable>

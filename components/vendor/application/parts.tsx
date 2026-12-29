@@ -41,7 +41,7 @@ export function BigChoice({
       accessibilityLabel={[title, description, detail].filter(Boolean).join(". ")}
       style={[styles.choice, { borderColor: selected ? colors.accent : colors.line, backgroundColor: selected ? colors.accentSoft : colors.surface }]}
     >
-      {icon ? <Icon name={icon} size={24} color={selected ? colors.accent : colors.muted} /> : null}
+      {icon ? <Icon name={icon} size={24} color={selected ? colors.accentInk : colors.muted} /> : null}
       <View style={styles.words}>
         <Txt weight="semibold">{title}</Txt>
         {description ? (
@@ -55,7 +55,7 @@ export function BigChoice({
           </Txt>
         ) : null}
       </View>
-      <Icon name={selected ? "circle-check" : "circle"} size={22} color={selected ? colors.accent : colors.line} />
+      <Icon name={selected ? "circle-check" : "circle"} size={22} color={selected ? colors.accentInk : colors.line} />
     </Press>
   );
 }

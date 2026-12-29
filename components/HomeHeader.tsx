@@ -1,7 +1,6 @@
+import { Wordmark } from "@/components/brand/Wordmark";
 import { IconButton } from "@/components/ui/IconButton";
-import { Press } from "@/components/ui/Press";
 import { Txt } from "@/components/ui/Txt";
-import UserAvatar from "@/components/UserAvatar";
 import { useAuth } from "@/context/AuthContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { useActivityFeed } from "@/hooks/useActivityFeed";
@@ -26,30 +25,19 @@ export const HomeHeader = () => {
   const firstName = user?.full_name?.trim().split(/\s+/)[0];
 
   return (
-    <View style={[styles.row, { paddingLeft: horizontalPadding, paddingRight: horizontalPadding - 12 }]}>
-      <Press
-        onPress={() => router.push("/(root)/(tabs)/profile")}
-        accessibilityLabel={firstName ? `${firstName}, your account` : "Log in or see your account"}
-        style={styles.person}
-      >
-        <UserAvatar avatarUrl={user?.avatar_url} gender={user?.gender} size={40} />
-        <View style={styles.words}>
-          <Txt variant="small" color="muted" numberOfLines={1}>
-            {greeting()}
-          </Txt>
-          <Txt variant="subheading" numberOfLines={1}>
-            {firstName ?? "Welcome to ODOS"}
-          </Txt>
-        </View>
-      </Press>
+    <View style={{ paddingHorizontal: horizontalPadding }}>
+    <View style={styles.row}>
+      <Wordmark size={31} style={styles.logo} />
       <IconButton
         icon="heart-outline"
+        variant="soft"
         label="Saved items"
         count={wishlist.length}
         onPress={() => router.push("/(root)/(tabs)/wishlist")}
       />
       <IconButton
         icon="bell"
+        variant="soft"
         label="Notifications"
         count={user ? unreadCount : 0}
         onPress={() => {
@@ -64,11 +52,16 @@ export const HomeHeader = () => {
         }}
       />
     </View>
+      <Txt variant="title" numberOfLines={2} style={styles.hello}>
+        {greeting()}
+        {firstName ? `, ${firstName}` : ""}
+      </Txt>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", paddingVertical: 8 },
-  person: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, minWidth: 0 },
-  words: { flex: 1, minWidth: 0 },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56 },
+  logo: { flex: 1 },
+  hello: { marginTop: 10, marginBottom: 8 },
 });

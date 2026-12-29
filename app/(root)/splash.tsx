@@ -1,34 +1,34 @@
-import {
-  LAUNCH_MARK,
-  LaunchBackdrop,
-  OdosMark,
-  OdosWordmark,
-  useReducedMotion,
-} from "@/components/launch/OdosLaunchChrome";
+import { BASELINE_RATIO, DOT_RATIO, LETTERS, letterStyle } from "@/components/brand/Wordmark";
+import { spring, useReducedMotion } from "@/components/ui/motion";
 import { Txt } from "@/components/ui/Txt";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useWorkspaceModeStore } from "@/stores/workspaceModeStore";
-import {
-  AUTH_ONBOARDING_HREF,
-  exitAuthToHome,
-} from "@/utils/authNavigation";
+import { AUTH_ONBOARDING_HREF, exitAuthToHome } from "@/utils/authNavigation";
 import { hasCompletedOnboarding } from "@/utils/onboardingStorage";
 import { router, SplashScreen as ExpoSplashScreen } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, {
+  Easing,
   FadeIn,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
+  withSequence,
+  withSpring,
   withTiming,
+  type SharedValue,
 } from "react-native-reanimated";
 
-// Long enough for the mark and wordmark to finish fading in before we leave.
-const MIN_VISIBLE_MS = 1100;
+// The whole opening, from a screen of orange to the finished logo, held for a beat.
+const MIN_VISIBLE_MS = 1900;
 const REDUCED_MOTION_MIN_VISIBLE_MS = 500;
-const EXIT_DURATION_MS = 220;
+const GROW_MS = 460;
+const FADE_MS = 200;
+const WORD = 68;
+const DOT = WORD * DOT_RATIO;
 
 // Startup waits on two reads: the auth session and the persisted workspace mode.
 // Both are needed to pick the right landing screen -- an approved vendor in
@@ -48,7 +48,8 @@ export default function SplashScreen() {
   const { isHydrating, user } = useAuth();
   const workspaceHydrated = useWorkspaceModeStore((state) => state.hydrated);
   const reducedMotion = useReducedMotion();
-  const { isDark } = useTheme();
+  const { colors, isDark } = useTheme();
+  const { width, height } = useWindowDimensions();
 
   const [onboardingCompleted, setOnboardingCompleted] = useState<boolean | null>(null);
   const [minVisibleElapsed, setMinVisibleElapsed] = useState(false);
@@ -58,12 +59,14 @@ export default function SplashScreen() {
   const mountedAtRef = useRef(0);
   const hasHiddenNativeSplashRef = useRef(false);
   const hasNavigatedRef = useRef(false);
-  const contentOpacity = useSharedValue(1);
-  const contentScale = useSharedValue(1);
+  /** 1 covers the screen, 0 is the full stop after "odos". */
+  const cover = useSharedValue(1);
+  const lift = useSharedValue(1);
+  const squash = useSharedValue(0);
+  const page = useSharedValue(1);
 
-  // Hide the native splash immediately: this screen's first frame has the same
-  // page colour, and the mark is at the size and place Android's splash drew it.
-  // iOS has no native image on purpose, so there the mark arrives with this screen.
+  // The native splash is a flat screen of the same orange, so taking it away shows
+  // nothing. What follows is that orange gathering itself into the logo's dot.
   useEffect(() => {
     // Declared first so the timers below can measure from it. Reading the clock
     // during render is impure -- it re-evaluates on every render while only the
@@ -76,6 +79,18 @@ export default function SplashScreen() {
     hasHiddenNativeSplashRef.current = true;
     void ExpoSplashScreen.hideAsync();
   }, []);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      cover.set(0);
+      lift.set(0);
+      return;
+    }
+    cover.set(withDelay(160, withTiming(0, { duration: 720, easing: Easing.bezier(0.7, 0, 0.15, 1) })));
+    // It hangs above the line for a moment, falls, and flattens a little as it lands.
+    lift.set(withDelay(860, withTiming(0, { duration: 260, easing: Easing.in(Easing.quad) })));
+    squash.set(withDelay(1110, withSequence(withTiming(1, { duration: 70 }), withSpring(0, spring.drop))));
+  }, [cover, lift, reducedMotion, squash]);
 
   // Read once, and treat any failure as "not yet onboarded" rather than letting
   // it settle nothing: a screen that never resolves has no way out for the user.
@@ -123,9 +138,10 @@ export default function SplashScreen() {
     }
 
     hasNavigatedRef.current = true;
-    const exitDuration = reducedMotion ? 0 : EXIT_DURATION_MS;
-    contentOpacity.value = withTiming(0, { duration: exitDuration });
-    contentScale.value = withTiming(0.96, { duration: exitDuration });
+    const exitDuration = reducedMotion ? 0 : onboardingCompleted ? FADE_MS : GROW_MS;
+    // The tour opens on orange, so the dot swells into its first page. Home just takes over.
+    if (onboardingCompleted) page.set(withTiming(0, { duration: exitDuration }));
+    else cover.set(withTiming(1, { duration: exitDuration, easing: Easing.bezier(0.6, 0, 0.3, 1) }));
 
     const timeout = setTimeout(() => {
       if (onboardingCompleted) {
@@ -139,45 +155,79 @@ export default function SplashScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canLaunch, onboardingCompleted, reducedMotion, user]);
 
-  const contentStyle = useAnimatedStyle(() => ({
-    opacity: contentOpacity.value,
-    transform: [{ scale: contentScale.value }],
+  // Drawn big and shrunk, never small and blown up, so its edge stays sharp.
+  const disc = Math.ceil(Math.hypot(width, height) * 1.25) * 2;
+  const smallest = DOT / disc;
+  const dotStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: -lift.value * 96 },
+      { translateY: squash.value * DOT * 0.18 },
+      { scaleX: (smallest + (1 - smallest) * cover.value) * (1 + squash.value * 0.45) },
+      { scaleY: (smallest + (1 - smallest) * cover.value) * (1 - squash.value * 0.4) },
+    ],
   }));
+  const pageStyle = useAnimatedStyle(() => ({ opacity: page.value }));
 
   // Only while genuinely still waiting — never during the normal fast launch,
   // and never once we have decided to leave.
   const isWaitingOnStartup = showSlowHint && !startupSettled && !canLaunch;
 
   return (
-    <LaunchBackdrop>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <StatusBar style={isDark ? "light" : "dark"} />
-      <Animated.View style={[styles.content, contentStyle]}>
-        <OdosMark />
-        {/* Hung below the mark, which has to stay in the exact middle. */}
-        <View style={styles.below}>
-          <OdosWordmark delayMs={260} />
-          {isWaitingOnStartup ? (
-            <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(240)}>
-              <Txt variant="small" color="muted" align="center" accessibilityLiveRegion="polite">
-                Still connecting…
-              </Txt>
-            </Animated.View>
-          ) : null}
+      <Animated.View style={[styles.content, pageStyle]}>
+        <View accessible accessibilityRole="image" accessibilityLabel="ODOS" style={styles.word}>
+          {LETTERS.map((letter, index) => (
+            <Letter key={index} letter={letter} index={index} ink={colors.foreground} still={reducedMotion} />
+          ))}
+          <View style={styles.dot}>
+            <Animated.View
+              style={[
+                {
+                  position: "absolute",
+                  width: disc,
+                  height: disc,
+                  left: (DOT - disc) / 2,
+                  top: (DOT - disc) / 2,
+                  borderRadius: disc / 2,
+                  backgroundColor: colors.accent,
+                },
+                dotStyle,
+              ]}
+            />
+          </View>
         </View>
+        {isWaitingOnStartup ? (
+          <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(240)} style={styles.below}>
+            <Txt variant="small" color="muted" align="center" accessibilityLiveRegion="polite">
+              Still connecting…
+            </Txt>
+          </Animated.View>
+        ) : null}
       </Animated.View>
-    </LaunchBackdrop>
+    </View>
+  );
+}
+
+/** Each letter climbs into the line behind the one before it. */
+function Letter({ letter, index, ink, still }: { letter: string; index: number; ink: string; still: boolean }) {
+  const up: SharedValue<number> = useSharedValue(still ? 1 : 0);
+  useEffect(() => {
+    if (still) up.set(1);
+    else up.set(withDelay(560 + index * 70, withSpring(1, spring.settle)));
+  }, [index, still, up]);
+  const style = useAnimatedStyle(() => ({ opacity: Math.min(1, up.value * 2), transform: [{ translateY: (1 - up.value) * WORD * 0.7 }] }));
+  return (
+    <Animated.Text allowFontScaling={false} style={[letterStyle(WORD), { color: ink }, style]}>
+      {letter}
+    </Animated.Text>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, overflow: "hidden" },
   content: { flex: 1, alignItems: "center", justifyContent: "center" },
-  below: {
-    position: "absolute",
-    top: "50%",
-    left: 0,
-    right: 0,
-    marginTop: LAUNCH_MARK / 2 + 4,
-    alignItems: "center",
-    gap: 12,
-  },
+  word: { flexDirection: "row", alignItems: "flex-end" },
+  dot: { width: DOT, height: DOT, marginLeft: WORD * 0.05, marginBottom: WORD * BASELINE_RATIO },
+  below: { position: "absolute", left: 24, right: 24, top: "50%", marginTop: WORD },
 });

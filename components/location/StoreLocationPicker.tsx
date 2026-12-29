@@ -313,7 +313,7 @@ export default function StoreLocationPicker({
             {canShowUserLocation ? <Mapbox.UserLocation visible /> : null}
             {pinPosition ? (
               <Mapbox.MarkerView coordinate={pinPosition} anchor={{ x: 0.5, y: 1 }} allowOverlap>
-                <Icon name="map-pin" size={34} color={colors.accent} filled />
+                <Icon name="map-pin" size={34} color={colors.accentInk} filled />
               </Mapbox.MarkerView>
             ) : null}
           </Mapbox.MapView>

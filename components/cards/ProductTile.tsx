@@ -90,7 +90,7 @@ export function SoldBy({ storeId, name, style }: { storeId?: string; name?: stri
       <Txt variant="small" color="muted" numberOfLines={1} style={styles.shrink}>
         {shown}
       </Txt>
-      {store?.verified ? <Icon name="badge-check" size={14} color={colors.accent} /> : null}
+      {store?.verified ? <Icon name="badge-check" size={14} color={colors.accentInk} /> : null}
     </View>
   );
 }

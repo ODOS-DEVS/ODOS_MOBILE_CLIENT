@@ -134,7 +134,7 @@ export default function MarketScreen() {
                       <Txt variant="heading" numberOfLines={2} style={styles.shrink}>
                         {store.title}
                       </Txt>
-                      {store.verified ? <Icon name="badge-check" size={18} color={colors.accent} /> : null}
+                      {store.verified ? <Icon name="badge-check" size={18} color={colors.accentInk} /> : null}
                     </View>
                     <Txt variant="small" color="muted">
                       {closedWords(store) ?? deliveryWords(store) ?? store.category ?? "Open"}
