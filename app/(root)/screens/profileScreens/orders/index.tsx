@@ -1,162 +1,131 @@
-import ScreenLoader from "@/components/loaders/ScreenLoader";
-import {
-  AccountEmptyState,
-  AccountInsightCard,
-  AccountSegmentedTabs,
-  useAccountStyles,
-} from "@/components/orders/OrderUi";
-import FeedbackBanner from "@/components/ui/FeedbackBanner";
-import ProfileHeader from "@/components/profile/ProfileHeader";
+import OrderCard from "@/components/cards/OrderCard";
+import { SignInState } from "@/components/orders/SignInState";
+import { Button, Chip, ChipRow, EmptyState, ErrorState, Notice, ScreenHeader, Skeleton, Txt } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useOrders } from "@/hooks/useOrders";
+import { useResponsive } from "@/styles/responsive";
+import type { Order } from "@/types/order";
+import { goBackOr } from "@/utils/navigation";
 import { isOrderClosed, isOrderDelivered, isOrderLive } from "@/utils/orderState";
-import Fonts from "@/constants/Fonts";
-import { rMS, rS, rV } from "@/styles/responsive";
-import { openSignInFromApp } from "@/utils/authNavigation";
-import { router, useLocalSearchParams } from "expo-router";
-import { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { orderView } from "@/utils/orderView";
+import { router, useLocalSearchParams, type Href } from "expo-router";
+import React, { useMemo, useState } from "react";
+import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import CancelledTab from "./components/CancelledTab";
-import DeliveredTab from "./components/delivered/DeliveredTab";
-import ProcessingTab from "./components/ProcessingTab";
+const VIEWS = {
+  all: { label: "All", keep: () => true, empty: "No orders yet", hint: "What you buy shows up here, with its delivery." },
+  active: { label: "In progress", keep: isOrderLive, empty: "Nothing in progress", hint: "Orders on their way to you show up here." },
+  delivered: { label: "Delivered", keep: isOrderDelivered, empty: "No delivered orders yet", hint: "Once an order arrives, you can review or return it here." },
+  cancelled: { label: "Cancelled", keep: isOrderClosed, empty: "No cancelled orders", hint: "Orders that were cancelled or never paid show up here." },
+} as const satisfies Record<string, { label: string; keep: (order: Order) => boolean; empty: string; hint: string }>;
+type ViewName = keyof typeof VIEWS;
+const NAMES = Object.keys(VIEWS) as ViewName[];
 
-type OrderTab = "delivered" | "processing" | "cancelled";
+/** Notifications and other screens link here with `tab`; "processing" is what older links say. */
+const asked = (tab?: string): ViewName =>
+  tab === "processing" ? "active" : NAMES.includes(tab as ViewName) ? (tab as ViewName) : "all";
 
-const TAB_OPTIONS: Array<{ key: OrderTab; label: string }> = [
-  { key: "delivered", label: "Delivered" },
-  { key: "processing", label: "Processing" },
-  { key: "cancelled", label: "Cancelled" },
-];
+const openOrder = (order: Order) =>
+  router.push({ pathname: "/(root)/screens/profileScreens/orders/[orderId]", params: { orderId: order.id } });
 
 export default function OrdersScreen() {
-  const accountStyles = useAccountStyles();
   const { colors } = useTheme();
-  const { user } = useAuth();
-  const params = useLocalSearchParams();
-  const requestedTab = Array.isArray(params.tab) ? params.tab[0] : params.tab;
-  const initialTab: OrderTab =
-    requestedTab === "processing" || requestedTab === "cancelled" || requestedTab === "delivered"
-      ? requestedTab
-      : "delivered";
-  const [activeTab, setActiveTab] = useState<OrderTab>(initialTab);
+  const { user, isHydrating } = useAuth();
+  const { horizontalPadding } = useResponsive();
+  const insets = useSafeAreaInsets();
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const [view, setView] = useState<ViewName>(() => asked(tab));
+  const [pulled, setPulled] = useState(false);
   const { orders, isLoadingOrders, ordersError, refreshOrders } = useOrders();
 
-  // From utils/orderState rather than a list of statuses per screen. The old
-  // filters named "processing" and "pending_payment" explicitly, so an order
-  // that expired unpaid or whose payment failed appeared in no tab at all.
-  const deliveredOrders = orders.filter(isOrderDelivered);
-  const processingOrders = orders.filter(isOrderLive);
-  const cancelledOrders = orders.filter(isOrderClosed);
+  const shown = useMemo(() => orders.filter(VIEWS[view].keep), [orders, view]);
+  const refresh = async () => {
+    setPulled(true);
+    await refreshOrders();
+    setPulled(false);
+  };
 
-  const stats = useMemo(
-    () => [
-      { label: "Delivered", value: String(deliveredOrders.length) },
-      { label: "Active", value: String(processingOrders.length) },
-      { label: "Cancelled", value: String(cancelledOrders.length) },
-    ],
-    [cancelledOrders.length, deliveredOrders.length, processingOrders.length],
-  );
-
-  if (!user) {
-    return (
-      <View style={accountStyles.screen}>
-        <ProfileHeader title="My Orders" />
-        <AccountEmptyState
-          icon="receipt-outline"
-          title="Sign in to view your orders"
-          message="Your order history, tracking, and receipts are tied to your account."
-          actionLabel="Sign in"
-          onAction={() => openSignInFromApp(router)}
-        />
+  let body: React.ReactNode;
+  if (!user && !isHydrating) {
+    body = <SignInState icon="package" title="Log in to see your orders" message="Track every delivery, get receipts and start returns from your account." />;
+  } else if (!orders.length && (isLoadingOrders || !user)) {
+    body = (
+      <View style={[styles.list, { paddingHorizontal: horizontalPadding }]} accessible accessibilityLabel="Loading your orders">
+        {[0, 1, 2].map((key) => (
+          <Skeleton key={key} height={142} />
+        ))}
       </View>
     );
-  }
-
-  if (isLoadingOrders) {
-    return (
-      <View style={accountStyles.screen}>
-        <ProfileHeader title="My Orders" />
-        <ScreenLoader label="Loading your orders..." />
-      </View>
+  } else if (!orders.length && ordersError) {
+    body = <ErrorState title="We couldn't load your orders" message="Check your connection and try again." onRetry={() => void refresh()} retrying={pulled} />;
+  } else {
+    body = (
+      <>
+        <ChipRow inset={horizontalPadding} style={styles.views}>
+          {NAMES.map((name) => (
+            <Chip key={name} label={VIEWS[name].label} selected={view === name} onPress={() => setView(name)} />
+          ))}
+        </ChipRow>
+        <FlatList
+          // A new view starts at its top.
+          key={view}
+          data={shown}
+          keyExtractor={(order) => order.id}
+          renderItem={({ item }) => (
+            <OrderCard
+              order={item}
+              onPress={() => openOrder(item)}
+              onTrack={orderView(item).status === "out_for_delivery" && isOrderLive(item) ? () => openOrder(item) : undefined}
+            />
+          )}
+          contentContainerStyle={[styles.list, { paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 24 }]}
+          initialNumToRender={6}
+          windowSize={7}
+          refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void refresh()} tintColor={colors.muted} />}
+          ListHeaderComponent={
+            ordersError ? (
+              <Notice
+                tone="warning"
+                message="We couldn't refresh your orders, so these may be out of date."
+                action={<Button size="sm" variant="outline" label="Try again" loading={isLoadingOrders} onPress={() => void refreshOrders()} style={styles.retry} />}
+              />
+            ) : undefined
+          }
+          ListEmptyComponent={
+            <EmptyState
+              icon="package"
+              title={VIEWS[view].empty}
+              message={VIEWS[view].hint}
+              action={
+                orders.length
+                  ? { label: "See all orders", onPress: () => setView("all"), variant: "outline" }
+                  : { label: "Start shopping", onPress: () => router.push("/(root)/(tabs)/category" as Href) }
+              }
+            />
+          }
+        />
+      </>
     );
   }
 
   return (
-    <View style={accountStyles.screen}>
-      <ProfileHeader title="My Orders" />
-
-      <ScrollView
-        style={{ flex: 1 }}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        <AccountInsightCard
-          title="Order activity"
-          subtitle="Track delivery status, receipts, and returns in one place."
-          stats={stats}
-        />
-
-        {ordersError ? (
-          <View style={styles.errorBannerWrap}>
-            <FeedbackBanner
-              tone="warning"
-              title="Couldn't refresh orders"
-              message={ordersError}
-            />
-            <TouchableOpacity
-              onPress={() => void refreshOrders()}
-              accessibilityRole="button"
-              style={[styles.retryButton, { borderColor: colors.border }]}
-            >
-              <Text style={[styles.retryButtonText, { color: colors.primary }]}>Retry</Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
-
-        <AccountSegmentedTabs
-          options={TAB_OPTIONS}
-          activeKey={activeTab}
-          onChange={setActiveTab}
-        />
-
-        <View style={styles.tabContent}>
-          {activeTab === "delivered" && <DeliveredTab orders={deliveredOrders} />}
-          {activeTab === "processing" && (
-            <ProcessingTab
-              orders={processingOrders}
-            />
-          )}
-          {activeTab === "cancelled" && <CancelledTab orders={cancelledOrders} />}
-        </View>
-      </ScrollView>
+    <View style={[styles.page, { backgroundColor: colors.background }]}>
+      <ScreenHeader title="Your orders" onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" as Href })} />
+      {user ? (
+        <Txt variant="label" weight="regular" color="muted" style={{ paddingHorizontal: horizontalPadding }}>
+          Track each vendor&apos;s package from one place.
+        </Txt>
+      ) : null}
+      {body}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: rS(16),
-    paddingTop: rV(12),
-    paddingBottom: rV(24),
-    gap: rV(12),
-  },
-  errorBannerWrap: {
-    gap: rV(8),
-  },
-  retryButton: {
-    alignSelf: "flex-start",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: rMS(10),
-    paddingHorizontal: rS(14),
-    paddingVertical: rV(8),
-  },
-  retryButtonText: {
-    fontFamily: Fonts.textBold,
-    fontSize: rMS(12.5),
-  },
-  tabContent: {
-    minHeight: rV(240),
-  },
+  page: { flex: 1 },
+  views: { flexGrow: 0, flexShrink: 0, marginTop: 12 },
+  list: { gap: 12, paddingTop: 16 },
+  retry: { alignSelf: "flex-start", marginTop: 8 },
 });

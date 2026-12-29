@@ -39,7 +39,6 @@ export function useVendorQuickAccess() {
 
   const pendingOrders = vendorDashboardStats?.pendingOrders ?? 0;
   const unreadChats = vendorThreads.reduce((sum, thread) => sum + thread.unreadCount, 0);
-  const storeTabBadgeCount = pendingOrders + unreadChats;
 
   return {
     vendorStatus,
@@ -47,7 +46,6 @@ export function useVendorQuickAccess() {
     storeLabel,
     pendingOrders,
     unreadChats,
-    storeTabBadgeCount,
     vendorDashboardStats,
     openDashboard,
     openSettings,

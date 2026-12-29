@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiClient } from '@/utils/apiClient';
+import { apiJson } from '@/services/apiClient';
+import { currentKey } from '@/services/sessionKeys';
 import { useAuth } from '@/context/AuthContext';
 import {
   isLoyaltyCacheFresh,
@@ -83,11 +84,11 @@ export function useLoyalty({ withHistory = false }: { withHistory?: boolean } = 
 
       try {
         setError(null);
-        const next = await apiClient.get<LoyaltyAccount>('/loyalty/account');
+        const next = await apiJson<LoyaltyAccount>('/loyalty/account', { accessToken: currentKey() });
         writeLoyaltyCache(userId, next);
         setAccount(next);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to fetch loyalty account');
+        setError(err instanceof Error ? err.message : "We couldn't load your rewards.");
       } finally {
         setLoading(false);
       }
@@ -98,28 +99,31 @@ export function useLoyalty({ withHistory = false }: { withHistory?: boolean } = 
   const fetchTransactionHistory = useCallback(async (limit = 20, offset = 0) => {
     try {
       setError(null);
-      const response = await apiClient.get<LoyaltyHistoryResponse>(
-        '/loyalty/history',
-        { params: { limit, offset } }
-      );
+      const response = await apiJson<LoyaltyHistoryResponse>('/loyalty/history', {
+        accessToken: currentKey(),
+        query: { limit, offset },
+      });
       setTransactions(response.transactions ?? []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch transaction history');
+      setError(err instanceof Error ? err.message : "We couldn't load your points history.");
     }
   }, []);
 
   const redeemPoints = useCallback(async (points: number) => {
     try {
-      setError(null);
       // `points` is a QUERY parameter server-side (POST /api/loyalty/redeem),
       // not a body field — sending it in the body returns 422.
-      const response = await apiClient.post<RedeemResponse>(
-        '/loyalty/redeem',
-        undefined,
-        { params: { points } }
-      );
+      const response = await apiJson<RedeemResponse>('/loyalty/redeem', {
+        method: 'POST',
+        accessToken: currentKey(),
+        query: { points },
+      });
       if (response.success) {
-        if (response.account) setAccount(response.account);
+        if (response.account) {
+          // The cached copy is what the Account tab shows next.
+          writeLoyaltyCache(userId, response.account);
+          setAccount(response.account);
+        }
         return {
           success: true,
           cashValue: response.cash_value_ghs,
@@ -134,34 +138,16 @@ export function useLoyalty({ withHistory = false }: { withHistory?: boolean } = 
         };
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to redeem points';
-      setError(message);
+      const message = err instanceof Error ? err.message : "We couldn't redeem those points.";
       return {
         success: false,
         error: message,
       };
     }
-  }, []);
-
-  const getTierColor = useCallback(() => {
-    const colors = {
-      bronze: '#CD7F32',
-      silver: '#C0C0C0',
-      gold: '#FFD700',
-    };
-    return account ? colors[account.tier_level] : colors.bronze;
-  }, [account]);
-
-  const getTierEmoji = useCallback(() => {
-    const emojis = {
-      bronze: '🥉',
-      silver: '🥈',
-      gold: '🥇',
-    };
-    return account ? emojis[account.tier_level] : emojis.bronze;
-  }, [account]);
+  }, [userId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- marks the points as loading before asking
     void fetchAccount();
     if (withHistory) {
       void fetchTransactionHistory();
@@ -178,7 +164,5 @@ export function useLoyalty({ withHistory = false }: { withHistory?: boolean } = 
     fetchAccount,
     fetchTransactionHistory,
     redeemPoints,
-    getTierColor,
-    getTierEmoji,
   };
 }

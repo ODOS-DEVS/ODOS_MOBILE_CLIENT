@@ -1,630 +1,308 @@
-import TextInputField from "@/components/TextInputField";
-import KeyboardAwareScreen from "@/components/layout/KeyboardAwareScreen";
-import StoreLocationPicker, {
-  type StoreLocationValue,
-} from "@/components/location/StoreLocationPicker";
-import {
-  AccountActionButton,
-  AccountSectionCard,
-  VendorEmptyState,
-  VendorPageIntro,
-  VendorScreenShell,
-  vendorStyles,
-} from "@/components/vendor/VendorUi";
-import { AccountSettingToggle } from "@/components/profile/ProfileHubUi";
+import StoreLocationPicker from "@/components/location/StoreLocationPicker";
+import StoreSocialLinksEditor from "@/components/store/StoreSocialLinksEditor";
+import { BottomBar, Chip, ErrorState, IconButton, Notice, TextField, ToggleRow, Txt } from "@/components/ui";
+import { RegionCityFields } from "@/components/vendor/RegionCityFields";
+import { SelectField } from "@/components/vendor/SelectField";
+import { SaveButton, SellerScreen, SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
+import { SellerSection } from "@/components/vendor/SellerSection";
+import { StoreBrandingFields } from "@/components/vendor/StoreBrandingFields";
 import StoreHoursEditor from "@/components/vendor/StoreHoursEditor";
-import Fonts from "@/constants/Fonts";
-import type { ThemeColors } from "@/constants/theme";
-import { useTheme } from "@/context/ThemeContext";
+import { StoreVerificationCard } from "@/components/vendor/StoreVerificationCard";
+import { STORE_AUDIENCE_OPTIONS } from "@/constants/storeAudience";
 import { useToast } from "@/context/ToastContext";
+import { useCatalogCategories } from "@/hooks/useCatalog";
 import { useMarkets } from "@/hooks/useCommerce";
-import { useRequireVendor } from "@/hooks/useRequireVendor";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
+import { useVendorSession } from "@/hooks/useVendorSession";
 import { useStoreStore } from "@/stores/storeStore";
-import { rMS, rS, rV, useResponsive } from "@/styles/responsive";
-import type { ManagedStoreUpdateInput } from "@/types/store";
-import { pickCroppedImage } from "@/utils/imagePicker";
-import { getStoreLocationValidationError } from "@/utils/location";
-import { resolveImageSource } from "@/utils/media";
-import CommerceImage from "@/components/media/CommerceImage";
-import { normalizeStoreSocialLinks } from "@/utils/social";
+import type { ManagedStoreProfile } from "@/types/store";
+import type { VendorSessionContext } from "@/types/vendor";
+import {
+  DEFAULT_HOURS,
+  readStoreProfileForm,
+  STORE_DESCRIPTION_MAX,
+  storeProfileForm,
+  VACATION_MESSAGE_MAX,
+  type StoreProfileErrors,
+  type StoreProfileForm,
+} from "@/utils/storeProfileForm";
+import { router } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-type StoreErrors = Partial<Record<keyof ManagedStoreUpdateInput, string>>;
-
-const STORE_AUDIENCE_OPTIONS = [
-  { label: "Ladies", value: "ladies" },
-  { label: "Gents", value: "gents" },
-  { label: "Kids", value: "kids" },
-  { label: "Beauty", value: "beauty" },
-  { label: "Groceries", value: "groceries" },
-  { label: "Automobile", value: "automobile" },
-];
-
-function validateStore(values: ManagedStoreUpdateInput) {
-  const errors: StoreErrors = {};
-
-  if (!values.name.trim()) {
-    errors.name = "Enter the storefront name.";
-  }
-  if (values.description.trim().length < 12) {
-    errors.description = "Add a short storefront description.";
-  }
-  if (!values.category.trim()) {
-    errors.category = "Enter the storefront category.";
-  }
-  if (!values.region.trim()) {
-    errors.region = "Enter the operating region.";
-  }
-  if (!values.city.trim()) {
-    errors.city = "Enter the operating city.";
-  }
-
-  const locationError = getStoreLocationValidationError(
-    values.location,
-    values.latitude,
-    values.longitude,
-  );
-  if (locationError) {
-    errors.location = locationError;
-  }
-
-  const timePattern = /^([01]\d|2[0-3]):([0-5]\d)$/;
-  const hasInvalidHours = Object.values(values.businessHours ?? {}).some((day) => {
-    if (day.closed) {
-      return false;
-    }
-    return (day.open && !timePattern.test(day.open)) || (day.close && !timePattern.test(day.close));
-  });
-  if (hasInvalidHours) {
-    errors.businessHours = "Fix the invalid times in your business hours before saving.";
-  }
-
-  return errors;
-}
+import { StyleSheet, View } from "react-native";
 
 export default function VendorStoreScreen() {
-  const insets = useSafeAreaInsets();
-  const { contentMaxWidth } = useResponsive();
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  const { showToast } = useToast();
-  const { markets: availableMarkets } = useMarkets();
-  const { hasVendorAccess, isCheckingVendorAccess, session } =
-    useRequireVendor();
-  const {
-    error,
-    fetchStoreProfile,
-    isLoadingStore,
-    isSavingStore,
-    storeProfile,
-    updateStoreProfile,
-  } = useStoreStore();
+  const { session } = useVendorSession();
+  const store = useStoreStore((state) => state.storeProfile);
+  const error = useStoreStore((state) => state.error);
+  const isLoading = useStoreStore((state) => state.isLoadingStore);
+  const fetchStoreProfile = useStoreStore((state) => state.fetchStoreProfile);
 
-  const [form, setForm] = useState<ManagedStoreUpdateInput>({
-    name: "",
-    description: "",
-    category: "",
-    marketId: "",
-    location: "",
-    phone: "",
-    latitude: null,
-    longitude: null,
-    instagramUrl: "",
-    facebookUrl: "",
-    tiktokUrl: "",
-    twitterUrl: "",
-    websiteUrl: "",
-    region: "",
-    city: "",
-    bannerImage: "",
-    logoImage: "",
-    audienceSlugs: [],
-    isOnVacation: false,
-    vacationMessage: "",
-    businessHours: null,
-  });
-  const [fieldErrors, setFieldErrors] = useState<StoreErrors>({});
-
+  // Another phone or the website may have changed it since it was last read.
   useEffect(() => {
-    if (!hasVendorAccess) {
-      return;
-    }
+    if (session.accessToken) void fetchStoreProfile(session);
+  }, [fetchStoreProfile, session]);
 
-    void fetchStoreProfile(session);
-  }, [fetchStoreProfile, hasVendorAccess, session]);
+  if (store) return <StoreProfile key={store.id} store={store} session={session} />;
+  return (
+    <SellerScreen title="Store profile">
+      {error && !isLoading ? (
+        <ErrorState title="We couldn’t load your store" onRetry={() => void fetchStoreProfile(session)} />
+      ) : (
+        <SellerSkeleton />
+      )}
+    </SellerScreen>
+  );
+}
 
-  useEffect(() => {
-    if (!storeProfile) {
-      return;
-    }
+function StoreProfile({ store, session }: { store: ManagedStoreProfile; session: VendorSessionContext }) {
+  const { showSuccessToast, showErrorToast } = useToast();
+  const updateStoreProfile = useStoreStore((state) => state.updateStoreProfile);
+  const saving = useStoreStore((state) => state.isSavingStore);
+  const { categories } = useCatalogCategories();
+  const { markets } = useMarkets();
 
-    setForm({
-      name: storeProfile.name,
-      description: storeProfile.description,
-      category: storeProfile.category,
-      marketId: storeProfile.marketId ?? "",
-      location: storeProfile.location ?? "",
-      phone: storeProfile.phone ?? "",
-      latitude: storeProfile.latitude ?? null,
-      longitude: storeProfile.longitude ?? null,
-      region: storeProfile.region,
-      city: storeProfile.city,
-      bannerImage: storeProfile.bannerImage ?? "",
-      logoImage: storeProfile.logoImage ?? "",
-      audienceSlugs: storeProfile.audienceSlugs ?? [],
-      isOnVacation: Boolean(storeProfile.isOnVacation),
-      vacationMessage: storeProfile.vacationMessage ?? "",
-      businessHours: storeProfile.businessHours ?? null,
+  // Only what has been touched is kept, so a fresher copy of the store shows through.
+  const [edits, setEdits] = useState<Partial<StoreProfileForm>>({});
+  const [errors, setErrors] = useState<StoreProfileErrors>({});
+  const form = useMemo(() => ({ ...storeProfileForm(store), ...edits }), [edits, store]);
+  const dirty = Object.keys(edits).length > 0;
+
+  const change = (patch: Partial<StoreProfileForm>) => {
+    setEdits((now) => ({ ...now, ...patch }));
+    setErrors((now) => {
+      const next = { ...now };
+      for (const key of Object.keys(patch)) delete next[key as keyof StoreProfileForm];
+      return next;
     });
-  }, [storeProfile]);
-
-  const canShowForm = useMemo(() => Boolean(storeProfile), [storeProfile]);
-
-  if (isCheckingVendorAccess || (isLoadingStore && !storeProfile)) {
-    return (
-      <VendorScreenShell
-        title="Store Profile"
-        loading
-        loadingLabel="Loading store profile..."
-      />
-    );
-  }
-
-  if (!hasVendorAccess) {
-    return null;
-  }
-
-  const handleChange = <K extends keyof ManagedStoreUpdateInput>(
-    key: K,
-    value: ManagedStoreUpdateInput[K],
-  ) => {
-    setForm((current) => ({ ...current, [key]: value }));
-    setFieldErrors((current) => ({ ...current, [key]: undefined }));
   };
 
-  const handleSave = async () => {
-    const nextErrors = validateStore(form);
-    setFieldErrors(nextErrors);
+  useUnsavedGuard(dirty, "Your changes to the store profile will be lost.");
 
-    if (Object.keys(nextErrors).length > 0) {
-      showToast("Please complete the required store fields.");
+  const save = async () => {
+    const { errors: problems, input } = readStoreProfileForm(form, store);
+    setErrors(problems);
+    const first = Object.values(problems)[0];
+    if (first) {
+      showErrorToast(first);
       return;
     }
-
     try {
-      const socialLinks = normalizeStoreSocialLinks({
-        instagramUrl: form.instagramUrl,
-        facebookUrl: form.facebookUrl,
-        tiktokUrl: form.tiktokUrl,
-        twitterUrl: form.twitterUrl,
-        websiteUrl: form.websiteUrl,
-      });
-
-      await updateStoreProfile(session, {
-        ...form,
-        instagramUrl: socialLinks.instagramUrl ?? "",
-        facebookUrl: socialLinks.facebookUrl ?? "",
-        tiktokUrl: socialLinks.tiktokUrl ?? "",
-        twitterUrl: socialLinks.twitterUrl ?? "",
-        whatsappUrl: "",
-        websiteUrl: socialLinks.websiteUrl ?? "",
-      });
-      showToast("Store profile updated.");
-    } catch (storeError) {
-      showToast(
-        storeError instanceof Error
-          ? storeError.message
-          : "We couldn't save your store details right now.",
-      );
+      await updateStoreProfile(session, input);
+      setEdits({});
+      showSuccessToast("Store profile saved");
+    } catch (error) {
+      showErrorToast(error instanceof Error ? error.message : "We couldn’t save your store. Try again.");
     }
   };
 
-  const toggleAudience = (value: string) => {
-    const current = form.audienceSlugs ?? [];
-    const nextValues = current.includes(value)
-      ? current.filter((entry) => entry !== value)
-      : [...current, value];
-
-    handleChange("audienceSlugs", nextValues);
-  };
-
-  const handlePickImage = async (field: "logoImage" | "bannerImage") => {
-    const result = await pickCroppedImage();
-    if (!result.granted) {
-      showToast("Allow photo access to upload store images.");
-      return;
-    }
-    if (result.tooLarge) {
-      showToast("That photo is too large. Please choose one under 18MB.");
-      return;
-    }
-    if (result.canceled || !result.uri) {
-      return;
-    }
-    handleChange(field, result.uri);
-  };
-
-  if (!canShowForm) {
-    return (
-      <VendorScreenShell title="Store Profile">
-        <View style={styles.emptyWrap}>
-          <VendorEmptyState
-            icon="storefront-outline"
-            title="No managed store found"
-            message="The vendor profile is approved, but the store details haven't been linked yet. This will usually be created during approval."
-          />
-        </View>
-      </VendorScreenShell>
-    );
-  }
+  const categoryOptions = useMemo(() => {
+    const names = categories.map((category) => category.title);
+    return (form.category && !names.includes(form.category) ? [form.category, ...names] : names).map((name) => ({ value: name, label: name }));
+  }, [categories, form.category]);
+  const marketOptions = useMemo(
+    () => [{ value: "", label: "Not in a listed market" }, ...markets.map((market) => ({ value: market.id, label: market.title }))],
+    [markets],
+  );
 
   return (
-    <VendorScreenShell title="Store Profile">
-      <KeyboardAwareScreen
-        showsVerticalScrollIndicator={false}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[
-          vendorStyles.content,
-          { paddingBottom: insets.bottom + rV(36) },
-        ]}
-      >
-        <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth }]}>
-          <VendorPageIntro
-            title="Store profile"
-            subtitle="Update the storefront details, visuals, and location shoppers see first."
+    <SellerScreen
+      title="Store profile"
+      subtitle="Changes go live as soon as you save"
+      actions={
+        <IconButton
+          icon="external-link"
+          label="View my store"
+          onPress={() => router.push(`/screens/stores/${store.id}` as never)}
+        />
+      }
+      footer={
+        dirty ? (
+          <BottomBar>
+            <SaveButton label="Save store profile" saving={saving} onPress={() => void save()} />
+          </BottomBar>
+        ) : null
+      }
+    >
+      <SellerScroll>
+        {form.isOnVacation ? (
+          <Notice
+            tone="warning"
+            title={store.isOnVacation ? "Vacation mode is on" : "Vacation mode goes on when you save"}
+            message="Shoppers can see your store and products, but can’t order until you turn it off."
           />
-          <AccountSectionCard title="Customer-facing store details">
-            <TextInputField
-              label="Store Name *"
-              icon="storefront-outline"
-              placeholder="Your store name"
+        ) : null}
+
+        <StoreBrandingFields
+          name={form.name}
+          logo={form.logoImage || store.logoImage || ""}
+          banner={form.bannerImage || store.bannerImage || ""}
+          onPick={(which, uri) => change(which === "logo" ? { logoImage: uri } : { bannerImage: uri })}
+        />
+
+        <SellerSection title="Business details">
+          <View>
+            <TextField
+              label="Store name"
               value={form.name}
-              onChangeText={(text) => handleChange("name", text)}
-              errorMessage={fieldErrors.name}
+              onChangeText={(name) => change({ name })}
+              errorMessage={errors.name}
+              maxLength={160}
+              autoCapitalize="words"
             />
-            <TextInputField
-              label="Description *"
-              icon="document-text-outline"
-              placeholder="What shoppers should know about this store"
+            <TextField
+              label="Description"
+              hint={`${form.description.length} of ${STORE_DESCRIPTION_MAX}`}
               value={form.description}
-              onChangeText={(text) => handleChange("description", text)}
-              errorMessage={fieldErrors.description}
+              onChangeText={(description) => change({ description })}
+              errorMessage={errors.description}
+              placeholder="What you sell, and what makes your shop worth a visit"
               multiline
               numberOfLines={4}
             />
-            <TextInputField
-              label="Category *"
-              icon="pricetag-outline"
-              placeholder="e.g. Fashion & Accessories"
+            <SelectField
+              label="Business category"
               value={form.category}
-              onChangeText={(text) => handleChange("category", text)}
-              errorMessage={fieldErrors.category}
+              placeholder="Choose a category"
+              options={categoryOptions}
+              onChange={(category) => change({ category })}
+              errorMessage={errors.category}
             />
-            <Text style={styles.fieldLabel}>Store audiences</Text>
-            <Text style={styles.helperText}>
-              Choose the shopper groups this store should appear under. You can
-              select more than one.
-            </Text>
-            <View style={styles.chipsRow}>
+            <Txt variant="label">Who you sell to</Txt>
+            <View style={styles.chips}>
               {STORE_AUDIENCE_OPTIONS.map((audience) => {
-                const isSelected = form.audienceSlugs?.includes(audience.value);
+                const selected = form.audienceSlugs.includes(audience.value);
                 return (
-                  <TouchableOpacity
+                  <Chip
                     key={audience.value}
-                    style={[styles.chip, isSelected && styles.chipSelected]}
-                    onPress={() => toggleAudience(audience.value)}
-                    activeOpacity={0.82}
-                  >
-                    <Text
-                      style={[
-                        styles.chipLabel,
-                        isSelected && styles.chipLabelSelected,
-                      ]}
-                    >
-                      {audience.label}
-                    </Text>
-                  </TouchableOpacity>
+                    label={audience.label}
+                    selected={selected}
+                    onPress={() =>
+                      change({
+                        audienceSlugs: selected
+                          ? form.audienceSlugs.filter((slug) => slug !== audience.value)
+                          : [...form.audienceSlugs, audience.value],
+                      })
+                    }
+                  />
                 );
               })}
             </View>
-            <TextInputField
-              label="Region *"
-              icon="map-outline"
-              placeholder="e.g. Greater Accra"
-              value={form.region}
-              onChangeText={(text) => handleChange("region", text)}
-              errorMessage={fieldErrors.region}
-            />
-            <TextInputField
-              label="City *"
-              icon="location-outline"
-              placeholder="e.g. Accra"
-              value={form.city}
-              onChangeText={(text) => handleChange("city", text)}
-              errorMessage={fieldErrors.city}
-            />
-            <TextInputField
-              label="Store phone"
-              icon="call-outline"
-              placeholder="Number customers can call"
-              value={form.phone ?? ""}
-              onChangeText={(text) => handleChange("phone", text)}
+          </View>
+        </SellerSection>
+
+        <SellerSection title="Contact details">
+          <View>
+            <TextField
+              label="Business phone"
+              icon="phone"
+              value={form.phone}
+              onChangeText={(phone) => change({ phone })}
+              helperText="Use a shop number, not your personal one, if you plan to show it."
               keyboardType="phone-pad"
+              maxLength={30}
             />
+            <TextField
+              label="WhatsApp"
+              icon="message-circle"
+              value={form.whatsappUrl}
+              onChangeText={(whatsappUrl) => change({ whatsappUrl })}
+              placeholder="024 123 4567 or wa.me link"
+              errorMessage={errors.whatsappUrl}
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={255}
+            />
+            <TextField
+              label="Business email"
+              icon="mail"
+              hint="Optional"
+              value={form.email}
+              onChangeText={(email) => change({ email })}
+              errorMessage={errors.email}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={255}
+            />
+            <ToggleRow
+              title="Show these on my store page"
+              description="Off until you turn it on. Shoppers can always reach you through ODOS chat, which keeps your number private."
+              value={form.contactPublic}
+              onChange={(contactPublic) => change({ contactPublic })}
+              style={styles.flushRow}
+            />
+          </View>
+        </SellerSection>
+
+        <SellerSection title="Where you are">
+          <View>
+            <RegionCityFields region={form.region} city={form.city} onChange={change} errors={errors} />
             <StoreLocationPicker
-              value={{
-                address: form.location ?? "",
-                latitude: form.latitude ?? null,
-                longitude: form.longitude ?? null,
-              }}
-              onChange={(value: StoreLocationValue) => {
-                setForm((current) => ({
-                  ...current,
-                  location: value.address,
-                  latitude: value.latitude,
-                  longitude: value.longitude,
-                }));
-                setFieldErrors((current) => ({
-                  ...current,
-                  location: undefined,
-                }));
-              }}
-              errorMessage={fieldErrors.location}
+              value={{ address: form.location, latitude: form.latitude, longitude: form.longitude }}
+              onChange={(place) => change({ location: place.address, latitude: place.latitude, longitude: place.longitude })}
+              errorMessage={errors.location}
               city={form.city}
               region={form.region}
             />
-            <Text style={styles.fieldLabel}>Preferred Market</Text>
-            <View style={styles.chipsRow}>
-              {availableMarkets.map((market) => {
-                const isSelected = form.marketId === market.id;
-                return (
-                  <TouchableOpacity
-                    key={market.id}
-                    style={[styles.chip, isSelected && styles.chipSelected]}
-                    onPress={() => handleChange("marketId", market.id)}
-                    activeOpacity={0.82}
-                  >
-                    <Text
-                      style={[
-                        styles.chipLabel,
-                        isSelected && styles.chipLabelSelected,
-                      ]}
-                    >
-                      {market.title}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <SelectField
+              label="Market"
+              hint="Optional"
+              value={form.marketId}
+              placeholder="Not in a listed market"
+              options={marketOptions}
+              onChange={(marketId) => change({ marketId })}
+              helperText="Shoppers looking at a market see the stores in it."
+            />
+          </View>
+        </SellerSection>
 
-            {error ? <Text style={styles.errorText}>{error}</Text> : null}
-          </AccountSectionCard>
+        <SellerSection
+          title="Opening hours"
+          description={form.businessHours ? undefined : "Not set yet. Change a day to set them, and shoppers see when you are open."}
+        >
+          <StoreHoursEditor value={form.businessHours ?? DEFAULT_HOURS} onChange={(businessHours) => change({ businessHours })} />
+          {errors.businessHours ? (
+            <Txt variant="small" color="danger">
+              {errors.businessHours}
+            </Txt>
+          ) : null}
+        </SellerSection>
 
-          <AccountSectionCard title="Vacation & hours">
-            <AccountSettingToggle
+        <SellerSection title="Links" description="Your pages elsewhere. A name or a full link both work.">
+          <StoreSocialLinksEditor value={form} errors={errors} onChange={(key, text) => change({ [key]: text })} />
+        </SellerSection>
+
+        <SellerSection title="Availability">
+          <View>
+            <ToggleRow
               title="Vacation mode"
-              description="Pause new orders and show a vacation notice on your storefront."
+              description="Shoppers can still see your store and products, but can’t order."
               value={Boolean(form.isOnVacation)}
-              onValueChange={(value) => handleChange("isOnVacation", value)}
-              isLast={!form.isOnVacation}
+              onChange={(isOnVacation) => change({ isOnVacation })}
+              style={styles.flushRow}
             />
             {form.isOnVacation ? (
-              <TextInputField
-                label="Vacation message"
-                icon="airplane-outline"
-                placeholder="e.g. Back on Monday — orders resume then"
-                value={form.vacationMessage ?? ""}
-                onChangeText={(text) => handleChange("vacationMessage", text)}
+              <TextField
+                label="Message to shoppers"
+                hint="Optional"
+                value={form.vacationMessage}
+                onChangeText={(vacationMessage) => change({ vacationMessage })}
+                placeholder="Back on the 14th. Thanks for your patience."
+                helperText="Shown on your store page while you’re away."
+                maxLength={VACATION_MESSAGE_MAX}
                 multiline
-                numberOfLines={3}
               />
             ) : null}
-            <Text style={styles.helperText}>
-              Set your weekly hours so shoppers see &quot;Open now&quot; or &quot;Closed&quot; on
-              your storefront. Vacation mode overrides these while it&apos;s on.
-            </Text>
-            <StoreHoursEditor
-              value={form.businessHours ?? null}
-              onChange={(next) => handleChange("businessHours", next)}
-            />
-          </AccountSectionCard>
+          </View>
+        </SellerSection>
 
-          <AccountSectionCard title="Store branding">
-            <Text style={styles.helperText}>
-              These images are shown on the customer side, so use a crisp logo
-              and a banner that represents the storefront well.
-            </Text>
-
-            <View style={styles.uploadGrid}>
-              {[
-                {
-                  key: "logoImage" as const,
-                  label: "Store Logo",
-                  value: form.logoImage || storeProfile?.logoImage,
-                  actionLabel: "Change Logo",
-                },
-                {
-                  key: "bannerImage" as const,
-                  label: "Store Banner",
-                  value: form.bannerImage || storeProfile?.bannerImage,
-                  actionLabel: "Change Banner",
-                },
-              ].map((upload) => (
-                <View key={upload.key} style={styles.uploadCard}>
-                  <Text style={styles.uploadTitle}>{upload.label}</Text>
-                  <View style={styles.uploadPreview}>
-                    <CommerceImage
-                      source={resolveImageSource(upload.value, "bag")}
-                      style={styles.uploadPreviewImage}
-                      contentFit="cover"
-                      trackingId={`vendor-store-${upload.key}`}
-                      recyclingKey={upload.value || upload.key}
-                      placeholderColor={colors.imagePlaceholder}
-                    />
-                  </View>
-                  <TouchableOpacity
-                    style={styles.uploadButton}
-                    onPress={() => handlePickImage(upload.key)}
-                    activeOpacity={0.82}
-                  >
-                    <Text style={styles.uploadButtonLabel}>
-                      {upload.actionLabel}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              ))}
-            </View>
-          </AccountSectionCard>
-
-          <AccountActionButton
-            label={isSavingStore ? "Saving Store..." : "Save Store Profile"}
-            variant="primary"
-            onPress={handleSave}
-            disabled={isSavingStore}
-          />
-        </View>
-      </KeyboardAwareScreen>
-    </VendorScreenShell>
+        <StoreVerificationCard store={store} session={session} />
+      </SellerScroll>
+    </SellerScreen>
   );
 }
 
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    flex: {
-      flex: 1,
-    },
-    screen: {
-      flex: 1,
-      backgroundColor: colors.screen,
-    },
-    emptyWrap: {
-      flex: 1,
-      paddingHorizontal: rS(16),
-      justifyContent: "center",
-    },
-    scrollContent: {
-      paddingHorizontal: rS(16),
-      paddingTop: rV(18),
-    },
-    contentWrap: {
-      width: "100%",
-      alignSelf: "center",
-    },
-    card: {
-      backgroundColor: colors.card,
-      borderRadius: rMS(24),
-      paddingHorizontal: rS(18),
-      paddingTop: rV(18),
-      paddingBottom: rV(6),
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.cardBorder,
-      marginBottom: rV(16),
-    },
-    sectionTitle: {
-      marginBottom: rV(14),
-      color: colors.text,
-      fontFamily: Fonts.title,
-      fontSize: rMS(15),
-    },
-    helperText: {
-      marginBottom: rV(14),
-      color: colors.textSecondary,
-      fontFamily: Fonts.text,
-      fontSize: rMS(12.5),
-      lineHeight: rMS(19),
-    },
-    fieldLabel: {
-      marginBottom: rV(10),
-      color: colors.primary,
-      fontFamily: Fonts.textBold,
-      fontSize: rMS(13),
-      paddingLeft: rS(8),
-    },
-    chipsRow: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: rS(8),
-      marginBottom: rV(12),
-    },
-    chip: {
-      borderRadius: rMS(999),
-      paddingHorizontal: rS(14),
-      paddingVertical: rV(10),
-      backgroundColor: colors.pill,
-    },
-    chipSelected: {
-      backgroundColor: colors.primary,
-    },
-    chipLabel: {
-      color: colors.pillText,
-      fontFamily: Fonts.textBold,
-      fontSize: rMS(12),
-    },
-    chipLabelSelected: {
-      color: colors.onPrimary,
-    },
-    errorText: {
-      marginBottom: rV(10),
-      color: colors.dangerText,
-      fontFamily: Fonts.text,
-      fontSize: rMS(12),
-    },
-    uploadGrid: {
-      gap: rV(12),
-      marginBottom: rV(14),
-    },
-    uploadCard: {
-      borderRadius: rMS(18),
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      padding: rS(12),
-      backgroundColor: colors.surfaceSubtle,
-    },
-    uploadTitle: {
-      color: colors.text,
-      fontFamily: Fonts.textBold,
-      fontSize: rMS(13),
-      marginBottom: rV(10),
-    },
-    uploadPreview: {
-      height: rV(132),
-      borderRadius: rMS(16),
-      overflow: "hidden",
-      backgroundColor: colors.imagePlaceholder,
-      marginBottom: rV(10),
-    },
-    uploadPreviewImage: {
-      width: "100%",
-      height: "100%",
-    },
-    uploadButton: {
-      borderRadius: rMS(999),
-      backgroundColor: colors.segmentBg,
-      alignItems: "center",
-      justifyContent: "center",
-      paddingVertical: rV(12),
-    },
-    uploadButtonLabel: {
-      color: colors.primary,
-      fontFamily: Fonts.textBold,
-      fontSize: rMS(12.5),
-    },
-    primaryButton: {
-      backgroundColor: colors.primary,
-      borderRadius: rMS(999),
-      alignItems: "center",
-      justifyContent: "center",
-      paddingVertical: rV(16),
-    },
-    buttonDisabled: {
-      opacity: 0.72,
-    },
-    primaryButtonLabel: {
-      color: colors.onPrimary,
-      fontFamily: Fonts.textBold,
-      fontSize: rMS(14),
-    },
-  });
-}
+const styles = StyleSheet.create({
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
+  flushRow: { paddingHorizontal: 0 },
+});

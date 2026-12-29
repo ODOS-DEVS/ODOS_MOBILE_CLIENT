@@ -1,92 +1,47 @@
-import { formatFlashEndsInLabel, getSecondsRemaining } from "@/utils/countdown";
+import { Icon, Txt, type TxtProps } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
-import { rS, rV } from "@/styles/responsive";
-import React, { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { useCountdown } from "@/hooks/useCountdown";
+import { formatCountdownLabel } from "@/utils/countdown";
+import React from "react";
+import { StyleSheet, View } from "react-native";
 
-type FlashSaleCountdownProps = {
-  endsAt?: string | null;
-  serverSecondsRemaining?: number | null;
-  tone?: "dark" | "gold";
-  labelPrefix?: string;
-};
+const words = (seconds: number) => (seconds > 0 ? `Ends in ${formatCountdownLabel(seconds, { compact: true })}` : "Sale ended");
 
-export function FlashSaleCountdown({
-  endsAt,
-  serverSecondsRemaining,
-  tone = "dark",
-  labelPrefix = "Ends in",
-}: FlashSaleCountdownProps) {
-  const { colors } = useTheme();
-  const [secondsRemaining, setSecondsRemaining] = useState(() => {
-    if (typeof serverSecondsRemaining === "number") {
-      return Math.max(serverSecondsRemaining, 0);
-    }
-    return getSecondsRemaining(endsAt);
-  });
-
-  useEffect(() => {
-    if (typeof serverSecondsRemaining === "number") {
-      setSecondsRemaining(Math.max(serverSecondsRemaining, 0));
-    } else {
-      setSecondsRemaining(getSecondsRemaining(endsAt));
-    }
-  }, [endsAt, serverSecondsRemaining]);
-
-  useEffect(() => {
-    if (secondsRemaining <= 0) {
-      return;
-    }
-
-    const timer = setInterval(() => {
-      setSecondsRemaining((current) => {
-        if (typeof serverSecondsRemaining === "number") {
-          return Math.max(current - 1, 0);
-        }
-        return getSecondsRemaining(endsAt);
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [endsAt, secondsRemaining, serverSecondsRemaining]);
-
-  const label =
-    secondsRemaining <= 0
-      ? "Sale ended"
-      : `${labelPrefix} ${formatFlashEndsInLabel(secondsRemaining).replace(/^Ends in /, "")}`;
-
-  const palette =
-    tone === "gold"
-      ? {
-          backgroundColor: colors.inverseSurface,
-          color: colors.warningText,
-        }
-      : {
-          backgroundColor: colors.dangerSoft,
-          color: colors.dangerText,
-        };
-
+/** The time left as plain text, for a row that has its own shape. */
+export function TimeLeft({ endsAt, ...text }: { endsAt?: string | null } & Omit<TxtProps, "children">) {
   return (
-    <View
-      style={{
-        backgroundColor: palette.backgroundColor,
-        paddingVertical: rV(4),
-        paddingHorizontal: rS(10),
-        borderRadius: rS(999),
-      }}
-    >
-      <Text
-        style={{
-          color: palette.color,
-          fontSize: rS(11),
-          fontWeight: "700",
-          letterSpacing: 0.2,
-        }}
-      >
-        {label}
-      </Text>
+    <Txt variant="label" tabular {...text}>
+      {words(useCountdown(endsAt))}
+    </Txt>
+  );
+}
+
+/** The time left on a flash price, in a tag. */
+export function FlashSaleCountdown({ endsAt }: { endsAt?: string | null }) {
+  const { colors } = useTheme();
+  const left = useCountdown(endsAt);
+  const live = left > 0;
+  return (
+    <View style={[styles.tag, { backgroundColor: live ? colors.accentSoft : colors.surfaceMuted }]}>
+      <Icon name="zap" size={13} color={live ? colors.accent : colors.muted} filled />
+      <Txt variant="caption" weight="semibold" tabular color={live ? "accent" : "muted"} numberOfLines={1}>
+        {words(left)}
+      </Txt>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  tag: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 4,
+    borderRadius: radius.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+});
 
 export default FlashSaleCountdown;

@@ -1,9 +1,8 @@
 import CommerceImage from "@/components/media/CommerceImage";
 import { useTheme } from "@/context/ThemeContext";
-import { getProfileCoverPalette } from "@/utils/profileCover";
 import { resolveApiMediaUrl } from "@/utils/media";
-import { Ionicons } from "@expo/vector-icons";
-import React, { useEffect, useMemo, useState } from "react";
+import { Icon } from "@/components/ui/Icon";
+import React, { useMemo, useState } from "react";
 import {
   ImageStyle,
   StyleProp,
@@ -13,6 +12,7 @@ import {
 
 type UserAvatarProps = {
   avatarUrl?: string | null;
+  /** Kept for older callers. Everyone gets the same figure until they add a photo. */
   gender?: string | null;
   size: number;
   style?: StyleProp<ViewStyle>;
@@ -20,72 +20,41 @@ type UserAvatarProps = {
   bordered?: boolean;
 };
 
-function DefaultUserIcon({
-  gender,
-  size,
-  bordered,
-}: {
-  gender?: string | null;
-  size: number;
-  bordered?: boolean;
-}) {
-  const { colors } = useTheme();
-  const palette = useMemo(() => getProfileCoverPalette(gender), [gender]);
-  const borderWidth = bordered ? Math.max(3, Math.round(size * 0.04)) : 1;
-
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: palette.avatarBackground,
-        alignItems: "center",
-        justifyContent: "center",
-        borderWidth,
-        borderColor: bordered ? palette.avatarBorder : colors.border,
-        shadowColor: colors.shadow,
-        shadowOpacity: bordered ? 0.12 : 0.06,
-        shadowRadius: bordered ? 6 : 3,
-        shadowOffset: { width: 0, height: bordered ? 3 : 1 },
-        elevation: bordered ? 3 : 1,
-      }}
-    >
-      <Ionicons
-        name="person"
-        size={Math.round(size * 0.44)}
-        color={palette.avatarIcon}
-      />
-    </View>
-  );
-}
-
 export default function UserAvatar({
   avatarUrl,
-  gender,
+  gender: _gender,
   size,
   style,
   imageStyle,
   bordered = false,
 }: UserAvatarProps) {
   const { colors } = useTheme();
-  const palette = useMemo(() => getProfileCoverPalette(gender), [gender]);
   const resolvedAvatarUrl = useMemo(
     () => resolveApiMediaUrl(avatarUrl) ?? avatarUrl?.trim() ?? "",
     [avatarUrl],
   );
-  const [imageFailed, setImageFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const borderWidth = bordered ? Math.max(3, Math.round(size * 0.04)) : 0;
-  const showRemoteAvatar = Boolean(resolvedAvatarUrl) && !imageFailed;
-
-  useEffect(() => {
-    setImageFailed(false);
-  }, [resolvedAvatarUrl]);
+  const showRemoteAvatar = Boolean(resolvedAvatarUrl) && failedUrl !== resolvedAvatarUrl;
 
   if (!showRemoteAvatar) {
     return (
-      <View style={style}>
-        <DefaultUserIcon gender={gender} size={size} bordered={bordered} />
+      <View
+        style={[
+          {
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: colors.surfaceMuted,
+            borderWidth,
+            borderColor: colors.surface,
+          },
+          style,
+        ]}
+      >
+        <Icon name="user" size={Math.round(size * 0.5)} color={colors.muted} />
       </View>
     );
   }
@@ -99,21 +68,16 @@ export default function UserAvatar({
           borderRadius: size / 2,
           overflow: "hidden",
           borderWidth,
-          borderColor: palette.avatarBorder,
-          shadowColor: colors.shadow,
-          shadowOpacity: bordered ? 0.12 : 0.06,
-          shadowRadius: bordered ? 6 : 3,
-          shadowOffset: { width: 0, height: bordered ? 3 : 1 },
-          elevation: bordered ? 3 : 1,
+          borderColor: colors.surface,
+          backgroundColor: colors.surfaceMuted,
         },
         style,
       ]}
     >
       <CommerceImage
         source={{ uri: resolvedAvatarUrl }}
-        onError={() => setImageFailed(true)}
+        onError={() => setFailedUrl(resolvedAvatarUrl)}
         contentFit="cover"
-        trackingId={`user-avatar-${resolvedAvatarUrl}`}
         recyclingKey={resolvedAvatarUrl}
         style={[
           {

@@ -1,13 +1,14 @@
 import {
+  LAUNCH_MARK,
   LaunchBackdrop,
   OdosMark,
   OdosWordmark,
   useReducedMotion,
 } from "@/components/launch/OdosLaunchChrome";
-import Fonts from "@/constants/Fonts";
+import { Txt } from "@/components/ui/Txt";
 import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
 import { useWorkspaceModeStore } from "@/stores/workspaceModeStore";
-import { rMS, rS, rV } from "@/styles/responsive";
 import {
   AUTH_ONBOARDING_HREF,
   exitAuthToHome,
@@ -16,6 +17,7 @@ import { hasCompletedOnboarding } from "@/utils/onboardingStorage";
 import { router, SplashScreen as ExpoSplashScreen } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import Animated, {
   FadeIn,
   useAnimatedStyle,
@@ -34,7 +36,7 @@ const EXIT_DURATION_MS = 220;
 //
 // Neither is allowed to hold the app hostage. The session read makes a network
 // call, and on a weak connection that can run to the global 30s fetch timeout;
-// a black screen for 30 seconds is indistinguishable from a crash. So the wait
+// a blank screen for 30 seconds is indistinguishable from a crash. So the wait
 // is budgeted: past SLOW_HINT_MS we say so, and past BOOT_BUDGET_MS we go
 // anyway. Leaving early is safe because the session keeps hydrating in the
 // background and every screen reads it reactively -- the same state the app is
@@ -46,6 +48,7 @@ export default function SplashScreen() {
   const { isHydrating, user } = useAuth();
   const workspaceHydrated = useWorkspaceModeStore((state) => state.hydrated);
   const reducedMotion = useReducedMotion();
+  const { isDark } = useTheme();
 
   const [onboardingCompleted, setOnboardingCompleted] = useState<boolean | null>(null);
   const [minVisibleElapsed, setMinVisibleElapsed] = useState(false);
@@ -58,14 +61,9 @@ export default function SplashScreen() {
   const contentOpacity = useSharedValue(1);
   const contentScale = useSharedValue(1);
 
-  // Hide the native splash immediately: this screen's first frame is the same flat
-  // black canvas the native splash used, so the handoff is invisible — the mark then
-  // fades in on top of it instead of sitting hidden behind a static image.
-  //
-  // This only holds because the expo-splash-screen plugin is configured with a
-  // background colour and no image. Give it an `image` again and the mark is
-  // drawn twice: once statically by the native splash, then again fading in from
-  // zero here, which reads as a flicker on launch.
+  // Hide the native splash immediately: this screen's first frame has the same
+  // page colour, and the mark is at the size and place Android's splash drew it.
+  // iOS has no native image on purpose, so there the mark arrives with this screen.
   useEffect(() => {
     // Declared first so the timers below can measure from it. Reading the clock
     // during render is impure -- it re-evaluates on every render while only the
@@ -152,32 +150,34 @@ export default function SplashScreen() {
 
   return (
     <LaunchBackdrop>
-      <StatusBar style="light" />
-      <Animated.View
-        style={[
-          { flex: 1, alignItems: "center", justifyContent: "center", gap: rV(20) },
-          contentStyle,
-        ]}
-      >
-        <OdosMark size={rS(112)} />
-        <OdosWordmark delayMs={260} />
-        {isWaitingOnStartup ? (
-          <Animated.Text
-            entering={reducedMotion ? undefined : FadeIn.duration(240)}
-            accessibilityRole="text"
-            accessibilityLiveRegion="polite"
-            style={{
-              fontFamily: Fonts.text,
-              fontSize: rMS(12.5),
-              color: "rgba(255,255,255,0.62)",
-              marginTop: rV(8),
-              textAlign: "center",
-            }}
-          >
-            Still connecting…
-          </Animated.Text>
-        ) : null}
+      <StatusBar style={isDark ? "light" : "dark"} />
+      <Animated.View style={[styles.content, contentStyle]}>
+        <OdosMark />
+        {/* Hung below the mark, which has to stay in the exact middle. */}
+        <View style={styles.below}>
+          <OdosWordmark delayMs={260} />
+          {isWaitingOnStartup ? (
+            <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(240)}>
+              <Txt variant="small" color="muted" align="center" accessibilityLiveRegion="polite">
+                Still connecting…
+              </Txt>
+            </Animated.View>
+          ) : null}
+        </View>
       </Animated.View>
     </LaunchBackdrop>
   );
 }
+
+const styles = StyleSheet.create({
+  content: { flex: 1, alignItems: "center", justifyContent: "center" },
+  below: {
+    position: "absolute",
+    top: "50%",
+    left: 0,
+    right: 0,
+    marginTop: LAUNCH_MARK / 2 + 4,
+    alignItems: "center",
+    gap: 12,
+  },
+});

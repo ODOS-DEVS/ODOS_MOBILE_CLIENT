@@ -86,6 +86,7 @@ export function getMapbox(): typeof MapboxType | null {
  * the very crash this file exists to avoid.
  */
 export const ODOS_MAP_STYLE_URL = "mapbox://styles/mapbox/light-v10";
+export const ODOS_DARK_MAP_STYLE_URL = "mapbox://styles/mapbox/dark-v10";
 
 /**
  * react-native-maps thinks in latitude/longitude *deltas*; Mapbox thinks in

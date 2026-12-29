@@ -1,4 +1,8 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Icon, type IconName } from "@/components/ui/Icon";
+import { duration, ease, useReducedMotion, useAnimatedValue } from "@/components/ui/motion";
+import { Txt } from "@/components/ui/Txt";
+import { radius } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
 import React, {
   createContext,
   useCallback,
@@ -11,15 +15,9 @@ import {
   Animated,
   Pressable,
   StyleSheet,
-  Text,
   View,
-  type StyleProp,
-  type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppColors } from "@/constants/Colors";
-import Fonts from "@/constants/Fonts";
-import { rMS, rS, rV } from "@/styles/responsive";
 
 export type ToastVariant = "success" | "error" | "warning" | "info";
 
@@ -40,50 +38,14 @@ type ToastContextType = {
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
-const VARIANT_META: Record<
-  ToastVariant,
-  {
-    title: string;
-    icon: keyof typeof Ionicons.glyphMap;
-    backgroundColor: string;
-    shadowColor: string;
-    iconColor: string;
-    iconShell: string;
-  }
-> = {
-  success: {
-    title: "Success",
-    icon: "checkmark-circle",
-    backgroundColor: "#0F9D58",
-    shadowColor: "#0B7A44",
-    iconColor: "#FFFFFF",
-    iconShell: "rgba(255,255,255,0.18)",
-  },
-  error: {
-    title: "Something went wrong",
-    icon: "close-circle",
-    backgroundColor: "#DC2626",
-    shadowColor: "#991B1B",
-    iconColor: "#FFFFFF",
-    iconShell: "rgba(255,255,255,0.16)",
-  },
-  warning: {
-    title: "Heads up",
-    icon: "alert-circle",
-    backgroundColor: "#D97706",
-    shadowColor: "#92400E",
-    iconColor: "#FFFFFF",
-    iconShell: "rgba(255,255,255,0.16)",
-  },
-  info: {
-    title: "Notice",
-    icon: "information-circle",
-    backgroundColor: "#2563EB",
-    shadowColor: "#1D4ED8",
-    iconColor: "#FFFFFF",
-    iconShell: "rgba(255,255,255,0.16)",
-  },
+/** A title only where the message alone might be missed. */
+const LOOK: Record<ToastVariant, { title: string; icon: IconName; ink: "success" | "danger" | "warning" | "foreground" }> = {
+  success: { title: "", icon: "circle-check", ink: "success" },
+  error: { title: "", icon: "circle-alert", ink: "danger" },
+  warning: { title: "", icon: "triangle-alert", ink: "warning" },
+  info: { title: "", icon: "info", ink: "foreground" },
 };
+const HIDDEN = -24;
 
 function inferToastVariant(message: string): ToastVariant {
   const text = message.toLowerCase();
@@ -123,7 +85,7 @@ function normalizeToastInput(
     const variant = variantOverride ?? inferToastVariant(input);
     return {
       message: input,
-      title: VARIANT_META[variant].title,
+      title: LOOK[variant].title,
       variant,
       duration: 2600,
     };
@@ -132,7 +94,7 @@ function normalizeToastInput(
   const variant = variantOverride ?? input.variant ?? inferToastVariant(input.message);
   return {
     message: input.message,
-    title: input.title ?? VARIANT_META[variant].title,
+    title: input.title ?? LOOK[variant].title,
     variant,
     duration: input.duration ?? 2600,
   };
@@ -140,12 +102,14 @@ function normalizeToastInput(
 
 export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const reduced = useReducedMotion();
   const [toast, setToast] = useState<(Required<ToastInput> & { variant: ToastVariant }) | null>(
     null,
   );
   const [visible, setVisible] = useState(false);
-  const translateY = useRef(new Animated.Value(-140)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
+  const translateY = useAnimatedValue(HIDDEN);
+  const opacity = useAnimatedValue(0);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearHideTimer = useCallback(() => {
@@ -159,20 +123,21 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
     clearHideTimer();
     Animated.parallel([
       Animated.timing(translateY, {
-        toValue: -140,
-        duration: 260,
+        toValue: reduced ? 0 : HIDDEN,
+        duration: duration.press,
+        easing: ease.snap,
         useNativeDriver: true,
       }),
       Animated.timing(opacity, {
         toValue: 0,
-        duration: 220,
+        duration: duration.press,
         useNativeDriver: true,
       }),
     ]).start(() => {
       setVisible(false);
       setToast(null);
     });
-  }, [clearHideTimer, opacity, translateY]);
+  }, [clearHideTimer, opacity, reduced, translateY]);
 
   const presentToast = useCallback(
     (input: string | ToastInput, variantOverride?: ToastVariant) => {
@@ -183,20 +148,19 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
 
       translateY.stopAnimation();
       opacity.stopAnimation();
-      translateY.setValue(-140);
+      translateY.setValue(reduced ? 0 : HIDDEN);
       opacity.setValue(0);
 
       Animated.parallel([
-        Animated.spring(translateY, {
+        Animated.timing(translateY, {
           toValue: 0,
-          damping: 16,
-          stiffness: 150,
-          mass: 0.9,
+          duration: duration.sheet,
+          easing: ease.snap,
           useNativeDriver: true,
         }),
         Animated.timing(opacity, {
           toValue: 1,
-          duration: 220,
+          duration: duration.change,
           useNativeDriver: true,
         }),
       ]).start();
@@ -205,7 +169,7 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
         hideToast();
       }, nextToast.duration);
     },
-    [clearHideTimer, hideToast, opacity, translateY],
+    [clearHideTimer, hideToast, opacity, reduced, translateY],
   );
 
   const showSuccessToast = useCallback(
@@ -238,7 +202,7 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => () => clearHideTimer(), [clearHideTimer]);
 
-  const meta = toast ? VARIANT_META[toast.variant] : VARIANT_META.success;
+  const look = LOOK[toast?.variant ?? "success"];
 
   return (
     <ToastContext.Provider
@@ -258,7 +222,7 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
           style={[
             styles.overlay,
             {
-              paddingTop: insets.top + rV(8),
+              paddingTop: insets.top + 8,
               opacity,
               transform: [{ translateY }],
             },
@@ -266,29 +230,22 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
         >
           <Pressable
             onPress={hideToast}
-            style={[
-              styles.banner,
-              {
-                backgroundColor: meta.backgroundColor,
-                shadowColor: meta.shadowColor,
-              } as StyleProp<ViewStyle>,
-            ]}
-            android_ripple={{ color: "rgba(255,255,255,0.08)" }}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="assertive"
+            accessibilityHint="Tap to close"
+            style={[styles.banner, { backgroundColor: colors.surface, borderColor: colors.line }]}
           >
-            <View style={[styles.iconWrap, { backgroundColor: meta.iconShell }]}>
-              <Ionicons name={meta.icon} size={rMS(24)} color={meta.iconColor} />
+            <Icon name={look.icon} size={20} color={colors[look.ink]} style={styles.icon} />
+            <View style={styles.words}>
+              {toast.title ? (
+                <Txt variant="label" weight="semibold">
+                  {toast.title}
+                </Txt>
+              ) : null}
+              <Txt variant="label" weight={toast.title ? "regular" : "medium"}>
+                {toast.message}
+              </Txt>
             </View>
-
-            <View style={styles.textWrap}>
-              <Text style={styles.title}>{toast.title}</Text>
-              <Text style={styles.message}>{toast.message}</Text>
-            </View>
-
-            <Ionicons
-              name="close-outline"
-              size={rMS(20)}
-              color="rgba(255,255,255,0.92)"
-            />
           </Pressable>
         </Animated.View>
       ) : null}
@@ -303,48 +260,19 @@ export const useToast = () => {
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 9999,
-    paddingHorizontal: rS(12),
-  },
+  overlay: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 9999, alignItems: "center", paddingHorizontal: 12 },
   banner: {
-    minHeight: rV(76),
-    borderRadius: rMS(22),
-    paddingHorizontal: rS(16),
-    paddingVertical: rV(14),
+    width: "100%",
+    maxWidth: 440,
+    minHeight: 52,
     flexDirection: "row",
-    alignItems: "center",
-    shadowOpacity: 0.22,
-    shadowOffset: { width: 0, height: 10 },
-    shadowRadius: 22,
-    elevation: 8,
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    boxShadow: "0 8px 28px rgba(22,20,15,0.16)",
   },
-  iconWrap: {
-    width: rMS(42),
-    height: rMS(42),
-    borderRadius: rMS(21),
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: rS(12),
-  },
-  textWrap: {
-    flex: 1,
-    paddingRight: rS(8),
-  },
-  title: {
-    color: AppColors.white,
-    fontFamily: Fonts.titleBold,
-    fontSize: rMS(14),
-    marginBottom: rV(2),
-  },
-  message: {
-    color: "rgba(255,255,255,0.96)",
-    fontFamily: Fonts.text,
-    fontSize: rMS(12),
-    lineHeight: rMS(17),
-  },
+  icon: { marginTop: 1 },
+  words: { flex: 1, gap: 2, justifyContent: "center" },
 });

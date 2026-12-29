@@ -1,9 +1,6 @@
-import TextInputField from "@/components/TextInputField";
-import { AppColors } from "@/constants/Colors";
-import Fonts from "@/constants/Fonts";
-import type { ThemeColors } from "@/constants/theme";
+import { Button, Icon, TextField, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
-import { rMS, rS, rV } from "@/styles/responsive";
 import {
   buildMapRegion,
   DEFAULT_MAP_REGION,
@@ -11,29 +8,20 @@ import {
   hasStoreCoordinates,
   looksLikeGhanaGpsCode,
   reverseGeocodeStoreLocation,
-  type StoreCoordinates,
 } from "@/utils/location";
-import MapUnavailablePlaceholder from "@/components/location/MapUnavailablePlaceholder";
 import type { Camera as MapboxCamera } from "@rnmapbox/maps";
 import {
   fromMapboxPosition,
   getMapbox,
   isMapboxEnabled,
+  ODOS_DARK_MAP_STYLE_URL,
   ODOS_MAP_STYLE_URL,
   toMapboxPosition,
   zoomFromDelta,
 } from "@/utils/mapboxConfig";
-import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Platform,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 
 export type StoreLocationValue = {
   address: string;
@@ -56,8 +44,7 @@ export default function StoreLocationPicker({
   city,
   region,
 }: StoreLocationPickerProps) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
   const [isLocating, setIsLocating] = useState(false);
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
@@ -123,22 +110,18 @@ export default function StoreLocationPicker({
     [],
   );
 
-  const refreshPlaceLabel = useCallback(async (coords: StoreCoordinates) => {
-    const label = await reverseGeocodeStoreLocation(coords.latitude, coords.longitude);
-    setPlaceLabel(label);
-  }, []);
-
   useEffect(() => {
-    if (!hasPin) {
-      setPlaceLabel(null);
-      return;
-    }
+    if (!hasPin) return;
 
-    void refreshPlaceLabel({
-      latitude: value.latitude!,
-      longitude: value.longitude!,
-    });
-  }, [hasPin, refreshPlaceLabel, value.latitude, value.longitude]);
+    let here = true;
+    reverseGeocodeStoreLocation(value.latitude!, value.longitude!).then(
+      (label) => here && setPlaceLabel(label),
+      () => {},
+    );
+    return () => {
+      here = false;
+    };
+  }, [hasPin, value.latitude, value.longitude]);
 
   useEffect(() => {
     void (async () => {
@@ -165,7 +148,6 @@ export default function StoreLocationPicker({
       longitude,
     });
     setLocationError(null);
-    await refreshPlaceLabel({ latitude, longitude });
   };
 
   const handleUseCurrentLocation = async () => {
@@ -175,7 +157,7 @@ export default function StoreLocationPicker({
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== "granted") {
-        setLocationError("Allow location access so we can place your store on the map.");
+        setLocationError("Allow location access to pin your store, or type the address instead.");
         return;
       }
 
@@ -207,7 +189,7 @@ export default function StoreLocationPicker({
       focusCamera(coords.latitude, coords.longitude);
     } catch {
       setLocationError(
-        "We couldn't read your GPS right now. Paste your GhanaPost code or tap the map instead.",
+        "We couldn’t find where you are. Try again near a window, or type the address instead.",
       );
     } finally {
       setIsLocating(false);
@@ -217,7 +199,7 @@ export default function StoreLocationPicker({
   const handleLookupAddress = async () => {
     const query = value.address.trim();
     if (!query) {
-      setLocationError("Paste your GhanaPost GPS (e.g. GA-144) or type your store landmark first.");
+      setLocationError("Type the address, a landmark or a GhanaPost code first.");
       return;
     }
 
@@ -229,8 +211,8 @@ export default function StoreLocationPicker({
       if (!coords) {
         setLocationError(
           looksLikeGhanaGpsCode(query)
-            ? "We couldn't find that GPS code. Try the full code, use “I'm at my store”, or tap the map."
-            : "We couldn't find that address. Use your current location or tap the map to drop a pin.",
+            ? "We couldn’t find that GhanaPost code. Tap “I’m at my store” when you are there."
+            : "We couldn’t find that address. Tap “I’m at my store” when you are there.",
         );
         return;
       }
@@ -241,122 +223,88 @@ export default function StoreLocationPicker({
         longitude: coords.longitude,
       });
       focusCamera(coords.latitude, coords.longitude);
-      await refreshPlaceLabel(coords);
     } catch (lookupError) {
       setLocationError(
         lookupError instanceof Error
           ? lookupError.message
-          : "Location lookup failed. Try your current location or tap the map.",
+          : "We couldn’t look that up. Try again.",
       );
     } finally {
       setIsLookingUp(false);
     }
   };
 
-  const combinedError = errorMessage || locationError;
+  const showMap = Platform.OS !== "web" && isMapboxEnabled && Mapbox;
 
   return (
-    <View style={styles.wrap}>
-      <Text style={styles.label}>Where is your store? *</Text>
-      <Text style={styles.helper}>
-        Paste your GhanaPost GPS (like GA-144), describe the landmark, or use the buttons below.
-        You never need to enter map numbers — ODOS handles that for you.
-      </Text>
-
-      <TextInputField
-        label="GhanaPost GPS or landmark"
-        icon="navigate-outline"
-        placeholder="e.g. GA-183-8162 or Accra Mall, Ring Road"
+    <View>
+      <TextField
+        label="Street address or landmark"
+        placeholder="Shop 14, Madina Market, opposite the station"
         value={value.address}
         onChangeText={(address) => {
           onChange({ ...value, address });
           setLocationError(null);
         }}
-        errorMessage={combinedError ?? undefined}
+        helperText="What you would tell a rider on the phone. A GhanaPost code works too."
+        errorMessage={errorMessage ?? locationError ?? undefined}
         multiline
-        numberOfLines={2}
-        autoCapitalize="characters"
+        maxLength={255}
       />
 
-      <View style={styles.actionRow}>
-        <TouchableOpacity
-          style={[styles.actionButton, styles.actionButtonPrimary]}
-          onPress={() => void handleLookupAddress()}
-          activeOpacity={0.86}
-          disabled={isLookingUp || isLocating}
-        >
-          {isLookingUp ? (
-            <ActivityIndicator size="small" color={colors.onPrimary} />
-          ) : (
-            <Ionicons name="search-outline" size={rS(18)} color={colors.onPrimary} />
-          )}
-          <Text style={styles.actionButtonPrimaryText}>
-            {isLookingUp ? "Finding..." : "Find on map"}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.actionButton}
+      <View style={styles.pinRow}>
+        <Icon name={hasPin ? "map-pin" : "map"} size={20} color={hasPin ? colors.success : colors.muted} />
+        <View style={styles.pinWords}>
+          <Txt variant="label" accessibilityLiveRegion="polite">
+            {hasPin ? "Store pinned" : "Store not pinned yet"}
+          </Txt>
+          <Txt variant="small" color="muted">
+            {hasPin
+              ? (placeLabel ?? "Shoppers near you can find you.")
+              : "A pin lets ODOS price delivery properly and show you to shoppers nearby."}
+          </Txt>
+        </View>
+      </View>
+      <View style={styles.buttons}>
+        <Button
+          label="I’m at my store"
+          icon="locate-fixed"
+          variant="outline"
+          loading={isLocating}
+          disabled={isLookingUp}
           onPress={() => void handleUseCurrentLocation()}
-          activeOpacity={0.86}
-          disabled={isLocating || isLookingUp}
-        >
-          {isLocating ? (
-            <ActivityIndicator size="small" color={colors.primary} />
-          ) : (
-            <Ionicons name="locate-outline" size={rS(18)} color={colors.primary} />
-          )}
-          <Text style={styles.actionButtonText}>
-            {isLocating ? "Locating..." : "I'm at my store"}
-          </Text>
-        </TouchableOpacity>
+        />
+        <Button
+          label="Find the address"
+          icon="search"
+          variant="outline"
+          loading={isLookingUp}
+          disabled={isLocating}
+          onPress={() => void handleLookupAddress()}
+        />
+        {hasPin ? (
+          <Button label="Clear the pin" variant="ghost" onPress={() => onChange({ ...value, latitude: null, longitude: null })} />
+        ) : null}
       </View>
 
-      {hasPin ? (
-        <View style={styles.successCard}>
-          <Ionicons name="checkmark-circle" size={rS(22)} color={colors.successText} />
-          <View style={styles.successCopy}>
-            <Text style={styles.successTitle}>Store location saved</Text>
-            <Text style={styles.successText} numberOfLines={3}>
-              {placeLabel || value.address || "Pinned on the map"}
-            </Text>
-          </View>
-        </View>
-      ) : null}
-
-      {Platform.OS === "web" || !isMapboxEnabled || !Mapbox ? (
-        Platform.OS === "web" ? (
-          <View style={styles.webMapFallback}>
-            <Ionicons name="phone-portrait-outline" size={rS(28)} color={colors.primary} />
-            <Text style={styles.webMapTitle}>Open in Expo Go on your phone</Text>
-            <Text style={styles.webMapText}>
-              The live map pin works in Expo Go on iOS and Android. Paste your GPS code above, then
-              use “Find on map” or “I&apos;m at my store”.
-            </Text>
-          </View>
-        ) : (
-          <MapUnavailablePlaceholder height={rV(240)} />
-        )
-      ) : (
-        <View style={styles.mapShell}>
+      {showMap ? (
+        <View style={[styles.map, { backgroundColor: colors.surfaceMuted }]}>
           <Mapbox.MapView
-            style={styles.map}
-            styleURL={ODOS_MAP_STYLE_URL}
+            style={StyleSheet.absoluteFill}
+            styleURL={isDark ? ODOS_DARK_MAP_STYLE_URL : ODOS_MAP_STYLE_URL}
             rotateEnabled={false}
             pitchEnabled={false}
             scaleBarEnabled={false}
             compassEnabled={false}
-            // Mapbox requires its attribution and logo to stay visible; this
-            // is a term of their licence rather than a style choice.
+            // Mapbox's licence requires its name and logo to stay visible.
             attributionEnabled
             logoEnabled
             onPress={(event) => void handleMapPress(event)}
           >
             <Mapbox.Camera
               ref={cameraRef}
-              // `defaultSettings` seeds the opening view and then lets go, so
-              // pan and pinch stick. A controlled `centerCoordinate` here is
-              // what made the map snap back to the pin on every render.
+              // `defaultSettings` sets the opening view and lets go. A controlled
+              // centre made the map spring back to the pin on every render.
               defaultSettings={{
                 centerCoordinate: (pinPosition ?? defaultPosition)!,
                 zoomLevel: hasPin ? pinZoom : defaultZoom,
@@ -364,174 +312,26 @@ export default function StoreLocationPicker({
             />
             {canShowUserLocation ? <Mapbox.UserLocation visible /> : null}
             {pinPosition ? (
-              <Mapbox.MarkerView
-                coordinate={pinPosition}
-                anchor={{ x: 0.5, y: 1 }}
-                allowOverlap
-              >
-                <View style={styles.pinMarker}>
-                  <Ionicons name="location" size={rS(30)} color={colors.primary} />
-                </View>
+              <Mapbox.MarkerView coordinate={pinPosition} anchor={{ x: 0.5, y: 1 }} allowOverlap>
+                <Icon name="map-pin" size={34} color={colors.accent} filled />
               </Mapbox.MarkerView>
             ) : null}
           </Mapbox.MapView>
-          {!hasPin ? (
-            <View style={styles.mapHint} pointerEvents="none">
-              <Text style={styles.mapHintText}>Or tap anywhere on the map to drop your pin</Text>
-            </View>
-          ) : null}
         </View>
-      )}
-
-      <Text style={styles.tipText}>
-        Tip: If “Find on map” misses your GPS code, stand at your shop and tap “I&apos;m at my store”.
-      </Text>
+      ) : null}
+      {showMap ? (
+        <Txt variant="small" color="muted" style={styles.mapHint}>
+          Tap the map to move the pin.
+        </Txt>
+      ) : null}
     </View>
   );
 }
 
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    wrap: {
-      gap: rV(10),
-    },
-    label: {
-      color: colors.text,
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(14),
-    },
-    helper: {
-      color: colors.textMuted,
-      fontFamily: Fonts.text,
-      fontSize: rMS(12),
-      lineHeight: rMS(18),
-    },
-    actionRow: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: rS(10),
-    },
-    actionButton: {
-      flex: 1,
-      minWidth: rS(148),
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: rS(8),
-      borderRadius: rMS(16),
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      backgroundColor: colors.card,
-      paddingVertical: rV(12),
-      paddingHorizontal: rS(12),
-    },
-    actionButtonPrimary: {
-      backgroundColor: colors.primary,
-      borderColor: colors.primary,
-    },
-    actionButtonText: {
-      color: colors.text,
-      fontFamily: Fonts.title,
-      fontSize: rMS(13),
-    },
-    actionButtonPrimaryText: {
-      color: colors.onPrimary,
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(13),
-    },
-    successCard: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      gap: rS(10),
-      borderRadius: rMS(16),
-      backgroundColor: colors.successSoft,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.successBorder,
-      paddingHorizontal: rS(14),
-      paddingVertical: rV(12),
-    },
-    successCopy: {
-      flex: 1,
-      gap: rV(2),
-    },
-    successTitle: {
-      color: colors.successText,
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(13),
-    },
-    successText: {
-      color: colors.successText,
-      fontFamily: Fonts.text,
-      fontSize: rMS(12),
-      lineHeight: rMS(17),
-    },
-    mapShell: {
-      height: rV(220),
-      borderRadius: rMS(20),
-      overflow: "hidden",
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      backgroundColor: colors.skeleton,
-    },
-    map: {
-      width: "100%",
-      height: "100%",
-    },
-    // Mapbox's MarkerView renders whatever children it is given, so the pin is
-    // an ordinary view rather than a native annotation. react-native-maps'
-    // Marker supplied its own default graphic; this replaces it.
-    pinMarker: {
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    // The map hint pill sits directly on top of the (always-light, real-world)
-    // map tiles, not the app background, so it intentionally stays a
-    // fixed light/dark-text pair regardless of the app theme.
-    mapHint: {
-      position: "absolute",
-      left: rS(12),
-      right: rS(12),
-      bottom: rS(12),
-      borderRadius: rMS(14),
-      backgroundColor: "rgba(255,255,255,0.92)",
-      paddingHorizontal: rS(12),
-      paddingVertical: rV(8),
-    },
-    mapHintText: {
-      textAlign: "center",
-      color: AppColors.text,
-      fontFamily: Fonts.title,
-      fontSize: rMS(12),
-    },
-    webMapFallback: {
-      minHeight: rV(150),
-      borderRadius: rMS(20),
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      backgroundColor: colors.surfaceSubtle,
-      alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: rS(20),
-      gap: rV(8),
-    },
-    webMapTitle: {
-      color: colors.text,
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(14),
-      textAlign: "center",
-    },
-    webMapText: {
-      color: colors.textMuted,
-      fontFamily: Fonts.text,
-      fontSize: rMS(12),
-      lineHeight: rMS(18),
-      textAlign: "center",
-    },
-    tipText: {
-      color: colors.placeholder,
-      fontFamily: Fonts.text,
-      fontSize: rMS(11.5),
-      lineHeight: rMS(16),
-    },
-  });
-}
+const styles = StyleSheet.create({
+  pinRow: { flexDirection: "row", gap: 10 },
+  pinWords: { flex: 1, gap: 2 },
+  buttons: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12, marginBottom: 16 },
+  map: { height: 220, borderRadius: radius.lg, overflow: "hidden" },
+  mapHint: { marginTop: 6, marginBottom: 16 },
+});

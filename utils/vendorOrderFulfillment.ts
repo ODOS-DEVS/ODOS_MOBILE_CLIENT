@@ -1,16 +1,24 @@
-import type { VendorOrder, VendorOrderQueueTab, VendorOrderStatus } from "@/types/store";
+import { formatMoney } from "@/components/ui/formatMoney";
+import type { VendorCancelReason, VendorOrder, VendorOrderQueue, VendorOrderStatus } from "@/types/vendorOrder";
+import { deliveryIsActive } from "@/utils/deliveryStatus";
+import { formatElapsed } from "@/utils/elapsed";
+import { riderCanBeFollowed } from "@/utils/liveTracking";
+import { shopReceives } from "@/utils/shopPayout";
 
-// "out_for_delivery" is deliberately not mapped to "delivered": the customer
-// confirms delivery themselves in their own app (or it auto-releases after a
-// grace window) — a vendor can't self-certify a handoff they have every
-// incentive to claim happened.
-export const VENDOR_ORDER_NEXT_STATUS: Partial<
-  Record<VendorOrderStatus, VendorOrderStatus>
-> = {
+// "delivered" is not a step here: the customer confirms it, or the rider's code does.
+const NEXT: Partial<Record<VendorOrderStatus, VendorOrderStatus>> = {
   pending: "confirmed",
   confirmed: "processing",
   processing: "ready",
   ready: "out_for_delivery",
+};
+
+/** Said on the button that takes the order to its next step. */
+const NEXT_LABEL: Partial<Record<VendorOrderStatus, string>> = {
+  pending: "Confirm order",
+  confirmed: "Start preparing",
+  processing: "Mark ready",
+  ready: "Dispatch",
 };
 
 export const VENDOR_ORDER_STATUS_LABELS: Record<VendorOrderStatus, string> = {
@@ -23,7 +31,7 @@ export const VENDOR_ORDER_STATUS_LABELS: Record<VendorOrderStatus, string> = {
   cancelled: "Cancelled",
 };
 
-export const VENDOR_ORDER_TIMELINE: VendorOrderStatus[] = [
+export const VENDOR_ORDER_STEPS: VendorOrderStatus[] = [
   "pending",
   "confirmed",
   "processing",
@@ -32,330 +40,182 @@ export const VENDOR_ORDER_TIMELINE: VendorOrderStatus[] = [
   "delivered",
 ];
 
-const NEW_STATUSES = new Set<VendorOrderStatus>(["pending", "confirmed"]);
-const ACTIVE_STATUSES = new Set<VendorOrderStatus>([
-  "processing",
-  "ready",
-  "out_for_delivery",
-]);
-const DONE_STATUSES = new Set<VendorOrderStatus>(["delivered", "cancelled"]);
-
-export function formatVendorOrderStatus(status: VendorOrderStatus) {
-  return VENDOR_ORDER_STATUS_LABELS[status] ?? status.replace(/_/g, " ");
+export function queueOf(status: VendorOrderStatus): VendorOrderQueue {
+  if (status === "pending" || status === "confirmed") return "new";
+  return status === "delivered" || status === "cancelled" ? "done" : "active";
 }
 
-export function getVendorOrderAnchorTime(order: VendorOrder) {
-  const paidAt = order.paidAt ? Date.parse(order.paidAt) : Number.NaN;
-  if (Number.isFinite(paidAt)) {
-    return paidAt;
-  }
-  const placedAt = order.placedAt ? Date.parse(order.placedAt) : Number.NaN;
-  if (Number.isFinite(placedAt)) {
-    return placedAt;
-  }
-  return Date.parse(order.createdAt) || Date.now();
+export const vendorOrderIsOpen = (status: VendorOrderStatus) => queueOf(status) !== "done";
+
+/** The step the shop takes next, or null when a rider has the order and the pickup code moves it on. */
+export function nextStep(order: VendorOrder): { status: VendorOrderStatus; label: string } | null {
+  const status = NEXT[order.status];
+  const label = NEXT_LABEL[order.status];
+  if (!status || !label || riderCanBeFollowed(order.delivery?.status, "seller")) return null;
+  return { status, label };
 }
 
-export function getVendorOrderWaitMinutes(order: VendorOrder, now = Date.now()) {
-  return Math.max(0, Math.floor((now - getVendorOrderAnchorTime(order)) / 60_000));
-}
-
-export function formatVendorOrderWaitLabel(order: VendorOrder, now = Date.now()) {
-  const minutes = getVendorOrderWaitMinutes(order, now);
-  if (minutes < 1) {
-    return "Just placed";
-  }
-  if (minutes < 60) {
-    return `${minutes}m waiting`;
-  }
-
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) {
-    const remainder = minutes % 60;
-    return remainder > 0 ? `${hours}h ${remainder}m waiting` : `${hours}h waiting`;
-  }
-
-  // Past a day, hours stop being readable: "Waiting 758h 27m" is a number
-  // nobody converts in their head. Days, then weeks, is what a late order
-  // actually means to the person looking at it.
-  const days = Math.floor(hours / 24);
-  if (days < 14) {
-    const remainderHours = hours % 24;
-    return remainderHours > 0 ? `${days}d ${remainderHours}h waiting` : `${days}d waiting`;
-  }
-  return `${Math.floor(days / 7)}w waiting`;
-}
-
-export function getVendorOrderSlaTone(order: VendorOrder, now = Date.now()) {
-  const minutes = getVendorOrderWaitMinutes(order, now);
-  if (order.status === "delivered" || order.status === "cancelled") {
-    return "neutral" as const;
-  }
-  if (minutes >= 45) {
-    return "danger" as const;
-  }
-  if (minutes >= 15) {
-    return "warning" as const;
-  }
-  return "info" as const;
-}
-
-export function formatVendorDeliveryMethod(method?: string | null) {
-  if (!method) {
-    return "Standard delivery";
-  }
-  if (method === "express") {
-    return "Express delivery";
-  }
-  if (method === "economy") {
-    return "Economy delivery";
-  }
-  return method.replace(/_/g, " ");
-}
-
-export function formatVendorOrderAddress(order: VendorOrder) {
-  return [order.addressStreet, order.addressCity, order.addressRegion]
-    .filter(Boolean)
-    .join(", ");
-}
-
-export function filterVendorOrdersByQueue(
-  orders: VendorOrder[],
-  tab: VendorOrderQueueTab,
-) {
-  if (tab === "overdue") {
-    return filterVendorOrdersOverdue(orders);
-  }
-
-  const filtered = orders.filter((order) => {
-    if (tab === "new") {
-      return NEW_STATUSES.has(order.status);
-    }
-    if (tab === "active") {
-      return ACTIVE_STATUSES.has(order.status);
-    }
-    return DONE_STATUSES.has(order.status);
-  });
-
-  if (tab === "done") {
-    return filtered.sort(
-      (a, b) => getVendorOrderAnchorTime(b) - getVendorOrderAnchorTime(a),
-    );
-  }
-
-  return filtered.sort(
-    (a, b) => getVendorOrderAnchorTime(a) - getVendorOrderAnchorTime(b),
+/** Back on the shelf after a failed trip, with nobody carrying it. */
+export function isWaitingToGoAgain(order: VendorOrder) {
+  return (
+    order.status === "out_for_delivery" &&
+    order.deliveryStatus === "rescheduled" &&
+    !deliveryIsActive(order.delivery?.status)
   );
 }
 
-export function countVendorOrdersByQueue(orders: VendorOrder[]) {
-  return {
-    overdue: countVendorOrdersOverdue(orders),
-    new: orders.filter((order) => NEW_STATUSES.has(order.status)).length,
-    active: orders.filter((order) => ACTIVE_STATUSES.has(order.status)).length,
-    done: orders.filter((order) => DONE_STATUSES.has(order.status)).length,
-  };
+export function canCancelVendorOrder(order: VendorOrder) {
+  return queueOf(order.status) === "new" || (isWaitingToGoAgain(order) && order.delivery?.status === "returned");
 }
 
-export function canCancelVendorOrder(status: VendorOrderStatus) {
-  return status === "pending" || status === "confirmed";
+/** The "on the way" message. The server refuses it before the items are packed. */
+export function canNotifyDeparture(order: Pick<VendorOrder, "status">) {
+  return order.status === "ready" || order.status === "out_for_delivery";
 }
 
-export function canAcknowledgeVendorOrder(status: VendorOrderStatus) {
-  return NEW_STATUSES.has(status);
+export function vendorOrderStatusLabel(order: Pick<VendorOrder, "status" | "deliveryStatus">) {
+  if (order.status === "out_for_delivery" && order.deliveryStatus === "rescheduled") return "Rescheduled";
+  return VENDOR_ORDER_STATUS_LABELS[order.status] ?? order.status.replace(/_/g, " ");
 }
 
-/** Short imperative for the next step, for a button on a row. */
-const VENDOR_ORDER_ACTION_LABELS: Partial<Record<VendorOrderStatus, string>> = {
-  pending: "Confirm",
-  confirmed: "Start prep",
-  processing: "Mark ready",
-  ready: "Dispatch",
-};
-
-export function getVendorOrderNextActionLabel(status: VendorOrderStatus) {
-  return VENDOR_ORDER_ACTION_LABELS[status] ?? null;
+export function vendorOrderStatusTone(order: Pick<VendorOrder, "status" | "deliveryStatus">) {
+  if (order.status === "cancelled") return "danger" as const;
+  if (order.status === "delivered") return "success" as const;
+  if (vendorOrderStatusLabel(order) === "Rescheduled" || order.status === "pending") return "warning" as const;
+  return "neutral" as const;
 }
 
-export function normalizePhoneForDialer(phone?: string | null) {
-  if (!phone?.trim()) {
-    return null;
+/** Minutes an unfinished order may wait before it counts as late. The server uses the same. */
+export const OVERDUE_MINUTES = 45;
+
+/** Waiting starts when the money arrives, not when the order was typed in. */
+export function waitingSince(order: Pick<VendorOrder, "paidAt" | "placedAt" | "createdAt">) {
+  for (const at of [order.paidAt, order.placedAt, order.createdAt]) {
+    const time = at ? Date.parse(at) : Number.NaN;
+    if (Number.isFinite(time)) return time;
   }
-  const digits = phone.replace(/[^\d+]/g, "");
-  return digits || null;
+  return Date.now();
 }
 
+const waitMinutes = (order: VendorOrder, now: number) => Math.max(0, Math.floor((now - waitingSince(order)) / 60_000));
 
-/**
- * Minutes an unfulfilled order may wait before it counts as overdue.
- *
- * Matches the "danger" threshold `getVendorOrderSlaTone` already uses, so the
- * red tone on a card and its presence in the Overdue queue always agree.
- */
-export const VENDOR_ORDER_OVERDUE_MINUTES = 45;
-
-/**
- * Orders the vendor is late on.
- *
- * The queue tabs answer "where is this order in the flow". They cannot answer
- * "which of these is going cold" — a confirmed order sitting untouched for
- * three hours looks identical to one confirmed a minute ago once there are
- * eighty of them on screen. Done orders are excluded: nothing can be late
- * about an order that already arrived or was cancelled.
- */
-export function isVendorOrderOverdue(order: VendorOrder, now = Date.now()) {
-  if (DONE_STATUSES.has(order.status)) {
-    return false;
-  }
-  return getVendorOrderWaitMinutes(order, now) >= VENDOR_ORDER_OVERDUE_MINUTES;
+export function waitLabel(order: VendorOrder, now = Date.now()) {
+  const minutes = waitMinutes(order, now);
+  return minutes < 1 ? "Just placed" : `${formatElapsed(minutes)} waiting`;
 }
 
-export function filterVendorOrdersOverdue(orders: VendorOrder[], now = Date.now()) {
-  return orders
-    .filter((order) => isVendorOrderOverdue(order, now))
-    // Longest wait first — the one costing the most goodwill leads.
-    .sort((a, b) => getVendorOrderAnchorTime(a) - getVendorOrderAnchorTime(b));
+export function isVendorOrderOverdue(order: VendorOrder, now = Date.now(), limit = OVERDUE_MINUTES) {
+  return vendorOrderIsOpen(order.status) && waitMinutes(order, now) >= limit;
 }
 
-export function countVendorOrdersOverdue(orders: VendorOrder[], now = Date.now()) {
-  return orders.reduce(
-    (total, order) => total + (isVendorOrderOverdue(order, now) ? 1 : 0),
-    0,
-  );
+export function deliveryMethodLabel(method: string | null) {
+  if (method === "express") return "Express delivery";
+  if (method === "same_day") return "Same-day delivery";
+  if (!method || method === "economy" || method === "standard") return "Standard delivery";
+  const words = method.replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export type VendorOrderSort = "oldest" | "newest" | "value_high";
+export const vendorOrderAddress = (order: VendorOrder) =>
+  [order.addressStreet, order.addressCity, order.addressRegion].filter(Boolean).join(", ");
+
+export function phoneForDialer(phone?: string | null) {
+  return phone?.replace(/[^\d+]/g, "") || null;
+}
+
+/* ---------- Sorting and doing several at once ---------- */
+
+export type VendorOrderSort = "waiting" | "newest" | "value";
 
 export const VENDOR_ORDER_SORTS: { value: VendorOrderSort; label: string }[] = [
-  { value: "oldest", label: "Longest waiting" },
+  { value: "waiting", label: "Longest waiting" },
   { value: "newest", label: "Most recent" },
-  { value: "value_high", label: "Highest value" },
+  { value: "value", label: "Highest value" },
 ];
 
-export function formatVendorOrderSortLabel(sort: VendorOrderSort) {
-  return VENDOR_ORDER_SORTS.find((option) => option.value === sort)?.label ?? "Sort";
-}
-
 export function sortVendorOrders(orders: VendorOrder[], sort: VendorOrderSort) {
-  const sorted = [...orders];
-  if (sort === "newest") {
-    return sorted.sort(
-      (a, b) => getVendorOrderAnchorTime(b) - getVendorOrderAnchorTime(a),
-    );
-  }
-  if (sort === "value_high") {
-    return sorted.sort((a, b) => b.totalAmount - a.totalAmount);
-  }
-  return sorted.sort(
-    (a, b) => getVendorOrderAnchorTime(a) - getVendorOrderAnchorTime(b),
-  );
+  return [...orders].sort((a, b) => {
+    if (sort === "value") return b.totalAmount - a.totalAmount;
+    return sort === "newest" ? waitingSince(b) - waitingSince(a) : waitingSince(a) - waitingSince(b);
+  });
 }
 
 /**
- * What the vendor actually receives for an order.
- *
- * `totalAmount` is what the shopper paid, which is not what lands in the
- * vendor's wallet once commission is taken. Showing only the gross figure
- * across the fulfilment queue overstates every order, so the row and the
- * day's takings both resolve the net through here.
- *
- * Falls back to gross-minus-commission, then to the total, because older
- * orders predate the settlement fields and must still render a number rather
- * than a blank.
+ * Chosen orders by the step they would take, so the button can say what will happen to how
+ * many. Dispatch is left out: each package leaves with its own rider, one handover at a time.
  */
-export function getVendorOrderNetAmount(order: VendorOrder) {
-  if (typeof order.netAmount === "number" && Number.isFinite(order.netAmount)) {
-    return order.netAmount;
-  }
-  const gross =
-    typeof order.grossAmount === "number" && Number.isFinite(order.grossAmount)
-      ? order.grossAmount
-      : order.totalAmount;
-  const commission =
-    typeof order.commissionAmount === "number" && Number.isFinite(order.commissionAmount)
-      ? order.commissionAmount
-      : 0;
-  return Math.max(0, gross - commission);
-}
-
-/** True when the order has a next step the vendor can take themselves. */
-export function canAdvanceVendorOrder(status: VendorOrderStatus) {
-  return VENDOR_ORDER_NEXT_STATUS[status] !== undefined;
-}
-
-/**
- * Orders that can all be moved one step by a single bulk action.
- *
- * Grouped by *current* status rather than advanced individually, because
- * "confirm these six" is a coherent instruction while "advance these six",
- * across a mix of statuses, would scatter them through the pipeline and leave
- * the vendor unable to say what they just did.
- */
-export function groupVendorOrdersByAdvanceableStatus(orders: VendorOrder[]) {
-  const groups = new Map<VendorOrderStatus, VendorOrder[]>();
+export function bulkSteps(orders: VendorOrder[]) {
+  const steps = new Map<VendorOrderStatus, { status: VendorOrderStatus; label: string; orders: VendorOrder[] }>();
   for (const order of orders) {
-    if (!canAdvanceVendorOrder(order.status)) {
-      continue;
-    }
-    const existing = groups.get(order.status);
-    if (existing) {
-      existing.push(order);
-    } else {
-      groups.set(order.status, [order]);
-    }
+    const next = nextStep(order);
+    if (!next || next.status === "out_for_delivery" || order.cancellationStatus === "requested") continue;
+    const step = steps.get(next.status) ?? { ...next, orders: [] };
+    step.orders.push(order);
+    steps.set(next.status, step);
   }
-  return groups;
+  return [...steps.values()];
 }
 
-export function countVendorOrderItems(order: VendorOrder) {
-  return order.items.reduce((total, item) => total + item.quantity, 0);
-}
+/* ---------- Cancelling ---------- */
+
+/** What the shop picks from. The shopper sees the reason. */
+export const SHOP_CANCEL_REASONS: { value: VendorCancelReason; label: string }[] = [
+  { value: "out_of_stock", label: "It's out of stock" },
+  { value: "product_unavailable", label: "This product is no longer available" },
+  { value: "listing_error", label: "The listing was wrong (price, size, photo)" },
+  { value: "cannot_fulfil", label: "I can't fulfil this order" },
+  { value: "other", label: "Something else" },
+];
+
+const CANCEL_REASON_LABELS: Record<string, string> = {
+  ordered_by_mistake: "Ordered by mistake",
+  found_better_price: "Found a better price",
+  changed_my_mind: "Changed my mind",
+  wrong_product: "Wrong product selected",
+  wrong_delivery_details: "Incorrect delivery details",
+  taking_too_long: "Delivery taking too long",
+  duplicate_order: "Duplicate order",
+  out_of_stock: "Out of stock",
+  product_unavailable: "Product unavailable",
+  listing_error: "Listing was incorrect",
+  cannot_fulfil: "Seller could not fulfil it",
+  other: "Other",
+};
+
+export const cancelReasonLabel = (code: string | null) =>
+  code ? (CANCEL_REASON_LABELS[code] ?? code.replace(/_/g, " ")) : null;
+
+/* ---------- Packing slip ---------- */
+
+export const lineOptions = (line: { color: string | null; size: string | null }) =>
+  [line.color, line.size].filter(Boolean).join(" / ");
 
 /**
- * A plain-text picking list for one order.
- *
- * Text rather than a rendered PDF because the job it serves is physical: the
- * vendor is standing at a shelf with a phone, and needs the lines, the
- * quantities and the variants in a form they can read at arm's length, paste
- * into WhatsApp for a packer, or send to a thermal printer app.
- *
- * Variants are spelled out next to their line — a box packed with the wrong
- * size is a return, and the size is the one field most easily lost between
- * the order screen and the shelf.
+ * A picking list in plain text, because it is read at a shelf, pasted into WhatsApp for a
+ * packer or sent to a thermal printer app. Sizes and colours sit on their line: a wrong size
+ * in the box is a return.
  */
-export function buildVendorPackingSlip(order: VendorOrder) {
-  const lines: string[] = [];
-
-  lines.push(`ORDER ${order.orderNumber}`);
-  if (order.customerName) {
-    lines.push(order.customerName);
-  }
-  if (order.customerPhone) {
-    lines.push(order.customerPhone);
-  }
-
-  const address = formatVendorOrderAddress(order);
-  if (address) {
-    lines.push(address);
-  }
-  lines.push(formatVendorDeliveryMethod(order.deliveryMethod));
-  if (order.deliveryInstructions?.trim()) {
-    lines.push(`Note: ${order.deliveryInstructions.trim()}`);
-  }
-
-  lines.push("");
-  lines.push("ITEMS");
-  for (const item of order.items) {
-    const variant = [item.selectedSize, item.selectedColor].filter(Boolean).join(" / ");
-    lines.push(
-      `${item.quantity} x ${item.title}${variant ? ` (${variant})` : ""}`,
-    );
-  }
-
-  lines.push("");
-  lines.push(`${countVendorOrderItems(order)} item(s)`);
-  lines.push(`Customer paid ${order.totalAmount.toFixed(2)}`);
-  lines.push(`Your payout ${getVendorOrderNetAmount(order).toFixed(2)}`);
-
-  return lines.join("\n");
+export function buildPackingSlip(order: VendorOrder) {
+  const payout = shopReceives(order);
+  const pieces = order.items.reduce((sum, line) => sum + line.quantity, 0);
+  return [
+    `Order ${order.orderNumber}`,
+    order.packageCount > 1 ? `Bag ${order.packageNumber} of ${order.packageCount}` : null,
+    order.customerName,
+    order.customerPhone,
+    vendorOrderAddress(order) || null,
+    deliveryMethodLabel(order.deliveryMethod),
+    order.deliveryInstructions ? `Note: ${order.deliveryInstructions}` : null,
+    "",
+    ...order.items.map((line) => {
+      const options = lineOptions(line);
+      return `${line.quantity} x ${line.title}${options ? ` (${options})` : ""}`;
+    }),
+    "",
+    `${pieces} ${pieces === 1 ? "item" : "items"}`,
+    `Items total ${formatMoney(order.totalAmount)}`,
+    order.status === "cancelled" || payout === null ? null : `You receive ${formatMoney(payout)}`,
+  ]
+    .filter((line): line is string => line !== null)
+    .join("\n");
 }

@@ -1,171 +1,79 @@
-import ProfileHeader from "@/components/profile/ProfileHeader";
-import {
-  AccountLinkRow,
-  AccountSettingToggle,
-  AccountSettingsGroup,
-  AccountStickySaveBar,
-  useAccountStyles,
-} from "@/components/profile/ProfileHubUi";
-import Fonts from "@/constants/Fonts";
+import { SettingsPage, SettingsSection } from "@/components/account/SettingsPage";
+import { ListRow, RowGroup, ToggleRow } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
-import { useTheme } from "@/context/ThemeContext";
-import { useToast } from "@/context/ToastContext";
-import { rMS, rV } from "@/styles/responsive";
-import { router } from "expo-router";
-import React, { useEffect, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { useProfileSwitch } from "@/hooks/useProfileSwitch";
+import { useVendorQuickAccess } from "@/hooks/useVendorQuickAccess";
+import type { AuthUser, ProfileUpdatePayload } from "@/types/auth";
+import { router, type Href } from "expo-router";
+import React from "react";
+import { Linking, Platform } from "react-native";
+
+type Switch = { key: keyof ProfileUpdatePayload; saved: (user: AuthUser) => boolean; title: string; description: string; seller?: boolean };
+
+const SWITCHES: Switch[] = [
+  {
+    key: "vendorOrderNotifications",
+    saved: (user) => user.vendor_order_notifications,
+    title: "New order alerts",
+    description: "Its own sound, and reminders until you pack the order",
+    seller: true,
+  },
+  { key: "discountNotifications", saved: (user) => user.discount_notifications, title: "Deals and vouchers", description: "Sales and limited-time offers" },
+  { key: "storeNotifications", saved: (user) => user.store_notifications, title: "Store messages", description: "Chats and store updates" },
+  { key: "systemNotifications", saved: (user) => user.system_notifications, title: "System updates", description: "Security and account notices" },
+  { key: "locationNotifications", saved: (user) => user.location_notifications, title: "Location alerts", description: "Delivery and location reminders" },
+  { key: "locationUpdates", saved: (user) => user.location_updates, title: "Live location updates", description: "Smoother delivery tracking when enabled" },
+];
 
 export default function NotificationSettingsScreen() {
-  const accountStyles = useAccountStyles();
-  const { colors } = useTheme();
-  const { user, updateProfile, isUpdatingProfile } = useAuth();
-  const { showToast } = useToast();
-  const [allowNotifications, setAllowNotifications] = useState(true);
-  const [discounts, setDiscounts] = useState(true);
-  const [store, setStore] = useState(true);
-  const [vendorOrders, setVendorOrders] = useState(true);
-  const [system, setSystem] = useState(false);
-  const [location, setLocation] = useState(false);
-  const [locationUpdates, setLocationUpdates] = useState(false);
-
-  useEffect(() => {
-    if (!user) {
-      return;
-    }
-
-    setAllowNotifications(user.allow_notifications);
-    setDiscounts(user.discount_notifications);
-    setStore(user.store_notifications);
-    setVendorOrders(user.vendor_order_notifications);
-    setSystem(user.system_notifications);
-    setLocation(user.location_notifications);
-    setLocationUpdates(user.location_updates);
-  }, [user]);
-
-  const handleSave = async () => {
-    const result = await updateProfile({
-      allowNotifications,
-      discountNotifications: discounts,
-      storeNotifications: store,
-      vendorOrderNotifications: vendorOrders,
-      systemNotifications: system,
-      locationNotifications: location,
-      locationUpdates,
-    });
-
-    if (!result.success) {
-      showToast(
-        result.message || result.fieldErrors?.general || "We couldn't save your notification settings.",
-      );
-      return;
-    }
-
-    showToast("Notification settings updated.");
-  };
-
-  const isVendor = Boolean(user?.roles?.includes("vendor"));
+  const { user } = useAuth();
+  const { isApprovedVendor } = useVendorQuickAccess();
+  const { save, shown } = useProfileSwitch();
+  const allowed = user ? shown("allowNotifications", user.allow_notifications) : false;
+  const rows = SWITCHES.filter((row) => !row.seller || isApprovedVendor);
 
   return (
-    <View style={accountStyles.screen}>
-      <ProfileHeader title="Notifications" />
-
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[accountStyles.content, { paddingBottom: rV(100) }]}
-      >
-        <Text style={[introStyles.text, { color: colors.textMuted }]}>
-          Order and account events always appear in Activity. These toggles control push alerts on
-          this device.
-        </Text>
-
-        <AccountSettingsGroup title="Push alerts">
-          <AccountSettingToggle
-            title="Allow notifications"
-            description="Master switch for ODOS push alerts."
-            value={allowNotifications}
-            onValueChange={(value) => {
-              setAllowNotifications(value);
-              if (!value) {
-                setDiscounts(false);
-                setStore(false);
-                setVendorOrders(false);
-                setSystem(false);
-                setLocation(false);
-                setLocationUpdates(false);
-              }
-            }}
-            isLast={!allowNotifications}
-          />
-          {allowNotifications ? (
-            <>
-              {isVendor ? (
-                <AccountSettingToggle
-                  title="New order alerts"
-                  description="Custom sound, vibration, push, and repeat reminders until you fulfil the order."
-                  value={vendorOrders}
-                  onValueChange={setVendorOrders}
-                />
-              ) : null}
-              <AccountSettingToggle
-                title="Deals & vouchers"
-                description="Sales and limited-time offers."
-                value={discounts}
-                onValueChange={setDiscounts}
+    <SettingsPage title="Notification settings">
+      {user ? (
+        <SettingsSection
+          title="Push alerts"
+          description="Order and account events are always in your notifications. These switches are for the alerts on your phone."
+        >
+          <RowGroup>
+            <ToggleRow
+              title="Allow notifications"
+              description="Turn this off to hear nothing from ODOS on your phone"
+              value={allowed}
+              onChange={(next) => void save({ allowNotifications: next })}
+              divider={allowed}
+            />
+            {allowed
+              ? rows.map((row, index) => (
+                  <ToggleRow
+                    key={row.key}
+                    title={row.title}
+                    description={row.description}
+                    value={shown(row.key, row.saved(user))}
+                    onChange={(next) => void save({ [row.key]: next })}
+                    divider={index < rows.length - 1}
+                  />
+                ))
+              : null}
+          </RowGroup>
+          <RowGroup>
+            {Platform.OS === "web" ? null : (
+              <ListRow
+                icon="settings"
+                title="Your phone’s settings"
+                description="Sound, badges, and whether ODOS may alert you at all"
+                onPress={() => void Linking.openSettings()}
+                divider
               />
-              <AccountSettingToggle
-                title="Store messages"
-                description="Vendor chat and store updates."
-                value={store}
-                onValueChange={setStore}
-              />
-              <AccountSettingToggle
-                title="System updates"
-                description="Security and account notices."
-                value={system}
-                onValueChange={setSystem}
-              />
-              <AccountSettingToggle
-                title="Location alerts"
-                description="Delivery and location reminders."
-                value={location}
-                onValueChange={setLocation}
-              />
-              <AccountSettingToggle
-                title="Live location updates"
-                description="Smoother delivery tracking when enabled."
-                value={locationUpdates}
-                onValueChange={setLocationUpdates}
-                isLast
-              />
-            </>
-          ) : null}
-        </AccountSettingsGroup>
-
-        <AccountSettingsGroup>
-          <AccountLinkRow
-            icon="time-outline"
-            title="View activity"
-            subtitle="Order milestones and account events."
-            onPress={() => router.push("/(root)/screens/Notification" as any)}
-            isLast
-          />
-        </AccountSettingsGroup>
-      </ScrollView>
-
-      <AccountStickySaveBar
-        label="Save settings"
-        onPress={() => void handleSave()}
-        loading={isUpdatingProfile}
-      />
-    </View>
+            )}
+            <ListRow icon="bell" title="See your notifications" onPress={() => router.push("/(root)/screens/Notification" as Href)} />
+          </RowGroup>
+        </SettingsSection>
+      ) : null}
+    </SettingsPage>
   );
 }
-
-const introStyles = {
-  text: {
-    fontFamily: Fonts.text,
-    fontSize: rMS(13),
-    lineHeight: rMS(20),
-    marginBottom: rV(2),
-  },
-};

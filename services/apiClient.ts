@@ -77,17 +77,38 @@ export async function parseApiErrorMessage(
   return response.statusText?.trim() || fallback;
 }
 
+type Query = Record<string, string | number | boolean | null | undefined>;
+
 type ApiFetchOptions = RequestInit & {
   accessToken?: string | null;
   json?: unknown;
+  /** Added to the address. Empty values are left out rather than sent as "null". */
+  query?: Query;
 };
+
+function withQuery(url: string, query?: Query) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(query ?? {})) {
+    if (value !== null && value !== undefined) search.append(key, String(value));
+  }
+  const text = search.toString();
+  return text ? `${url}${url.includes("?") ? "&" : "?"}${text}` : url;
+}
+
+/** The API's machine-readable reason, such as `email_unverified`: in the body, or in a header for older ones. */
+function reasonCode(payload: { code?: unknown; detail?: unknown } | null, response: Response) {
+  const nested = payload?.detail as { code?: unknown } | null | undefined;
+  for (const code of [payload?.code, nested?.code]) if (typeof code === "string") return code;
+  return response.headers.get("X-Error-Code");
+}
 
 /** Shared fetch for marketplace APIs — auth header, JSON body, consistent errors. */
 export async function apiFetch(path: string, options: ApiFetchOptions = {}) {
-  const { accessToken, json, headers, body, ...rest } = options;
-  const url = path.startsWith("http")
-    ? path
-    : `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+  const { accessToken, json, query, headers, body, ...rest } = options;
+  const url = withQuery(
+    path.startsWith("http") ? path : `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`,
+    query,
+  );
 
   const nextHeaders = new Headers(headers);
   if (accessToken) {
@@ -104,9 +125,9 @@ export async function apiFetch(path: string, options: ApiFetchOptions = {}) {
   });
 
   if (!response.ok) {
+    const payload = (await response.clone().json().catch(() => null)) as { code?: unknown; detail?: unknown } | null;
     const message = await parseApiErrorMessage(response);
-    const code = response.headers.get("X-Error-Code");
-    throw new ApiError(message, response.status, message, code);
+    throw new ApiError(message, response.status, payload?.detail, reasonCode(payload, response));
   }
 
   return response;

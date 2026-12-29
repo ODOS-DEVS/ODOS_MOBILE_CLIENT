@@ -1,431 +1,326 @@
-import ProfileHeader from "@/components/profile/ProfileHeader";
-import Fonts from "@/constants/Fonts";
-import type { ThemeColors } from "@/constants/theme";
+import { useBottomChrome } from "@/components/product/useBottomChrome";
+import { BookingFacts, BookingHistory, BookingMoney, bookingWhen } from "@/components/services/BookingFacts";
+import { BookingProgress, bookingSteps } from "@/components/services/BookingProgress";
+import { BookingReviewSheet } from "@/components/services/BookingReviewSheet";
+import { DateTile } from "@/components/services/DateTile";
+import { DisputePanel, useDispute } from "@/components/services/DisputePanel";
+import { DisputeSheet } from "@/components/services/DisputeSheet";
+import { SignInState } from "@/components/orders/SignInState";
+import { Badge, BottomBar, Button, confirm, ErrorState, formatMoney, haptic, ListRow, Notice, RowSkeleton, ScreenHeader, Txt } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
-import {
-  confirmBookingWork,
-  fetchBooking,
-  fetchBookingHold,
-  startBookingCheckout,
-  transitionBooking,
-} from "@/services/serviceMarketplaceService";
-import { rMS, rS, rV, useResponsive } from "@/styles/responsive";
+import { usePayBooking } from "@/hooks/usePayBooking";
+import { useSellerQuery } from "@/hooks/useSellerQuery";
+import { confirmBookingWork, fetchBooking, fetchBookingHold, reviewBooking, transitionBooking } from "@/services/serviceMarketplaceService";
+import { useResponsive } from "@/styles/responsive";
 import type { Booking, BookingHold } from "@/types/service";
-import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { bookingPaymentLabel, cancellationRefundPreview, cancellationTermsText, cancelledPaymentNote, isAlreadyCancelled } from "@/utils/bookingTerms";
+import { onDayAt } from "@/utils/orderDates";
+import { forgetPendingPayment, readPendingPayment } from "@/utils/pendingPayment";
+import { problemText } from "@/utils/problemText";
+import { bookingStatusLabel, bookingTone, canCustomerCancel, keepDetail } from "@/utils/serviceBookings";
+import { timeLeft } from "@/utils/timeLeft";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
+import React, { useEffect, useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
-/**
- * One booking, and the single thing the customer can do about it now.
- *
- * The action is derived from status rather than listing every possibility:
- * an unpaid booking offers payment, a finished one offers confirmation, and
- * everything else offers nothing. Showing four buttons and disabling three
- * makes the reader work out which one applies; showing one does not.
- *
- * Confirming is the money action — it releases what Odos is holding — so it
- * asks first, and says plainly what it will do.
- */
+/** Far enough along for money to be held, and so for a dispute. */
+const HOLDING = ["confirmed", "in_progress", "completed", "disputed"];
 
-function formatWhen(iso?: string | null): string | null {
-  if (!iso) {
-    return null;
+export default function BookingScreen() {
+  const { bookingId = "" } = useLocalSearchParams<{ bookingId: string }>();
+  const { colors } = useTheme();
+  const { user, isHydrating } = useAuth();
+  const query = useSellerQuery(bookingId ? `booking:${bookingId}` : null, (token) => fetchBooking(token, bookingId));
+  const booking = query.data?.id === bookingId ? query.data : undefined;
+
+  // Notices about a job reach both sides with the same link. What the provider earns is sent to them alone.
+  if (booking && booking.providerNetAmount !== null && !booking.isSelfBooking) {
+    return <Redirect href={`/vendor/bookings/${booking.id}` as never} />;
   }
-  return new Date(iso).toLocaleString(undefined, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <ScreenHeader title="Booking" subtitle={booking?.bookingNumber} />
+      {!user && !isHydrating ? (
+        <SignInState icon="calendar-check" title="Log in to see this booking" message="Bookings belong to the ODOS account that made them." />
+      ) : booking ? (
+        <BookingPage booking={booking} setBooking={(next) => query.setData(() => next)} refresh={query.refresh} refreshing={query.isRefreshing} />
+      ) : query.error ? (
+        <ErrorState error={query.error} title="We couldn’t load that booking" retrying={query.isRefreshing} onRetry={() => void query.refresh()} />
+      ) : (
+        <View accessibilityLabel="Loading booking" style={styles.loading}>
+          <RowSkeleton />
+          <RowSkeleton />
+          <RowSkeleton />
+        </View>
+      )}
+    </View>
+  );
 }
 
-export default function BookingDetailScreen() {
-  const params = useLocalSearchParams<{ bookingId?: string }>();
-  const bookingId = Array.isArray(params.bookingId)
-    ? params.bookingId[0]
-    : params.bookingId;
+/** What happens next, said plainly. */
+function nextStep(booking: Booking, hold: BookingHold | undefined): string {
+  const provider = booking.providerName ?? "The provider";
+  const free = booking.paymentTiming === "free";
+  switch (booking.status) {
+    case "pending_provider":
+      return free ? `Waiting for ${provider} to accept.` : `Waiting for ${provider} to accept. You can pay once they do, and nothing is charged before then.`;
+    case "pending_payment": {
+      const left = timeLeft(booking.paymentDeadlineAt);
+      return `${left ? `Pay within ${left}` : "Pay"} to keep your time. ODOS holds the money until you confirm the work is done.`;
+    }
+    case "confirmed":
+      return free ? "It’s booked." : "Booked and paid. ODOS is holding your payment until the work is done.";
+    case "in_progress":
+      return `${provider} has started. You’ll be asked to confirm once they mark it complete.`;
+    case "completed": {
+      if (hold?.releasedAt) return `The work is done and ${provider} was paid on ${onDayAt(hold.releasedAt)}.`;
+      if (!hold?.awaitingConfirmation) return "This booking is complete.";
+      const left = timeLeft(hold.autoReleaseAt);
+      return `${provider} says the work is done. Confirm to release the payment, or it releases by itself ${left ? `in ${left}` : "shortly"}.`;
+    }
+    case "cancelled": {
+      const note = cancelledPaymentNote(booking.paymentStatus, "customer");
+      if (note) return note.startsWith("Cancelled") ? note : `This booking was cancelled. ${note}`;
+      return booking.amountPaid > 0 ? "This booking was cancelled. What you paid is refunded to your ODOS wallet." : "This booking was cancelled.";
+    }
+    case "declined":
+      return `${provider} couldn’t take this one. You haven’t been charged.`;
+    case "expired":
+      return "This booking ran out of time, so the slot was let go. You haven’t been charged.";
+    case "disputed":
+      return "ODOS is reviewing this booking with you and the provider. The payment stays held until it’s settled.";
+  }
+}
 
+function BookingPage({ booking, setBooking, refresh, refreshing }: { booking: Booking; setBooking: (next: Booking) => void; refresh: () => Promise<void>; refreshing: boolean }) {
   const { colors } = useTheme();
   const { accessToken } = useAuth();
-  const { showToast } = useToast();
-  const insets = useSafeAreaInsets();
+  const { showSuccessToast, showErrorToast, showToast } = useToast();
   const { horizontalPadding } = useResponsive();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { pay, isPaying } = usePayBooking();
+  const holding = HOLDING.includes(booking.status);
+  const holdQuery = useSellerQuery(holding && booking.amountPaid > 0 ? `hold:${booking.id}` : null, (token) => fetchBookingHold(token, booking.id));
+  const dispute = useDispute(booking.id, holding);
+  const [sheet, setSheet] = useState<"dispute" | "review" | null>(null);
+  const [busy, setBusy] = useState<"confirm" | "cancel" | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [barHeight, setBarHeight] = useState(0);
+  // The clock is read once for the page, so buttons don't come and go while it is open.
+  const [now] = useState(() => Date.now());
 
-  const [booking, setBooking] = useState<Booking | null>(null);
-  const [hold, setHold] = useState<BookingHold | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isBusy, setIsBusy] = useState(false);
+  const hold = holdQuery.data;
+  const payable = booking.status === "pending_payment" && !booking.isSelfBooking;
+  const releasable = booking.status === "completed" && Boolean(hold?.awaitingConfirmation) && !hold?.releasedAt && !booking.isSelfBooking;
+  const reviewable = booking.status === "completed" && !booking.hasReview && !booking.isSelfBooking && !releasable;
+  const bar = payable || releasable;
+  useBottomChrome(bar ? barHeight : 0);
 
-  const load = useCallback(async () => {
-    if (!bookingId || !accessToken) {
-      setIsLoading(false);
-      return;
-    }
+  const started = !booking.scheduledStartAt || Date.parse(booking.scheduledStartAt) <= now;
+  const canDispute =
+    !booking.isSelfBooking && !hold?.releasedAt && dispute.data?.status !== "open" && booking.amountPaid > 0 &&
+    (booking.status === "in_progress" || (booking.status === "confirmed" && started) || releasable);
+  const steps = bookingSteps(booking, hold);
+  const paid = booking.amountPaid > 0;
+  const lastNote = ["declined", "cancelled"].includes(booking.status) ? booking.history.findLast((event) => event.toStatus === booking.status && event.note)?.note : null;
+
+  // A booking that is paid has no payment left to chase.
+  useEffect(() => {
+    const kept = readPendingPayment();
+    if (paid && kept?.kind === "booking" && kept.targetId === booking.id) forgetPendingPayment(kept.reference);
+  }, [booking.id, paid]);
+
+  const refreshAll = async () => {
+    await Promise.all([refresh(), holdQuery.refresh(), dispute.refresh()]);
+  };
+
+  const startPaying = async () => {
+    setRefusal(null);
+    setRefusal(await pay(booking.id));
+  };
+
+  const release = async () => {
+    if (!accessToken || !hold) return;
+    const agreed = await confirm({
+      title: `Release ${formatMoney(hold.amountHeld)} to the provider?`,
+      message: "Only do this once the work is genuinely finished. The payment leaves ODOS and goes to the provider, and this can’t be undone.",
+      confirmLabel: "Confirm and release",
+    });
+    if (!agreed) return;
+    setBusy("confirm");
     try {
-      const [detail, heldInfo] = await Promise.all([
-        fetchBooking(bookingId, accessToken),
-        fetchBookingHold(bookingId, accessToken).catch(() => null),
-      ]);
-      setBooking(detail);
-      setHold(heldInfo);
-    } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : "We couldn't load that booking.",
-        "error",
-      );
+      setBooking(keepDetail(booking, await confirmBookingWork(accessToken, booking.id)));
+      void refresh();
+      haptic.success();
+      showSuccessToast("Payment released. Thanks for confirming.");
+      await holdQuery.refresh();
+      if (!booking.hasReview) setSheet("review");
+    } catch (error) {
+      haptic.error();
+      showErrorToast(problemText(error, "We couldn’t release that payment. Check your connection and try again."));
+      void refreshAll();
     } finally {
-      setIsLoading(false);
+      setBusy(null);
     }
-  }, [accessToken, bookingId, showToast]);
+  };
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-      return undefined;
-    }, [load]),
-  );
-
-  const handlePay = useCallback(async () => {
-    if (!booking || !accessToken) {
-      return;
-    }
-    setIsBusy(true);
+  const cancel = async () => {
+    if (!accessToken) return;
+    const terms = cancellationTermsText(booking.cancellationTerms);
+    const back = cancellationRefundPreview(booking.cancellationTerms, booking);
+    const words = !paid
+      ? "You haven’t been charged, so nothing is refunded."
+      : back?.late && back.refund <= 0
+        ? `It’s inside the provider’s notice window and the terms you agreed to keep the full payment, so you won’t get money back. ${terms ?? ""}`
+        : back?.late
+          ? `It’s inside the provider’s notice window, so ${formatMoney(back.refund)} of the ${formatMoney(booking.amountPaid)} you paid goes back to your ODOS wallet. The provider keeps ${formatMoney(back.kept)}.`
+          : `The full ${formatMoney(booking.amountPaid)} you paid is refunded to your ODOS wallet.`;
+    const agreed = await confirm({ title: "Cancel this booking?", message: `${words.trim()} The provider will be told.`, confirmLabel: "Cancel booking", destructive: true });
+    if (!agreed) return;
+    setBusy("cancel");
     try {
-      const checkout = await startBookingCheckout(booking.id, accessToken, {
-        callbackUrl: "odosmobileexpo://payments/return",
-      });
-      await Linking.openURL(checkout.authorizationUrl);
-    } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : "We couldn't start that payment.",
-        "error",
-      );
+      setBooking(keepDetail(booking, await transitionBooking(accessToken, booking.id, "cancelled")));
+      void refresh();
+      showSuccessToast("Booking cancelled.");
+    } catch (error) {
+      if (isAlreadyCancelled(error)) showToast("This booking was already cancelled.", "info");
+      else showErrorToast(problemText(error, "We couldn’t cancel that booking. Check your connection and try again."));
+      void refreshAll();
     } finally {
-      setIsBusy(false);
+      setBusy(null);
     }
-  }, [accessToken, booking, showToast]);
+  };
 
-  const handleConfirm = useCallback(() => {
-    if (!booking || !accessToken) {
-      return;
-    }
-    Alert.alert(
-      "Release the payment?",
-      `This pays ₵${booking.totalAmount.toFixed(2)} to the provider and closes the booking. Only confirm once the work is done.`,
-      [
-        { text: "Not yet", style: "cancel" },
-        {
-          text: "Confirm",
-          style: "default",
-          onPress: () => {
-            setIsBusy(true);
-            void confirmBookingWork(booking.id, accessToken)
-              .then((updated) => {
-                setBooking(updated);
-                showToast("Payment released to the provider.", "success");
-                void load();
-              })
-              .catch((err: unknown) =>
-                showToast(
-                  err instanceof Error ? err.message : "We couldn't confirm that.",
-                  "error",
-                ),
-              )
-              .finally(() => setIsBusy(false));
-          },
-        },
-      ],
-    );
-  }, [accessToken, booking, load, showToast]);
-
-  const handleCancel = useCallback(() => {
-    if (!booking || !accessToken) {
-      return;
-    }
-    Alert.alert("Cancel this booking?", "The provider will be told.", [
-      { text: "Keep it", style: "cancel" },
-      {
-        text: "Cancel booking",
-        style: "destructive",
-        onPress: () => {
-          setIsBusy(true);
-          void transitionBooking(booking.id, accessToken, "cancelled")
-            .then((updated) => {
-              setBooking(updated);
-              showToast("Booking cancelled.");
-            })
-            .catch((err: unknown) =>
-              showToast(
-                err instanceof Error ? err.message : "We couldn't cancel that.",
-                "error",
-              ),
-            )
-            .finally(() => setIsBusy(false));
-        },
-      },
-    ]);
-  }, [accessToken, booking, showToast]);
-
-  if (isLoading) {
-    return (
-      <View style={styles.screen}>
-        <ProfileHeader title="Booking" />
-        <View style={styles.centre}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
-      </View>
-    );
-  }
-
-  if (!booking) {
-    return (
-      <View style={styles.screen}>
-        <ProfileHeader title="Booking" />
-        <View style={styles.centre}>
-          <Text style={styles.emptyTitle}>Booking not found</Text>
-        </View>
-      </View>
-    );
-  }
-
-  const when = formatWhen(booking.scheduledStartAt);
-  const canCancel = ["pending_provider", "pending_payment", "confirmed"].includes(
-    booking.status,
-  );
+  const wide = { width: "100%", maxWidth: 720, alignSelf: "center", paddingHorizontal: horizontalPadding } as const;
+  const badge = bookingPaymentLabel(booking.paymentStatus);
+  const closed = ["cancelled", "declined", "expired"].includes(booking.status);
 
   return (
     <View style={styles.screen}>
-      <ProfileHeader title={booking.bookingNumber} />
-
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingHorizontal: horizontalPadding,
-          paddingBottom: insets.bottom + rV(100),
-        }}
+        refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.muted} onRefresh={() => void refreshAll()} />}
+        contentContainerStyle={[wide, styles.content]}
       >
-        {/* The hold is the headline: it is what reassures the customer
-            before the work and what prompts them after it. */}
-        {hold && hold.amountHeld > 0 ? (
-          <View style={styles.holdCard}>
-            <Ionicons
-              name="shield-checkmark"
-              size={rMS(20)}
-              color={colors.successText}
-            />
-            <View style={styles.holdCopy}>
-              <Text style={styles.holdAmount}>
-                ₵{hold.amountHeld.toFixed(2)} held by Odos
-              </Text>
-              <Text style={styles.holdBody}>
-                {hold.awaitingConfirmation
-                  ? "Confirm the work to release it to the provider."
-                  : "Released once you confirm the work is done."}
-              </Text>
+        <View style={styles.head}>
+          <DateTile booking={booking} muted={closed} />
+          <View style={styles.words}>
+            <Txt variant="heading">{booking.serviceTitle ?? "Your booking"}</Txt>
+            <Txt variant="label" weight="regular" color="muted">
+              {[booking.providerName, bookingWhen(booking).text].filter(Boolean).join(", ")}
+            </Txt>
+            <View style={styles.badges}>
+              <Badge label={bookingStatusLabel(booking.status, "customer")} tone={bookingTone(booking.status, "customer")} />
+              {badge ? <Badge label={badge} /> : null}
             </View>
           </View>
-        ) : null}
-
-        <View style={styles.block}>
-          <Row label="Status" value={booking.status.replace(/_/g, " ")} styles={styles} />
-          {when ? <Row label="When" value={when} styles={styles} /> : null}
-          {booking.locationAddress ? (
-            <Row label="Where" value={booking.locationAddress} styles={styles} />
-          ) : null}
-          <Row
-            label="Total"
-            value={`₵${booking.totalAmount.toFixed(2)}`}
-            styles={styles}
-          />
-          <Row label="Payment" value={booking.paymentStatus} styles={styles} />
         </View>
 
-        {booking.addons.length > 0 ? (
-          <View style={styles.block}>
-            <Text style={styles.blockTitle}>Extras</Text>
-            {booking.addons.map((addon) => (
-              <Row
-                key={addon.title}
-                label={`${addon.title}${addon.quantity > 1 ? ` ×${addon.quantity}` : ""}`}
-                value={`₵${addon.lineTotal.toFixed(2)}`}
-                styles={styles}
-              />
-            ))}
-          </View>
-        ) : null}
+        <View style={styles.next}>
+          {steps ? <BookingProgress {...steps} stopped={booking.status === "disputed"} /> : null}
+          <Txt accessibilityLiveRegion="polite">{nextStep(booking, hold)}</Txt>
+          {lastNote ? <Notice title="What was said" message={lastNote} /> : null}
+          {booking.isSelfBooking ? <Notice message="You booked your own service, so there is nothing to pay or confirm. You can still cancel it." /> : null}
+          {holdQuery.error && !hold && booking.status === "completed" ? (
+            <Notice tone="warning" message="We couldn’t check whether the payment is still held." action={<Button size="sm" variant="outline" label="Try again" onPress={() => void holdQuery.refresh()} />} />
+          ) : null}
+          {reviewable ? <Button variant="outline" icon="star" label="Leave a review" onPress={() => setSheet("review")} style={styles.start} /> : null}
+          {booking.status === "completed" && booking.hasReview ? (
+            <Badge icon="star" label="You reviewed this" />
+          ) : null}
+        </View>
 
-        {booking.customerNote ? (
-          <View style={styles.block}>
-            <Text style={styles.blockTitle}>Your note</Text>
-            <Text style={styles.note}>{booking.customerNote}</Text>
-          </View>
-        ) : null}
+        {accessToken && holding ? <DisputePanel accessToken={accessToken} bookingId={booking.id} viewer="customer" query={dispute} onChanged={() => void refreshAll()} /> : null}
+        <BookingFacts booking={booking} viewer="customer" />
+        <BookingMoney booking={booking} viewer="customer" />
+        <BookingHistory booking={booking} viewer="customer" />
 
-        {canCancel ? (
-          <TouchableOpacity
-            activeOpacity={0.7}
-            disabled={isBusy}
-            onPress={handleCancel}
-          >
-            <Text style={styles.cancelLink}>Cancel this booking</Text>
-          </TouchableOpacity>
-        ) : null}
+        <View style={{ marginHorizontal: -16, borderTopWidth: 1, borderTopColor: colors.line }}>
+          <ListRow
+            icon="message-circle"
+            title={`Message ${booking.providerName ?? "the provider"}`}
+            divider
+            onPress={() =>
+              router.push({
+                pathname: "/(root)/screens/productDetails/chat/[vendorId]",
+                params: { vendorId: booking.storeId, vendorName: booking.providerName ?? "", serviceId: booking.serviceId },
+              })
+            }
+          />
+          <ListRow
+            icon="wrench"
+            title={closed || booking.status === "completed" ? "Book again" : "View the service"}
+            divider
+            onPress={() => router.push({ pathname: "/(root)/screens/services/[serviceId]", params: { serviceId: booking.serviceId } })}
+          />
+          {canDispute ? <ListRow icon="triangle-alert" title="Something’s wrong" description="Stops the payment while ODOS looks into it" divider onPress={() => setSheet("dispute")} /> : null}
+          {canCustomerCancel(booking.status) ? <ListRow icon="x" title="Cancel booking" destructive disabled={busy === "cancel"} onPress={() => void cancel()} /> : null}
+        </View>
       </ScrollView>
 
-      {booking.status === "pending_payment" || booking.status === "completed" ? (
-        <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, rV(10)) }]}>
-          <TouchableOpacity
-            style={[styles.cta, isBusy && styles.ctaBusy]}
-            activeOpacity={0.9}
-            disabled={isBusy}
-            onPress={
-              booking.status === "pending_payment"
-                ? () => void handlePay()
-                : handleConfirm
-            }
-          >
-            {isBusy ? (
-              <ActivityIndicator size="small" color={colors.onInverseSurface} />
-            ) : (
-              <Text style={styles.ctaText}>
-                {booking.status === "pending_payment"
-                  ? `Pay ₵${booking.totalAmount.toFixed(2)}`
-                  : "Confirm work & release payment"}
-              </Text>
-            )}
-          </TouchableOpacity>
+      {bar ? (
+        <View onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}>
+          {refusal ? (
+            <View style={[wide, styles.refusal]}>
+              <Notice tone="danger" message={refusal} />
+            </View>
+          ) : null}
+          <BottomBar>
+            <Button
+              full
+              size="lg"
+              variant="accent"
+              icon={payable ? "lock" : undefined}
+              label={payable ? `Pay ${formatMoney(booking.totalAmount)}` : "Confirm and release"}
+              loading={payable ? isPaying : busy === "confirm"}
+              onPress={() => void (payable ? startPaying() : release())}
+              style={styles.screen}
+            />
+          </BottomBar>
         </View>
       ) : null}
+
+      {accessToken ? (
+        <DisputeSheet
+          open={sheet === "dispute"}
+          onClose={() => setSheet(null)}
+          accessToken={accessToken}
+          bookingId={booking.id}
+          amountHeld={hold?.amountHeld ?? 0}
+          onRaised={(made, filesMissing) => {
+            setSheet(null);
+            dispute.setData(() => made);
+            if (filesMissing) showErrorToast("Your dispute is open, but the files weren’t added. You can add them from the booking.");
+            else showSuccessToast(`Raised as ${made.reference}. ODOS will review it with both of you.`);
+            void refresh();
+          }}
+        />
+      ) : null}
+      <BookingReviewSheet
+        open={sheet === "review"}
+        onClose={() => setSheet(null)}
+        serviceName={booking.serviceTitle}
+        onSubmit={async (rating, comment) => {
+          if (!accessToken) return;
+          await reviewBooking(accessToken, booking.id, rating, comment);
+          setSheet(null);
+          setBooking({ ...booking, hasReview: true });
+          showSuccessToast("Thanks. Your review is published.");
+        }}
+      />
     </View>
   );
 }
 
-function Row({
-  label,
-  value,
-  styles,
-}: {
-  label: string;
-  value: string;
-  styles: ReturnType<typeof createStyles>;
-}) {
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue} numberOfLines={2}>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: colors.screen },
-    centre: { flex: 1, alignItems: "center", justifyContent: "center" },
-    emptyTitle: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(15),
-      color: colors.text,
-    },
-
-    holdCard: {
-      flexDirection: "row",
-      gap: rS(11),
-      marginTop: rV(16),
-      padding: rS(14),
-      borderRadius: rMS(14),
-      backgroundColor: colors.successSoft,
-    },
-    holdCopy: { flex: 1, gap: rV(3) },
-    holdAmount: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(15),
-      color: colors.successText,
-    },
-    holdBody: {
-      fontFamily: Fonts.text,
-      fontSize: rMS(12.5),
-      lineHeight: rMS(19),
-      color: colors.successText,
-    },
-
-    block: {
-      marginTop: rV(22),
-      paddingTop: rV(16),
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
-      gap: rV(10),
-    },
-    blockTitle: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(14),
-      color: colors.text,
-      marginBottom: rV(2),
-    },
-    row: { flexDirection: "row", alignItems: "flex-start", gap: rS(12) },
-    rowLabel: {
-      width: rS(92),
-      fontFamily: Fonts.text,
-      fontSize: rMS(12.5),
-      color: colors.textMuted,
-    },
-    rowValue: {
-      flex: 1,
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(13),
-      color: colors.text,
-      textTransform: "capitalize",
-    },
-    note: {
-      fontFamily: Fonts.text,
-      fontSize: rMS(13),
-      lineHeight: rMS(20),
-      color: colors.textSecondary,
-    },
-
-    cancelLink: {
-      marginTop: rV(26),
-      textAlign: "center",
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(13),
-      color: colors.dangerText,
-    },
-
-    bar: {
-      paddingHorizontal: rS(16),
-      paddingTop: rV(12),
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
-      backgroundColor: colors.card,
-    },
-    cta: {
-      alignItems: "center",
-      justifyContent: "center",
-      paddingVertical: rV(15),
-      borderRadius: rMS(13),
-      backgroundColor: colors.inverseSurface,
-    },
-    ctaBusy: { opacity: 0.7 },
-    ctaText: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(14.5),
-      color: colors.onInverseSurface,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  loading: { padding: 20, gap: 18 },
+  content: { paddingTop: 8, paddingBottom: 48 },
+  head: { flexDirection: "row", gap: 16, alignItems: "flex-start" },
+  words: { flex: 1, minWidth: 0, gap: 4 },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
+  next: { paddingVertical: 22, gap: 14 },
+  start: { alignSelf: "flex-start" },
+  refusal: { paddingVertical: 10 },
+});

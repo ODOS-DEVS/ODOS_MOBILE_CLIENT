@@ -1,19 +1,19 @@
 import VendorOrderAlertOverlay from "@/components/vendor/VendorOrderAlertOverlay";
+import { formatMoney } from "@/components/ui/formatMoney";
 import { useAuth } from "@/context/AuthContext";
 import { useRealtime } from "@/context/RealtimeContext";
-import { useStoreStore } from "@/stores/storeStore";
 import { useVendorSession } from "@/hooks/useVendorSession";
+import { acknowledgeVendorOrderOnServer, vendorOrderFromEvent } from "@/services/vendorOrdersService";
+import { useVendorOrdersStore } from "@/stores/vendorOrdersStore";
 import { playVendorOrderAlertEffects } from "@/utils/vendorOrderAlertEffects";
+import { emitVendorOrderAlert, subscribeVendorOrderAlerts, type VendorOrderAlertPayload } from "@/utils/vendorOrderAlertBus";
 import {
-  emitVendorOrderAlert,
-  subscribeVendorOrderAlerts,
-  type VendorOrderAlertPayload,
-} from "@/utils/vendorOrderAlertBus";
-import {
+  acknowledgeVendorOrder,
   cancelVendorOrderReminders,
   findDueForegroundReminders,
   scheduleVendorOrderReminders,
   syncVendorOrderReminderState,
+  vendorOrderAlertToPayload,
 } from "@/utils/vendorOrderReminders";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
@@ -22,219 +22,172 @@ export function triggerVendorOrderAlert(payload: VendorOrderAlertPayload) {
   emitVendorOrderAlert(payload);
 }
 
-function canReceiveVendorOrderAlerts(user: ReturnType<typeof useAuth>["user"]) {
-  const notifyOrders =
-    user?.vendor_notify_orders ?? user?.vendor_order_notifications ?? false;
+export { cancelVendorOrderReminders };
+
+const SHOWN_MS = { new: 45_000, reminder: 60_000 };
+const SCAN_MS = 30_000;
+/** An order known for longer than this is being updated, not arriving. */
+const NEW_FOR_MS = 30_000;
+
+function wantsOrderAlerts(user: ReturnType<typeof useAuth>["user"]) {
   return Boolean(
-    user?.roles?.includes("vendor") && user.allow_notifications && notifyOrders,
+    user?.roles?.includes("vendor") &&
+      user.allow_notifications &&
+      (user.vendor_notify_orders ?? user.vendor_order_notifications ?? false),
   );
 }
 
+/**
+ * Keeps the shop's orders up to date wherever the seller is in the app, and speaks up when one
+ * arrives or has been left waiting.
+ */
 export function VendorOrderAlertProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { subscribe } = useRealtime();
   const { session } = useVendorSession();
-  const orders = useStoreStore((state) => state.orders);
-  const ordersRef = useRef(orders);
-  ordersRef.current = orders;
-  const fetchOrders = useStoreStore((state) => state.fetchOrders);
-  const acknowledgeOrder = useStoreStore((state) => state.acknowledgeOrder);
-  const [activeAlert, setActiveAlert] = useState<VendorOrderAlertPayload | null>(null);
-  const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const token = session.accessToken;
+  const userId = user?.id ?? null;
+  const isVendor = Boolean(user?.roles?.includes("vendor"));
+  const alertsOn = wantsOrderAlerts(user);
+  const [alert, setAlert] = useState<VendorOrderAlertPayload | null>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const knownSince = useRef(new Map<string, number>());
 
-  const dismissAlert = useCallback(() => {
-    if (dismissTimerRef.current) {
-      clearTimeout(dismissTimerRef.current);
-      dismissTimerRef.current = null;
-    }
-    setActiveAlert(null);
+  const dismiss = useCallback(() => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = null;
+    setAlert(null);
   }, []);
+  useEffect(() => dismiss, [dismiss]);
 
-  const showAlert = useCallback(
-    (payload: VendorOrderAlertPayload) => {
-      if (!canReceiveVendorOrderAlerts(user)) {
-        return;
-      }
+  // One shop's orders must not be there for the next person to sign in.
+  useEffect(() => {
+    const known = knownSince.current;
+    return () => {
+      useVendorOrdersStore.getState().clear();
+      known.clear();
+      dismiss();
+    };
+  }, [dismiss, userId]);
 
-      const itemLabel = payload.productCount === 1 ? "item" : "items";
-      void playVendorOrderAlertEffects({
-        title:
-          payload.kind === "reminder"
-            ? `Order #${payload.orderNumber} still waiting`
-            : "New order on ODOS",
-        body: `#${payload.orderNumber} · ${payload.productCount} ${itemLabel} · ${formatAmount(payload.totalAmount)}`,
-        isReminder: payload.kind === "reminder",
-      });
+  useEffect(
+    () =>
+      useVendorOrdersStore.subscribe((state, before) => {
+        if (state.byId === before.byId) return;
+        for (const id of Object.keys(state.byId)) {
+          if (!knownSince.current.has(id)) knownSince.current.set(id, Date.now());
+        }
+      }),
+    [],
+  );
 
-      if (payload.kind !== "reminder") {
-        void scheduleVendorOrderReminders(payload);
-      }
+  useEffect(
+    () =>
+      subscribeVendorOrderAlerts((payload) => {
+        if (!alertsOn) return;
+        const reminder = payload.kind === "reminder";
+        const since = knownSince.current.get(payload.orderId);
+        if (!reminder && since && Date.now() - since > NEW_FOR_MS) return;
 
-      setActiveAlert(payload);
+        const items = `${payload.productCount} ${payload.productCount === 1 ? "item" : "items"}`;
+        void playVendorOrderAlertEffects({
+          title: reminder ? `Order ${payload.orderNumber} is still waiting` : "New order on ODOS",
+          body: `${payload.orderNumber}, ${items}, ${formatMoney(payload.totalAmount)}`,
+          isReminder: reminder,
+        });
+        if (!reminder) void scheduleVendorOrderReminders(payload);
 
-      if (dismissTimerRef.current) {
-        clearTimeout(dismissTimerRef.current);
-      }
-      dismissTimerRef.current = setTimeout(() => {
-        setActiveAlert(null);
-        dismissTimerRef.current = null;
-      }, payload.kind === "reminder" ? 60_000 : 45_000);
-    },
-    [user],
+        setAlert(payload);
+        if (hideTimer.current) clearTimeout(hideTimer.current);
+        hideTimer.current = setTimeout(dismiss, SHOWN_MS[reminder ? "reminder" : "new"]);
+      }),
+    [alertsOn, dismiss],
   );
 
   useEffect(() => {
-    return subscribeVendorOrderAlerts(showAlert);
-  }, [showAlert]);
+    if (!isVendor || !token) return;
+    const store = useVendorOrdersStore.getState;
+    let counting: ReturnType<typeof setTimeout> | undefined;
 
-  useEffect(() => {
-    if (!user?.roles?.includes("vendor")) {
-      return undefined;
-    }
-
-    return subscribe("notification.created", (event) => {
-      if (!event.payload || typeof event.payload !== "object") {
-        return;
-      }
-
-      const payload = event.payload as Record<string, unknown>;
-      const kind = payload.kind;
-      if (
-        kind !== "vendor_order_received" &&
-        typeof kind === "string" &&
-        !kind.startsWith("vendor_order_reminder_")
-      ) {
-        return;
-      }
-
-      const orderId = typeof payload.route_target_id === "string" ? payload.route_target_id : null;
-      if (!orderId) {
-        return;
-      }
-
-      const body = typeof payload.body === "string" ? payload.body : "";
-      const orderNumberMatch = body.match(/Order #([^·]+)/i);
-      const matchedOrder = ordersRef.current.find((item) => item.id === orderId);
-      const orderNumber =
-        matchedOrder?.orderNumber ?? orderNumberMatch?.[1]?.trim() ?? "New order";
-      const reminderMinutes =
-        typeof kind === "string" && kind.startsWith("vendor_order_reminder_")
-          ? Number(kind.replace("vendor_order_reminder_", ""))
-          : undefined;
-
-      triggerVendorOrderAlert({
-        orderId,
-        orderNumber,
-        productCount: matchedOrder?.productCount ?? 1,
-        totalAmount: matchedOrder?.totalAmount ?? 0,
-        customerName: matchedOrder?.customerName,
-        kind: reminderMinutes ? "reminder" : "new",
-        reminderMinutes: Number.isFinite(reminderMinutes) ? reminderMinutes : undefined,
-      });
+    const stopOrders = subscribe("vendor.order.updated", (event) => {
+      const order = vendorOrderFromEvent(event.payload);
+      if (order) store().put(order);
+      // Several updates arrive together when an order moves; one count covers them.
+      clearTimeout(counting);
+      counting = setTimeout(() => void store().refreshSummary(token), 800);
     });
-  }, [showAlert, subscribe, user?.roles]);
 
-  const reminderScanTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    if (!user?.roles?.includes("vendor") || !canReceiveVendorOrderAlerts(user)) {
-      return undefined;
-    }
-
-    let cancelled = false;
-
-    const runReminderScan = async () => {
-      await syncVendorOrderReminderState(orders);
-      const due = await findDueForegroundReminders(orders);
-      if (cancelled) {
+    const stopNotices = subscribe("notification.created", (event) => {
+      const notice = event.payload as Record<string, unknown> | null;
+      const kind = typeof notice?.kind === "string" ? notice.kind : "";
+      const minutes = Number(/^vendor_order_reminder_(\d+)/.exec(kind)?.[1] ?? Number.NaN);
+      const reminder = Number.isFinite(minutes);
+      const orderId = notice?.route_target_id;
+      if (kind === "order_cancellation_requested" && typeof orderId === "string") {
+        void store().refreshOne(token, orderId).catch(() => undefined);
         return;
       }
-      due.forEach((payload) => {
-        triggerVendorOrderAlert(payload);
-      });
-    };
-
-    if (reminderScanTimeoutRef.current) {
-      clearTimeout(reminderScanTimeoutRef.current);
-    }
-
-    reminderScanTimeoutRef.current = setTimeout(() => {
-      reminderScanTimeoutRef.current = null;
-      void runReminderScan();
-    }, 400);
-
-    const interval = setInterval(() => {
-      void runReminderScan();
-    }, 30_000);
+      if ((kind !== "vendor_order_received" && !reminder) || typeof orderId !== "string") return;
+      // The notice has only words in it. The order has the real count and amount.
+      void store()
+        .refreshOne(token, orderId)
+        .then((order) =>
+          triggerVendorOrderAlert({
+            ...vendorOrderAlertToPayload(order),
+            kind: reminder ? "reminder" : "new",
+            reminderMinutes: reminder ? minutes : undefined,
+          }),
+        )
+        // The notice is still in the shop's notifications.
+        .catch(() => undefined);
+    });
 
     return () => {
-      cancelled = true;
-      if (reminderScanTimeoutRef.current) {
-        clearTimeout(reminderScanTimeoutRef.current);
-        reminderScanTimeoutRef.current = null;
-      }
-      clearInterval(interval);
+      clearTimeout(counting);
+      stopOrders();
+      stopNotices();
     };
-  }, [orders, user]);
+  }, [isVendor, subscribe, token]);
 
   useEffect(() => {
-    if (!user?.roles?.includes("vendor") || !session.accessToken) {
-      return undefined;
-    }
-
+    if (!isVendor || !token) return;
     const refresh = () => {
-      void fetchOrders(session);
+      const store = useVendorOrdersStore.getState();
+      void store.refreshSummary(token);
+      void store.load(token, "new");
+      void store.load(token, "active");
     };
-
     refresh();
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") {
-        refresh();
-      }
+    const listener = AppState.addEventListener("change", (state) => {
+      if (state === "active") refresh();
     });
-
-    return () => {
-      subscription.remove();
-    };
-  }, [fetchOrders, session, user?.roles]);
+    return () => listener.remove();
+  }, [isVendor, token]);
 
   useEffect(() => {
-    return () => {
-      if (dismissTimerRef.current) {
-        clearTimeout(dismissTimerRef.current);
-      }
+    if (!alertsOn) return;
+    const scan = async () => {
+      const orders = Object.values(useVendorOrdersStore.getState().byId);
+      await syncVendorOrderReminderState(orders);
+      (await findDueForegroundReminders(orders)).forEach(triggerVendorOrderAlert);
     };
-  }, []);
+    const timer = setInterval(() => void scan(), SCAN_MS);
+    return () => clearInterval(timer);
+  }, [alertsOn]);
 
-  const handleAcknowledgeAlert = useCallback(
+  const markSeen = useCallback(
     (payload: VendorOrderAlertPayload) => {
-      if (!session.accessToken) {
-        return;
-      }
-      void acknowledgeOrder(session, payload.orderId).catch(() => {
-        // Order detail screen surfaces API errors; overlay stays dismissible.
-      });
+      void acknowledgeVendorOrder(payload.orderId);
+      // The phone has gone quiet already. The server's own reminders stop when it hears.
+      if (token) void acknowledgeVendorOrderOnServer(token, payload.orderId).catch(() => undefined);
     },
-    [acknowledgeOrder, session],
+    [token],
   );
 
   return (
     <>
       {children}
-      <VendorOrderAlertOverlay
-        alert={activeAlert}
-        onDismiss={dismissAlert}
-        onAcknowledge={handleAcknowledgeAlert}
-      />
+      <VendorOrderAlertOverlay alert={alert} onDismiss={dismiss} onSeen={markSeen} />
     </>
   );
 }
-
-function formatAmount(value: number) {
-  return `GHS ${value.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
-export { cancelVendorOrderReminders };

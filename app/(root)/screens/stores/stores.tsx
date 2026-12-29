@@ -1,251 +1,130 @@
 import StoreCard from "@/components/cards/StoreCard";
-import {
-  CommerceFilterChips,
-  CommerceSeeAllEmptyState,
-  CommerceSeeAllListFooter,
-  CommerceSeeAllSearch,
-  CommerceSeeAllSectionHeader,
-  useCommerceSeeAllScreenStyles,
-} from "@/components/browse/CommerceSeeAllUi";
-import { NetworkErrorState } from "@/components/empty/NetworkErrorState";
-import { StoreGridSkeleton } from "@/components/loaders/CommerceSkeletons";
-import ProfileHeader from "@/components/profile/ProfileHeader";
-import DiscoveryFilterChip from "@/components/search/DiscoveryFilterChip";
+import { PageIntro } from "@/components/catalog/PageIntro";
+import SearchField from "@/components/search/SearchField";
+import { CardSkeleton, Chip, ChipRow, EmptyState, ErrorState, IconButton, ScreenHeader, Txt } from "@/components/ui";
+import { useTheme } from "@/context/ThemeContext";
 import { useStores } from "@/hooks/useCommerce";
-import { useDeviceLocation } from "@/hooks/useDeviceLocation";
-import { usePagedList } from "@/hooks/usePagedList";
-import { productCardGapX, rS, rV, useResponsive } from "@/styles/responsive";
+import { NEARBY_PROBLEM, useNearby } from "@/hooks/useNearby";
+import { PRODUCT_CARD_GAP_X, useResponsive } from "@/styles/responsive";
 import { formatDistanceKm, sortStoresByDistance } from "@/utils/location";
+import { queryMatchesSearchableText } from "@/utils/searchMatching";
+import { router } from "expo-router";
 import React, { useMemo, useState } from "react";
-import { FlatList, RefreshControl, View } from "react-native";
+import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 
-/**
- * Every store, as one scrolling grid.
- *
- * The FlatList is the screen's own scroller rather than a `scrollEnabled=false`
- * list inside a ScrollView. That nesting is what made the screen mount every
- * store card at once — with a few hundred vendors it meant hundreds of images
- * decoding before the first row was usable. As the root list it windows rows,
- * and `onEndReached` reveals the next page when you actually reach the bottom.
- */
+const storesWord = (count: number) => `${count} ${count === 1 ? "store" : "stores"}`;
 
-const PAGE_SIZE = 10;
-
-const normalizeStoreCategory = (value?: string) => {
-  const v = (value ?? "").toLowerCase();
-  if (v.includes("lady") || v.includes("women") || v.includes("female")) return "Ladies";
-  if (v.includes("gent") || v.includes("men") || v.includes("male")) return "Gents";
-  if (v.includes("grocery") || v.includes("grocer")) return "Groceries";
-  return "Others";
-};
-
-const StoreScreen = () => {
-  const screenStyles = useCommerceSeeAllScreenStyles();
-  const { horizontalPadding, sectionSpacing, gridCardWidth } = useResponsive();
-  const [activeCategory, setActiveCategory] = useState("All");
-  const [isSearching, setIsSearching] = useState(false);
-  const [sortMode, setSortMode] = useState<"default" | "near_me">("default");
+/** Every shop, to search, narrow by what it sells, or sort by how near it is. */
+export default function StoresScreen() {
+  const { colors } = useTheme();
+  const { width, horizontalPadding: pad, responsiveColumns: columns } = useResponsive();
+  const { stores, isLoading, problem, refresh } = useStores({});
+  const { coords, state, find, forget } = useNearby();
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<string>();
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const { stores: storeItems, isLoading, error, errorKind, refresh } = useStores({});
-  const { coords, isLoading: isLoadingLocation, refresh: refreshLocation } =
-    useDeviceLocation(sortMode === "near_me");
-  const [searchResults, setSearchResults] = useState(storeItems);
-  const [searchSessionKey, setSearchSessionKey] = useState(0);
+  const card = Math.floor((width - pad * 2 - PRODUCT_CARD_GAP_X * (columns - 1)) / columns);
 
-  const categories = useMemo(
-    () => [
-      "All",
-      ...Array.from(
-        new Set(storeItems.map((store) => normalizeStoreCategory(store.category))),
-      ).filter(Boolean),
-    ],
-    [storeItems],
-  );
-
-  const categoryCounts = useMemo(() => {
+  // The names shops gave themselves, most common first.
+  const categories = useMemo(() => {
     const counts = new Map<string, number>();
-    counts.set("All", storeItems.length);
-    for (const category of categories) {
-      if (category === "All") continue;
-      counts.set(
-        category,
-        storeItems.filter((store) => normalizeStoreCategory(store.category) === category)
-          .length,
-      );
-    }
-    return counts;
-  }, [categories, storeItems]);
+    for (const { category: name } of stores) if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1]);
+  }, [stores]);
 
-  const filterChips = useMemo(
-    () =>
-      categories.map((category) => ({
-        key: category,
-        label: category,
-        count: categoryCounts.get(category) ?? 0,
-      })),
-    [categories, categoryCounts],
-  );
-
-  const filteredByCategory = useMemo(() => {
-    if (activeCategory === "All") return storeItems;
-    return storeItems.filter(
-      (store) => normalizeStoreCategory(store.category) === activeCategory,
+  const shown = useMemo(() => {
+    const kept = stores.filter(
+      (store) =>
+        (!category || store.category === category) &&
+        (!query.trim() || queryMatchesSearchableText(query, [store.title, store.category, store.city].filter(Boolean).join(" "))),
     );
-  }, [activeCategory, storeItems]);
+    return coords
+      ? sortStoresByDistance(kept, coords).map(({ store, distanceKm }) => ({ store, distance: formatDistanceKm(distanceKm) }))
+      : kept.map((store) => ({ store, distance: null }));
+  }, [category, coords, query, stores]);
 
-  const displayedStores = useMemo(() => {
-    const base = isSearching ? searchResults : filteredByCategory;
-    if (sortMode !== "near_me" || !coords) {
-      return base.map((store) => ({ store, distanceLabel: null as string | null }));
-    }
-    return sortStoresByDistance(base, coords).map(({ store, distanceKm }) => ({
-      store,
-      distanceLabel: formatDistanceKm(distanceKm),
-    }));
-  }, [coords, filteredByCategory, isSearching, searchResults, sortMode]);
-
-  // Keyed on everything that changes the result set, so switching filter or
-  // searching starts again from the first page.
-  const paged = usePagedList(displayedStores, {
-    pageSize: PAGE_SIZE,
-    key: `${activeCategory}-${sortMode}-${isSearching ? `s${searchSessionKey}` : "browse"}`,
-  });
-
-  const handleCategoryPress = (category: string) => {
-    setActiveCategory(category);
-    setIsSearching(false);
-    setSearchSessionKey((prev) => prev + 1);
-    setSearchResults([]);
-  };
-
-  const handleRefresh = async () => {
+  const pull = async () => {
     setIsRefreshing(true);
-    try {
-      await refresh();
-    } finally {
-      setIsRefreshing(false);
-    }
+    await refresh();
+    setIsRefreshing(false);
   };
-
-  const showSkeleton = isLoading && storeItems.length === 0;
-  const showError = Boolean(error) && storeItems.length === 0;
-
-  const listHeader = (
-    <View style={{ gap: rV(4) }}>
-      <CommerceSeeAllSearch
-        key={`${activeCategory}-${searchSessionKey}`}
-        data={filteredByCategory}
-        onStartSearch={() => setIsSearching(true)}
-        onResults={(results) => {
-          setIsSearching(true);
-          setSearchResults(results);
-        }}
-        placeholder="Search stores, designers, or categories"
-        searchKeys={["title", "category", "subtitle", "name"]}
-      />
-
-      <CommerceFilterChips
-        chips={filterChips}
-        activeKey={activeCategory}
-        onChange={handleCategoryPress}
-      />
-
-      <View style={{ flexDirection: "row", gap: rS(8), marginBottom: rV(8) }}>
-        <DiscoveryFilterChip
-          label="All stores"
-          active={sortMode === "default"}
-          onPress={() => setSortMode("default")}
-        />
-        <DiscoveryFilterChip
-          label={isLoadingLocation ? "Finding you…" : "Near me"}
-          active={sortMode === "near_me"}
-          onPress={() => {
-            setSortMode("near_me");
-            void refreshLocation();
-          }}
-        />
-      </View>
-
-      {showSkeleton || showError ? null : (
-        <CommerceSeeAllSectionHeader
-          title={isSearching ? "Search results" : "Browse stores"}
-          subtitle={
-            isSearching
-              ? `${displayedStores.length} match${displayedStores.length === 1 ? "" : "es"} for your search`
-              : activeCategory === "All"
-                ? "All stores available right now"
-                : `Showing ${activeCategory.toLowerCase()} stores`
-          }
-          count={displayedStores.length}
-        />
-      )}
-
-      {showSkeleton ? <StoreGridSkeleton /> : null}
-      {showError ? (
-        <NetworkErrorState kind={errorKind} onRetry={() => void refresh()} />
-      ) : null}
-    </View>
-  );
+  const clear = () => {
+    setQuery("");
+    setCategory(undefined);
+  };
 
   return (
-    <View style={screenStyles.screen}>
-      <ProfileHeader title="Stores" />
-
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <ScreenHeader actions={<IconButton icon="bookmark-outline" label="Saved stores" onPress={() => router.push("/(root)/screens/saved-stores")} />} />
       <FlatList
-        data={showSkeleton || showError ? [] : paged.items}
-        keyExtractor={(item) => item.store.id}
-        numColumns={2}
-        columnWrapperStyle={{ columnGap: productCardGapX() }}
+        key={columns}
+        data={shown}
+        keyExtractor={({ store }) => store.id}
+        numColumns={columns}
+        columnWrapperStyle={[styles.row, { paddingHorizontal: pad }]}
+        contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          screenStyles.scrollContent,
-          { paddingHorizontal: horizontalPadding, paddingBottom: sectionSpacing },
-        ]}
-        ListHeaderComponent={listHeader}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        initialNumToRender={columns * 4}
+        windowSize={7}
+        renderItem={({ item }) => <StoreCard store={item.store} distance={item.distance} width={card} />}
+        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void pull()} tintColor={colors.muted} />}
+        ListHeaderComponent={
+          <>
+            <PageIntro title="Stores" message="Every store on ODOS packs its own orders and sets its own delivery rates." inset={pad} />
+            <View style={{ paddingHorizontal: pad }}>
+              <SearchField embedded value={query} onChangeText={setQuery} placeholder="Search stores" />
+            </View>
+            <ChipRow inset={pad} style={styles.chips}>
+              <Chip
+                label={state === "finding" ? "Finding you…" : "Near me"}
+                icon="locate-fixed"
+                selected={Boolean(coords)}
+                onPress={() => (coords ? forget() : void find())}
+              />
+              {categories.length > 1
+                ? categories.map(([name, count]) => (
+                    <Chip key={name} label={name} count={count} selected={name === category} onPress={() => setCategory(name === category ? undefined : name)} />
+                  ))
+                : null}
+            </ChipRow>
+            {state === "denied" || state === "failed" ? (
+              <Txt variant="small" color="muted" accessibilityLiveRegion="polite" style={{ paddingHorizontal: pad, marginBottom: 12 }}>
+                {NEARBY_PROBLEM[state]}
+              </Txt>
+            ) : null}
+            {shown.length ? (
+              <Txt variant="small" color="muted" style={{ paddingHorizontal: pad, marginBottom: 14 }}>
+                {coords ? `${storesWord(shown.length)}, nearest first` : storesWord(shown.length)}
+              </Txt>
+            ) : null}
+          </>
+        }
         ListEmptyComponent={
-          showSkeleton || showError ? undefined : (
-            <CommerceSeeAllEmptyState
-              icon="storefront-outline"
-              title="No stores match your filters"
-              subtitle="Try another category or clear the search to see more options."
-            />
+          isLoading ? (
+            <View accessibilityLabel="Loading stores" style={[styles.waiting, { paddingHorizontal: pad }]}>
+              {Array.from({ length: columns * 3 }, (_, index) => (
+                <CardSkeleton key={index} width={card} ratio={16 / 11} />
+              ))}
+            </View>
+          ) : problem ? (
+            <ErrorState error={problem} onRetry={() => void refresh()} />
+          ) : query || category ? (
+            <EmptyState icon="search-x" title="No stores match that" message="Check the spelling, or look through all of them." action={{ label: "Show all stores", onPress: clear }} />
+          ) : (
+            <EmptyState icon="store" title="No stores yet" message="Stores will appear here as they open." />
           )
         }
-        ListFooterComponent={
-          <CommerceSeeAllListFooter
-            hasMore={paged.hasMore}
-            shownCount={paged.items.length}
-            totalCount={paged.total}
-            noun="stores"
-          />
-        }
-        onEndReached={() => {
-          if (paged.hasMore) {
-            paged.showMore();
-          }
-        }}
-        onEndReachedThreshold={0.5}
-        refreshControl={
-          <RefreshControl refreshing={isRefreshing} onRefresh={() => void handleRefresh()} />
-        }
-        // The page window already bounds how much is mounted; these just keep
-        // each scroll batch small. `removeClippedSubviews` is deliberately not
-        // used — it still blanks cells with images on some Android builds.
-        initialNumToRender={PAGE_SIZE}
-        maxToRenderPerBatch={PAGE_SIZE}
-        windowSize={7}
-        renderItem={({ item }) => (
-          <StoreCard
-            {...item.store}
-            category={normalizeStoreCategory(item.store.category)}
-            city={item.distanceLabel ?? item.store.city}
-            cardWidth={gridCardWidth(2, productCardGapX())}
-            horizontalSpacing={0}
-          />
-        )}
       />
     </View>
   );
-};
+}
 
-export default StoreScreen;
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  list: { paddingBottom: 96 },
+  row: { gap: PRODUCT_CARD_GAP_X, marginBottom: 26 },
+  chips: { marginTop: 12, marginBottom: 14 },
+  waiting: { flexDirection: "row", flexWrap: "wrap", columnGap: PRODUCT_CARD_GAP_X, rowGap: 26 },
+});

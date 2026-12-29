@@ -1,0 +1,73 @@
+import { formatMoney, ToggleRow } from "@/components/ui";
+import { useAuth } from "@/context/AuthContext";
+import { useToast } from "@/context/ToastContext";
+import { apiJson } from "@/services/apiClient";
+import { openSignInFromApp } from "@/utils/authNavigation";
+import { problemText } from "@/utils/problemText";
+import { useRouter } from "expo-router";
+import React, { useEffect, useState } from "react";
+import { StyleSheet, View } from "react-native";
+
+type Alert = { active: boolean; price_at_subscription: number | null };
+
+/** Tells the shopper when this gets cheaper. */
+export function PriceAlert({ productId, price }: { productId: string; price: number }) {
+  const router = useRouter();
+  const { user, accessToken } = useAuth();
+  const { showErrorToast, showInfoToast } = useToast();
+  const [alert, setAlert] = useState<Alert | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const signedIn = Boolean(user && accessToken);
+  const path = `/me/price-alerts/${encodeURIComponent(productId)}`;
+  const on = signedIn && Boolean(alert?.active);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    const asked = new AbortController();
+    apiJson<Alert>(path, { accessToken: accessToken ?? undefined, signal: asked.signal })
+      .then(setAlert)
+      .catch(() => undefined);
+    return () => asked.abort();
+  }, [accessToken, path, signedIn]);
+
+  const change = async (next: boolean) => {
+    if (!signedIn) {
+      openSignInFromApp(router);
+      return;
+    }
+    const before = alert;
+    setAlert({ active: next, price_at_subscription: next ? price : null });
+    setIsSaving(true);
+    try {
+      const saved = await apiJson<Alert | null>(path, { method: next ? "PUT" : "DELETE", accessToken: accessToken ?? undefined });
+      if (next && saved) setAlert(saved);
+      showInfoToast(next ? `We'll tell you if it drops below ${formatMoney(saved?.price_at_subscription ?? price)}` : "Price alert turned off");
+    } catch (error) {
+      setAlert(before);
+      showErrorToast(problemText(error, "We couldn't change that alert. Check your connection and try again."));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // The row brings its own side padding; this lines its words up with the rest of the page.
+  return (
+    <View style={styles.row}>
+      <ToggleRow
+        title="Tell me if the price drops"
+        description={
+          !signedIn
+            ? "Log in to get a notification when it gets cheaper."
+            : on
+              ? `We'll tell you if it drops below ${formatMoney(alert?.price_at_subscription ?? price)}`
+              : undefined
+        }
+        value={on}
+        disabled={isSaving}
+        onChange={(next) => void change(next)}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({ row: { marginHorizontal: -16 } });

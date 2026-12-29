@@ -1,4 +1,4 @@
-import type { VendorProductPerformance } from "@/services/storeService";
+import type { VendorProductPerformance } from "@/services/sellerStockService";
 import type { VendorProduct } from "@/types/store";
 import {
   getVendorStockSignal,

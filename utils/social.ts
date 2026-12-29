@@ -1,3 +1,5 @@
+import { normalizeGhanaPhone } from "@/utils/phone";
+
 export type StoreSocialLinks = {
   instagramUrl?: string | null;
   facebookUrl?: string | null;
@@ -94,6 +96,22 @@ function normalizeHandleUrl(
   }
 
   return null;
+}
+
+/**
+ * A WhatsApp link from whatever a seller types: their number, or a wa.me link.
+ * Null when it is neither.
+ */
+export function normalizeWhatsappUrl(value: string): string | null {
+  const text = value.trim();
+  if (!text) return null;
+  if (hasProtocol(text)) return text;
+  if (/^(www\.)?(wa\.me|(api\.)?whatsapp\.com)\//i.test(text)) return `https://${text}`;
+  if (!/^[+\d\s()-]+$/.test(text)) return null;
+  const local = normalizeGhanaPhone(text);
+  if (local) return `https://wa.me/233${local.slice(1)}`;
+  const digits = text.replace(/\D/g, "");
+  return text.startsWith("+") && digits.length >= 8 && digits.length <= 15 ? `https://wa.me/${digits}` : null;
 }
 
 export function normalizeStoreSocialLinks(

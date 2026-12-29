@@ -1,456 +1,335 @@
-import CommerceImage from "@/components/media/CommerceImage";
-import ProfileHeader from "@/components/profile/ProfileHeader";
-import Fonts from "@/constants/Fonts";
-import type { ThemeColors } from "@/constants/theme";
+import ServiceCard, { ServiceCardSkeleton } from "@/components/cards/ServiceCard";
+import { ServiceFilterSheet, ServiceSortSheet } from "@/components/services/ServiceFilterSheet";
+import { ServiceRail } from "@/components/services/ServiceRail";
+import { ServiceSearchBox } from "@/components/services/ServiceSearchBox";
+import { Steps } from "@/components/services/Steps";
+import { TradeDirectory } from "@/components/services/TradeDirectory";
+import { TradeTabs } from "@/components/services/TradeTabs";
+import { Button, Chip, EmptyState, ErrorState, Icon, Press, Rule, ScreenHeader, Txt } from "@/components/ui";
+import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
-import {
-  fetchServiceCategories,
-  searchServices,
-} from "@/services/serviceMarketplaceService";
-import { rMS, rS, rV, useResponsive } from "@/styles/responsive";
-import {
-  formatPriceLabel,
-  type ServiceCategory,
-  type ServiceSummary,
-} from "@/types/service";
-import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useSaveServiceSearch, useServiceBrowse, useServiceCategories, useServiceList } from "@/hooks/useServices";
+import { useResponsive } from "@/styles/responsive";
+import type { ServiceSort, ServiceSummary } from "@/types/service";
+import { countByCategory } from "@/utils/serviceTrades";
+import { chosenOption, countFilters, FACETS, NO_FILTERS, SERVICE_SORTS, type ServiceFilters } from "@/utils/serviceFilters";
+import { classifyFetchError } from "@/utils/fetchCache";
+import { router, useLocalSearchParams } from "expo-router";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-/**
- * Services discovery.
- *
- * Deliberately the same shape as the product browse screens — a search
- * field, a row of category chips, then a list — because a shopper should
- * not have to learn a second way to look for things. The only structural
- * difference is the price label, which has to say *how* a service is
- * priced: "From ₵200" and "₵200 / hour" are different promises, and showing
- * either as a bare "₵200" misleads.
- */
+/** Fewer than this and the page also shows how booking works and every trade. */
+const FEW = 6;
+const RAILS_FROM = 12;
 
-const PAGE_SIZE = 20;
+const HOW = [
+  { title: "Choose a provider", body: "Compare their past work, packages and prices, and read reviews left by customers who booked through ODOS." },
+  { title: "Book and pay ODOS", body: "Pick a time or ask for a quote. When you pay, the money is held by ODOS, not sent to the provider." },
+  {
+    title: "Confirm the work is done",
+    body: "The provider is paid once you confirm, or 48 hours after they mark the job complete. If it doesn’t go ahead, you’re refunded to your ODOS wallet.",
+  },
+];
 
-export default function ServicesDiscoveryScreen() {
+type Params = { q?: string; category_id?: string; category?: string; city?: string; min_price?: string; max_price?: string; min_rating?: string; sort?: string };
+const number = (value?: string) => (value && Number.isFinite(Number(value)) ? Number(value) : null);
+
+export default function ServicesScreen() {
+  const params = useLocalSearchParams<Params>();
+  // Opened again from another link, such as a saved search, it starts from that link.
+  return <Services key={JSON.stringify([params.q, params.category_id, params.category, params.city, params.min_price, params.max_price, params.min_rating, params.sort])} given={params} />;
+}
+
+function Services({ given }: { given: Params }) {
   const { colors } = useTheme();
+  const { user } = useAuth();
+  const { width } = useWindowDimensions();
   const { horizontalPadding } = useResponsive();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { bottom } = useSafeAreaInsets();
+  const list = useRef<FlatList<ServiceSummary>>(null);
+  const resultsAt = useRef(0);
 
-  const [categories, setCategories] = useState<ServiceCategory[]>([]);
-  const [services, setServices] = useState<ServiceSummary[]>([]);
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(
-    async ({ append = false }: { append?: boolean } = {}) => {
-      try {
-        setError(null);
-        const offset = append ? services.length : 0;
-        const results = await searchServices(
-          {
-            query: query.trim() || undefined,
-            categoryId: activeCategory ?? undefined,
-          },
-          { limit: PAGE_SIZE, offset },
-        );
-        setHasMore(results.length === PAGE_SIZE);
-        setServices((current) => (append ? [...current, ...results] : results));
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "We couldn't load services.",
-        );
-      }
-    },
-    [activeCategory, query, services.length],
-  );
+  const [category, setCategory] = useState<string | null>(given.category_id ?? given.category ?? null);
+  const [typed, setTyped] = useState(given.q ?? "");
+  const [query, setQuery] = useState(given.q ?? "");
+  const [place, setPlace] = useState(given.city ?? "");
+  const [filters, setFilters] = useState<ServiceFilters>({
+    ...NO_FILTERS,
+    minPrice: number(given.min_price),
+    maxPrice: number(given.max_price),
+    minRating: number(given.min_rating),
+  });
+  const [sort, setSort] = useState<ServiceSort>(SERVICE_SORTS.find((option) => option.value === given.sort)?.value ?? "relevance");
+  const [sheet, setSheet] = useState<"filters" | "sort" | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const list = await fetchServiceCategories();
-        if (!cancelled) {
-          setCategories(list);
-        }
-      } catch {
-        // Categories are navigation, not content: the list below still
-        // works without them, so a failure here is not worth an error state.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // Debounced: a keystroke should not be a request.
-  //
-  // The spinner is raised inside the timer rather than at effect entry.
-  // Setting it synchronously in the effect body triggers a second render
-  // pass before the first has painted -- the cascade the compiler's
-  // set-state-in-effect rule exists to catch -- and it made the list flash
-  // a spinner on every keystroke even when the request was debounced away.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsLoading(true);
-      void load().finally(() => setIsLoading(false));
-    }, 300);
+    const timer = setTimeout(() => setQuery(typed.trim()), 300);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, activeCategory]);
+  }, [typed]);
 
-  const renderCard = useCallback(
-    ({ item }: { item: ServiceSummary }) => (
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={() =>
-          router.push({
-            pathname: "/(root)/screens/services/[serviceId]" as never,
-            params: { serviceId: item.id },
-          })
-        }
-      >
-        <View style={styles.card}>
-          <View style={styles.thumb}>
-            {item.imageUrl ? (
-              <CommerceImage
-                source={{ uri: item.imageUrl }}
-                style={styles.thumbImage}
-                contentFit="cover"
-                trackingId={`service-${item.id}`}
-                recyclingKey={item.imageUrl}
-                placeholderColor={colors.imagePlaceholder}
-              />
-            ) : (
-              <Ionicons
-                name="construct-outline"
-                size={rMS(20)}
-                color={colors.iconMuted}
-              />
-            )}
-          </View>
+  const { categories, problem: tradesProblem, refresh: refreshTrades } = useServiceCategories();
+  const { services: everything } = useServiceList();
+  const search = useMemo(() => ({ q: query, categoryId: category, city: place, ...filters, sort }), [category, filters, place, query, sort]);
+  const results = useServiceBrowse(search);
+  const counts = useMemo(() => countByCategory(categories, everything), [categories, everything]);
 
-          <View style={styles.cardCopy}>
-            <Text style={styles.cardTitle} numberOfLines={1}>
-              {item.title}
-            </Text>
-            {item.summary ? (
-              <Text style={styles.cardSummary} numberOfLines={1}>
-                {item.summary}
-              </Text>
-            ) : null}
-            <View style={styles.cardMeta}>
-              <Text style={styles.cardPrice}>{formatPriceLabel(item)}</Text>
-              {item.rating ? (
-                <>
-                  <Text style={styles.dim}>·</Text>
-                  <Ionicons name="star" size={rMS(11)} color={colors.warningText} />
-                  <Text style={styles.dim}>
-                    {item.rating.toFixed(1)} ({item.reviewCount})
-                  </Text>
-                </>
-              ) : (
-                <>
-                  <Text style={styles.dim}>·</Text>
-                  <Text style={styles.dim}>New</Text>
-                </>
-              )}
-            </View>
-          </View>
+  const chosen = countFilters(filters);
+  const browsing = Boolean(query || category || place || chosen);
+  const current = categories.find((item) => item.id === category) ?? null;
+  const { items, total } = results;
 
-          <Ionicons name="chevron-forward" size={rMS(16)} color={colors.iconMuted} />
-        </View>
-      </TouchableOpacity>
-    ),
-    [colors, styles],
-  );
+  const saveFilters: Record<string, string> = {};
+  if (category) saveFilters.category_id = category;
+  if (place) saveFilters.city = place;
+  if (filters.minPrice !== null) saveFilters.min_price = String(filters.minPrice);
+  if (filters.maxPrice !== null) saveFilters.max_price = String(filters.maxPrice);
+  if (filters.minRating !== null) saveFilters.min_rating = String(filters.minRating);
+  if (sort !== "relevance") saveFilters.sort = sort;
+  const saving = useSaveServiceSearch(query, saveFilters);
+
+  const clear = () => {
+    setTyped("");
+    setQuery("");
+    setPlace("");
+    setCategory(null);
+    setFilters(NO_FILTERS);
+  };
+  const offer = () => router.push((user?.vendorStatus === "approved" ? "/vendor/services" : "/vendor/apply") as never);
+
+  const columns = width >= 1000 ? 3 : width >= 600 ? 2 : 1;
+  const topRated = items.filter((item) => item.rating !== null && item.reviewCount > 0).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0)).slice(0, 10);
+  const instant = items.filter((item) => item.bookingType === "instant").slice(0, 10);
+  const showRails = !browsing && total >= RAILS_FROM;
+  const heading = current?.title ?? (query ? `Results for “${query}”` : browsing ? "Matching services" : "All services");
+
+  const chips = [
+    query ? { key: "q", label: `“${query}”`, off: () => { setTyped(""); setQuery(""); } } : null,
+    place ? { key: "city", label: `In ${place}`, off: () => setPlace("") } : null,
+    ...FACETS.map((facet) => {
+      const option = chosenOption(filters, facet);
+      return option ? { key: facet.id, label: option.label, off: () => setFilters({ ...filters, ...facet.reset }) } : null;
+    }),
+  ].filter((chip) => chip !== null);
+
+  if (results.error && tradesProblem && classifyFetchError(results.error) !== "network") {
+    return (
+      <View style={[styles.screen, { backgroundColor: colors.background }]}>
+        <ScreenHeader title="Services" />
+        <EmptyState
+          icon="wrench"
+          title="Services aren’t open yet"
+          message="The ODOS services marketplace isn’t available right now. In the meantime you can shop products from local vendors."
+          action={{ label: "Browse products", onPress: () => router.replace("/(root)/(tabs)") }}
+        />
+      </View>
+    );
+  }
+
+  const inset = { paddingHorizontal: horizontalPadding };
 
   return (
-    <View style={styles.screen}>
-      <ProfileHeader title="Services" />
-
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <ScreenHeader title="Services" />
       <FlatList
-        data={services}
+        ref={list}
+        key={columns}
+        data={items}
+        numColumns={columns}
         keyExtractor={(item) => item.id}
-        renderItem={renderCard}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: rV(32) }}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        contentContainerStyle={{ paddingBottom: bottom + 40 }}
+        columnWrapperStyle={columns > 1 ? [styles.columns, inset] : undefined}
         refreshControl={
           <RefreshControl
-            refreshing={isRefreshing}
+            refreshing={refreshing}
+            tintColor={colors.muted}
             onRefresh={() => {
-              setIsRefreshing(true);
-              void load().finally(() => setIsRefreshing(false));
+              setRefreshing(true);
+              void Promise.all([results.refresh(), refreshTrades()]).finally(() => setRefreshing(false));
             }}
           />
         }
-        onEndReachedThreshold={0.5}
+        onEndReachedThreshold={0.6}
         onEndReached={() => {
-          if (hasMore && !isLoadingMore && !isLoading) {
-            setIsLoadingMore(true);
-            void load({ append: true }).finally(() => setIsLoadingMore(false));
-          }
+          if (!results.moreFailed) void results.loadMore();
         }}
         ListHeaderComponent={
-          <View style={{ paddingHorizontal: horizontalPadding }}>
-            <View style={styles.searchRow}>
-              <Ionicons name="search" size={rMS(16)} color={colors.iconMuted} />
-              <TextInput
-                value={query}
-                onChangeText={setQuery}
-                placeholder="Search services or providers"
-                placeholderTextColor={colors.textMuted}
-                style={styles.searchInput}
-                returnKeyType="search"
-              />
-              {query ? (
-                <TouchableOpacity onPress={() => setQuery("")} hitSlop={8}>
-                  <Ionicons name="close-circle" size={rMS(16)} color={colors.iconMuted} />
-                </TouchableOpacity>
-              ) : null}
+          <View>
+            <View style={[inset, styles.intro]}>
+              <Txt variant="title">Hire local professionals</Txt>
+              <Txt color="muted">Repairs, cleaning, events, beauty, lessons and more, from providers who list their work, prices and reviews on ODOS.</Txt>
+              <View style={styles.search}>
+                <ServiceSearchBox query={typed} onQuery={setTyped} place={place} onPlace={setPlace} />
+              </View>
+              <View style={styles.held}>
+                <Icon name="shield-check" size={18} color={colors.success} />
+                <Txt variant="small" color="muted" style={styles.fill}>
+                  You pay ODOS, not the provider. We hold the money until you confirm the work is done.
+                </Txt>
+              </View>
             </View>
 
-            {categories.length > 0 ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipRow}
-                keyboardShouldPersistTaps="handled"
-              >
-                <CategoryChip
-                  label="All"
-                  active={activeCategory === null}
-                  onPress={() => setActiveCategory(null)}
-                  styles={styles}
-                  colors={colors}
-                />
-                {categories.map((category) => (
-                  <CategoryChip
-                    key={category.id}
-                    label={category.title}
-                    active={activeCategory === category.id}
-                    onPress={() =>
-                      setActiveCategory(
-                        activeCategory === category.id ? null : category.id,
-                      )
-                    }
-                    styles={styles}
-                    colors={colors}
-                  />
-                ))}
-              </ScrollView>
-            ) : null}
+            <TradeTabs categories={categories} selected={category} onSelect={setCategory} inset={horizontalPadding} />
 
-            {error ? (
-              <View style={styles.errorRow}>
-                <Ionicons
-                  name="alert-circle-outline"
-                  size={rMS(14)}
-                  color={colors.dangerText}
-                />
-                <Text style={styles.errorText}>{error}</Text>
+            {showRails && topRated.length >= 4 ? (
+              <View style={styles.rail}>
+                <ServiceRail title="Highly rated" description="Providers customers rated well after booking." services={topRated} inset={horizontalPadding} />
               </View>
             ) : null}
+            {showRails && instant.length >= 4 ? (
+              <View style={styles.rail}>
+                <ServiceRail title="Book instantly" description="Pick a time and it is held straight away." services={instant} inset={horizontalPadding} showBooking={false} />
+              </View>
+            ) : null}
+
+            <View
+              style={[inset, styles.results]}
+              onLayout={(event) => {
+                resultsAt.current = event.nativeEvent.layout.y;
+              }}
+            >
+              <View style={styles.tools}>
+                <Chip icon="sliders-horizontal" label="Filters" count={chosen || undefined} onPress={() => setSheet("filters")} />
+                <Chip icon="arrow-up-down" label={SERVICE_SORTS.find((option) => option.value === sort)!.label} onPress={() => setSheet("sort")} style={styles.shrink} />
+              </View>
+              <View style={styles.head}>
+                <Txt variant="heading" style={styles.fill}>
+                  {heading}
+                </Txt>
+                {browsing ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    icon={saving.isSaved ? "bookmark-check" : "bookmark-plus"}
+                    label={saving.isSaved ? "Saved" : "Save search"}
+                    disabled={saving.isSaved}
+                    loading={saving.isSaving}
+                    onPress={() => void saving.save()}
+                  />
+                ) : null}
+              </View>
+              {results.isLoading || results.error ? null : (
+                <Txt variant="label" weight="regular" color="muted" accessibilityLiveRegion="polite">
+                  {`${total} ${total === 1 ? "service" : "services"}${place ? ` in ${place}` : ""}`}
+                </Txt>
+              )}
+              {chips.length ? (
+                <View style={styles.chips}>
+                  {chips.map((chip) => (
+                    <Chip key={chip.key} label={chip.label} onRemove={chip.off} />
+                  ))}
+                  {chips.length > 1 ? <Button size="sm" variant="ghost" label="Clear all" onPress={clear} /> : null}
+                </View>
+              ) : null}
+            </View>
           </View>
         }
+        renderItem={({ item }) => (
+          <View style={[columns === 1 ? inset : styles.cell, styles.card, { opacity: results.isStale ? 0.55 : 1 }]}>
+            <ServiceCard service={item} />
+          </View>
+        )}
         ListEmptyComponent={
-          isLoading ? (
-            <View style={styles.centre}>
-              <ActivityIndicator color={colors.primary} />
+          results.error ? (
+            <ErrorState error={results.error} onRetry={() => void results.refresh()} />
+          ) : results.isLoading || results.isStale ? (
+            <View accessibilityLabel="Loading services" style={[inset, styles.loading]}>
+              <ServiceCardSkeleton />
+              <ServiceCardSkeleton />
             </View>
+          ) : browsing ? (
+            <EmptyState
+              compact
+              icon="search"
+              title="No services match"
+              message={
+                place
+                  ? `Nothing listed${current ? ` under ${current.title}` : ""} covers ${place} with these filters yet. Try a nearby town, a broader trade, or fewer filters.`
+                  : "Try different words, a broader trade, or fewer filters."
+              }
+              action={{ label: "Clear search and filters", variant: "outline", onPress: clear }}
+            />
           ) : (
-            <View style={styles.centre}>
-              <Text style={styles.emptyTitle}>
-                {query.trim() ? "No services match that" : "No services yet"}
-              </Text>
-              <Text style={styles.emptyBody}>
-                {query.trim()
-                  ? "Try a different search, or clear the filters."
-                  : "Service providers will appear here as they join."}
-              </Text>
-            </View>
+            <EmptyState
+              compact
+              icon="wrench"
+              title="No services are listed yet"
+              message="Providers are still joining ODOS. If you do this kind of work, you can list it and take bookings here."
+              action={{ label: "Offer your services", variant: "outline", onPress: offer }}
+            />
           )
         }
         ListFooterComponent={
-          isLoadingMore ? (
-            <View style={styles.footer}>
-              <ActivityIndicator size="small" color={colors.primary} />
-            </View>
-          ) : undefined
+          <View>
+            {results.isLoadingMore ? <ActivityIndicator color={colors.muted} style={styles.more} /> : null}
+            {results.moreFailed ? (
+              <Press onPress={() => void results.loadMore()} style={styles.more}>
+                <Txt variant="label" align="center">
+                  More services couldn’t be loaded. Try again.
+                </Txt>
+              </Press>
+            ) : null}
+            {!results.isLoading && !results.hasMore && (!browsing || total < FEW) ? (
+              <View style={[inset, styles.after]}>
+                <View style={styles.how}>
+                  <Txt variant="heading">How booking works</Txt>
+                  <Steps steps={HOW} />
+                </View>
+                <TradeDirectory
+                  categories={categories}
+                  counts={counts}
+                  onSelect={(id) => {
+                    setCategory(id);
+                    list.current?.scrollToOffset({ offset: Math.max(0, resultsAt.current - 12), animated: true });
+                  }}
+                />
+              </View>
+            ) : null}
+            {results.isLoading ? null : (
+              <View style={[inset, styles.join]}>
+                <Rule />
+                <Txt variant="subheading" style={styles.joinTitle}>
+                  Do you do this work?
+                </Txt>
+                <Txt variant="label" weight="regular" color="muted">
+                  List your trade and take bookings on ODOS. Already run a shop here? Add services alongside your products from the same account.
+                </Txt>
+                <Button label="Offer your services" variant="outline" onPress={offer} style={styles.joinButton} />
+              </View>
+            )}
+          </View>
         }
       />
+      <ServiceFilterSheet open={sheet === "filters"} onClose={() => setSheet(null)} filters={filters} onChange={setFilters} total={total} />
+      <ServiceSortSheet open={sheet === "sort"} onClose={() => setSheet(null)} sort={sort} onSort={setSort} />
     </View>
   );
 }
 
-function CategoryChip({
-  label,
-  active,
-  onPress,
-  styles,
-  colors,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-  styles: ReturnType<typeof createStyles>;
-  colors: ThemeColors;
-}) {
-  return (
-    <TouchableOpacity activeOpacity={0.85} onPress={onPress}>
-      <View
-        style={[
-          styles.chip,
-          {
-            backgroundColor: active ? colors.inverseSurface : colors.card,
-            borderColor: active ? colors.inverseSurface : colors.cardBorder,
-          },
-        ]}
-      >
-        <Text
-          style={[
-            styles.chipText,
-            { color: active ? colors.onInverseSurface : colors.text },
-          ]}
-        >
-          {label}
-        </Text>
-      </View>
-    </TouchableOpacity>
-  );
-}
-
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: colors.screen },
-
-    searchRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: rS(8),
-      paddingHorizontal: rS(14),
-      paddingVertical: rV(11),
-      borderRadius: rMS(12),
-      backgroundColor: colors.card,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.cardBorder,
-      marginTop: rV(10),
-    },
-    searchInput: {
-      flex: 1,
-      fontFamily: Fonts.text,
-      fontSize: rMS(13.5),
-      color: colors.text,
-      padding: 0,
-    },
-
-    chipRow: { gap: rS(8), paddingVertical: rV(14) },
-    chip: {
-      paddingHorizontal: rS(14),
-      paddingVertical: rV(8),
-      borderRadius: 999,
-      borderWidth: StyleSheet.hairlineWidth,
-    },
-    chipText: { fontFamily: Fonts.titleBold, fontSize: rMS(12.5) },
-
-    card: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: rS(12),
-      paddingHorizontal: rS(16),
-      paddingVertical: rV(12),
-      backgroundColor: colors.card,
-    },
-    thumb: {
-      width: rMS(52),
-      height: rMS(52),
-      borderRadius: rMS(12),
-      backgroundColor: colors.imagePlaceholder,
-      alignItems: "center",
-      justifyContent: "center",
-      overflow: "hidden",
-    },
-    thumbImage: { width: "100%", height: "100%" },
-    cardCopy: { flex: 1, minWidth: 0, gap: rV(3) },
-    cardTitle: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(14),
-      color: colors.text,
-    },
-    cardSummary: {
-      fontFamily: Fonts.text,
-      fontSize: rMS(12),
-      color: colors.textMuted,
-    },
-    cardMeta: { flexDirection: "row", alignItems: "center", gap: rS(5) },
-    cardPrice: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(12.5),
-      color: colors.text,
-    },
-    dim: {
-      fontFamily: Fonts.text,
-      fontSize: rMS(12),
-      color: colors.textMuted,
-    },
-
-    separator: {
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: colors.border,
-      marginLeft: rS(16),
-    },
-
-    centre: {
-      alignItems: "center",
-      justifyContent: "center",
-      paddingTop: rV(64),
-      paddingHorizontal: rS(32),
-      gap: rV(6),
-    },
-    emptyTitle: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(15),
-      color: colors.text,
-    },
-    emptyBody: {
-      fontFamily: Fonts.text,
-      fontSize: rMS(13),
-      lineHeight: rMS(19),
-      color: colors.textMuted,
-      textAlign: "center",
-    },
-    footer: { paddingVertical: rV(20), alignItems: "center" },
-
-    errorRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: rS(7),
-      paddingHorizontal: rS(12),
-      paddingVertical: rV(9),
-      borderRadius: rMS(11),
-      backgroundColor: colors.dangerSoft,
-      marginBottom: rV(10),
-    },
-    errorText: {
-      flex: 1,
-      fontFamily: Fonts.title,
-      fontSize: rMS(12),
-      color: colors.dangerText,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  fill: { flex: 1 },
+  shrink: { flexShrink: 1 },
+  intro: { gap: 8, paddingTop: 8, paddingBottom: 26 },
+  search: { marginTop: 10 },
+  held: { flexDirection: "row", gap: 8, marginTop: 4 },
+  rail: { marginTop: 32 },
+  results: { paddingTop: 20, paddingBottom: 18, gap: 8 },
+  tools: { flexDirection: "row", gap: 8, marginBottom: 12 },
+  head: { flexDirection: "row", alignItems: "center", gap: 12 },
+  chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 6 },
+  columns: { gap: 16 },
+  cell: { flex: 1 },
+  card: { marginBottom: 30 },
+  loading: { gap: 30 },
+  more: { minHeight: 56, justifyContent: "center" },
+  after: { gap: 44, paddingTop: 20 },
+  how: { gap: 18 },
+  join: { paddingTop: 40 },
+  joinTitle: { marginTop: 24, marginBottom: 4 },
+  joinButton: { alignSelf: "flex-start", marginTop: 14 },
+});

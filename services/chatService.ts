@@ -1,17 +1,18 @@
-import { ACCESS_TOKEN_STORAGE_KEY, API_BASE_URL } from "@/constants/auth";
-import { formatApiDetail } from "@/services/apiClient";
+import { ACCESS_TOKEN_STORAGE_KEY } from "@/constants/auth";
+import { apiFetch, apiJson } from "@/services/apiClient";
 import type {
   ChatMessage,
   ChatThread,
   ChatThreadScope,
-  EnsureSupportChatThreadInput,
   EnsureChatThreadInput,
+  EnsureSupportChatThreadInput,
+  SupportChatStatus,
 } from "@/types/chat";
+import { appendFile } from "@/utils/appendFile";
 import { resolveApiMediaUrl } from "@/utils/media";
 import * as SecureStore from "expo-secure-store";
-import { File } from "expo-file-system";
 
-type ChatThreadApi = {
+export type ChatThreadApi = {
   id: string;
   customer_user_id: string;
   vendor_user_id: string;
@@ -34,6 +35,13 @@ type ChatThreadApi = {
     title?: string | null;
     image_url?: string | null;
   } | null;
+  service?: {
+    id?: string | null;
+    title?: string | null;
+    image_url?: string | null;
+  } | null;
+  can_message?: boolean;
+  my_block_id?: string | null;
   support_status?: "waiting_on_admin" | "waiting_on_customer" | "resolved" | null;
   assigned_admin_user_id?: string | null;
   assigned_admin_name?: string | null;
@@ -46,7 +54,7 @@ type ChatThreadApi = {
   updated_at: string;
 };
 
-type ChatMessageApi = {
+export type ChatMessageApi = {
   id: string;
   thread_id: string;
   sender_user_id: string;
@@ -62,25 +70,16 @@ type ChatMessageApi = {
   created_at: string;
 };
 
-async function parseErrorMessage(response: Response) {
-  try {
-    const payload = await response.json();
-    return formatApiDetail(payload?.detail, "We couldn't complete that request.");
-  } catch {
-    return response.statusText || "We couldn't complete that request.";
-  }
-}
+const summary = (raw: ChatThreadApi["product"]) =>
+  raw?.title || raw?.id
+    ? {
+        id: raw.id ?? undefined,
+        title: raw.title ?? undefined,
+        imageUrl: resolveApiMediaUrl(raw.image_url) ?? raw.image_url ?? undefined,
+      }
+    : undefined;
 
-async function requireAccessToken(currentToken?: string | null) {
-  const token =
-    currentToken || (await SecureStore.getItemAsync(ACCESS_TOKEN_STORAGE_KEY));
-  if (!token) {
-    throw new Error("Please sign in to continue.");
-  }
-  return token;
-}
-
-function mapThread(payload: ChatThreadApi): ChatThread {
+export function mapThread(payload: ChatThreadApi): ChatThread {
   return {
     id: payload.id,
     customerUserId: payload.customer_user_id,
@@ -105,16 +104,10 @@ function mapThread(payload: ChatThreadApi): ChatThread {
       role: payload.counterpart.role,
     },
     subject: payload.subject ?? undefined,
-    product: payload.product
-      ? {
-          id: payload.product.id ?? undefined,
-          title: payload.product.title ?? undefined,
-          imageUrl:
-            resolveApiMediaUrl(payload.product.image_url) ??
-            payload.product.image_url ??
-            undefined,
-        }
-      : undefined,
+    product: summary(payload.product),
+    service: summary(payload.service),
+    canMessage: payload.can_message ?? true,
+    myBlockId: payload.my_block_id ?? null,
     supportStatus: payload.support_status ?? undefined,
     assignedAdminUserId: payload.assigned_admin_user_id ?? undefined,
     assignedAdminName: payload.assigned_admin_name ?? undefined,
@@ -128,7 +121,7 @@ function mapThread(payload: ChatThreadApi): ChatThread {
   };
 }
 
-function mapMessage(payload: ChatMessageApi): ChatMessage {
+export function mapMessage(payload: ChatMessageApi): ChatMessage {
   return {
     id: payload.id,
     threadId: payload.thread_id,
@@ -146,99 +139,50 @@ function mapMessage(payload: ChatMessageApi): ChatMessage {
   };
 }
 
-export async function fetchChatThreads(
-  scope: ChatThreadScope,
-  accessToken?: string | null,
-) {
-  const token = await requireAccessToken(accessToken);
-  const response = await fetch(
-    `${API_BASE_URL}/chat/threads?scope=${encodeURIComponent(scope)}`,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    },
-  );
+type Token = string | null | undefined;
 
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
+/** The session in memory, or the stored one while the app is still starting. */
+const signedIn = async (token: Token) => token || (await SecureStore.getItemAsync(ACCESS_TOKEN_STORAGE_KEY));
 
-  const payload = (await response.json()) as ChatThreadApi[];
-  return payload.map(mapThread);
+const inThread = (threadId: string, rest: string) => `/chat/threads/${encodeURIComponent(threadId)}/${rest}`;
+
+export async function fetchChatThreads(scope: ChatThreadScope, token?: Token) {
+  const threads = await apiJson<ChatThreadApi[]>(`/chat/threads?scope=${scope}`, { accessToken: await signedIn(token) });
+  return threads.map(mapThread);
 }
 
-export async function ensureStoreChatThread(
-  input: EnsureChatThreadInput,
-  accessToken?: string | null,
-) {
-  const token = await requireAccessToken(accessToken);
-  const response = await fetch(
-    `${API_BASE_URL}/chat/threads/store/${encodeURIComponent(input.storeId)}`,
-    {
+/** Opens the conversation with a store, starting one if there is none. */
+export async function ensureStoreChatThread(input: EnsureChatThreadInput, token?: Token) {
+  const about = input.serviceId
+    ? { service_id: input.serviceId }
+    : {
+        product_id: input.productId || undefined,
+        product_title: input.productTitle || undefined,
+        product_image_url: input.productImageUrl || undefined,
+      };
+  return mapThread(
+    await apiJson<ChatThreadApi>(`/chat/threads/store/${encodeURIComponent(input.storeId)}`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        product_id: input.productId ?? undefined,
-        product_title: input.productTitle ?? undefined,
-        product_image_url: input.productImageUrl ?? undefined,
-      }),
-    },
-  );
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-
-  return mapThread((await response.json()) as ChatThreadApi);
-}
-
-export async function ensureSupportChatThread(
-  input: EnsureSupportChatThreadInput,
-  accessToken?: string | null,
-) {
-  const token = await requireAccessToken(accessToken);
-  const response = await fetch(`${API_BASE_URL}/chat/threads/support`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      subject: input.subject ?? undefined,
+      accessToken: await signedIn(token),
+      json: about,
     }),
-  });
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-
-  return mapThread((await response.json()) as ChatThreadApi);
+  );
 }
 
-export async function fetchChatMessages(
-  threadId: string,
-  accessToken?: string | null,
-) {
-  const token = await requireAccessToken(accessToken);
-  const response = await fetch(
-    `${API_BASE_URL}/chat/threads/${encodeURIComponent(threadId)}/messages`,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    },
+export async function ensureSupportChatThread(input: EnsureSupportChatThreadInput, token?: Token) {
+  return mapThread(
+    await apiJson<ChatThreadApi>("/chat/threads/support", {
+      method: "POST",
+      accessToken: await signedIn(token),
+      json: { subject: input.subject || undefined },
+    }),
   );
+}
 
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-
-  const payload = (await response.json()) as ChatMessageApi[];
-  return payload.map(mapMessage);
+/** Reading a conversation also marks it read. */
+export async function fetchChatMessages(threadId: string, token?: Token) {
+  const messages = await apiJson<ChatMessageApi[]>(inThread(threadId, "messages"), { accessToken: await signedIn(token) });
+  return messages.map(mapMessage);
 }
 
 export type ChatAttachmentUpload = {
@@ -248,96 +192,30 @@ export type ChatAttachmentUpload = {
   durationSeconds?: number;
 };
 
-export async function createChatMessage(
-  threadId: string,
-  body: string,
-  accessToken?: string | null,
-  attachment?: ChatAttachmentUpload,
-) {
-  const token = await requireAccessToken(accessToken);
-  const formData = new FormData();
-  const trimmedBody = body.trim();
-  if (trimmedBody) {
-    formData.append("body", trimmedBody);
-  }
+export async function createChatMessage(threadId: string, body: string, token?: Token, attachment?: ChatAttachmentUpload) {
+  const form = new FormData();
+  if (body.trim()) form.append("body", body.trim());
   if (attachment) {
-    // Same reason as utils/media.appendImageToFormData: global fetch is Expo's
-    // WinterCG implementation, which serialises multipart itself and rejects
-    // React Native's { uri, name, type } descriptor. It needs a part exposing
-    // bytes(), which expo-file-system's File provides.
-    const attachmentFile = new File(attachment.uri);
-    Object.defineProperties(attachmentFile, {
-      name: { value: attachment.name, configurable: true },
-      type: { value: attachment.type, configurable: true },
-    });
-    formData.append("attachment", attachmentFile as unknown as Blob);
-    if (typeof attachment.durationSeconds === "number") {
-      formData.append(
-        "attachment_duration_seconds",
-        String(Math.round(attachment.durationSeconds)),
-      );
+    await appendFile(form, "attachment", attachment);
+    if (attachment.durationSeconds !== undefined) {
+      form.append("attachment_duration_seconds", String(Math.round(attachment.durationSeconds)));
     }
   }
-
-  const response = await fetch(
-    `${API_BASE_URL}/chat/threads/${encodeURIComponent(threadId)}/messages`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      body: formData,
-    },
+  return mapMessage(
+    await apiJson<ChatMessageApi>(inThread(threadId, "messages"), { method: "POST", accessToken: await signedIn(token), body: form }),
   );
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-
-  return mapMessage((await response.json()) as ChatMessageApi);
 }
 
-export async function deleteChatMessage(
-  messageId: string,
-  accessToken?: string | null,
-) {
-  const token = await requireAccessToken(accessToken);
-  const response = await fetch(
-    `${API_BASE_URL}/chat/messages/${encodeURIComponent(messageId)}`,
-    {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    },
-  );
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
+export async function deleteChatMessage(messageId: string, token?: Token) {
+  await apiFetch(`/chat/messages/${encodeURIComponent(messageId)}`, { method: "DELETE", accessToken: await signedIn(token) });
 }
 
-export async function updateSupportThreadStatus(
-  threadId: string,
-  status: "resolved" | "waiting_on_admin" | "waiting_on_customer",
-  accessToken?: string | null,
-) {
-  const token = await requireAccessToken(accessToken);
-  const response = await fetch(
-    `${API_BASE_URL}/chat/threads/${encodeURIComponent(threadId)}/support-status`,
-    {
+export async function updateSupportThreadStatus(threadId: string, status: SupportChatStatus, token?: Token) {
+  return mapThread(
+    await apiJson<ChatThreadApi>(inThread(threadId, "support-status"), {
       method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ status }),
-    },
+      accessToken: await signedIn(token),
+      json: { status },
+    }),
   );
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-
-  return mapThread((await response.json()) as ChatThreadApi);
 }

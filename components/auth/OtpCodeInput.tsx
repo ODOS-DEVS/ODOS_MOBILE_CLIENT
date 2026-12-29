@@ -1,17 +1,10 @@
+import { KeepInView } from "@/components/auth/keyboard";
+import { Txt } from "@/components/ui/Txt";
 import Fonts from "@/constants/Fonts";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
-import { rMS, rS, rV } from "@/styles/responsive";
-import React, { useEffect, useRef } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type StyleProp,
-  type ViewStyle,
-  type TextInputInstance,
-} from "react-native";
+import React, { useContext, useEffect, useRef, useState } from "react";
+import { StyleSheet, TextInput, View, type StyleProp, type TextInputInstance, type ViewStyle } from "react-native";
 
 export const OTP_LENGTH = 6;
 
@@ -19,10 +12,13 @@ type OtpCodeInputProps = {
   value: string[];
   onChange: (next: string[]) => void;
   onComplete?: (code: string) => void;
-  /** Compact cells for inline phone verification panels. */
+  /** Smaller boxes, for panels inside another form. */
   compact?: boolean;
   autoFocus?: boolean;
   editable?: boolean;
+  invalid?: boolean;
+  /** Where the code was sent, which decides who offers to fill it in. */
+  source?: "sms" | "email";
   containerStyle?: StyleProp<ViewStyle>;
 };
 
@@ -31,6 +27,10 @@ function digitsToArray(code: string) {
   return Array.from({ length: OTP_LENGTH }, (_, index) => chars[index] ?? "");
 }
 
+/**
+ * Six boxes over one real text field, so the phone can offer the code from the
+ * message, and pasting and deleting work as they do anywhere else.
+ */
 export default function OtpCodeInput({
   value,
   onChange,
@@ -38,126 +38,87 @@ export default function OtpCodeInput({
   compact = false,
   autoFocus = false,
   editable = true,
+  invalid = false,
+  source = "sms",
   containerStyle,
 }: OtpCodeInputProps) {
-  const { colors } = useTheme();
-  const inputRef = useRef<TextInputInstance | null>(null);
-  const joined = value.join("");
-  const cellStyles = compact ? compactStyles : defaultStyles;
+  const { colors, isDark } = useTheme();
+  const reveal = useContext(KeepInView);
+  const input = useRef<TextInputInstance | null>(null);
+  const [focused, setFocused] = useState(false);
+  const code = value.join("");
 
   useEffect(() => {
-    if (autoFocus && editable) {
-      const timer = setTimeout(() => inputRef.current?.focus(), 120);
-      return () => clearTimeout(timer);
-    }
+    if (!autoFocus || !editable) return;
+    // Once the screen has finished arriving; sooner, and Android keeps the keyboard shut.
+    const timer = setTimeout(() => input.current?.focus(), 350);
+    return () => clearTimeout(timer);
   }, [autoFocus, editable]);
 
-  const updateFromString = (text: string) => {
-    const sanitized = text.replace(/\D/g, "").slice(0, OTP_LENGTH);
-    const next = digitsToArray(sanitized);
-    onChange(next);
-    if (sanitized.length === OTP_LENGTH) {
-      onComplete?.(sanitized);
-    }
+  const type = (text: string) => {
+    const digits = text.replace(/\D/g, "").slice(0, OTP_LENGTH);
+    onChange(digitsToArray(digits));
+    if (digits.length === OTP_LENGTH && digits !== code) onComplete?.(digits);
   };
 
   return (
-    <Pressable
-      style={[cellStyles.row, containerStyle]}
-      onPress={() => editable && inputRef.current?.focus()}
-    >
+    <View style={[styles.row, compact ? styles.rowCompact : null, containerStyle]}>
+      {value.map((digit, index) => {
+        const next = focused && index === Math.min(code.length, OTP_LENGTH - 1);
+        return (
+          <View
+            key={index}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={[
+              styles.box,
+              compact ? styles.boxCompact : null,
+              {
+                backgroundColor: colors.surface,
+                borderColor: invalid ? colors.danger : next || digit ? colors.foreground : colors.line,
+                borderWidth: next ? 2 : 1,
+              },
+              editable ? null : styles.off,
+            ]}
+          >
+            <Txt tabular maxFontSizeMultiplier={1.3} style={compact ? styles.digitCompact : styles.digit}>
+              {digit}
+            </Txt>
+          </View>
+        );
+      })}
       <TextInput
-        ref={inputRef}
-        value={joined}
-        onChangeText={updateFromString}
+        ref={input}
+        value={code}
+        onChangeText={type}
+        onFocus={() => {
+          setFocused(true);
+          reveal();
+        }}
+        onBlur={() => setFocused(false)}
         keyboardType="number-pad"
+        keyboardAppearance={isDark ? "dark" : "light"}
         textContentType="oneTimeCode"
-        autoComplete="sms-otp"
-        maxLength={OTP_LENGTH}
+        autoComplete={source === "sms" ? "sms-otp" : "one-time-code"}
+        // Room for a pasted "123 456", which is trimmed above.
+        maxLength={OTP_LENGTH + 6}
         editable={editable}
         caretHidden
-        style={cellStyles.hiddenInput}
-        selectionColor={colors.primary}
-        blurOnSubmit={false}
+        selectionColor="transparent"
+        accessibilityLabel={`${OTP_LENGTH}-digit code`}
+        style={[StyleSheet.absoluteFill, styles.input]}
       />
-      {value.map((digit, index) => (
-        <View
-          key={index}
-          style={[
-            cellStyles.cell,
-            {
-              backgroundColor: colors.inputBg,
-              borderColor: digit ? colors.primary : colors.inputBorder,
-            },
-            !editable && cellStyles.cellDisabled,
-          ]}
-        >
-          <Text style={[cellStyles.cellText, { color: colors.text }]}>{digit || " "}</Text>
-        </View>
-      ))}
-    </Pressable>
+    </View>
   );
 }
 
-const defaultStyles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: rS(8),
-    marginBottom: rV(18),
-    position: "relative",
-  },
-  hiddenInput: {
-    ...StyleSheet.absoluteFill,
-    opacity: 0.02,
-    fontSize: 1,
-  },
-  cell: {
-    width: rS(44),
-    height: rV(50),
-    borderRadius: rMS(12),
-    borderWidth: 1.5,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cellDisabled: {
-    opacity: 0.85,
-  },
-  cellText: {
-    fontFamily: Fonts.titleBold,
-    fontSize: rMS(20),
-    lineHeight: rMS(24),
-  },
-});
-
-const compactStyles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: rS(5),
-    marginBottom: rV(8),
-    position: "relative",
-    minHeight: rV(40),
-  },
-  hiddenInput: {
-    ...StyleSheet.absoluteFill,
-    opacity: 0.02,
-    fontSize: 1,
-  },
-  cell: {
-    width: rS(32),
-    height: rV(38),
-    borderRadius: rMS(10),
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cellDisabled: {
-    opacity: 0.85,
-  },
-  cellText: {
-    fontFamily: Fonts.titleBold,
-    fontSize: rMS(16),
-    lineHeight: rMS(20),
-  },
+const styles = StyleSheet.create({
+  row: { flexDirection: "row", gap: 8 },
+  rowCompact: { gap: 6, marginBottom: 8 },
+  box: { flex: 1, maxWidth: 60, minHeight: 58, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  boxCompact: { maxWidth: 44, minHeight: 48 },
+  off: { opacity: 0.6 },
+  digit: { fontFamily: Fonts.semibold, fontSize: 24, lineHeight: 30 },
+  digitCompact: { fontFamily: Fonts.semibold, fontSize: 18, lineHeight: 24 },
+  input: { color: "transparent", backgroundColor: "transparent", fontSize: 16, outlineStyle: "solid", outlineWidth: 0 },
 });

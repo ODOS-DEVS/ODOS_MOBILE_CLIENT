@@ -18,7 +18,7 @@ import React, {
 } from "react";
 import { Appearance, StatusBar, type StatusBarStyle } from "react-native";
 
-type ThemePreference = "system" | "light" | "dark";
+export type ThemePreference = "system" | "light" | "dark";
 
 type ThemeContextValue = {
   isDark: boolean;
@@ -28,6 +28,9 @@ type ThemeContextValue = {
   isReady: boolean;
   setDarkMode: (enabled: boolean) => Promise<void>;
   toggleDarkMode: () => Promise<void>;
+  /** What was chosen. "system" follows the phone. */
+  preference: ThemePreference;
+  choosePreference: (next: ThemePreference) => Promise<void>;
 };
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
@@ -133,8 +136,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       isReady,
       setDarkMode,
       toggleDarkMode,
+      preference,
+      choosePreference: persistPreference,
     }),
-    [colors, darkMode, isDark, isReady, setDarkMode, statusBarStyle, toggleDarkMode],
+    [colors, darkMode, isDark, isReady, persistPreference, preference, setDarkMode, statusBarStyle, toggleDarkMode],
   );
 
   return (

@@ -1,214 +1,95 @@
-import { AccountEmptyState, AccountListCard } from "@/components/account/AccountUi";
-import {
-  VendorPageIntro,
-  VendorScreenShell,
-  vendorStyles,
-} from "@/components/vendor/VendorUi";
-import Fonts from "@/constants/Fonts";
+import { CardSkeleton, EmptyState, ErrorState, Media, Notice, Press, Txt } from "@/components/ui";
+import { ReviewedProduct } from "@/components/vendor/marketing/ReviewedProduct";
+import { SellerScreen, SellerScroll } from "@/components/vendor/SellerScreen";
+import { SellerSection } from "@/components/vendor/SellerSection";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
-import { useRequireVendor } from "@/hooks/useRequireVendor";
-import {
-  fetchVendorCampaignOptIns,
-  type VendorCampaignOptIn,
-} from "@/services/storeService";
-import { rMS, rV, useResponsive } from "@/styles/responsive";
-import { router, useFocusEffect } from "expo-router";
-import React, { useCallback, useMemo, useState } from "react";
-import { FlatList, RefreshControl, Text, TouchableOpacity, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-function statusTone(
-  status: string,
-  colors: { dangerText: string; warningText: string; textMuted: string; text: string },
-) {
-  if (status === "approved") return colors.text;
-  if (status === "rejected") return colors.dangerText;
-  if (status === "pending") return colors.warningText;
-  return colors.textMuted;
-}
+import { useSellerQuery } from "@/hooks/useSellerQuery";
+import { useVendorSession } from "@/hooks/useVendorSession";
+import { getOpenCampaigns, type Campaign } from "@/services/sellerMarketingService";
+import { fetchVendorCampaignOptIns } from "@/services/storeService";
+import { longDay, plural } from "@/utils/sellerFigures";
+import { router } from "expo-router";
+import React from "react";
+import { StyleSheet, View } from "react-native";
 
 export default function VendorCampaignsScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
-  const { contentMaxWidth } = useResponsive();
-  const { hasVendorAccess, isCheckingVendorAccess, session } = useRequireVendor();
-  const [optIns, setOptIns] = useState<VendorCampaignOptIn[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadOptIns = useCallback(async () => {
-    if (!hasVendorAccess) return;
-    setError(null);
-    try {
-      const next = await fetchVendorCampaignOptIns(session);
-      setOptIns(next);
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "We couldn't load campaign opt-ins.",
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [hasVendorAccess, session]);
-
-  useFocusEffect(
-    useCallback(() => {
-      setIsLoading(optIns.length === 0);
-      void loadOptIns();
-      return undefined;
-    }, [loadOptIns]),
-  );
-
-  const stats = useMemo(
-    () => ({
-      pending: optIns.filter((item) => item.status === "pending").length,
-      approved: optIns.filter((item) => item.status === "approved").length,
-      rejected: optIns.filter((item) => item.status === "rejected").length,
-    }),
-    [optIns],
-  );
-
-  if (isCheckingVendorAccess || !hasVendorAccess) {
-    return (
-      <VendorScreenShell title="Campaigns" loading loadingLabel="Loading campaigns..." />
-    );
-  }
+  const { session } = useVendorSession();
+  const open = useSellerQuery("campaigns", getOpenCampaigns);
+  const entries = useSellerQuery("campaign-entries", () => fetchVendorCampaignOptIns(session));
+  const refresh = () => Promise.all([open.refresh(), entries.refresh()]);
 
   return (
-    <VendorScreenShell title="Campaigns">
-      <FlatList
-        data={optIns}
-        keyExtractor={(item) => item.id}
-        showsVerticalScrollIndicator={false}
-        initialNumToRender={8}
-        maxToRenderPerBatch={6}
-        windowSize={7}
-        removeClippedSubviews
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={() => {
-              setIsRefreshing(true);
-              void loadOptIns().finally(() => setIsRefreshing(false));
-            }}
-          />
-        }
-        contentContainerStyle={[
-          vendorStyles.listContent,
-          { paddingBottom: insets.bottom + rV(28) },
-        ]}
-        ListHeaderComponent={
-          <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth, gap: rV(12) }]}>
-            <VendorPageIntro
-              title="Campaign opt-ins"
-              subtitle="Track merchandising campaign submissions and review status."
-              stats={[
-                { value: stats.pending, label: "Pending" },
-                { value: stats.approved, label: "Approved" },
-                { value: stats.rejected, label: "Rejected" },
-              ]}
-              error={error}
+    <SellerScreen title="Campaigns" requires="products">
+      {open.error && !open.data ? (
+        <ErrorState error={open.error} onRetry={() => void refresh()} />
+      ) : (
+        <SellerScroll onRefresh={() => void refresh()} isRefreshing={open.isRefreshing}>
+          <Txt color="muted">ODOS runs seasonal events and invites shops to put products forward. Every entry is reviewed before it goes live.</Txt>
+          {!open.data ? (
+            <CardSkeleton />
+          ) : open.data.length ? (
+            open.data.map((campaign) => <CampaignCard key={campaign.id} campaign={campaign} />)
+          ) : (
+            <EmptyState
+              icon="megaphone"
+              title="No campaigns open right now"
+              message="When ODOS opens a campaign for entries you’ll get a notification, and it will appear here."
             />
-            <TouchableOpacity
-              onPress={() => router.push("/vendor/flash-sales" as any)}
-              style={{ alignSelf: "flex-start" }}
-            >
-              <Text
-                style={{
-                  fontFamily: Fonts.textBold,
-                  fontSize: rMS(13),
-                  color: colors.primary,
-                }}
-              >
-                Open flash sales →
-              </Text>
-            </TouchableOpacity>
-          </View>
-        }
-        ListEmptyComponent={
-          <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth }]}>
-            <AccountEmptyState
-              icon="megaphone-outline"
-              title={
-                isLoading
-                  ? "Loading campaigns"
-                  : error
-                    ? "Couldn't load campaigns"
-                    : "No campaign opt-ins yet"
-              }
-              message={
-                error ??
-                "When you submit products to merchandising campaigns, their status will show here."
-              }
-            />
-          </View>
-        }
-        renderItem={({ item }) => (
-          <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth }]}>
-            <AccountListCard>
-              <Text
-                style={{
-                  fontFamily: Fonts.titleBold,
-                  fontSize: rMS(14),
-                  color: colors.text,
-                }}
-                numberOfLines={2}
-              >
-                {item.campaignTitle}
-              </Text>
-              <Text
-                style={{
-                  marginTop: 4,
-                  fontFamily: Fonts.text,
-                  fontSize: rMS(12),
-                  color: colors.textMuted,
-                }}
-                numberOfLines={2}
-              >
-                {item.productTitle}
-              </Text>
-              <Text
-                style={{
-                  marginTop: 8,
-                  fontFamily: Fonts.textBold,
-                  fontSize: rMS(12),
-                  color: statusTone(item.status, colors),
-                  textTransform: "capitalize",
-                }}
-              >
-                {item.status.replace(/_/g, " ")}
-              </Text>
-              {item.status === "approved" ? (
-                <Text
-                  style={{
-                    marginTop: 4,
-                    fontFamily: Fonts.text,
-                    fontSize: rMS(12),
-                    color: colors.textSecondary,
-                  }}
-                >
-                  {item.unitsSoldSinceApproval ?? 0} units sold since being featured
-                </Text>
-              ) : null}
-              {item.reviewNotes ? (
-                <Text
-                  style={{
-                    marginTop: 4,
-                    fontFamily: Fonts.text,
-                    fontSize: rMS(12),
-                    color: colors.textMuted,
-                  }}
-                >
-                  {item.reviewNotes}
-                </Text>
-              ) : null}
-            </AccountListCard>
-          </View>
-        )}
-      />
-    </VendorScreenShell>
+          )}
+          {entries.error && !entries.data ? (
+            <Notice tone="warning" message="We couldn’t load the products you’ve already entered. Pull down to try again." />
+          ) : entries.data?.length ? (
+            <SellerSection title="Your entries" gap={2}>
+              {entries.data.map((entry) => (
+                <ReviewedProduct
+                  key={entry.id}
+                  title={entry.productTitle}
+                  lines={[
+                    entry.campaignTitle,
+                    entry.status === "approved" && entry.unitsSoldSinceApproval ? `${plural(entry.unitsSoldSinceApproval, "unit")} sold since it was approved` : null,
+                  ]}
+                  status={entry.status}
+                  notes={entry.reviewNotes}
+                />
+              ))}
+            </SellerSection>
+          ) : null}
+        </SellerScroll>
+      )}
+    </SellerScreen>
   );
 }
+
+function CampaignCard({ campaign }: { campaign: Campaign }) {
+  const { colors } = useTheme();
+  const terms = [
+    campaign.minDiscount ? `at least ${campaign.minDiscount}% off` : null,
+    campaign.closesAt ? `entries close ${longDay(campaign.closesAt)}` : null,
+  ].filter(Boolean);
+  return (
+    <Press
+      onPress={() => router.push(`/vendor/campaign-submit/${encodeURIComponent(campaign.slug)}` as never)}
+      sink={0.985}
+      accessibilityLabel={`${campaign.title}. ${terms.join(", ")}. Choose products to enter`}
+      style={[styles.card, { borderColor: colors.line, backgroundColor: colors.surface }]}
+    >
+      {campaign.imageUrl ? <Media source={campaign.imageUrl} name={campaign.title} style={styles.banner} /> : null}
+      <View style={styles.words}>
+        <Txt variant="heading">{campaign.title}</Txt>
+        {campaign.subtitle ? <Txt color="muted">{campaign.subtitle}</Txt> : null}
+        {terms.length ? <Txt variant="small">{terms.join(", ").replace(/^./, (letter) => letter.toUpperCase())}</Txt> : null}
+        <Txt variant="label" weight="semibold" color="accent" style={styles.enter}>
+          Choose products
+        </Txt>
+      </View>
+    </Press>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderWidth: 1, borderRadius: radius.lg, overflow: "hidden" },
+  banner: { width: "100%", aspectRatio: 2.4 },
+  words: { padding: 16, gap: 6 },
+  enter: { marginTop: 6 },
+});

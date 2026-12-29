@@ -126,14 +126,10 @@ export function useRequireVendor() {
       return;
     }
 
-    if (!hasSyncedAuthUser && !hasCachedVendorAccess) {
-      return;
-    }
+    // Signed out, there is no account to wait for.
+    if (!user) return;
 
-    if (!user) {
-      if (pathname !== "/(root)/(auth)/signin") {
-        router.replace("/(root)/(auth)/signin");
-      }
+    if (!hasSyncedAuthUser && !hasCachedVendorAccess) {
       return;
     }
 
@@ -175,7 +171,7 @@ export function useRequireVendor() {
 
   const isCheckingVendorAccess =
     isHydrating ||
-    (!hasCachedVendorAccess &&
+    (Boolean(user) && !hasCachedVendorAccess &&
       (isRefreshingSession || !hasSyncedAuthUser || isLoading));
 
   return {

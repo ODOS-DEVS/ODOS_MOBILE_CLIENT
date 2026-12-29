@@ -1,127 +1,74 @@
 import assert from "node:assert/strict";
 
-import type { CatalogProductItem } from "../hooks/useCatalog";
-import {
-  browseStoreProducts,
-  buildStoreProductCategoryOptions,
-  countActiveStoreBrowseFilters,
-  formatStoreProductCount,
-  isDealProduct,
-  isFlashSaleProduct,
-  matchesStoreProductPriceRange,
-  pickStoreLandingProducts,
-  restrictProductsToStore,
-  sortStoreProducts,
-} from "../utils/storeProductBrowse";
+import { activeCount, filterProducts, filtersFromRoute, needsEverything, PRICE_BANDS, priceWords, routeFromFilters } from "../utils/productFilters";
 
-function product(partial: Partial<CatalogProductItem> & Pick<CatalogProductItem, "id" | "title">) {
-  return {
-    price: 120,
-    image: null,
-    imageKey: partial.id,
-    ...partial,
-  } satisfies CatalogProductItem;
-}
-
-const storeA = "store-a";
-const storeB = "store-b";
-
-const catalog: CatalogProductItem[] = [
-  product({
-    id: "1",
-    title: "Blue Sneakers",
-    storeId: storeA,
-    category: "Fashion",
-    price: 80,
-    rating: 4.8,
-    section: "flash-sale",
-    placementTags: ["flash-sale"],
-  }),
-  product({
-    id: "2",
-    title: "Leather Belt",
-    storeId: storeA,
-    category: "Fashion",
-    subcategory: "Accessories",
-    price: 45,
-    oldPrice: 70,
-  }),
-  product({
-    id: "3",
-    title: "Other Store Mug",
-    storeId: storeB,
-    category: "Home",
-    price: 25,
-  }),
-  product({
-    id: "4",
-    title: "Premium Watch",
-    storeId: storeA,
-    category: "Electronics",
-    price: 620,
-    rating: 4.2,
-  }),
+const products = [
+  { id: "shirt", storeId: "a", price: 90, oldPrice: 120, stock: 4, rating: 4.1, reviews: "3", category: "Fashion", subcategory: "Men's shirts" },
+  { id: "phone", storeId: "b", price: 900, stock: 0, rating: 4.8, reviews: "40", categorySlugs: ["electronics"] },
+  { id: "case", storeId: "b", price: 40, stock: 9, rating: 4.8, reviews: "2", categorySlugs: ["electronics", "accessories"] },
+  { id: "rug", storeId: "c", price: 200, oldPrice: 200, category: "Home & Living" },
 ];
+const ids = (filters: Parameters<typeof filterProducts>[1], free?: Set<string>) => filterProducts(products, filters, free).map(({ id }) => id);
 
-assert.deepEqual(
-  restrictProductsToStore(catalog, storeA).map((item) => item.id),
-  ["1", "2", "4"],
-);
+const check = (name: string, run: () => void) => {
+  run();
+  console.log(`ok  ${name}`);
+};
 
-assert.equal(isFlashSaleProduct(catalog[0]), true);
-assert.equal(isDealProduct(catalog[1]), true);
-assert.equal(matchesStoreProductPriceRange(80, "under_100"), true);
-assert.equal(matchesStoreProductPriceRange(620, "500_plus"), true);
+check("no filters keeps the server's order", () => assert.deepEqual(ids({}), ["shirt", "phone", "case", "rug"]));
 
-const categoryOptions = buildStoreProductCategoryOptions(catalog, storeA);
-assert.equal(categoryOptions[0]?.label, "All");
-assert.ok(categoryOptions.some((option) => option.label === "Fashion"));
-
-const filtered = browseStoreProducts(catalog, {
-  storeId: storeA,
-  query: "sneaker",
-  mode: "all",
-  categorySlug: "",
-  subcategorySlug: "",
-  audienceSlug: "",
-  priceRange: "all",
-  sort: "relevance",
+check("category and type match by name or address", () => {
+  assert.deepEqual(ids({ category: "electronics" }), ["phone", "case"]);
+  assert.deepEqual(ids({ category: "home-and-living" }), ["rug"]);
+  assert.deepEqual(ids({ subcategory: "Men’s Shirts" }), ["shirt"]);
 });
-assert.deepEqual(filtered.map((item) => item.id), ["1"]);
 
-const flashOnly = browseStoreProducts(catalog, {
-  storeId: storeA,
-  query: "",
-  mode: "flash-sale",
-  categorySlug: "",
-  subcategorySlug: "",
-  audienceSlug: "",
-  priceRange: "all",
-  sort: "relevance",
+check("store, sale, delivery and stock", () => {
+  assert.deepEqual(ids({ store: "b" }), ["phone", "case"]);
+  assert.deepEqual(ids({ onSale: true }), ["shirt"], "a price equal to the old one is not a sale");
+  assert.deepEqual(ids({ freeDelivery: true }, new Set(["c"])), ["rug"]);
+  assert.deepEqual(ids({ freeDelivery: true }), []);
+  assert.deepEqual(ids({ inStock: true }), ["shirt", "case", "rug"], "unknown stock is not sold out");
 });
-assert.deepEqual(flashOnly.map((item) => item.id), ["1"]);
 
-const sortedByPrice = sortStoreProducts(restrictProductsToStore(catalog, storeA), "price_high");
-assert.equal(sortedByPrice[0]?.id, "4");
+check("price bands hold both of their ends", () => {
+  assert.deepEqual(ids({ maxPrice: 50 }), ["case"]);
+  assert.deepEqual(ids({ minPrice: 50, maxPrice: 200 }), ["shirt", "rug"]);
+  for (const { label, min, max } of PRICE_BANDS) assert.equal(priceWords({ minPrice: min, maxPrice: max }), label);
+  assert.equal(priceWords({ maxPrice: 75 }), "Up to GH₵75");
+  assert.equal(priceWords({}), null);
+});
 
-assert.equal(
-  countActiveStoreBrowseFilters({
-    mode: "deals",
-    categorySlug: "fashion",
-    subcategorySlug: "",
-    audienceSlug: "",
-    priceRange: "100_250",
-    sort: "rating",
-  }),
-  4,
-);
+check("sorting", () => {
+  assert.deepEqual(ids({ sort: "price-asc" }), ["case", "shirt", "rug", "phone"]);
+  assert.deepEqual(ids({ sort: "price-desc" }), ["phone", "rug", "shirt", "case"]);
+  assert.deepEqual(ids({ sort: "rating" }), ["phone", "case", "shirt", "rug"], "more reviews wins a tie");
+  assert.equal(ids({ sort: "discount" })[0], "shirt");
+  assert.equal(products[0].id, "shirt", "the list passed in is left alone");
+});
 
-assert.equal(formatStoreProductCount(12, false), "Browse all products (12)");
-assert.equal(formatStoreProductCount(20, true), "Browse all products (20+)");
+check("only what the server cannot do needs every product", () => {
+  assert.equal(needsEverything({ category: "x", store: "a", sort: "featured" }), false);
+  assert.equal(needsEverything({ sort: "rating" }), true);
+  assert.equal(needsEverything({ minPrice: 0 }), true);
+  assert.equal(activeCount({ category: "x", minPrice: 50, maxPrice: 200, sort: "rating" }), 2);
+  assert.equal(activeCount({ minPrice: 0, maxPrice: 0 }), 1);
+});
 
-const landing = pickStoreLandingProducts(catalog, storeA);
-assert.equal(landing.featured.length, 3);
-assert.equal(landing.preview.length, 0);
-assert.deepEqual(landing.featured.map((item) => item.id), ["1", "4", "2"]);
-
-console.log("storeProductBrowse tests passed");
+check("the website's address words go both ways", () => {
+  const params = { category: "fashion", store: "kente-house", tag: "flash", free: "1", max_price: "300", sort: "price_low" };
+  const filters = filtersFromRoute(params, (slug) => (slug === "kente-house" ? "st_1" : slug));
+  assert.deepEqual(filters, {
+    category: "fashion",
+    subcategory: undefined,
+    store: "st_1",
+    onSale: true,
+    freeDelivery: true,
+    minPrice: undefined,
+    maxPrice: 300,
+    sort: "price-asc",
+  });
+  assert.deepEqual(routeFromFilters(filters, () => "kente-house"), { ...params, sort: "price-asc" });
+  assert.equal(filtersFromRoute({ sort: "nonsense", max_price: "abc" }).sort, undefined);
+  assert.equal(filtersFromRoute({ max_price: "abc" }).maxPrice, undefined);
+});

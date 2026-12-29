@@ -55,41 +55,53 @@ function replaceWithParams(
   router.replace(pathname);
 }
 
-/** Open an auth screen from the main app so users cannot navigate back to browsing. */
-function openAuthFromApp(router: RouterLike, href: Href) {
-  if (typeof router.dismissTo === "function") {
-    router.dismissTo(href);
-    return;
-  }
+/** Where the person is, and where they were when they went to log in. */
+let here: { href: Href; inAuth: boolean } | null = null;
+let cameFrom: Href | null = null;
 
-  if (typeof router.dismissAll === "function") {
-    router.dismissAll();
-  }
-
-  router.replace(href);
+/** Told by the root layout on every move. */
+export function notePlace(href: Href, inAuth: boolean) {
+  // Out of the log-in screens, by any way: the next visit starts from wherever that is.
+  if (here?.inAuth && !inAuth) cameFrom = null;
+  here = { href, inAuth };
 }
 
-/** Sign in from home, profile prompts, cart, etc. — no back to the previous screen. */
+/** True when a page of the app is waiting under the log-in screens, so going back is safe. */
+export const openedFromApp = () => cameFrom !== null;
+
+/** Opens on top of the page they were on, which is still there when they are done. */
+function openAuthFromApp(router: RouterLike, href: Href) {
+  if (!here || here.inAuth) {
+    router.replace(href);
+    return;
+  }
+  cameFrom = here.href;
+  if (typeof router.push === "function") router.push(href);
+  else router.replace(href);
+}
+
+/** Log in from a product, the cart, a prompt. They come back to it afterwards. */
 export function openSignInFromApp(router: RouterLike) {
   openAuthFromApp(router, AUTH_SIGN_IN_HREF);
 }
 
-/** Sign up from the main app — no back to the previous screen. */
 export function openSignUpFromApp(router: RouterLike) {
   openAuthFromApp(router, AUTH_SIGN_UP_HREF);
 }
 
 /**
- * Leave auth entirely and open the main app home tab — or, for an approved vendor
- * currently in "sell_only" workspace mode, the Seller Center home (the shopper
- * home tab is hidden for them, so HOME_TAB_HREF would land on a dead tab).
+ * Leaves the log-in screens for the page they were opened from. Without one, for
+ * the home tab, or the Seller Center for a seller who was working there last.
  */
 export function exitAuthToHome(router: RouterLike, user?: HomeRedirectUser) {
-  // Replace only — dismissTo/back pops are blocked on sign-in/sign-up screens.
+  if (cameFrom && typeof router.dismissTo === "function") {
+    router.dismissTo(cameFrom);
+    return;
+  }
   router.replace(resolveHomeHref(user));
 }
 
-/** Reset the flow to sign in (e.g. after logout or password reset complete). */
+/** To the log-in screen, once a password has been changed. */
 export function resetAuthStackToSignIn(router: RouterLike) {
   openAuthFromApp(router, AUTH_SIGN_IN_HREF);
 }

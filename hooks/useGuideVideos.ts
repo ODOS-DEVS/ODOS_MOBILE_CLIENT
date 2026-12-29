@@ -118,13 +118,3 @@ export function selectOverviewVideos(videos: GuideVideo[]): GuideVideo[] {
 export function selectStepVideos(videos: GuideVideo[], stepIndex: number): GuideVideo[] {
   return videos.filter((video) => video.step_index === stepIndex);
 }
-
-export function formatVideoDuration(seconds: number | null): string | null {
-  if (!seconds || seconds <= 0) {
-    return null;
-  }
-
-  const minutes = Math.floor(seconds / 60);
-  const remainder = Math.round(seconds % 60);
-  return `${minutes}:${String(remainder).padStart(2, "0")}`;
-}

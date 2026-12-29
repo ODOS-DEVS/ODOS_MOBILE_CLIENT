@@ -1,7 +1,8 @@
 import * as SecureStore from "expo-secure-store";
 
-import { ACCESS_TOKEN_STORAGE_KEY, API_BASE_URL } from "@/constants/auth";
-import { parseApiErrorMessage } from "@/services/apiClient";
+import { ACCESS_TOKEN_STORAGE_KEY } from "@/constants/auth";
+import { apiJson } from "@/services/apiClient";
+import { lineKey, type AgreedPrice } from "@/utils/cartLines";
 
 /** Mirrors `chatService`'s own helper, which is module-private there. */
 async function requireAccessToken(currentToken?: string | null) {
@@ -49,7 +50,14 @@ export type Negotiation = {
   vendorUserId: string;
   customerUserId: string;
   customerName?: string | null;
+  /** The chat with the seller about it, when one was started. */
+  threadId?: string | null;
+  /** A deal struck on the red one does not buy the blue one. */
+  selectedColor?: string | null;
+  selectedSize?: string | null;
   listedUnitPrice: number;
+  /** What it is listed at now, which can have moved since the first offer. */
+  currentListedPrice?: number | null;
   status: "open" | "agreed" | "rejected" | "withdrawn" | "expired" | "completed";
   /** Whose move it is, or null when nothing is pending. */
   awaiting?: NegotiationActor | null;
@@ -93,7 +101,11 @@ type NegotiationApi = {
   vendor_user_id: string;
   customer_user_id: string;
   customer_name?: string | null;
+  thread_id?: string | null;
+  selected_color?: string | null;
+  selected_size?: string | null;
   listed_unit_price: number;
+  current_listed_price?: number | null;
   status: Negotiation["status"];
   awaiting?: NegotiationActor | null;
   latest_offer?: OfferApi | null;
@@ -136,7 +148,11 @@ const mapNegotiation = (row: NegotiationApi): Negotiation => ({
   vendorUserId: row.vendor_user_id,
   customerUserId: row.customer_user_id,
   customerName: row.customer_name ?? null,
+  threadId: row.thread_id ?? null,
+  selectedColor: row.selected_color ?? null,
+  selectedSize: row.selected_size ?? null,
   listedUnitPrice: row.listed_unit_price,
+  currentListedPrice: row.current_listed_price ?? null,
   status: row.status,
   awaiting: row.awaiting ?? null,
   latestOffer: row.latest_offer ? mapOffer(row.latest_offer) : null,
@@ -148,21 +164,9 @@ const mapNegotiation = (row: NegotiationApi): Negotiation => ({
 async function call<T>(
   path: string,
   accessToken: string | null | undefined,
-  init?: RequestInit,
+  options: { method?: string; json?: unknown } = {},
 ): Promise<T> {
-  const token = await requireAccessToken(accessToken);
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(init?.body ? { "Content-Type": "application/json" } : {}),
-      ...(init?.headers ?? {}),
-    },
-  });
-  if (!response.ok) {
-    throw new Error(await parseApiErrorMessage(response));
-  }
-  return (await response.json()) as T;
+  return apiJson<T>(path, { ...options, accessToken: await requireAccessToken(accessToken) });
 }
 
 /**
@@ -175,9 +179,48 @@ async function call<T>(
 export async function listNegotiations(
   role: NegotiationActor,
   accessToken?: string | null,
+  /** One of `NegotiationFilter`, or nothing for all of them. */
+  status?: NegotiationFilter,
 ): Promise<Negotiation[]> {
-  const rows = await call<NegotiationApi[]>(`/negotiations?role=${role}`, accessToken);
+  const only = status && status !== "all" ? `&status=${status}` : "";
+  const rows = await call<NegotiationApi[]>(`/negotiations?role=${role}${only}`, accessToken);
   return rows.map(mapNegotiation);
+}
+
+export type NegotiationFilter =
+  | "all"
+  | "awaiting_me"
+  | "awaiting_them"
+  | "agreed"
+  | "completed"
+  | "rejected"
+  | "expired";
+
+/** How many there are under each filter. */
+export async function countNegotiations(
+  role: NegotiationActor,
+  accessToken?: string | null,
+): Promise<Record<NegotiationFilter, number>> {
+  const { total, ...rest } = await call<{ total: number } & Record<Exclude<NegotiationFilter, "all">, number>>(
+    `/negotiations/counts?role=${role}`,
+    accessToken,
+  );
+  return { all: total, ...rest };
+}
+
+/** Agreed prices this shopper can still use, by cart line. */
+export async function liveAgreements(accessToken?: string | null): Promise<Map<string, AgreedPrice>> {
+  const live = new Map<string, AgreedPrice>();
+  for (const row of await listNegotiations("customer", accessToken)) {
+    const deal = row.agreement;
+    if (!deal || deal.status !== "accepted" || deal.secondsRemaining <= 0) continue;
+    const key = lineKey(row.productId, row.selectedSize, row.selectedColor);
+    // The list is newest first, and the server uses the newest too.
+    if (!live.has(key)) {
+      live.set(key, { unitPrice: deal.agreedUnitPrice, reference: deal.reference, quantity: deal.quantity });
+    }
+  }
+  return live;
 }
 
 export async function getNegotiation(
@@ -203,14 +246,14 @@ export async function startNegotiation(
   return mapNegotiation(
     await call<NegotiationApi>("/negotiations", accessToken, {
       method: "POST",
-      body: JSON.stringify({
+      json: {
         product_id: input.productId,
         unit_price: input.unitPrice,
         quantity: input.quantity,
         message: input.message ?? null,
         selected_color: input.selectedColor ?? null,
         selected_size: input.selectedSize ?? null,
-      }),
+      },
     }),
   );
 }
@@ -226,11 +269,11 @@ export async function counterNegotiationOffer(
       accessToken,
       {
         method: "POST",
-        body: JSON.stringify({
+        json: {
           unit_price: input.unitPrice,
           quantity: input.quantity ?? null,
           message: input.message ?? null,
-        }),
+        },
       },
     ),
   );
@@ -258,7 +301,7 @@ export async function rejectNegotiationOffer(
     await call<NegotiationApi>(
       `/negotiations/${encodeURIComponent(negotiationId)}/reject`,
       accessToken,
-      { method: "POST", body: JSON.stringify({ message: message ?? null }) },
+      { method: "POST", json: { message: message ?? null } },
     ),
   );
 }

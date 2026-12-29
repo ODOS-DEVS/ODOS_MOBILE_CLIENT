@@ -1,3 +1,4 @@
+import { rewriteMoneyText } from "@/utils/moneyText";
 import { ACCESS_TOKEN_STORAGE_KEY, API_BASE_URL } from "@/constants/auth";
 import { formatApiDetail } from "@/services/apiClient";
 import { useAuth } from "@/context/AuthContext";
@@ -67,12 +68,12 @@ export type PromotionCalculation = {
   discountAmount: number;
   totalAmount: number;
   eligibleSubtotalAmount: number;
-  appliedPromotions: Array<{
+  appliedPromotions: {
     voucherId: string;
     code: string;
     title: string;
     discountAmount: number;
-  }>;
+  }[];
 };
 
 type VoucherWalletApiItem = {
@@ -166,13 +167,13 @@ function mapWalletItem(item: VoucherWalletApiItem): VoucherWalletItem {
     id: item.id,
     code: item.code,
     title: item.title,
-    description: item.description ?? undefined,
+    description: item.description ? rewriteMoneyText(item.description) : undefined,
     issuerName: item.issuer_name ?? undefined,
     scope: item.scope,
     availability: item.availability,
     storeId: item.store_id ?? undefined,
     storeName: item.store_name ?? undefined,
-    rewardText: item.reward_text,
+    rewardText: rewriteMoneyText(item.reward_text),
     minSubtotal: item.min_subtotal,
     expiresAt: item.expires_at ?? undefined,
     status: item.status,
@@ -185,13 +186,13 @@ function mapStoreVoucher(item: StoreVoucherApiItem): StoreVoucherOffer {
     id: item.id,
     code: item.code,
     title: item.title,
-    description: item.description ?? undefined,
+    description: item.description ? rewriteMoneyText(item.description) : undefined,
     issuerName: item.issuer_name ?? undefined,
     scope: item.scope,
     availability: item.availability,
     storeId: item.store_id ?? undefined,
     storeName: item.store_name ?? undefined,
-    rewardText: item.reward_text,
+    rewardText: rewriteMoneyText(item.reward_text),
     minSubtotal: item.min_subtotal,
     expiresAt: item.expires_at ?? undefined,
     claimed: item.claimed,
@@ -211,7 +212,7 @@ function mapVoucherPreview(item: VoucherPreviewApiItem): VoucherPreview {
     availability: item.availability,
     storeId: item.store_id ?? undefined,
     storeName: item.store_name ?? undefined,
-    rewardText: item.reward_text,
+    rewardText: rewriteMoneyText(item.reward_text),
     discountAmount: item.discount_amount,
     eligibleSubtotalAmount: item.eligible_subtotal_amount,
     subtotalAmount: item.subtotal_amount,
@@ -224,6 +225,7 @@ export function useVouchers() {
   const { user, accessToken } = useAuth();
   const [vouchers, setVouchers] = useState<VoucherWalletItem[]>([]);
   const [isLoadingVouchers, setIsLoadingVouchers] = useState(true);
+  const [vouchersError, setVouchersError] = useState<unknown>(null);
 
   const refreshVouchers = useCallback(async () => {
     if (!user) {
@@ -253,14 +255,17 @@ export function useVouchers() {
 
       const payload = (await response.json()) as VoucherWalletApiItem[];
       setVouchers(payload.map(mapWalletItem));
-    } catch {
-      setVouchers([]);
+      setVouchersError(null);
+    } catch (error) {
+      // What was loaded before stays: a lost signal must not read as "you have none".
+      setVouchersError(error);
     } finally {
       setIsLoadingVouchers(false);
     }
   }, [accessToken, user]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- marks the list as loading before asking
     void refreshVouchers();
   }, [refreshVouchers]);
 
@@ -374,12 +379,12 @@ export function useVouchers() {
         discount_amount: number;
         total_amount: number;
         eligible_subtotal_amount: number;
-        applied_promotions: Array<{
+        applied_promotions: {
           voucher_id: string;
           code: string;
           title: string;
           discount_amount: number;
-        }>;
+        }[];
       };
 
       return {
@@ -430,9 +435,30 @@ export function useVouchers() {
     [accessToken],
   );
 
+  /** Saves a code the shopper was given, a shop's own included. False when it can't be used. */
+  const redeemCode = useCallback(
+    async (code: string) => {
+      const token = await getAccessToken(accessToken);
+      if (!token) throw new Error("Sign in to save this promotion.");
+      const response = await fetch(`${API_BASE_URL}/vouchers/redeem`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ code: code.trim() }),
+      });
+      if (response.status === 404) return false;
+      if (!response.ok) throw new Error(await parseErrorMessage(response));
+      const saved = mapWalletItem((await response.json()) as VoucherWalletApiItem);
+      setVouchers((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
+      return true;
+    },
+    [accessToken],
+  );
+
   return {
     vouchers,
     isLoadingVouchers,
+    vouchersError,
+    redeemCode,
     refreshVouchers,
     previewVoucher,
     suggestVouchers,

@@ -1,10 +1,8 @@
-import { useWishlist } from "@/context/WishlistContext";
+import { IconButton } from "@/components/ui/IconButton";
 import { useToast } from "@/context/ToastContext";
-import { useTheme } from "@/context/ThemeContext";
-import { rS } from "@/styles/responsive";
-import { FontAwesome } from "@expo/vector-icons";
+import { useWishlist } from "@/context/WishlistContext";
 import React from "react";
-import { StyleProp, TouchableOpacity, ViewStyle } from "react-native";
+import type { ColorValue, StyleProp, ViewStyle } from "react-native";
 
 interface AddToWishListProps {
   product: {
@@ -17,59 +15,47 @@ interface AddToWishListProps {
     rating?: number;
     reviews?: any;
   };
-
+  /** Size of the heart. */
   size?: number;
-  iconColor?: string;
-  activeIconColor?: string;
+  /** The circle around it. */
+  buttonSize?: number;
+  variant?: "overlay" | "outline" | "plain";
   containerStyle?: StyleProp<ViewStyle>;
+  /** Kept for older callers; the heart now takes its colour from the theme. */
+  iconColor?: ColorValue;
+  activeIconColor?: ColorValue;
 }
 
 const AddToWishList: React.FC<AddToWishListProps> = ({
   product,
   size = 18,
-  iconColor = "#444",
-  activeIconColor = "red",
+  buttonSize = 36,
+  variant = "overlay",
   containerStyle,
 }) => {
   const { wishlist, addToWishlist, removeFromWishlist } = useWishlist();
-  const { showToast } = useToast();
-  const { colors } = useTheme();
+  const { showToast, showErrorToast } = useToast();
 
-  const normalizedId = String(product.id);
-  const liked = wishlist.some((item) => item.id === normalizedId);
+  const id = String(product.id);
+  const saved = wishlist.some((item) => item.id === id);
 
-  const toggleWishlist = async () => {
-    if (liked) {
-      await removeFromWishlist(normalizedId);
-      showToast("Removed from wishlist.");
-    } else {
-      await addToWishlist({ ...product, id: normalizedId });
-      showToast("Added to wishlist.");
-    }
+  const toggle = async () => {
+    const kept = saved ? await removeFromWishlist(id) : await addToWishlist({ ...product, id });
+    if (!kept) showErrorToast("We couldn't save that. Check your connection and try again.");
+    else showToast(saved ? "Removed from saved items" : "Added to saved items");
   };
 
   return (
-    <TouchableOpacity
-      onPress={toggleWishlist}
-      activeOpacity={0.7}
-      style={[
-        {
-          backgroundColor: colors.surfaceMuted,
-          padding: rS(10),
-          borderRadius: rS(50),
-          justifyContent: "center",
-          alignItems: "center",
-          elevation: 3,
-        },
-        containerStyle,
-      ]}
-    >
-      <FontAwesome
-        name={liked ? "heart" : "heart-o"}
-        size={size}
-        color={liked ? activeIconColor : iconColor}
-      />
-    </TouchableOpacity>
+    <IconButton
+      icon="heart-outline"
+      variant={variant}
+      size={buttonSize}
+      iconSize={size}
+      selected={saved}
+      label={saved ? `Remove ${product.title} from saved items` : `Save ${product.title}`}
+      onPress={toggle}
+      style={containerStyle}
+    />
   );
 };
 

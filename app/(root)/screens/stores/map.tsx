@@ -1,32 +1,30 @@
 import { StoreMapSkeleton } from "@/components/loaders/CommerceSkeletons";
 import StoreLocationExperience from "@/components/store/StoreLocationExperience";
+import { EmptyState, ErrorState, ScreenHeader } from "@/components/ui";
+import { useTheme } from "@/context/ThemeContext";
 import { useStore } from "@/hooks/useCommerce";
 import { goBackOr } from "@/utils/navigation";
 import { router, useLocalSearchParams } from "expo-router";
 import React from "react";
+import { View } from "react-native";
 
-function getParam(value: string | string[] | undefined) {
-  return Array.isArray(value) ? value[0] : value;
-}
-
-const StoreMapScreen = () => {
-  const params = useLocalSearchParams();
-  const storeId = getParam(params.storeId);
-  const { store, isLoading } = useStore({ storeId });
-
-  if (isLoading && !store) {
-    return <StoreMapSkeleton />;
-  }
+export default function StoreMapScreen() {
+  const { storeId } = useLocalSearchParams<{ storeId: string }>();
+  const { colors } = useTheme();
+  const { store, isLoading, problem, refresh } = useStore({ storeId });
 
   return (
-    <StoreLocationExperience
-      store={store}
-      fallbackTitle={getParam(params.title) || "Store location"}
-      onBack={() =>
-        goBackOr(router, { fallback: "/(root)/screens/stores/stores" as any })
-      }
-    />
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScreenHeader title="Store location" onBack={() => goBackOr(router, { fallback: "/(root)/screens/stores/stores" })} />
+      {store ? (
+        <StoreLocationExperience store={store} />
+      ) : isLoading ? (
+        <StoreMapSkeleton />
+      ) : problem ? (
+        <ErrorState error={problem} onRetry={() => void refresh()} />
+      ) : (
+        <EmptyState icon="store" title="We couldn’t find that store" message="It may have closed." />
+      )}
+    </View>
   );
-};
-
-export default StoreMapScreen;
+}

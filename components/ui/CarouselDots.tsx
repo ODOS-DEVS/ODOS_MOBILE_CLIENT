@@ -1,5 +1,5 @@
 import { useTheme } from "@/context/ThemeContext";
-import { rMS, rS, rV } from "@/styles/responsive";
+import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 type CarouselDotsProps = {
@@ -10,48 +10,35 @@ type CarouselDotsProps = {
 
 export function CarouselDots({ count, activeIndex, onSelectIndex }: CarouselDotsProps) {
   const { colors } = useTheme();
-
-  if (count <= 1) {
-    return null;
-  }
-
+  if (count <= 1) return null;
   return (
     <View style={styles.row}>
-      {Array.from({ length: count }, (_, index) => {
-        const isActive = index === activeIndex;
-        return (
-          <Pressable
-            key={index}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={`Show slide ${index + 1} of ${count}`}
-            onPress={() => onSelectIndex?.(index)}
+      {Array.from({ length: count }, (_, index) => (
+        <Pressable
+          key={index}
+          hitSlop={{ top: 14, bottom: 14 }}
+          accessibilityRole="button"
+          accessibilityLabel={`Slide ${index + 1} of ${count}`}
+          accessibilityState={{ selected: index === activeIndex }}
+          onPress={() => onSelectIndex?.(index)}
+          style={styles.target}
+        >
+          <View
             style={[
               styles.dot,
-              {
-                width: rS(isActive ? 20 : 7),
-                backgroundColor: isActive ? colors.text : colors.mutedOnInverse,
-                opacity: isActive ? 1 : 0.95,
-              },
+              index === activeIndex
+                ? { width: 18, backgroundColor: colors.foreground }
+                : { backgroundColor: colors.line },
             ]}
           />
-        );
-      })}
+        </Pressable>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: rS(7),
-    marginTop: rV(12),
-    paddingBottom: rV(2),
-  },
-  dot: {
-    height: rV(7),
-    borderRadius: rMS(999),
-  },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 8 },
+  target: { paddingHorizontal: 4, paddingVertical: 6 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
 });

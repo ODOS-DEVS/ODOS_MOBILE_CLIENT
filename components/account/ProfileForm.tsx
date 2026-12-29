@@ -1,0 +1,167 @@
+import { BirthDateField } from "@/components/account/BirthDateField";
+import { ProfilePhoto } from "@/components/account/ProfilePhoto";
+import { SettingsSection } from "@/components/account/SettingsPage";
+import PhoneVerificationField from "@/components/profile/PhoneVerificationField";
+import { Button, Chip, haptic, Notice, TextField, Txt } from "@/components/ui";
+import { RegionCityFields } from "@/components/vendor/RegionCityFields";
+import { useAuth } from "@/context/AuthContext";
+import { useToast } from "@/context/ToastContext";
+import { usePhoneVerification } from "@/hooks/usePhoneVerification";
+import type { AuthFieldErrors, AuthUser, ProfileUpdatePayload } from "@/types/auth";
+import { formatBirthDateForApi, parseBirthDateInput } from "@/utils/dateOfBirth";
+import { buildFullName, parseFullName, validateNameParts } from "@/utils/fullName";
+import { matchGhanaRegion } from "@/utils/ghanaLocations";
+import { formatPhoneInput, validateGhanaPhone } from "@/utils/phone";
+import React, { useState } from "react";
+import { StyleSheet, View } from "react-native";
+
+const GENDERS = [
+  { value: "Male", label: "Male" },
+  { value: "Female", label: "Female" },
+  { value: "", label: "Prefer not to say" },
+];
+
+const draftOf = (user: AuthUser) => ({
+  ...parseFullName(user.full_name),
+  born: user.date_of_birth ?? "",
+  gender: user.gender ?? "",
+  region: matchGhanaRegion(user.region ?? "") ?? user.region ?? "",
+  city: user.city ?? "",
+});
+type Draft = ReturnType<typeof draftOf>;
+
+/** Only what was changed here, so nothing else on the account is touched. */
+function changesOf(before: Draft, now: Draft): ProfileUpdatePayload {
+  const change: ProfileUpdatePayload = {};
+  const name = buildFullName(now);
+  if (name !== buildFullName(before)) change.fullName = name;
+  if (now.born !== before.born) change.dateOfBirth = now.born || null;
+  if (now.gender !== before.gender) change.gender = now.gender || null;
+  if (now.region !== before.region) change.region = now.region || null;
+  if (now.city !== before.city) change.city = now.city || null;
+  return change;
+}
+
+export function ProfileForm({ user }: { user: AuthUser }) {
+  const { updateProfile, isUpdatingProfile } = useAuth();
+  const { showSuccessToast } = useToast();
+  const [draft, setDraft] = useState(() => draftOf(user));
+  const [errors, setErrors] = useState<AuthFieldErrors & { firstName?: string; lastName?: string }>({});
+  const change = changesOf(draftOf(user), draft);
+  const changed = Object.keys(change).length > 0;
+
+  const set = (next: Partial<Draft>) => {
+    setDraft((current) => ({ ...current, ...next }));
+    setErrors({});
+  };
+
+  const save = async () => {
+    const names = validateNameParts(draft);
+    if (names) {
+      setErrors(names);
+      haptic.error();
+      return;
+    }
+    const result = await updateProfile(change);
+    if (result.success) {
+      haptic.success();
+      showSuccessToast("Profile updated");
+      return;
+    }
+    haptic.error();
+    setErrors({ ...result.fieldErrors, firstName: result.fieldErrors?.fullName });
+  };
+
+  return (
+    <SettingsSection title="Personal details" description="Your name and contact details, as sellers and delivery riders see them.">
+      <ProfilePhoto user={user} />
+
+      <View>
+        <TextField
+          label="First name"
+          value={draft.firstName}
+          onChangeText={(firstName) => set({ firstName })}
+          autoCapitalize="words"
+          autoComplete="given-name"
+          textContentType="givenName"
+          errorMessage={errors.firstName}
+        />
+        <TextField
+          label="Last name"
+          value={draft.lastName}
+          onChangeText={(lastName) => set({ lastName })}
+          autoCapitalize="words"
+          autoComplete="family-name"
+          textContentType="familyName"
+          errorMessage={errors.lastName}
+        />
+        <TextField
+          label="Other names"
+          hint="Optional"
+          value={draft.otherNames}
+          onChangeText={(otherNames) => set({ otherNames })}
+          autoCapitalize="words"
+        />
+        <TextField label="Email" value={user.email} editable={false} helperText={user.is_verified ? "Confirmed. Contact support to change it." : "Contact support to change it."} />
+        <PhoneField user={user} />
+        <BirthDateField value={parseBirthDateInput(draft.born)} onChange={(date) => set({ born: formatBirthDateForApi(date) ?? "" })} />
+        <View style={styles.gender}>
+          <Txt variant="label">Gender</Txt>
+          <View style={styles.chips}>
+            {GENDERS.map((option) => (
+              <Chip
+                key={option.label}
+                label={option.label}
+                selected={draft.gender === option.value}
+                onPress={() => set({ gender: option.value })}
+              />
+            ))}
+          </View>
+        </View>
+        <RegionCityFields region={draft.region} city={draft.city} onChange={set} errors={errors} />
+      </View>
+
+      <Notice tone="danger" message={errors.general ?? ""} />
+      <Button size="lg" full label="Save changes" disabled={!changed} loading={isUpdatingProfile} onPress={() => void save()} />
+    </SettingsSection>
+  );
+}
+
+/** A new number is saved when its code is right, so it has nothing to do with the button below. */
+function PhoneField({ user }: { user: AuthUser }) {
+  const { showSuccessToast } = useToast();
+  const [phone, setPhone] = useState(user.phone_number ?? "");
+  const [error, setError] = useState("");
+  const verification = usePhoneVerification(phone, { linkToProfile: true });
+
+  return (
+    <PhoneVerificationField
+      value={phone}
+      onChangeText={(text) => {
+        setPhone(formatPhoneInput(text));
+        setError("");
+      }}
+      fieldError={error || (phone.length >= 10 ? (verification.phoneValidationError ?? undefined) : undefined)}
+      verification={verification}
+      onSendCode={async () => {
+        const problem = validateGhanaPhone(phone);
+        if (problem) {
+          setError(problem);
+          return;
+        }
+        await verification.handleSendCode();
+      }}
+      onVerify={async (code) => {
+        const result = await verification.handleVerify(code);
+        if (!result.success) return;
+        haptic.success();
+        showSuccessToast("Phone number saved");
+      }}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  gender: { gap: 8, marginBottom: 16 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+});

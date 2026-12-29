@@ -1,0 +1,97 @@
+import { variantLabel } from "@/components/checkout/LineRow";
+import { Button, formatMoney, haptic, IconButton, Media, Press, QuantityStepper, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
+import { cartLineUnitPrice, lineProblem, maxQuantity, type CartLine } from "@/utils/cartLines";
+import { openProductDetail } from "@/utils/productNavigation";
+import React from "react";
+import { StyleSheet, View } from "react-native";
+
+/** One size and colour of one product, with whatever stops it being bought said on it. */
+export function CartLineRow({
+  line,
+  divider,
+  onQuantity,
+  onRemove,
+}: {
+  line: CartLine;
+  divider: boolean;
+  onQuantity: (quantity: number) => void;
+  onRemove: () => void;
+}) {
+  const { colors } = useTheme();
+  const each = cartLineUnitPrice(line);
+  const variant = variantLabel(line);
+  const problem = lineProblem(line);
+  const most = maxQuantity(line);
+  const over = problem && !line.gone && line.stock !== 0;
+  const open = () =>
+    openProductDetail({ id: line.id, title: line.title, imageUrl: line.imageUrl, imageKey: line.imageKey, price: line.price, category: line.category });
+
+  return (
+    <View style={[styles.row, divider ? { borderTopWidth: 1, borderTopColor: colors.line } : null]}>
+      <Press sink={0.97} onPress={open} accessibilityLabel={`Open ${line.title}`}>
+        <Media source={line.image} name={line.title} width={76} style={[styles.photo, line.gone ? styles.faded : null]} />
+      </Press>
+      <View style={styles.words}>
+        <View style={styles.top}>
+          <Press sink={0.99} onPress={open} accessibilityLabel={line.title} accessibilityHint="Opens the product" style={styles.name}>
+            <Txt variant="label" weight="semibold" numberOfLines={2}>
+              {line.title}
+            </Txt>
+          </Press>
+          <IconButton
+            icon="trash-2"
+            size={36}
+            iconSize={18}
+            label={`Remove ${[line.title, variant].filter(Boolean).join(", ")}`}
+            onPress={() => {
+              haptic.warning();
+              onRemove();
+            }}
+            style={styles.remove}
+          />
+        </View>
+        {variant ? (
+          <Txt variant="small" color="muted">
+            {variant}
+          </Txt>
+        ) : null}
+        {line.negotiatedUnitPrice != null ? (
+          <Txt variant="small" weight="medium" color="success">
+            Your agreed price, {formatMoney(each)} each
+          </Txt>
+        ) : null}
+        {problem ? (
+          <Txt variant="small" weight="semibold" color="danger" accessibilityLiveRegion="polite">
+            {problem}
+          </Txt>
+        ) : null}
+        <View style={styles.foot}>
+          {line.gone || line.stock === 0 ? null : line.toChoose ? (
+            <Button size="sm" variant="outline" label={line.toChoose} onPress={open} />
+          ) : over ? (
+            <Button size="sm" variant="outline" label={`Change to ${most}`} onPress={() => onQuantity(most)} />
+          ) : (
+            <QuantityStepper size="sm" label={`Quantity of ${line.title}`} value={line.quantity} max={most} onChange={onQuantity} />
+          )}
+          <Txt variant="label" weight="semibold" tabular align="right" style={styles.price}>
+            {formatMoney(each * line.quantity)}
+          </Txt>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: "row", gap: 12, paddingVertical: 14 },
+  photo: { width: 76, height: 76, borderRadius: radius.md },
+  faded: { opacity: 0.5 },
+  words: { flex: 1, minWidth: 0, gap: 3 },
+  top: { flexDirection: "row", alignItems: "flex-start", gap: 4 },
+  name: { flex: 1 },
+  remove: { marginTop: -8, marginRight: -8 },
+  foot: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 6 },
+  price: { flex: 1 },
+});

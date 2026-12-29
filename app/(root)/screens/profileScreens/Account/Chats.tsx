@@ -1,92 +1,58 @@
-import ScreenLoader from "@/components/loaders/ScreenLoader";
-import {
-  AccountEmptyState,
-  AccountInsightCard,
-  AnimatedChatThreadWrap,
-  useAccountStyles,
-  ChatThreadRow,
-} from "@/components/chat/ChatUi";
-import { NetworkErrorState } from "@/components/empty/NetworkErrorState";
-import ProfileHeader from "@/components/profile/ProfileHeader";
+import { ThreadList } from "@/components/chat/ThreadList";
+import { SignInState } from "@/components/orders/SignInState";
+import { ListRow, RowGroup, ScreenHeader } from "@/components/ui";
+import { useAuth } from "@/context/AuthContext";
 import { useChat } from "@/context/ChatContext";
+import { useTheme } from "@/context/ThemeContext";
+import { goBackOr } from "@/utils/navigation";
 import { router, useFocusEffect } from "expo-router";
 import React, { useCallback } from "react";
-import { FlatList, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
+/** A shopper's conversations with stores, and the way to ODOS itself. */
 export default function ChatsScreen() {
-  const accountStyles = useAccountStyles();
-  const {
-    customerThreads,
-    isLoadingCustomerThreads,
-    threadsLoadError,
-    threadsLoadErrorKind,
-    loadCustomerThreads,
-  } = useChat();
+  const { colors } = useTheme();
+  const { user, isHydrating } = useAuth();
+  const { customerThreads, isLoadingCustomerThreads, threadsLoadError, loadCustomerThreads } = useChat();
+  const some = customerThreads.length > 0;
 
   useFocusEffect(
     useCallback(() => {
-      void loadCustomerThreads({
-        silent: customerThreads.length > 0,
-      });
-    }, [customerThreads.length, loadCustomerThreads]),
+      if (user) void loadCustomerThreads({ silent: some });
+    }, [loadCustomerThreads, some, user]),
   );
 
-  const unreadTotal = customerThreads.reduce((sum, thread) => sum + thread.unreadCount, 0);
-
   return (
-    <View style={accountStyles.screen}>
-      <ProfileHeader title="Chats" />
-
-      {customerThreads.length > 0 ? (
-        <FlatList
-          style={{ flex: 1 }}
-          data={customerThreads}
-          keyExtractor={(thread) => thread.id}
-          showsVerticalScrollIndicator={false}
-          removeClippedSubviews={false}
-          contentContainerStyle={accountStyles.content}
-          ListHeaderComponent={
-            <AccountInsightCard
-              title="Vendor conversations"
-              subtitle="Keep every store chat in one place. Unread messages stay highlighted until you open the thread."
-              stats={[
-                { value: customerThreads.length, label: "Threads" },
-                { value: unreadTotal, label: "Unread" },
-              ]}
-            />
-          }
-          renderItem={({ item, index }) => (
-            <AnimatedChatThreadWrap index={index}>
-              <ChatThreadRow
-                thread={item}
-                onPress={() =>
-                  router.push({
-                    pathname: "/screens/productDetails/chat/[vendorId]" as any,
-                    params: {
-                      vendorId: item.store.id,
-                      vendorName: item.counterpart.name,
-                      threadId: item.id,
-                    },
-                  })
-                }
-              />
-            </AnimatedChatThreadWrap>
-          )}
-        />
-      ) : isLoadingCustomerThreads ? (
-        <ScreenLoader label="Loading your conversations..." />
-      ) : threadsLoadError ? (
-        <NetworkErrorState
-          kind={threadsLoadErrorKind}
-          onRetry={() => void loadCustomerThreads()}
-        />
+    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      <ScreenHeader title="Messages" onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" })} />
+      {!user && !isHydrating ? (
+        <SignInState icon="message-circle" title="Log in to see your messages" message="Your conversations with stores stay in your account." />
       ) : (
-        <AccountEmptyState
-          icon="chatbubbles-outline"
-          title="No chats yet"
-          message="Message a vendor from any product page to ask about sizing, stock, or delivery."
+        <ThreadList
+          threads={customerThreads}
+          loading={isLoadingCustomerThreads || isHydrating}
+          failed={Boolean(threadsLoadError)}
+          onReload={() => loadCustomerThreads()}
+          header={
+            <RowGroup style={styles.odos}>
+              <ListRow
+                icon="headset"
+                title="ODOS Support"
+                description="Help with an order, a payment or your account"
+                onPress={() => router.push("/(root)/screens/support/chat")}
+              />
+            </RowGroup>
+          }
+          empty={{
+            icon: "message-circle",
+            title: "No messages yet",
+            message: "Ask a store about a product and the conversation stays here.",
+            action: { label: "Browse stores", onPress: () => router.push("/(root)/screens/stores/stores") },
+          }}
         />
       )}
     </View>
   );
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 }, odos: { marginTop: 4, marginBottom: 8 } });

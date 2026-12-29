@@ -2,7 +2,7 @@ import { useAuth } from "@/context/AuthContext";
 import { openSignInFromApp, openSignUpFromApp } from "@/utils/authNavigation";
 import { useRouter } from "expo-router";
 import { useCallback } from "react";
-import { Alert } from "react-native";
+import { Alert, Platform } from "react-native";
 
 type RequireAuthOptions = {
   title?: string;
@@ -25,8 +25,14 @@ export function useRequireAuth() {
         return true;
       }
 
+      // The browser build has no dialog with three answers.
+      if (Platform.OS === "web") {
+        openSignInFromApp(router);
+        return false;
+      }
+
       Alert.alert(
-        options?.title || "Sign in required",
+        options?.title || "Log in to continue",
         options?.message ||
           "Create an account or log in to save favourites, manage orders, and check out.",
         [
@@ -36,11 +42,11 @@ export function useRequireAuth() {
             onPress: options?.onCancel,
           },
           {
-            text: "Sign Up",
+            text: "Sign up",
             onPress: () => openSignUpFromApp(router),
           },
           {
-            text: "Sign In",
+            text: "Log in",
             onPress: () => openSignInFromApp(router),
           },
         ],

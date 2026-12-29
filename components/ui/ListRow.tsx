@@ -1,0 +1,130 @@
+import { Badge, type BadgeTone } from "@/components/ui/Badge";
+import { haptic } from "@/components/ui/haptics";
+import { Icon, type IconName } from "@/components/ui/Icon";
+import { Press } from "@/components/ui/Press";
+import { Txt } from "@/components/ui/Txt";
+import { radius } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
+import React from "react";
+import { StyleSheet, Switch, View, type StyleProp, type ViewStyle } from "react-native";
+
+export type ListRowProps = {
+  title: string;
+  description?: string;
+  icon?: IconName;
+  /** Replaces the icon: a photo, a logo, an avatar. */
+  leading?: React.ReactNode;
+  /** The current state, readable without opening the row. */
+  value?: string;
+  badge?: { label: string; tone?: BadgeTone };
+  /** Replaces the chevron. */
+  trailing?: React.ReactNode;
+  onPress?: () => void;
+  /** For deleting and signing out. */
+  destructive?: boolean;
+  disabled?: boolean;
+  /** Hairline under the row. Leave it off on the last one. */
+  divider?: boolean;
+  accessibilityLabel?: string;
+  style?: StyleProp<ViewStyle>;
+};
+
+/** One line of a menu, a settings page or a list of things. */
+export function ListRow({
+  title,
+  description,
+  icon,
+  leading,
+  value,
+  badge,
+  trailing,
+  onPress,
+  destructive = false,
+  disabled = false,
+  divider = false,
+  accessibilityLabel,
+  style,
+}: ListRowProps) {
+  const { colors } = useTheme();
+  const body = (
+    <>
+      {leading ?? (icon ? <Icon name={icon} size={20} color={destructive ? colors.danger : colors.muted} /> : null)}
+      <View style={styles.words}>
+        <Txt weight="medium" color={destructive ? "danger" : "foreground"} numberOfLines={2}>
+          {title}
+        </Txt>
+        {description ? (
+          <Txt variant="small" color="muted" numberOfLines={3}>
+            {description}
+          </Txt>
+        ) : null}
+      </View>
+      {value ? (
+        <Txt variant="small" color="muted" numberOfLines={1} style={styles.value}>
+          {value}
+        </Txt>
+      ) : null}
+      {badge ? <Badge {...badge} /> : null}
+      {trailing ?? (onPress ? <Icon name="chevron-right" size={18} color={colors.muted} /> : null)}
+    </>
+  );
+  const look = [styles.row, divider ? { borderBottomWidth: 1, borderBottomColor: colors.line } : null, style];
+
+  if (!onPress) return <View style={look}>{body}</View>;
+  return (
+    <Press
+      onPress={onPress}
+      disabled={disabled}
+      sink={0.99}
+      accessibilityLabel={accessibilityLabel ?? [title, value, badge?.label, description].filter(Boolean).join(", ")}
+      accessibilityState={{ disabled }}
+      style={look}
+    >
+      {body}
+    </Press>
+  );
+}
+
+/** A setting that is on or off. */
+export function ToggleRow({
+  value,
+  onChange,
+  disabled,
+  ...row
+}: Omit<ListRowProps, "value" | "badge" | "trailing" | "onPress"> & { value: boolean; onChange: (next: boolean) => void }) {
+  const { colors } = useTheme();
+  return (
+    <ListRow
+      {...row}
+      trailing={
+        <Switch
+          value={value}
+          disabled={disabled}
+          accessibilityLabel={row.title}
+          onValueChange={(next) => {
+            haptic.tap();
+            onChange(next);
+          }}
+          trackColor={{ false: colors.line, true: colors.accent }}
+          thumbColor="#ffffff"
+          ios_backgroundColor={colors.line}
+        />
+      }
+    />
+  );
+}
+
+/** Holds rows that belong together. */
+export function RowGroup({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.line }, style]}>{children}</View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 56, paddingHorizontal: 16, paddingVertical: 10 },
+  words: { flex: 1, minWidth: 0, gap: 1 },
+  value: { flexShrink: 1, maxWidth: "40%" },
+  group: { borderWidth: 1, borderRadius: radius.lg, overflow: "hidden" },
+});

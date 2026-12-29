@@ -1,584 +1,285 @@
-import ProductGallery from "@/components/product/ProductGallery";
-import ProfileHeader from "@/components/profile/ProfileHeader";
-import Fonts from "@/constants/Fonts";
-import type { ThemeColors } from "@/constants/theme";
-import { useAuth } from "@/context/AuthContext";
+import { servicePriceParts } from "@/components/cards/ServiceCard";
+import { useBottomChrome } from "@/components/product/useBottomChrome";
+import { AtAGlance } from "@/components/services/AtAGlance";
+import { MeetProvider } from "@/components/services/MeetProvider";
+import { PackagePlans } from "@/components/services/PackagePlans";
+import { ProviderAway } from "@/components/services/ProviderAway";
+import { ServiceHeader, ServiceHero, openProvider, useHeroHeight } from "@/components/services/ServiceHero";
+import { ServiceRail } from "@/components/services/ServiceRail";
+import { ServiceReviews } from "@/components/services/ServiceReviews";
+import { Steps, type StepWords } from "@/components/services/Steps";
+import { WorkGallery } from "@/components/services/WorkGallery";
+import { Badge, BottomBar, Button, EmptyState, ErrorState, formatMoney, ScreenHeader, SectionHeader, Skeleton, Txt } from "@/components/ui";
+import { useAnimatedValue } from "@/components/ui/motion";
 import { useTheme } from "@/context/ThemeContext";
-import { useToast } from "@/context/ToastContext";
-import {
-  createBooking,
-  fetchService,
-  quoteBooking,
-} from "@/services/serviceMarketplaceService";
-import { rMS, rS, rV, useResponsive } from "@/styles/responsive";
-import {
-  formatPriceLabel,
-  needsSlotSelection,
-  primaryActionLabel,
-  type BookingQuote,
-  type ServiceDetail,
-} from "@/types/service";
-import { Ionicons } from "@expo/vector-icons";
+import { useProviderAway } from "@/hooks/useProviderAway";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { useService, useServiceList } from "@/hooks/useServices";
+import { useResponsive } from "@/styles/responsive";
+import type { ServiceDetail } from "@/types/service";
+import { cancellationTermsText } from "@/utils/bookingTerms";
+import { CachedFetchError } from "@/utils/fetchCache";
+import { isQuoted } from "@/utils/serviceBookings";
+import { formatDuration } from "@/utils/serviceDuration";
+import { shareService } from "@/utils/shareService";
+import { buildGalleryItems } from "@/utils/workGallery";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import React, { useMemo, useState } from "react";
+import { Animated, StyleSheet, useWindowDimensions, View } from "react-native";
 
-/**
- * A service listing.
- *
- * Two rules drive the whole screen:
- *
- *   1. The primary action comes from `bookingType`, never from the screen.
- *      A quote-only service must never offer "Book now", and deciding that
- *      here rather than per-button is what guarantees it.
- *   2. Every figure shown is the backend's. Selecting a package or an extra
- *      re-quotes against the server rather than adding numbers locally —
- *      the total the customer reads is the total they will be charged.
- */
-
-export default function ServiceDetailScreen() {
-  const params = useLocalSearchParams<{ serviceId?: string }>();
-  const serviceId = Array.isArray(params.serviceId)
-    ? params.serviceId[0]
-    : params.serviceId;
-
+export default function ServiceScreen() {
+  const { serviceId = "" } = useLocalSearchParams<{ serviceId: string }>();
   const { colors } = useTheme();
-  const { accessToken } = useAuth();
-  const { showToast } = useToast();
-  const insets = useSafeAreaInsets();
+  const { service, problem, refresh } = useService(serviceId);
+  const height = useHeroHeight();
+  if (service) return <ServicePage key={service.id} service={service} />;
+
+  const gone = problem instanceof CachedFetchError && problem.status === 404;
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      {gone ? (
+        <>
+          <ScreenHeader />
+          <EmptyState
+            icon="wrench"
+            title="This service isn’t listed any more"
+            message="The provider has taken it down or is changing it. Others may do the same work."
+            action={{ label: "All services", onPress: () => router.replace("/(root)/screens/services") }}
+          />
+        </>
+      ) : problem ? (
+        <>
+          <ScreenHeader />
+          <ErrorState error={problem} title="We couldn’t load this service" onRetry={() => void refresh()} />
+        </>
+      ) : (
+        <View accessibilityLabel="Loading service">
+          <Skeleton height={height} />
+          <View style={styles.loading}>
+            <Skeleton width="50%" height={20} />
+            <Skeleton width="85%" height={28} />
+            <Skeleton height={110} />
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** What happens for this listing, with where the money sits at each point. */
+function stepsFor(service: ServiceDetail, provider: string): StepWords[] {
+  const held = service.paymentTiming === "upfront";
+  const pay: StepWords = { title: "Pay securely", body: "ODOS holds the money, not the provider." };
+  const free: StepWords = { title: "It’s booked", body: "Nothing is charged upfront." };
+  const done: StepWords = { title: "Confirm it’s done", body: held ? "Only then is the provider paid." : "Then leave a review." };
+  if (isQuoted(service)) {
+    return [
+      { title: "Describe the job", body: "Photos, the place and when. It’s free to ask." },
+      { title: `${provider} sends a quote`, body: "A fixed price for exactly what you asked for." },
+      held ? { ...pay, title: "Accept and pay" } : { ...free, title: "Accept the quote" },
+      done,
+    ];
+  }
+  const what = service.packages.some((pack) => pack.isActive) ? "a package and" : "a";
+  if (service.bookingType === "instant") {
+    return [
+      { title: `Pick ${what} time`, body: "Free times only, so it’s booked straight away." },
+      held ? pay : free,
+      { title: "The work gets done", body: "Message them any time in between." },
+      done,
+    ];
+  }
+  return [
+    { title: "Send a request", body: `Pick ${what} day that suits you.` },
+    { title: `${provider} confirms`, body: "You hear back here and by notification." },
+    held ? pay : free,
+    done,
+  ];
+}
+
+function ServicePage({ service }: { service: ServiceDetail }) {
+  const { colors } = useTheme();
   const { horizontalPadding } = useResponsive();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-
-  const [service, setService] = useState<ServiceDetail | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
+  const { height: screen } = useWindowDimensions();
+  const { requireAuth } = useRequireAuth();
+  const hero = useHeroHeight();
+  const scrollY = useAnimatedValue(0);
   const [packageId, setPackageId] = useState<string | null>(null);
-  const [addonQty, setAddonQty] = useState<Record<string, number>>({});
-  const [quote, setQuote] = useState<BookingQuote | null>(null);
-  const [isQuoting, setIsQuoting] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [activeImage, setActiveImage] = useState(0);
+  const [barHeight, setBarHeight] = useState(0);
+  const [gallerySeen, setGallerySeen] = useState(false);
+  const [galleryAt, setGalleryAt] = useState(Infinity);
+  useBottomChrome(barHeight);
 
-  useEffect(() => {
-    if (!serviceId) {
-      return;
-    }
-    let cancelled = false;
-    void (async () => {
-      try {
-        const detail = await fetchService(serviceId);
-        if (cancelled) {
-          return;
-        }
-        setService(detail);
-        // Preselect the cheapest package so the price shown is real rather
-        // than a dash until the customer happens to tap something.
-        if (detail.pricingModel === "package" && detail.packages.length > 0) {
-          const cheapest = [...detail.packages].sort((a, b) => a.price - b.price)[0];
-          setPackageId(cheapest.id);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setLoadError(
-            err instanceof Error ? err.message : "We couldn't load this service.",
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [serviceId]);
-
-  const selectedAddons = useMemo(
-    () =>
-      Object.entries(addonQty)
-        .filter(([, qty]) => qty > 0)
-        .map(([addonId, quantity]) => ({ addonId, quantity })),
-    [addonQty],
+  const { provider } = service;
+  const providerName = provider?.name ?? service.providerName ?? "The provider";
+  const onBreak = useProviderAway(service.storeId);
+  const { services: theirs } = useServiceList(provider?.storeId, Boolean(provider));
+  const others = theirs.filter((item) => item.id !== service.id).slice(0, 8);
+  const gallery = useMemo(
+    () => buildGalleryItems(service.projects, [...service.portfolio, ...service.images.map((url) => ({ url, caption: null }))], service.title),
+    [service],
   );
 
-  // Re-price on the server whenever the configuration changes. Nothing is
-  // summed locally, so the figure on screen is the figure that will be
-  // charged.
-  useEffect(() => {
-    if (!service || service.pricingModel === "quote") {
-      return;
-    }
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      setIsQuoting(true);
-      void quoteBooking(service.id, {
-        packageId: packageId ?? undefined,
-        addons: selectedAddons,
-      })
-        .then((result) => {
-          if (!cancelled) {
-            setQuote(result);
-          }
-        })
-        .catch(() => {
-          // Leave the last good quote on screen rather than blanking the
-          // price because one re-quote failed.
-        })
-        .finally(() => {
-          if (!cancelled) {
-            setIsQuoting(false);
-          }
-        });
-    }, 150);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [service, packageId, selectedAddons]);
+  const quoted = isQuoted(service);
+  const chosen = service.packages.find((pack) => pack.id === packageId) ?? null;
+  const price = servicePriceParts(service);
+  const terms = cancellationTermsText({ freeHours: service.cancellationFreeHours, feePercent: service.cancellationFeePercent });
+  const extras = service.addons.filter((addon) => addon.isActive);
+  const besidePrice = quoted ? "It’s free to ask" : service.paymentTiming === "upfront" ? "Held by ODOS until it’s done" : "Nothing to pay upfront";
 
-  const handlePrimaryAction = useCallback(async () => {
-    if (!service) {
-      return;
-    }
-    if (!accessToken) {
-      showToast("Sign in to book a service.", "error");
-      return;
-    }
+  const goTo = (page: "book" | "quote") =>
+    router.push({ pathname: `/(root)/screens/services/${page}`, params: { serviceId: service.id, ...(packageId ? { packageId } : {}) } } as never);
+  const message = () => {
+    if (!provider || !requireAuth({ title: "Log in to message them", message: "Your conversations stay in your ODOS account." })) return;
+    router.push({
+      pathname: "/(root)/screens/productDetails/chat/[vendorId]",
+      params: { vendorId: provider.storeId, vendorName: provider.name, serviceId: service.id },
+    });
+  };
 
-    // Quote and consultation services never book directly — they open a
-    // conversation instead.
-    if (service.bookingType === "quote" || service.bookingType === "consultation") {
-      router.push({
-        pathname: "/(root)/screens/services/quote" as never,
-        params: { serviceId: service.id },
-      });
-      return;
-    }
-
-    if (needsSlotSelection(service.bookingType)) {
-      router.push({
-        pathname: "/(root)/screens/services/book" as never,
-        params: {
-          serviceId: service.id,
-          packageId: packageId ?? "",
-          addons: JSON.stringify(selectedAddons),
-        },
-      });
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const booking = await createBooking(service.id, accessToken, {
-        packageId: packageId ?? undefined,
-        addons: selectedAddons,
-      });
-      router.push({
-        pathname: "/(root)/screens/services/booking/[bookingId]" as never,
-        params: { bookingId: booking.id },
-      });
-    } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : "We couldn't create that booking.",
-        "error",
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, [accessToken, packageId, selectedAddons, service, showToast]);
-
-  if (isLoading) {
-    return (
-      <View style={styles.screen}>
-        <ProfileHeader title="Service" />
-        <View style={styles.centre}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
-      </View>
-    );
-  }
-
-  if (loadError || !service) {
-    return (
-      <View style={styles.screen}>
-        <ProfileHeader title="Service" />
-        <View style={styles.centre}>
-          <Ionicons name="cube-outline" size={rMS(34)} color={colors.iconMuted} />
-          <Text style={styles.emptyTitle}>
-            {loadError ?? "This service is not available"}
-          </Text>
-        </View>
-      </View>
-    );
-  }
-
-  const galleryImages = service.images
-    .filter((image) => image.imageUrl)
-    .map((image) => ({ uri: image.imageUrl as string }));
+  const wide = { width: "100%", maxWidth: 720, alignSelf: "center", paddingHorizontal: horizontalPadding } as const;
 
   return (
-    <View style={styles.screen}>
-      <ProfileHeader title="Service" />
-
-      <ScrollView
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <ServiceHeader
+        title={service.title}
+        scrollY={scrollY}
+        solidAt={hero - 40}
+        onShare={() => void shareService({ id: service.id, title: service.title, provider: providerName }).catch(() => undefined)}
+      />
+      <Animated.ScrollView
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: insets.bottom + rV(110) }}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+          useNativeDriver: true,
+          listener: (event: { nativeEvent: { contentOffset: { y: number } } }) => {
+            if (!gallerySeen && event.nativeEvent.contentOffset.y + screen * 0.55 > galleryAt) setGallerySeen(true);
+          },
+        })}
+        contentContainerStyle={styles.content}
       >
-        <ProductGallery
-          images={galleryImages}
-          activeIndex={activeImage}
-          onActiveIndexChange={setActiveImage}
-          onPressImage={() => undefined}
-          idPrefix={`service-${service.id}`}
-          horizontalPadding={horizontalPadding}
-          topInset={0}
-        />
+        <ServiceHero service={service} inset={horizontalPadding} />
 
-        <View style={[styles.body, { paddingHorizontal: horizontalPadding }]}>
-          <Text style={styles.title}>{service.title}</Text>
-
-          <View style={styles.metaLine}>
-            <Text style={styles.price}>{formatPriceLabel(service)}</Text>
-            {service.rating ? (
-              <>
-                <Text style={styles.dim}>·</Text>
-                <Ionicons name="star" size={rMS(13)} color={colors.warningText} />
-                <Text style={styles.dim}>
-                  {service.rating.toFixed(1)} ({service.reviewCount})
-                </Text>
-              </>
-            ) : null}
-            {service.durationMinutes ? (
-              <>
-                <Text style={styles.dim}>·</Text>
-                <Text style={styles.dim}>{service.durationMinutes} min</Text>
-              </>
-            ) : null}
+        <View style={[wide, styles.main]}>
+          <View style={styles.intro}>
+            <Txt variant="title">{service.title}</Txt>
+            <View style={styles.badges}>
+              {service.bookingType === "instant" && !quoted ? <Badge label="Book instantly" tone="success" icon="zap" /> : <Badge label={quoted ? "Quote first" : "By request"} />}
+              {service.durationMinutes ? <Badge label={formatDuration(service.durationMinutes)} icon="clock" /> : null}
+            </View>
+            {service.summary ? <Txt color="muted">{service.summary}</Txt> : null}
           </View>
 
+          {onBreak.away ? <ProviderAway name={providerName} message={onBreak.message} /> : null}
+          <AtAGlance service={service} />
           {service.description ? (
-            <Text style={styles.description}>{service.description}</Text>
-          ) : null}
-
-          {service.packages.length > 0 ? (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Choose a package</Text>
-              {service.packages.map((pkg) => {
-                const active = packageId === pkg.id;
-                return (
-                  <TouchableOpacity
-                    key={pkg.id}
-                    activeOpacity={0.85}
-                    onPress={() => setPackageId(pkg.id)}
-                  >
-                    <View style={[styles.option, active && styles.optionActive]}>
-                      <View style={styles.optionCopy}>
-                        <Text style={styles.optionTitle}>{pkg.title}</Text>
-                        {pkg.inclusions?.length ? (
-                          <Text style={styles.optionBody} numberOfLines={3}>
-                            {pkg.inclusions.join(" · ")}
-                          </Text>
-                        ) : null}
-                      </View>
-                      <Text style={styles.optionPrice}>₵{pkg.price.toFixed(2)}</Text>
-                      <Ionicons
-                        name={active ? "radio-button-on" : "radio-button-off"}
-                        size={rMS(18)}
-                        color={active ? colors.text : colors.iconMuted}
-                      />
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
+            <View>
+              <SectionHeader title="About this service" style={styles.tight} />
+              <Txt selectable>{service.description}</Txt>
             </View>
           ) : null}
 
-          {service.addons.length > 0 ? (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Add extras</Text>
-              {service.addons.map((addon) => {
-                const qty = addonQty[addon.id] ?? 0;
-                return (
-                  <View key={addon.id} style={styles.option}>
-                    <View style={styles.optionCopy}>
-                      <Text style={styles.optionTitle}>{addon.title}</Text>
-                      <Text style={styles.optionBody}>
-                        ₵{addon.price.toFixed(2)}
-                        {addon.durationMinutes
-                          ? ` · +${addon.durationMinutes} min`
-                          : ""}
-                      </Text>
-                    </View>
-                    <View style={styles.stepper}>
-                      <TouchableOpacity
-                        hitSlop={8}
-                        disabled={qty === 0}
-                        onPress={() =>
-                          setAddonQty((current) => ({
-                            ...current,
-                            [addon.id]: Math.max(0, qty - 1),
-                          }))
-                        }
-                      >
-                        <Ionicons
-                          name="remove"
-                          size={rMS(16)}
-                          color={qty === 0 ? colors.iconMuted : colors.text}
-                        />
-                      </TouchableOpacity>
-                      <Text style={styles.stepperValue}>{qty}</Text>
-                      <TouchableOpacity
-                        hitSlop={8}
-                        disabled={qty >= addon.maxQuantity}
-                        onPress={() =>
-                          setAddonQty((current) => ({
-                            ...current,
-                            [addon.id]: Math.min(addon.maxQuantity, qty + 1),
-                          }))
-                        }
-                      >
-                        <Ionicons
-                          name="add"
-                          size={rMS(16)}
-                          color={
-                            qty >= addon.maxQuantity ? colors.iconMuted : colors.text
-                          }
-                        />
-                      </TouchableOpacity>
-                    </View>
+          <PackagePlans packages={service.packages} chosen={packageId} onChoose={setPackageId} />
+
+          <View>
+            <SectionHeader title="How booking works" />
+            <Steps steps={stepsFor(service, providerName)} />
+          </View>
+
+          {extras.length ? (
+            <View>
+              <SectionHeader title="Extras" description="Add these when you book." style={styles.tight} />
+              {extras.map((addon) => (
+                <View key={addon.id} style={[styles.extra, { borderBottomColor: colors.line }]}>
+                  <View style={styles.fill}>
+                    <Txt variant="label">{addon.name}</Txt>
+                    {addon.description ? (
+                      <Txt variant="small" color="muted">
+                        {addon.description}
+                      </Txt>
+                    ) : null}
                   </View>
-                );
-              })}
+                  <Txt variant="label" tabular>
+                    {formatMoney(addon.price)}
+                  </Txt>
+                </View>
+              ))}
             </View>
           ) : null}
 
-          {service.cancellationPolicy ? (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Cancellation</Text>
-              <Text style={styles.description}>{service.cancellationPolicy}</Text>
+          {service.requirementsNote ? (
+            <View>
+              <SectionHeader title="What the provider needs from you" style={styles.tight} />
+              <Txt>{service.requirementsNote}</Txt>
             </View>
           ) : null}
-
-          {/* Stated plainly, because it is the reason a customer should feel
-              safe paying in full before the work happens. */}
-          {service.paymentTiming === "upfront" ? (
-            <View style={styles.escrowNote}>
-              <Ionicons
-                name="shield-checkmark-outline"
-                size={rMS(16)}
-                color={colors.successText}
-              />
-              <Text style={styles.escrowText}>
-                Odos holds your payment and only releases it to the provider
-                once you confirm the work is done.
-              </Text>
+          {service.cancellationPolicy || terms ? (
+            <View style={styles.block}>
+              <SectionHeader title="Cancellation" style={styles.flush} />
+              {terms ? <Txt>{terms}</Txt> : null}
+              {service.cancellationPolicy ? <Txt color="muted">{service.cancellationPolicy}</Txt> : null}
             </View>
           ) : null}
         </View>
-      </ScrollView>
 
-      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, rV(10)) }]}>
-        <View style={styles.barCopy}>
-          <Text style={styles.barLabel}>
-            {service.pricingModel === "quote" ? "Price" : "Total"}
-          </Text>
-          <Text style={styles.barAmount}>
-            {service.pricingModel === "quote"
-              ? "On request"
-              : quote
-                ? `₵${quote.totalAmount.toFixed(2)}`
-                : formatPriceLabel(service)}
-          </Text>
+        {gallery.length ? (
+          <View
+            style={styles.gallery}
+            onLayout={(event) => setGalleryAt(event.nativeEvent.layout.y)}
+          >
+            <WorkGallery items={gallery} providerName={providerName} inset={horizontalPadding} seen={gallerySeen} />
+          </View>
+        ) : null}
+
+        <View style={[wide, styles.main, styles.last]}>
+          <MeetProvider service={service} />
+          <View style={styles.block}>
+            <SectionHeader title="Not sure yet?" description="Tell them about the job and they can answer with a price, or just write to them." style={styles.flush} />
+            {quoted ? null : <Button label="Ask before you book" variant="outline" onPress={() => goTo("quote")} />}
+            <Button label="Send a message" icon="message-circle" variant={quoted ? "outline" : "ghost"} disabled={!provider} onPress={message} />
+          </View>
+          <ServiceReviews serviceId={service.id} rating={service.rating} count={service.reviewCount} />
         </View>
-        <TouchableOpacity
-          style={[styles.cta, (isSubmitting || isQuoting) && styles.ctaBusy]}
-          activeOpacity={0.9}
-          disabled={isSubmitting}
-          onPress={() => void handlePrimaryAction()}
-        >
-          {isSubmitting ? (
-            <ActivityIndicator size="small" color={colors.onInverseSurface} />
+
+        {others.length && provider ? (
+          <ServiceRail title={`More from ${provider.name}`} services={others} inset={horizontalPadding} onSeeAll={() => openProvider(provider.storeId)} />
+        ) : null}
+      </Animated.ScrollView>
+
+      <View onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}>
+        <BottomBar>
+          <View style={styles.fill}>
+            <Txt variant="small" color="muted" numberOfLines={1}>
+              {chosen ? chosen.name : (price.before ?? besidePrice)}
+            </Txt>
+            <Txt variant="subheading" tabular numberOfLines={2}>
+              {chosen ? formatMoney(chosen.price) : price.amount}
+              {!chosen && price.after ? <Txt variant="small" color="muted">{` ${price.after}`}</Txt> : null}
+            </Txt>
+          </View>
+          {onBreak.away && !quoted ? (
+            <Button size="lg" variant="outline" label="Unavailable" disabled />
           ) : (
-            <Text style={styles.ctaText}>
-              {primaryActionLabel(service.bookingType)}
-            </Text>
+            <Button size="lg" variant="accent" label={quoted ? "Request a quote" : "Book now"} onPress={() => goTo(quoted ? "quote" : "book")} />
           )}
-        </TouchableOpacity>
+        </BottomBar>
       </View>
     </View>
   );
 }
 
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: colors.screen },
-    centre: {
-      flex: 1,
-      alignItems: "center",
-      justifyContent: "center",
-      gap: rV(10),
-      paddingHorizontal: rS(32),
-    },
-    emptyTitle: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(15),
-      color: colors.text,
-      textAlign: "center",
-    },
-
-    body: { paddingTop: rV(16), gap: rV(6) },
-    title: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(21),
-      lineHeight: rMS(28),
-      color: colors.text,
-    },
-    metaLine: {
-      flexDirection: "row",
-      alignItems: "center",
-      flexWrap: "wrap",
-      gap: rS(6),
-      marginTop: rV(4),
-    },
-    price: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(15),
-      color: colors.text,
-    },
-    dim: { fontFamily: Fonts.text, fontSize: rMS(12.5), color: colors.textMuted },
-    description: {
-      fontFamily: Fonts.text,
-      fontSize: rMS(13.5),
-      lineHeight: rMS(21),
-      color: colors.textSecondary,
-      marginTop: rV(8),
-    },
-
-    section: {
-      marginTop: rV(20),
-      paddingTop: rV(16),
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
-      gap: rV(10),
-    },
-    sectionTitle: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(14.5),
-      color: colors.text,
-    },
-
-    option: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: rS(12),
-      paddingHorizontal: rS(14),
-      paddingVertical: rV(13),
-      borderRadius: rMS(12),
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      backgroundColor: colors.card,
-    },
-    optionActive: { borderColor: colors.text, borderWidth: 1.5 },
-    optionCopy: { flex: 1, minWidth: 0, gap: rV(3) },
-    optionTitle: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(13.5),
-      color: colors.text,
-    },
-    optionBody: {
-      fontFamily: Fonts.text,
-      fontSize: rMS(12),
-      lineHeight: rMS(18),
-      color: colors.textMuted,
-    },
-    optionPrice: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(13),
-      color: colors.text,
-    },
-
-    stepper: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: rS(12),
-      paddingHorizontal: rS(10),
-      paddingVertical: rV(6),
-      borderRadius: rMS(9),
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      backgroundColor: colors.surfaceSubtle,
-    },
-    stepperValue: {
-      minWidth: rS(16),
-      textAlign: "center",
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(13),
-      color: colors.text,
-    },
-
-    escrowNote: {
-      flexDirection: "row",
-      gap: rS(9),
-      marginTop: rV(20),
-      padding: rS(13),
-      borderRadius: rMS(12),
-      backgroundColor: colors.successSoft,
-    },
-    escrowText: {
-      flex: 1,
-      fontFamily: Fonts.text,
-      fontSize: rMS(12.5),
-      lineHeight: rMS(19),
-      color: colors.successText,
-    },
-
-    bar: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: rS(14),
-      paddingHorizontal: rS(16),
-      paddingTop: rV(12),
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
-      backgroundColor: colors.card,
-    },
-    barCopy: { flex: 1, minWidth: 0 },
-    barLabel: {
-      fontFamily: Fonts.text,
-      fontSize: rMS(11),
-      color: colors.textMuted,
-      textTransform: "uppercase",
-      letterSpacing: 0.6,
-    },
-    barAmount: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(19),
-      color: colors.text,
-    },
-    cta: {
-      minWidth: rS(150),
-      alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: rS(20),
-      paddingVertical: rV(14),
-      borderRadius: rMS(13),
-      backgroundColor: colors.inverseSurface,
-    },
-    ctaBusy: { opacity: 0.7 },
-    ctaText: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(14),
-      color: colors.onInverseSurface,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  fill: { flex: 1, minWidth: 0 },
+  loading: { padding: 20, gap: 14 },
+  content: { paddingBottom: 40 },
+  main: { gap: 36, paddingTop: 22 },
+  last: { paddingBottom: 40 },
+  intro: { gap: 10 },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  tight: { marginBottom: 8 },
+  flush: { marginBottom: 0 },
+  block: { gap: 10 },
+  extra: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 52, paddingVertical: 10, borderBottomWidth: 1 },
+  gallery: { marginTop: 40, marginBottom: 16, width: "100%", maxWidth: 720, alignSelf: "center" },
+});

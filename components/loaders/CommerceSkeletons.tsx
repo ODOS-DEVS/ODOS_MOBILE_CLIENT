@@ -11,6 +11,7 @@ import React, { useMemo } from "react";
 import { Dimensions, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { CardSkeleton } from "@/components/ui/Skeleton";
 import { STOREFRONT_COVER_HEIGHT } from "@/components/store/StorefrontExperience";
 import {
   SkeletonLine,
@@ -20,42 +21,26 @@ import {
 } from "@/components/loaders/Skeleton";
 
 const SHEET_PEEK = rV(196);
-const STRIP_TILE_W = rS(168);
-const STRIP_TILE_H = rV(128);
+const STRIP_TILE_W = rS(160);
 
 type SectionVariant = "banner" | "strip" | "row";
 
-export function SectionSkeleton({
-  variant = "row",
-  delay = 0,
-}: {
-  variant?: SectionVariant;
-  delay?: number;
-}) {
+export function SectionSkeleton({ variant = "row" }: { variant?: SectionVariant; delay?: number }) {
   if (variant === "banner") {
-    return <SkeletonTile height={rV(132)} radius={rMS(22)} delay={delay} />;
+    return <SkeletonTile height={rMS(172)} />;
   }
 
   if (variant === "strip") {
     return (
       <View style={styles.strip}>
-        <SkeletonTile
-          width={STRIP_TILE_W}
-          height={STRIP_TILE_H}
-          radius={rMS(20)}
-          delay={delay}
-        />
-        <SkeletonTile
-          width={STRIP_TILE_W}
-          height={STRIP_TILE_H}
-          radius={rMS(20)}
-          delay={delay + 70}
-        />
+        <CardSkeleton width={STRIP_TILE_W} ratio={1} />
+        <CardSkeleton width={STRIP_TILE_W} ratio={1} />
+        <CardSkeleton width={STRIP_TILE_W} ratio={1} />
       </View>
     );
   }
 
-  return <SkeletonProductRow delay={delay} />;
+  return <SkeletonProductRow />;
 }
 
 /** Initial home feed — staggered, shape-matched placeholders. */
@@ -63,18 +48,18 @@ export function HomeContentSkeleton() {
   return (
     <View style={styles.feedGap}>
       <View style={styles.feedBlock}>
-        <SkeletonLine width={rS(72)} height={rV(8)} delay={0} />
-        <SectionSkeleton variant="strip" delay={60} />
+        <SkeletonLine width={rS(72)} height={rV(8)} />
+        <SectionSkeleton variant="strip" />
       </View>
 
       <View style={styles.feedBlock}>
-        <SkeletonLine width={rS(88)} height={rV(8)} delay={120} />
-        <SkeletonTile height={rV(132)} radius={rMS(22)} delay={180} />
+        <SkeletonLine width={rS(88)} height={rV(8)} />
+        <SkeletonTile height={rV(132)} />
       </View>
 
       <View style={styles.feedBlock}>
-        <SkeletonLine width={rS(64)} height={rV(8)} delay={240} />
-        <SkeletonProductRow delay={300} />
+        <SkeletonLine width={rS(64)} height={rV(8)} />
+        <SkeletonProductRow />
       </View>
     </View>
   );
@@ -90,17 +75,16 @@ export function HomeFeedSkeleton() {
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={homeContainer}>
       <View style={styles.homeHeader}>
-        <SkeletonTile width={rS(40)} height={rS(40)} radius={20} delay={0} />
+        <SkeletonTile width={rS(40)} height={rS(40)} radius={20} />
         <View style={{ flex: 1, gap: rV(7) }}>
-          <SkeletonLine width="36%" delay={30} />
-          <SkeletonLine width="50%" height={rV(12)} delay={60} />
+          <SkeletonLine width="36%" />
+          <SkeletonLine width="50%" height={rV(12)} />
         </View>
-        <SkeletonTile width={rS(36)} height={rS(36)} radius={18} delay={30} />
+        <SkeletonTile width={rS(36)} height={rS(36)} radius={18} />
       </View>
       <SkeletonTile
         height={rV(44)}
         radius={999}
-        delay={90}
         style={{ marginHorizontal: rS(16), marginTop: rV(12) }}
       />
       <View style={[styles.sectionBlock, { marginTop: rV(20) }]}>
@@ -152,12 +136,11 @@ export function CategoryListSkeleton({ count = 6 }: { count?: number }) {
             width="100%"
             height={rV(108)}
             radius={0}
-            delay={index * 60}
           />
           {/* collectionBody: rS(12) / rV(12) padding, rV(6) gap, title + meta */}
           <View style={styles.categoryTileBody}>
-            <SkeletonLine width="78%" height={rV(11)} delay={index * 60 + 40} />
-            <SkeletonLine width="44%" height={rV(9)} delay={index * 60 + 70} />
+            <SkeletonLine width="78%" height={rV(11)} />
+            <SkeletonLine width="44%" height={rV(9)} />
           </View>
         </View>
       ))}
@@ -166,21 +149,7 @@ export function CategoryListSkeleton({ count = 6 }: { count?: number }) {
 }
 
 export function ProductGridSkeleton({ count = 4 }: { count?: number }) {
-  const safeCount = Math.min(count, 4);
-
-  return (
-    <View style={styles.gridWrap}>
-      {Array.from({ length: safeCount }).map((_, index) => (
-        <SkeletonTile
-          key={`product-grid-${index}`}
-          width="47%"
-          height={rV(160)}
-          radius={rMS(16)}
-          delay={index * 60}
-        />
-      ))}
-    </View>
-  );
+  return <CardGridSkeleton count={Math.min(count, 4)} ratio={1} />;
 }
 
 export function ProductListSkeleton({ count = 2 }: { count?: number }) {
@@ -189,25 +158,23 @@ export function ProductListSkeleton({ count = 2 }: { count?: number }) {
   return (
     <View style={styles.stackGap}>
       {Array.from({ length: safeCount }).map((_, index) => (
-        <SkeletonProductRow key={`product-list-${index}`} delay={index * 90} />
+        <SkeletonProductRow key={`product-list-${index}`} />
       ))}
     </View>
   );
 }
 
 export function StoreGridSkeleton({ count = 4 }: { count?: number }) {
-  const safeCount = Math.min(count, 4);
+  return <CardGridSkeleton count={Math.min(count, 4)} ratio={16 / 11} />;
+}
 
+function CardGridSkeleton({ count, ratio }: { count: number; ratio: number }) {
   return (
     <View style={styles.gridWrap}>
-      {Array.from({ length: safeCount }).map((_, index) => (
-        <SkeletonTile
-          key={`store-grid-${index}`}
-          width="47%"
-          height={rV(136)}
-          radius={rMS(16)}
-          delay={index * 60}
-        />
+      {Array.from({ length: count }, (_, index) => (
+        <View key={index} style={styles.gridCell}>
+          <CardSkeleton ratio={ratio} />
+        </View>
       ))}
     </View>
   );
@@ -216,21 +183,20 @@ export function StoreGridSkeleton({ count = 4 }: { count?: number }) {
 export function StoreProfileSkeleton() {
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.detailContainer}>
-      <SkeletonTile height={STOREFRONT_COVER_HEIGHT} radius={0} delay={0} />
+      <SkeletonTile height={STOREFRONT_COVER_HEIGHT} radius={0} />
       <View style={styles.storeProfileShell}>
         <SkeletonTile
           width={rS(96)}
           height={rS(96)}
           radius={rS(30)}
-          delay={80}
           style={styles.pullUpLogo}
         />
-        <SkeletonLine width="52%" height={rV(18)} delay={120} />
-        <SkeletonLine width="34%" delay={160} />
-        <SkeletonLine width="78%" delay={200} />
+        <SkeletonLine width="52%" height={rV(18)} />
+        <SkeletonLine width="34%" />
+        <SkeletonLine width="78%" />
         <View style={{ flexDirection: "row", gap: rS(10), marginTop: rV(8) }}>
-          <SkeletonTile width="48%" height={rV(48)} radius={rS(14)} delay={240} />
-          <SkeletonTile width="48%" height={rV(48)} radius={rS(14)} delay={280} />
+          <SkeletonTile width="48%" height={rV(48)} />
+          <SkeletonTile width="48%" height={rV(48)} />
         </View>
         <ProductGridSkeleton count={2} />
       </View>
@@ -275,8 +241,8 @@ export function StoreMapSkeleton() {
           minHeight: SHEET_PEEK + insets.bottom,
           paddingBottom: insets.bottom,
           backgroundColor: colors.card,
-          borderTopLeftRadius: rMS(24),
-          borderTopRightRadius: rMS(24),
+          borderTopLeftRadius: 16,
+          borderTopRightRadius: 16,
           borderTopWidth: StyleSheet.hairlineWidth,
           borderColor: colors.cardBorder,
           paddingHorizontal: rS(18),
@@ -312,12 +278,12 @@ export function StoreMapSkeleton() {
 export function ProductDetailSkeleton() {
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.detailContainer}>
-      <SkeletonTile height={rV(300)} radius={0} delay={0} />
+      <SkeletonTile height={rV(300)} radius={0} />
       <View style={styles.detailBody}>
-        <SkeletonLine width="58%" height={rV(17)} delay={80} />
-        <SkeletonLine width="82%" delay={120} />
-        <SkeletonLine width="36%" height={rV(13)} delay={160} />
-        <SkeletonTile height={rV(88)} radius={rMS(16)} delay={200} style={{ marginTop: rV(6) }} />
+        <SkeletonLine width="58%" height={rV(17)} />
+        <SkeletonLine width="82%" />
+        <SkeletonLine width="36%" height={rV(13)} />
+        <SkeletonTile height={rV(88)} style={{ marginTop: rV(6) }} />
       </View>
     </ScrollView>
   );
@@ -329,9 +295,9 @@ export function CartPageSkeleton({ count = 2 }: { count?: number }) {
   return (
     <View style={{ paddingHorizontal: rS(16), paddingTop: rV(14), gap: rV(14) }}>
       {Array.from({ length: safeCount }).map((_, index) => (
-        <SkeletonListRow key={`cart-skeleton-${index}`} delay={index * 80} />
+        <SkeletonListRow key={`cart-skeleton-${index}`} />
       ))}
-      <SkeletonTile height={rV(84)} radius={rMS(14)} delay={160} />
+      <SkeletonTile height={rV(84)} />
     </View>
   );
 }
@@ -357,8 +323,6 @@ export function WishlistGridSkeleton({
           key={`wishlist-skeleton-${index}`}
           width={cardWidth}
           height={rV(152)}
-          radius={rMS(16)}
-          delay={index * 70}
         />
       ))}
     </View>
@@ -396,8 +360,10 @@ const styles = StyleSheet.create({
   gridWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: productCardGapX(),
+    justifyContent: "space-between",
+    rowGap: rV(20),
   },
+  gridCell: { width: "48%" },
   categoryGrid: {
     flexDirection: "row",
     flexWrap: "wrap",

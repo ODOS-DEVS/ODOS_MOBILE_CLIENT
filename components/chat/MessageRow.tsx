@@ -1,0 +1,112 @@
+import { VoiceNote } from "@/components/chat/VoiceNote";
+import CommerceImage from "@/components/media/CommerceImage";
+import { Icon, Press, Txt, haptic, useReducedMotion } from "@/components/ui";
+import { radius } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
+import type { ChatMessage } from "@/types/chat";
+import { messageTime, type ChatLine } from "@/utils/chatTime";
+import React, { memo } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
+
+const state = (message: ChatMessage) => (message.isSending ? "Sending" : message.isRead ? "Read" : "Sent");
+
+/** One message, with the day above it when the day changes. */
+export const MessageRow = memo(function MessageRow({
+  line,
+  mine,
+  isNew,
+  onHold,
+  onOpenPhoto,
+  onOpenFile,
+}: {
+  line: ChatLine;
+  mine: boolean;
+  /** Arrived while the conversation was open, so it rises into place. */
+  isNew: boolean;
+  onHold: (message: ChatMessage) => void;
+  onOpenPhoto: (uri: string) => void;
+  onOpenFile: (uri: string) => void;
+}) {
+  const { colors } = useTheme();
+  const reduced = useReducedMotion();
+  const { message, day, endsGroup } = line;
+  const { attachmentUrl: url, attachmentType: kind } = message;
+  const ink = mine ? "background" : "foreground";
+  const hold = () => {
+    haptic.press();
+    onHold(message);
+  };
+
+  return (
+    <View>
+      {day ? (
+        <Txt variant="caption" color="muted" align="center" style={styles.day}>
+          {day}
+        </Txt>
+      ) : null}
+      <Animated.View
+        entering={isNew && !reduced ? FadeInDown.duration(200) : undefined}
+        style={[styles.row, mine ? styles.mine : null, { marginBottom: endsGroup ? 14 : 3 }]}
+      >
+        <Pressable
+          onLongPress={message.isSending ? undefined : hold}
+          delayLongPress={350}
+          accessibilityHint="Hold for more"
+          accessibilityActions={[{ name: "longpress", label: "More" }]}
+          onAccessibilityAction={() => onHold(message)}
+          style={[
+            styles.bubble,
+            { backgroundColor: mine ? colors.foreground : colors.surfaceMuted },
+            endsGroup ? (mine ? styles.tailMine : styles.tailTheirs) : null,
+            message.isSending ? styles.sending : null,
+          ]}
+        >
+          {url && kind === "image" ? (
+            <Press sink={0.99} accessibilityLabel="Open photo" onPress={() => onOpenPhoto(url)} onLongPress={hold} style={styles.photo}>
+              <CommerceImage source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            </Press>
+          ) : null}
+          {url && kind === "audio" ? (
+            <View style={styles.words}>
+              <VoiceNote uri={url} seconds={message.attachmentDurationSeconds ?? 0} onDark={mine} />
+            </View>
+          ) : null}
+          {url && kind === "file" ? (
+            <Press sink={0.99} onPress={() => onOpenFile(url)} onLongPress={hold} style={styles.file}>
+              <Icon name="file-text" size={20} color={colors[ink]} />
+              <Txt variant="label" color={ink} numberOfLines={2} style={styles.fileName}>
+                {message.attachmentName ?? "File"}
+              </Txt>
+            </Press>
+          ) : null}
+          {message.text ? (
+            <Txt color={ink} style={styles.words}>
+              {message.text}
+            </Txt>
+          ) : null}
+        </Pressable>
+        {endsGroup || message.isSending ? (
+          <Txt variant="caption" color="muted" style={styles.meta}>
+            {mine ? `${messageTime(message)}  ${state(message)}` : messageTime(message)}
+          </Txt>
+        ) : null}
+      </Animated.View>
+    </View>
+  );
+});
+
+const styles = StyleSheet.create({
+  day: { paddingTop: 8, paddingBottom: 14 },
+  row: { alignItems: "flex-start", maxWidth: 520 },
+  mine: { alignItems: "flex-end", alignSelf: "flex-end" },
+  bubble: { maxWidth: "84%", borderRadius: 18, overflow: "hidden" },
+  tailMine: { borderBottomRightRadius: radius.sm },
+  tailTheirs: { borderBottomLeftRadius: radius.sm },
+  sending: { opacity: 0.6 },
+  photo: { width: 224, maxWidth: "100%", aspectRatio: 1 },
+  words: { paddingHorizontal: 14, paddingVertical: 9 },
+  file: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 14 },
+  fileName: { flexShrink: 1 },
+  meta: { marginTop: 4, marginHorizontal: 4 },
+});

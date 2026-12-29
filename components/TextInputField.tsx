@@ -1,16 +1,18 @@
+import { Icon, type IconName } from "@/components/ui/Icon";
+import { IconButton } from "@/components/ui/IconButton";
+import { Txt } from "@/components/ui/Txt";
 import Fonts from "@/constants/Fonts";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
-import { rMS, rS, rV } from "@/styles/responsive";
-import { Ionicons } from "@expo/vector-icons";
 import React, { forwardRef, useState } from "react";
 import {
   StyleSheet,
-  Text,
   TextInput,
-  TextInputProps,
-  TouchableOpacity,
   View,
+  type StyleProp,
   type TextInputInstance,
+  type TextInputProps,
+  type ViewStyle,
 } from "react-native";
 
 // Extends TextInputProps rather than naming a fixed list, so a screen can reach
@@ -23,9 +25,14 @@ import {
 // and reaching for the button.
 type TextInputFieldProps = Omit<TextInputProps, "style"> & {
   label: string;
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: IconName;
   errorMessage?: string;
   helperText?: string;
+  /** Beside the label: "Optional", or a link such as "Forgot password?". */
+  hint?: React.ReactNode;
+  /** At the end of the box, such as a unit or a button. */
+  trailing?: React.ReactNode;
+  containerStyle?: StyleProp<ViewStyle>;
   /**
    * Fixed text drawn inside the border, before the input.
    *
@@ -44,62 +51,76 @@ const TextInputField = forwardRef<TextInputInstance, TextInputFieldProps>(functi
     secureTextEntry = false,
     errorMessage,
     helperText,
+    hint,
+    trailing,
     prefix,
+    containerStyle,
     autoCapitalize = "sentences",
     autoCorrect = true,
     editable = true,
     multiline = false,
     numberOfLines = 1,
     accessibilityLabel,
+    onFocus,
+    onBlur,
     ...rest
   },
   ref,
 ) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const [isVisible, setIsVisible] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const note = errorMessage || helperText;
 
   return (
-    <View style={styles.container}>
-      <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
+    <View style={[styles.container, containerStyle]}>
+      <View style={styles.labelRow}>
+        <Txt variant="label" style={styles.label}>
+          {label}
+        </Txt>
+        {typeof hint === "string" ? (
+          <Txt variant="small" color="muted">
+            {hint}
+          </Txt>
+        ) : (
+          hint
+        )}
+      </View>
 
       <View
         style={[
-          styles.inputWrapper,
+          styles.box,
+          multiline ? styles.boxMultiline : null,
           {
-            backgroundColor: colors.inputBg,
-            borderColor: errorMessage ? colors.dangerText : colors.inputBorder,
+            backgroundColor: colors.surface,
+            borderColor: errorMessage ? colors.danger : focused ? colors.foreground : colors.line,
           },
+          editable ? null : styles.off,
         ]}
       >
-        {icon ? (
-          <Ionicons
-            name={icon}
-            size={18}
-            color={colors.iconMuted}
-            style={styles.icon}
-          />
-        ) : null}
+        {icon ? <Icon name={icon} size={18} color={colors.muted} /> : null}
 
         {prefix ? (
-          // Not focusable and not read aloud on its own: it is part of the
-          // field's value, and the accessible name already carries the label.
-          <Text
-            style={[styles.prefix, { color: colors.textSecondary }]}
-            importantForAccessibility="no"
-          >
+          // Not read aloud on its own: it is part of the field's value, and the
+          // accessible name already carries the label.
+          <Txt color="muted" tabular importantForAccessibility="no" style={styles.prefix}>
             {prefix}
-          </Text>
+          </Txt>
         ) : null}
 
         <TextInput
           {...rest}
           ref={ref}
+          onFocus={(event) => {
+            setFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            onBlur?.(event);
+          }}
           placeholderTextColor={colors.placeholder}
-          style={[
-            styles.input,
-            { color: colors.text },
-            multiline ? styles.inputMultiline : null,
-          ]}
+          style={[styles.input, { color: colors.foreground }, multiline ? styles.inputMultiline : null]}
           secureTextEntry={secureTextEntry && !isVisible}
           autoCapitalize={autoCapitalize}
           autoCorrect={autoCorrect}
@@ -107,41 +128,31 @@ const TextInputField = forwardRef<TextInputInstance, TextInputFieldProps>(functi
           multiline={multiline}
           numberOfLines={numberOfLines}
           textAlignVertical={multiline ? "top" : "center"}
-          selectionColor={colors.primary}
+          selectionColor={colors.accent}
+          keyboardAppearance={isDark ? "dark" : "light"}
           // The visible label sits in a sibling Text, which a screen reader
           // reads separately from the field it belongs to.
           accessibilityLabel={accessibilityLabel ?? label}
+          accessibilityHint={note}
         />
 
         {secureTextEntry ? (
-          <TouchableOpacity
+          <IconButton
+            icon={isVisible ? "eye-off" : "eye"}
+            label={isVisible ? "Hide password" : "Show password"}
             onPress={() => setIsVisible(!isVisible)}
             disabled={!editable}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel={isVisible ? "Hide password" : "Show password"}
-          >
-            <Ionicons
-              name={isVisible ? "eye" : "eye-off"}
-              size={20}
-              color={colors.iconMuted}
-            />
-          </TouchableOpacity>
+            size={40}
+            style={styles.eye}
+          />
         ) : null}
+        {trailing}
       </View>
 
-      {errorMessage ? (
-        <Text
-          accessibilityLiveRegion="polite"
-          style={[styles.errorText, { color: colors.dangerText }]}
-        >
-          {errorMessage}
-        </Text>
-      ) : null}
-      {!errorMessage && helperText ? (
-        <Text style={[styles.helperText, { color: colors.textMuted }]}>
-          {helperText}
-        </Text>
+      {note ? (
+        <Txt variant="small" color={errorMessage ? "danger" : "muted"} accessibilityLiveRegion="polite">
+          {note}
+        </Txt>
       ) : null}
     </View>
   );
@@ -150,53 +161,31 @@ const TextInputField = forwardRef<TextInputInstance, TextInputFieldProps>(functi
 export default TextInputField;
 
 const styles = StyleSheet.create({
-  container: {
-    marginBottom: rV(16),
-  },
-  label: {
-    marginBottom: rV(6),
-    paddingLeft: rS(4),
-    fontFamily: Fonts.title,
-    fontSize: rMS(13),
-  },
-  inputWrapper: {
+  container: { gap: 6, marginBottom: 16 },
+  labelRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 },
+  label: { flexShrink: 0 },
+  box: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 10,
+    minHeight: 50,
     borderWidth: 1,
-    borderRadius: rMS(16),
-    paddingHorizontal: rS(14),
-    paddingVertical: rV(14),
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
   },
-  icon: {
-    marginRight: rS(8),
-  },
-  prefix: {
-    paddingRight: 2,
-    fontSize: 15,
-    fontVariant: ["tabular-nums"],
-  },
+  boxMultiline: { alignItems: "flex-start", paddingVertical: 12 },
+  off: { opacity: 0.5 },
+  prefix: { marginRight: -8 },
   input: {
     flex: 1,
-    fontFamily: Fonts.text,
-    fontSize: rMS(14),
+    minWidth: 0,
     margin: 0,
-    padding: 0,
+    paddingHorizontal: 0,
+    paddingVertical: 12,
+    fontFamily: Fonts.regular,
+    // Under 16 the browser zooms into the field.
+    fontSize: 16,
   },
-  inputMultiline: {
-    minHeight: rV(90),
-    paddingTop: rV(2),
-  },
-  errorText: {
-    marginTop: rV(6),
-    paddingLeft: rS(4),
-    fontFamily: Fonts.text,
-    fontSize: rMS(12),
-  },
-  helperText: {
-    marginTop: rV(6),
-    paddingLeft: rS(4),
-    fontFamily: Fonts.text,
-    fontSize: rMS(12),
-    lineHeight: rMS(18),
-  },
+  inputMultiline: { minHeight: 90, paddingVertical: 0 },
+  eye: { marginRight: -8 },
 });

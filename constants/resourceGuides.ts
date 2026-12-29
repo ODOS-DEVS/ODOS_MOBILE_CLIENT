@@ -1,7 +1,7 @@
 // Type-only: keeps this module free of runtime imports so `npm run
 // export:guide-catalog` can import it under plain Node without pulling in
 // React Native.
-import type { Ionicons } from "@expo/vector-icons";
+import type { Ionicons } from "@/components/ui/Ionicons";
 
 /**
  * Step-by-step walkthroughs rendered by the resource center
@@ -98,7 +98,7 @@ export const RESOURCE_GUIDES: Guide[] = [
         title: "Find something to buy",
         body: [
           "There are three ways in. Search by product or store name, browse the category tabs, or open Markets to shop a specific seller's storefront.",
-          "You can browse all of this as a guest — you only need an account once you check out.",
+          "You can browse all of this as a guest. You only need an account once you check out.",
         ],
         action: { label: "Browse markets", href: "/(root)/screens/stores/stores" },
       },
@@ -157,7 +157,7 @@ export const RESOURCE_GUIDES: Guide[] = [
     slug: "finding-products",
     title: "Finding what you want",
     summary:
-      "Search, categories, markets, and the deals lanes — plus the wishlist for things you are not ready to buy yet.",
+      "Search, categories, markets and deals, plus the wishlist for things you are not ready to buy yet.",
     category: "Buying",
     icon: "search-outline",
     minutes: 3,
@@ -209,7 +209,7 @@ export const RESOURCE_GUIDES: Guide[] = [
     slug: "paying-on-odos",
     title: "Ways to pay",
     summary:
-      "Wallet, card, and mobile money — how to save a method, how the secure payment page works, and what to do when a payment fails.",
+      "Wallet, card and mobile money: how to save a method, how the secure payment page works, and what to do when a payment fails.",
     category: "Paying",
     icon: "card-outline",
     minutes: 4,
@@ -218,7 +218,7 @@ export const RESOURCE_GUIDES: Guide[] = [
       "ODOS takes three kinds of payment. They behave differently at checkout, and knowing which is which saves a failed order.",
     steps: [
       {
-        title: "ODOS Wallet — the instant one",
+        title: "ODOS Wallet, the instant one",
         body: [
           "If your wallet holds enough to cover the order, paying from it completes immediately with no redirect and no card details.",
           "Your available balance is shown next to the wallet option at checkout, so you can see at a glance whether it covers the total.",
@@ -230,7 +230,7 @@ export const RESOURCE_GUIDES: Guide[] = [
         },
       },
       {
-        title: "Card — debit or credit",
+        title: "Card, debit or credit",
         body: [
           "Choosing a card sends you to a secure hosted payment page to enter or confirm your details, then returns you to the app once the bank responds.",
         ],
@@ -266,8 +266,8 @@ export const RESOURCE_GUIDES: Guide[] = [
         ],
         note: {
           tone: "warning",
-          title: "A failed payment is not a placed order",
-          body: "If payment does not clear, no order is created and nothing is reserved. Nothing has been taken from you either — start again when you are ready.",
+          title: "An unpaid order goes nowhere",
+          body: "The seller only starts once the payment clears. An order that wasn't paid stays under Orders, where you can cancel it.",
         },
       },
     ],
@@ -336,18 +336,18 @@ export const RESOURCE_GUIDES: Guide[] = [
     slug: "tracking-delivery",
     title: "Tracking your delivery",
     summary:
-      "What each stage of the order journey actually means, and what you can do at the moment your package is out for delivery.",
+      "What each stage means, how to follow the rider on the map, and the code to give them at the door.",
     category: "Delivery",
     icon: "navigate-outline",
     minutes: 5,
     starterOrder: 3,
     intro:
-      "Every order has a journey timeline that fills in as it progresses. Knowing what each stage means tells you whether to wait or to act.",
+      "Every order shows its stages as they happen. Knowing what each one means tells you whether to wait or to act.",
     steps: [
       {
         title: "Open the order",
         body: [
-          "Orders are listed newest first in your profile, split across processing, delivered, and cancelled. Tap any one to open its full detail screen.",
+          "Your orders are listed newest first. Tap one and the top of its page says where it is now and who has it.",
         ],
         action: {
           label: "Go to my orders",
@@ -356,55 +356,52 @@ export const RESOURCE_GUIDES: Guide[] = [
         },
       },
       {
-        title: "Read the order journey",
+        title: "Follow the stages",
         body: [
-          "Order placed — we have your order and are waiting on payment to clear.",
-          "Payment confirmed — the money cleared and the seller has been notified.",
-          "Order received — the seller has it and will confirm shortly.",
-          "Confirmed by seller — the seller accepted and will start preparing.",
-          "Preparing your order — your items are being picked and packed.",
-          "Ready for handoff — packed and waiting for the rider.",
-          "Out for delivery — it is physically on the way to you.",
-          "Delivered — confirmed received.",
+          "Confirmed: your payment cleared and the shop has your order.",
+          "Preparing: the shop is getting your items ready.",
+          "Out for delivery: a rider has it, or the shop is bringing it.",
+          "Delivered: it has reached you.",
         ],
         note: {
           tone: "info",
-          title: "Stages carry timestamps",
-          body: "Each completed stage shows when it happened, so you can see exactly where the time went if an order feels slow.",
+          title: "Stages that have passed show when",
+          body: "If an order feels slow, you can see where the time went.",
         },
       },
       {
-        title: "Orders from several stores move separately",
+        title: "Orders from several shops move separately",
         body: [
-          "If you bought from more than one store, each store's package has its own progress. One can be out for delivery while another is still being packed — that is normal, not an error.",
+          "If you bought from more than one shop, each package has its own progress. One can be on the way while another is still being packed.",
         ],
       },
       {
-        title: "When it says out for delivery",
+        title: "Watch an ODOS rider come",
         body: [
-          "This is the stage where you have options. If the timing no longer works, request a reschedule from the order screen and explain when suits you better.",
+          "When an ODOS rider brings your order, the page shows them on a map with their name, vehicle and an estimate of when they will arrive. You can call them from there.",
+          "Some shops bring orders themselves. Those show their stages without a map.",
         ],
       },
       {
-        title: "Confirm when it reaches your hands",
+        title: "Give the rider your delivery code",
         body: [
-          "Once you physically have the package, confirm receipt on the order screen. This is what closes the order out and releases it to the seller.",
-          "Only confirm after you actually have it — confirming early makes a missing package much harder to resolve.",
+          "The order page shows a code while an ODOS rider is on the way. Read it to the rider when the package is in your hands. That is what marks it delivered.",
+          "If the shop brings it, confirm on the order page once you have it.",
         ],
         note: {
           tone: "warning",
-          title: "Something wrong? Say so instead",
-          body: "If it never arrived or arrived damaged, use the \"I haven't received it\" option rather than confirming. The order is held open while the problem is looked into.",
+          title: "Keep the code until you have the package",
+          body: "Nobody needs it earlier, not the shop and not ODOS. If something is wrong with the delivery, report a problem on the order page instead.",
         },
       },
       {
         title: "Keep your receipt",
         body: [
-          "Every order has a receipt with the items, delivery fee, any voucher applied, and the total. You can open it from the order screen at any point, including long after delivery.",
+          "Every order has a receipt with the items, the delivery fee, any voucher and the total. You can open it from the order page at any time, also long after delivery.",
         ],
       },
     ],
-    keywords: ["track", "tracking", "where is my order", "status", "timeline", "late", "delayed", "reschedule", "eta"],
+    keywords: ["track", "tracking", "where is my order", "status", "timeline", "late", "delayed", "reschedule", "eta", "rider", "code", "map"],
     related: ["delivery-options", "returns-and-refunds", "addresses"],
   },
 
@@ -412,7 +409,7 @@ export const RESOURCE_GUIDES: Guide[] = [
     slug: "delivery-options",
     title: "Delivery options and fees",
     summary:
-      "Economy, express, and same-day — what each costs you in time, and how the fee on your order is worked out.",
+      "Economy, express and same-day: what each costs you in time, and how the fee on your order is worked out.",
     category: "Delivery",
     icon: "bicycle-outline",
     minutes: 3,
@@ -420,19 +417,19 @@ export const RESOURCE_GUIDES: Guide[] = [
       "You choose a delivery speed at checkout. Which options appear depends on where you are sending it, and the fee is always shown before you pay.",
     steps: [
       {
-        title: "Economy — 3 to 5 business days",
+        title: "Economy, 3 to 5 business days",
         body: [
           "The cheapest option and the default for most orders. Fine for anything you are not in a hurry for.",
         ],
       },
       {
-        title: "Express — 1 to 2 business days",
+        title: "Express, 1 to 2 business days",
         body: [
           "Costs more and moves your package up the queue. Available across most areas ODOS serves.",
         ],
       },
       {
-        title: "Same-day — where your address qualifies",
+        title: "Same-day, where your address qualifies",
         body: [
           "Same-day appears at checkout only when your delivery address falls inside a serviceable area and the order is placed in time for it.",
           "If you do not see it, your address is outside the zone for it — not an app fault.",
@@ -672,9 +669,8 @@ export const RESOURCE_GUIDES: Guide[] = [
           "Anything involving your money, your account, or an order that has gone wrong should go to support, where it stays attached to your account and can be followed up.",
         ],
         action: {
-          label: "Contact support",
+          label: "Open the help centre",
           href: "/(root)/screens/profileScreens/helpAndSupport/GetHelp",
-          requiresAuth: true,
         },
       },
       {
@@ -689,12 +685,12 @@ export const RESOURCE_GUIDES: Guide[] = [
         },
       },
       {
-        title: "Check the FAQ first for the common ones",
+        title: "Check the common questions first",
         body: [
           "Short answers to the questions people ask most, searchable by keyword. Often faster than waiting on a reply.",
         ],
         action: {
-          label: "Open FAQ",
+          label: "Common questions",
           href: "/(root)/screens/profileScreens/helpAndSupport/FAQ",
         },
       },
@@ -707,12 +703,12 @@ export const RESOURCE_GUIDES: Guide[] = [
     slug: "loyalty-points",
     title: "Loyalty tiers and points",
     summary:
-      "Bronze, silver, and gold — what each tier is worth on your orders and how you move up.",
+      "Bronze, silver and gold: how you move up, and what your points turn into.",
     category: "Account",
     icon: "sparkles-outline",
     minutes: 2,
     intro:
-      "Shopping on ODOS earns points, and points move you through tiers. The tier you are in changes what you pay.",
+      "Shopping on ODOS earns points, and what you spend over time moves you through the tiers. A higher tier earns points faster.",
     steps: [
       {
         title: "Find your tier",
@@ -722,26 +718,26 @@ export const RESOURCE_GUIDES: Guide[] = [
         action: { label: "Open loyalty", href: "/(root)/screens/loyalty", requiresAuth: true },
       },
       {
-        title: "What each tier gives you",
+        title: "How each tier earns",
         body: [
-          "Bronze — standard shipping, no order discount. The starting point.",
-          "Silver — 5% off your orders, and free shipping once you spend 50 GHS.",
-          "Gold — 10% off your orders, and free shipping from 30 GHS.",
+          "Bronze is where everyone starts: one point for every cedi of goods in a delivered order.",
+          "Silver starts at GH₵1,000 spent in total, and earns a quarter more points.",
+          "Gold starts at GH₵5,000 spent in total, and earns half as many again.",
         ],
       },
       {
-        title: "Moving up",
+        title: "Turn points into wallet credit",
         body: [
-          "Points accumulate as you shop, and the progress bar on the loyalty screen shows exactly how much of the next tier you have covered.",
+          "100 points are worth GH₵1. Redeem them on the loyalty screen and spend the credit at checkout.",
         ],
         note: {
-          tone: "tip",
-          title: "Tier benefits stack with vouchers",
-          body: "Your tier discount is a property of your account, not a voucher, so reaching silver or gold is worth real money on every order you place afterwards.",
+          tone: "info",
+          title: "A refund takes its points back",
+          body: "If an order is refunded, the points it earned are reversed in proportion.",
         },
       },
     ],
-    keywords: ["loyalty", "points", "tier", "bronze", "silver", "gold", "rewards", "free shipping"],
+    keywords: ["loyalty", "points", "tier", "bronze", "silver", "gold", "rewards", "redeem"],
     related: ["vouchers-and-deals", "first-order", "account-security"],
   },
 
@@ -797,12 +793,12 @@ export const RESOURCE_GUIDES: Guide[] = [
       {
         title: "Deleting your account",
         body: [
-          "You can delete your account from inside the app. It is permanent — your order history, wallet balance, saved addresses, and payment methods go with it.",
+          "You can delete your account from inside the app. It is permanent: your details, saved addresses and payment methods go with it. Past orders are kept without your name, because they are also the seller's record of the sale.",
         ],
         note: {
           tone: "warning",
           title: "Settle up first",
-          body: "Spend or withdraw any remaining wallet balance and close out open orders and returns before deleting. Deletion cannot be undone and the balance does not come back.",
+          body: "An account can't be deleted while an order is still in progress or money remains in your wallet. Spend the balance first. Deletion cannot be undone.",
         },
       },
     ],

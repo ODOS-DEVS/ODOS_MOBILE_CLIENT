@@ -1,73 +1,41 @@
-type StreamDonePayload = {
-  reply: string;
-  suggested_actions?: { label: string; route: string; params?: Record<string, string> }[];
-  escalated_to_support?: boolean;
-  conversation_id?: string | null;
-  message_id?: string | null;
-  products?: unknown[];
-  stores?: unknown[];
-};
-
 export type AssistantStreamHandlers = {
+  /** Everything written so far. */
   onToken: (text: string) => void;
-  onDone: (payload: StreamDonePayload) => void;
+  onDone: (payload: unknown) => void;
   onError: (message: string) => void;
 };
 
-function parseSseBlock(block: string, handlers: AssistantStreamHandlers) {
-  const lines = block.split("\n");
+function readEvent(block: string, handlers: AssistantStreamHandlers) {
   let event = "message";
   let data = "";
-  for (const line of lines) {
-    if (line.startsWith("event:")) {
-      event = line.slice(6).trim();
-    } else if (line.startsWith("data:")) {
-      data += line.slice(5).trim();
-    }
+  for (const line of block.split("\n")) {
+    if (line.startsWith("event:")) event = line.slice(6).trim();
+    else if (line.startsWith("data:")) data += line.slice(5).trim();
   }
-  if (!data) {
-    return;
-  }
+  if (!data) return;
   const payload = JSON.parse(data) as Record<string, unknown>;
-  if (event === "token") {
-    handlers.onToken(String(payload.text ?? ""));
-    return;
-  }
-  if (event === "done") {
-    handlers.onDone(payload as StreamDonePayload);
-  }
+  if (event === "token") handlers.onToken(String(payload.text ?? ""));
+  else if (event === "done") handlers.onDone(payload);
+  else if (event === "error") handlers.onError(String(payload.detail ?? payload.message ?? ""));
 }
 
-export async function consumeAssistantStream(
-  response: Response,
-  handlers: AssistantStreamHandlers,
-): Promise<boolean> {
+/** Reads an answer as the server writes it. */
+export async function consumeAssistantStream(response: Response, handlers: AssistantStreamHandlers): Promise<void> {
   const reader = response.body?.getReader?.();
+  // A fetch that can't stream still has the whole answer once it ends.
   if (!reader) {
-    return false;
+    for (const block of (await response.text()).split("\n\n")) readEvent(block.trim(), handlers);
+    return;
   }
-
   const decoder = new TextDecoder();
-  let buffer = "";
-
-  while (true) {
+  let waiting = "";
+  for (;;) {
     const { done, value } = await reader.read();
-    if (done) {
-      break;
-    }
-    buffer += decoder.decode(value, { stream: true });
-    const parts = buffer.split("\n\n");
-    buffer = parts.pop() ?? "";
-    for (const part of parts) {
-      if (part.trim()) {
-        parseSseBlock(part.trim(), handlers);
-      }
-    }
+    if (done) break;
+    waiting += decoder.decode(value, { stream: true });
+    const blocks = waiting.split("\n\n");
+    waiting = blocks.pop() ?? "";
+    for (const block of blocks) readEvent(block.trim(), handlers);
   }
-
-  if (buffer.trim()) {
-    parseSseBlock(buffer.trim(), handlers);
-  }
-
-  return true;
+  if (waiting.trim()) readEvent(waiting.trim(), handlers);
 }

@@ -2,7 +2,7 @@ import Fonts from "@/constants/Fonts";
 import type { ThemeColors } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { rMS, rS, rV } from "@/styles/responsive";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/ui/Ionicons";
 import React, { useMemo } from "react";
 import {
   Modal,
@@ -61,7 +61,7 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: rS(24),
     },
     card: {
-      borderRadius: rS(28),
+      borderRadius: 12,
       backgroundColor: colors.card,
       paddingHorizontal: rS(24),
       paddingVertical: rV(24),
@@ -75,10 +75,10 @@ function createStyles(colors: ThemeColors) {
       alignSelf: "center",
       width: rMS(64),
       height: rMS(64),
-      borderRadius: rMS(20),
+      borderRadius: 12,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: colors.accentSoft,
+      backgroundColor: colors.surfaceMuted,
       marginBottom: rV(16),
     },
     title: {
@@ -97,7 +97,7 @@ function createStyles(colors: ThemeColors) {
       marginBottom: rV(22),
     },
     primaryButton: {
-      borderRadius: rS(16),
+      borderRadius: 8,
       backgroundColor: colors.primary,
       paddingVertical: rV(14),
       alignItems: "center",
@@ -109,7 +109,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.onPrimary,
     },
     secondaryButton: {
-      borderRadius: rS(16),
+      borderRadius: 8,
       paddingVertical: rV(12),
       alignItems: "center",
     },

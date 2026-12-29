@@ -1,300 +1,138 @@
-import CatalogScrollFooter from "@/components/catalog/CatalogScrollFooter";
-import RecommendationCard from "@/components/cards/RecommendationCard";
-import { ProductListSkeleton } from "@/components/loaders/CommerceSkeletons";
-import ImageReadyScreenGate from "@/components/media/ImageReadyScreenGate";
-import {
-  CommerceFilterChips,
-  CommerceSeeAllEmptyState,
-  CommerceSeeAllHero,
-  CommerceSeeAllSearch,
-  CommerceSeeAllSectionHeader,
-  useCommerceSeeAllScreenStyles,
-} from "@/components/browse/CommerceSeeAllUi";
-import ProfileHeader from "@/components/profile/ProfileHeader";
-import FlashSaleCountdown from "@/components/deals/FlashSaleCountdown";
-import UpcomingFlashRail from "@/components/deals/UpcomingFlashRail";
-import { NetworkErrorState } from "@/components/empty/NetworkErrorState";
+import { FilterBar } from "@/components/catalog/FilterBar";
+import { PageIntro } from "@/components/catalog/PageIntro";
+import { PageSection } from "@/components/catalog/PageSection";
+import { ProductList } from "@/components/catalog/ProductList";
+import { FlashSaleCountdown } from "@/components/deals/FlashSaleCountdown";
+import { ComingSales } from "@/components/deals/SaleEvents";
+import { Chip, ChipRow, ScreenHeader, Txt } from "@/components/ui";
+import { useTheme } from "@/context/ThemeContext";
+import type { CatalogProductItem } from "@/hooks/useCatalog";
+import { useFlashSaleEvents, useUpcomingFlashSaleEvents } from "@/hooks/useFlashSaleEvents";
 import { useInfiniteCatalogProducts } from "@/hooks/useInfiniteCatalogProducts";
-import { useFlashSaleEvents } from "@/hooks/useFlashSaleEvents";
-import { computeSavingsPercent, isDealProduct } from "@/utils/deals";
-import { formatCountdownLabel } from "@/utils/countdown";
-import { productCardGapY, rV, useResponsive } from "@/styles/responsive";
-import { buildImageReadyResetKey, prefetchCommerceImages } from "@/utils/imageReady";
-import React, { useEffect, useMemo, useState } from "react";
-import { FlatList, View } from "react-native";
-import { trackPromoImpression } from "@/services/promoTracking";
+import { showWords, useFilteredProducts, useFilterStores } from "@/hooks/useProductFilters";
+import { useResponsive } from "@/styles/responsive";
+import { activeCount, needsEverything, type ProductFilters } from "@/utils/productFilters";
+import { router, useLocalSearchParams } from "expo-router";
+import React, { useState } from "react";
+import { StyleSheet, View } from "react-native";
 
-type FlashFilter = "all" | "deals" | "topRated";
+const FEW_LEFT = 10;
 
-function formatFlashStatCountdown(totalSeconds: number) {
-  if (totalSeconds <= 0) {
-    return "Ended";
-  }
-  return formatCountdownLabel(totalSeconds, { compact: true });
-}
+/** Units left at the sale price, said only when it changes what someone would do. */
+const unitsLeft = ({ flashSaleUnitsRemaining: left }: CatalogProductItem) =>
+  typeof left === "number" && left > 0 && left <= FEW_LEFT
+    ? {
+        footer: (
+          <Txt variant="small" color="warning" weight="medium">
+            {left === 1 ? "1 left at this price" : `${left} left at this price`}
+          </Txt>
+        ),
+      }
+    : {};
 
+/** One sale and what is in it. With several running, each has a chip. */
 export default function FlashSalesScreen() {
-  const screenStyles = useCommerceSeeAllScreenStyles();
-  const { horizontalPadding, sectionSpacing } = useResponsive();
-
-  const [activeFilter, setActiveFilter] = useState<FlashFilter>("all");
-  const [isSearching, setIsSearching] = useState(false);
-  const { events: flashEvents, primaryEvent } = useFlashSaleEvents();
-  // More than one sale can run at once; the chips below the hero switch
-  // between them. Null means "follow the primary", so a freshly started
-  // event is adopted automatically until the shopper picks one.
-  const [selectedEventSlug, setSelectedEventSlug] = useState<string | null>(null);
-  const flashSaleEvent = useMemo(
-    () => flashEvents.find((event) => event.slug === selectedEventSlug) ?? primaryEvent,
-    [flashEvents, primaryEvent, selectedEventSlug],
-  );
-
-  // Track flash event impression
-  useEffect(() => {
-    if (flashSaleEvent) {
-      void trackPromoImpression({
-        entityType: "campaign",
-        entityId: flashSaleEvent.id,
-        sourceScreen: "flash-sales",
-      });
-    }
-  }, [flashSaleEvent]);
-  const {
-    products,
-    isLoading,
-    isLoadingMore,
-    error,
-    errorKind,
-    loadMore,
-    refresh,
-  } = useInfiniteCatalogProducts({
+  const params = useLocalSearchParams<{ event?: string }>();
+  const { colors } = useTheme();
+  const { horizontalPadding: pad } = useResponsive();
+  const { events, isLoading, problem, refresh } = useFlashSaleEvents();
+  const coming = useUpcomingFlashSaleEvents();
+  const { stores, freeStores } = useFilterStores();
+  const [picked, setPicked] = useState(params.event);
+  const [filters, setFilters] = useState<ProductFilters>({});
+  const event = events.find(({ slug }) => slug === picked) ?? events[0];
+  const everything = needsEverything(filters) || Boolean(filters.store);
+  const pages = useInfiniteCatalogProducts({
+    // The server reads `flash_event` only alongside this placement. Alone, it answers with every product.
     placement: "flash-sale",
-    flashEvent: flashSaleEvent?.productCount ? flashSaleEvent.slug : undefined,
+    flashEvent: event?.slug,
+    enabled: Boolean(event),
+    pageSize: everything ? 100 : 20,
+    everything,
   });
-  const [searchResults, setSearchResults] = useState(products);
-
-  const dealProducts = useMemo(
-    () => products.filter((item) => isDealProduct(item)),
-    [products],
-  );
-  const topRatedProducts = useMemo(
-    () => products.filter((item) => (item.rating ?? 0) >= 4.4),
-    [products],
-  );
-
-  const sourceProducts = isSearching ? searchResults : products;
-  const displayed = useMemo(() => {
-    switch (activeFilter) {
-      case "deals":
-        return sourceProducts.filter((item) => isDealProduct(item));
-      case "topRated":
-        return sourceProducts.filter((item) => (item.rating ?? 0) >= 4.4);
-      case "all":
-      default:
-        return sourceProducts;
-    }
-  }, [activeFilter, sourceProducts]);
-
-  const imageReadyResetKey = useMemo(
-    () => buildImageReadyResetKey(displayed, 6),
-    [displayed],
-  );
-
-  useEffect(() => {
-    if (displayed.length > 0) {
-      prefetchCommerceImages(displayed, 6);
-    }
-  }, [displayed]);
-
-  const averageSavings = useMemo(() => {
-    const savings = dealProducts
-      .map((item) => computeSavingsPercent(item.price, item.oldPrice))
-      .filter((value): value is number => value != null);
-    if (!savings.length) {
-      return 0;
-    }
-    return Math.round(savings.reduce((sum, value) => sum + value, 0) / savings.length);
-  }, [dealProducts]);
-
-  const filterChips = useMemo(
-    () => [
-      { key: "all" as const, label: "All flash sales", count: products.length },
-      { key: "deals" as const, label: "Best savings", count: dealProducts.length },
-      { key: "topRated" as const, label: "Top rated", count: topRatedProducts.length },
-    ],
-    [dealProducts.length, products.length, topRatedProducts.length],
-  );
-
-  const activeFilterLabel = useMemo(() => {
-    switch (activeFilter) {
-      case "deals":
-        return "Best savings";
-      case "topRated":
-        return "Top rated flash sales";
-      case "all":
-      default:
-        return "All flash sales";
-    }
-  }, [activeFilter]);
-
-  const listHeader = (
-    <View style={{ gap: rV(14) }}>
-      <CommerceSeeAllHero
-        badgeIcon="flash-outline"
-        badgeLabel={flashSaleEvent ? "Live event" : "Limited offers"}
-        title={flashSaleEvent?.title ?? "Flash sales curated for quick wins"}
-        subtitle={
-          flashSaleEvent?.subtitle ??
-          "Handpicked products with strong savings, updated live from the ODOS catalog."
-        }
-        accent="gold"
-        stats={[
-          { value: products.length, label: "live items" },
-          { value: dealProducts.length, label: "with savings" },
-          {
-            value: flashSaleEvent
-              ? formatFlashStatCountdown(flashSaleEvent.secondsRemaining)
-              : averageSavings > 0
-                ? `${averageSavings}%`
-                : "—",
-            label: flashSaleEvent ? "ends in" : "avg. savings",
-          },
-        ]}
-      />
-
-      {flashSaleEvent ? (
-        <FlashSaleCountdown
-          endsAt={flashSaleEvent.endsAt}
-          serverSecondsRemaining={flashSaleEvent.secondsRemaining}
-        />
-      ) : null}
-
-      {flashEvents.length > 1 ? (
-        <CommerceFilterChips
-          chips={flashEvents.map((event) => ({
-            key: event.slug,
-            label: event.title,
-            count: event.productCount,
-          }))}
-          activeKey={flashSaleEvent?.slug ?? flashEvents[0].slug}
-          onChange={(key) => setSelectedEventSlug(key)}
-        />
-      ) : null}
-
-      <UpcomingFlashRail />
-
-      <CommerceSeeAllSearch
-        data={products}
-        onStartSearch={() => setIsSearching(true)}
-        onResults={(results) => {
-          setIsSearching(true);
-          setSearchResults(results);
-        }}
-        placeholder="Search flash sale products"
-        searchKeys={["title", "category", "subcategory", "discount"]}
-      />
-
-      <CommerceFilterChips
-        chips={filterChips}
-        activeKey={activeFilter}
-        onChange={(key) => setActiveFilter(key as FlashFilter)}
-      />
-
-      <CommerceSeeAllSectionHeader
-        title={activeFilterLabel}
-        subtitle={
-          displayed.length > 0
-            ? `${displayed.length} product${displayed.length === 1 ? "" : "s"} in this view`
-            : "New flash sale items appear as vendors publish them"
-        }
-        count={displayed.length}
-      />
-    </View>
-  );
+  const products = useFilteredProducts(pages.products, filters, freeStores);
 
   return (
-    <View style={screenStyles.screen}>
-      <ProfileHeader title="Flash Sales" />
-
-      {isLoading && products.length === 0 ? (
-        <View
-          style={{
-            paddingHorizontal: horizontalPadding,
-            paddingTop: rV(8),
-            paddingBottom: sectionSpacing,
-          }}
-        >
-          {listHeader}
-          <ProductListSkeleton count={2} />
-        </View>
-      ) : displayed.length === 0 ? (
-        <FlatList
-          data={[]}
-          renderItem={() => null}
-          ListHeaderComponent={listHeader}
-          contentContainerStyle={{
-            paddingHorizontal: horizontalPadding,
-            paddingBottom: sectionSpacing,
-          }}
-          ListEmptyComponent={
-            error ? (
-              <NetworkErrorState
-                kind={errorKind}
-                title="We couldn't load flash sales"
-                onRetry={() => void refresh()}
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <ScreenHeader />
+      <ProductList
+        products={event ? products : NONE}
+        isLoading={isLoading || (Boolean(event) && (pages.isLoading || (pages.isCollecting && !products.length)))}
+        isChanging={pages.isChanging}
+        problem={problem ?? pages.problem}
+        onRetry={() => {
+          void refresh();
+          void pages.retry();
+        }}
+        isLoadingMore={pages.isLoadingMore || pages.isCollecting}
+        moreProblem={pages.moreProblem}
+        onMore={() => void pages.loadMore()}
+        isRefreshing={pages.isRefreshing}
+        onRefresh={() => {
+          void refresh();
+          void coming.refresh();
+          void pages.refresh();
+        }}
+        sourceScreen="flash_sales"
+        extras={unitsLeft}
+        empty={
+          !event
+            ? {
+                icon: "zap",
+                title: "No flash sale right now",
+                message: coming.events.length ? "The next one is below. Ask and we’ll tell you when it starts." : "When a sale starts, it will be here.",
+                action: { label: "See all deals", onPress: () => router.push("/(root)/screens/deals") },
+              }
+            : activeCount(filters)
+              ? {
+                  icon: "search-x",
+                  title: "Nothing matches those filters",
+                  message: "Take a filter off to see more.",
+                  action: { label: "Clear all filters", onPress: () => setFilters({ sort: filters.sort }) },
+                }
+              : { icon: "package-search", title: "Nothing in this sale yet", message: "Stores are still adding products." }
+        }
+        header={
+          <>
+            <PageIntro title={event?.title ?? "Flash sales"} message={event?.subtitle ?? undefined} inset={pad}>
+              {event ? <FlashSaleCountdown endsAt={event.endsAt} /> : null}
+            </PageIntro>
+            {events.length > 1 ? (
+              <ChipRow inset={pad} style={styles.events}>
+                {events.map(({ id, slug, title }) => (
+                  <Chip key={id} label={title} selected={slug === event?.slug} onPress={() => setPicked(slug)} />
+                ))}
+              </ChipRow>
+            ) : null}
+            {event && pages.products.length > 1 ? (
+              <FilterBar
+                filters={filters}
+                onChange={setFilters}
+                inset={pad}
+                options={{ stores, onSale: false }}
+                resultLabel={showWords(products.length, pages.hasMore)}
               />
-            ) : (
-              <CommerceSeeAllEmptyState
-                icon="flash-outline"
-                title="No flash sales yet"
-                subtitle="Check back soon for limited-time offers from ODOS vendors."
-              />
-            )
-          }
-        />
-      ) : (
-        <ImageReadyScreenGate
-          resetKey={imageReadyResetKey}
-          enabled
-          skeleton={
-            <View
-              style={{
-                paddingHorizontal: horizontalPadding,
-                paddingTop: rV(8),
-                paddingBottom: sectionSpacing,
-              }}
-            >
-              {listHeader}
-              <ProductListSkeleton count={2} />
+            ) : null}
+          </>
+        }
+        footer={
+          coming.events.length ? (
+            <View style={styles.coming}>
+              <PageSection title="Coming up" description="Ask to be told when they start." inset={pad}>
+                <ComingSales events={coming.events} inset={pad} />
+              </PageSection>
             </View>
-          }
-        >
-          <FlatList
-            data={displayed}
-            keyExtractor={(item) => item.id}
-            ListHeaderComponent={listHeader}
-            onEndReached={() => void loadMore()}
-            onEndReachedThreshold={0.45}
-            initialNumToRender={8}
-            maxToRenderPerBatch={6}
-            windowSize={7}
-            removeClippedSubviews
-            ListFooterComponent={
-              isSearching ? undefined : <CatalogScrollFooter isLoadingMore={isLoadingMore} />
-            }
-            ItemSeparatorComponent={() => <View style={{ height: productCardGapY() }} />}
-            renderItem={({ item }) => (
-              <RecommendationCard {...item} />
-            )}
-            contentContainerStyle={{
-              paddingHorizontal: horizontalPadding,
-              paddingTop: rV(8),
-              paddingBottom: sectionSpacing,
-            }}
-            showsVerticalScrollIndicator={false}
-          />
-        </ImageReadyScreenGate>
-      )}
+          ) : null
+        }
+      />
     </View>
   );
 }
+
+const NONE: CatalogProductItem[] = [];
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  events: { marginBottom: 16 },
+  coming: { marginTop: 32 },
+});

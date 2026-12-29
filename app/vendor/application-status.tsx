@@ -1,184 +1,102 @@
-import ScreenLoader from "@/components/loaders/ScreenLoader";
-import {
-  AccountActionButton,
-  AccountEmptyState,
-  AccountListCard,
-  StatusBadge,
-  VendorDetailRow,
-  VendorNoticeCard,
-  VendorScreenShell,
-  VendorSectionHeader,
-  vendorStyles,
-} from "@/components/vendor/VendorUi";
-import Fonts from "@/constants/Fonts";
+import { SignInState } from "@/components/orders/SignInState";
+import { Badge, Button, ErrorState, Notice, ScreenHeader, Txt } from "@/components/ui";
+import { SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
+import { FigureLine, SellerSection } from "@/components/vendor/SellerSection";
+import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { useVendorStore } from "@/stores/vendorStore";
-import { rMS, rV, useResponsive } from "@/styles/responsive";
+import { sellerStatusCopy } from "@/utils/sellerStatus";
+import { switchWorkspaceMode } from "@/utils/workspaceNavigation";
 import { router, useFocusEffect } from "expo-router";
-import React, { useCallback, useMemo } from "react";
-import { ScrollView, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
 
-const statusCopy = {
-  none: {
-    title: "No vendor application yet",
-    body: "You can submit a vendor application any time from this account. ODOS will review the business information before enabling store management.",
-  },
-  pending: {
-    title: "Application received",
-    body: "Your vendor request is queued. We'll keep this screen updated as soon as the review moves forward.",
-  },
-  under_review: {
-    title: "Under review",
-    body: "The ODOS team is reviewing your store details. Make sure your contact number stays reachable in case clarifications are needed.",
-  },
-  approved: {
-    title: "Vendor access approved",
-    body: "Your account now includes vendor access. You can manage products, orders, and your storefront without creating a second login.",
-  },
-  rejected: {
-    title: "Application needs changes",
-    body: "Your previous submission wasn't approved yet. Review the feedback below, update the information, and apply again when ready.",
-  },
-  suspended: {
-    title: "Vendor access suspended",
-    body: "The vendor profile still exists, but storefront actions are currently blocked until ODOS re-enables access.",
-  },
-};
+const support = () =>
+  router.push({ pathname: "/screens/support/chat", params: { subject: "My seller application", fallback: "/vendor/application-status" } } as never);
 
 export default function VendorApplicationStatusScreen() {
-  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { contentMaxWidth } = useResponsive();
+  const { refreshCurrentUser } = useAuth();
   const { isHydrating, session, user } = useVendorSession();
-  const {
-    error,
-    isLoading,
-    refreshVendorState,
-    vendorApplication,
-    vendorProfile,
-    vendorStatus,
-  } = useVendorStore();
+  const { error, hasLoadedVendorState, refreshVendorState, vendorApplication: application, vendorProfile, vendorStatus } = useVendorStore();
+  const [refreshing, setRefreshing] = useState(false);
+  const latest = useRef(session);
+  useEffect(() => {
+    latest.current = session;
+  });
+  const userId = user?.id;
 
+  // Always asks: this page is opened to find out whether the answer has come.
+  const load = useCallback(async () => {
+    await refreshVendorState(latest.current, { force: true });
+  }, [refreshVendorState]);
   useFocusEffect(
     useCallback(() => {
-      if (!isHydrating && !user) {
-        router.replace("/(root)/(auth)/signin");
-        return undefined;
-      }
-
-      if (user) {
-        void refreshVendorState(session);
-      }
-
-      return undefined;
-    }, [isHydrating, refreshVendorState, session, user]),
+      if (userId) void load();
+    }, [load, userId]),
   );
+  const refresh = async () => {
+    setRefreshing(true);
+    // An approval changes what the account may open, not only this page.
+    await Promise.all([load(), refreshCurrentUser().catch(() => null)]);
+    setRefreshing(false);
+  };
 
-  const currentCopy = useMemo(() => statusCopy[vendorStatus], [vendorStatus]);
+  const reason = vendorStatus === "rejected" || vendorStatus === "suspended" ? (application?.rejectionReason ?? vendorProfile?.rejectionReason ?? null) : null;
+  const copy = sellerStatusCopy(vendorStatus, { reason, submittedAt: application?.submittedAt });
 
-  const detailItems = [
-    { label: "Business", value: vendorApplication?.businessName || vendorProfile?.businessName },
-    { label: "Store", value: vendorApplication?.storeName || vendorProfile?.storeName },
-    {
-      label: "Category",
-      value: vendorApplication?.businessCategory || vendorProfile?.businessCategory,
-    },
-    { label: "City", value: vendorApplication?.city },
-    { label: "Region", value: vendorApplication?.region },
-    {
-      label: "Submitted",
-      value: vendorApplication?.submittedAt
-        ? new Date(vendorApplication.submittedAt).toLocaleDateString()
-        : undefined,
-    },
-  ].filter((item) => Boolean(item.value)) as Array<{ label: string; value: string }>;
-
-  const rejectionNote =
-    vendorApplication?.rejectionReason || vendorProfile?.rejectionReason;
-
-  const primaryLabel =
-    vendorStatus === "approved"
-      ? "Open Vendor Dashboard"
-      : vendorStatus === "rejected"
-        ? "Apply Again"
-        : vendorStatus === "none"
-          ? "Start Application"
-          : "Update Application Details";
-
-  if (isLoading && !vendorApplication && !vendorProfile) {
-    return (
-      <VendorScreenShell
-        title="Vendor Status"
-        showSettings={false}
-        loading
-        loadingLabel="Loading application status..."
-      />
+  let body: React.ReactNode;
+  if (!user) {
+    body = isHydrating ? <SellerSkeleton /> : <SignInState icon="store" title="Log in to see your application" message="It stays with your ODOS account." />;
+  } else if (!hasLoadedVendorState) {
+    body = <SellerSkeleton />;
+  } else if (error && !application && !vendorProfile) {
+    body = <ErrorState error={error} onRetry={() => void refresh()} retrying={refreshing} />;
+  } else {
+    body = (
+      <SellerScroll onRefresh={() => void refresh()} isRefreshing={refreshing}>
+        <View style={styles.top}>
+          <View style={styles.badge}>
+            <Badge label={copy.label} tone={copy.tone} />
+          </View>
+          <Txt variant="title" accessibilityRole="header">
+            {copy.title}
+          </Txt>
+          {reason ? <Notice tone="danger" title="What ODOS said" message={reason} /> : null}
+          <Txt color="muted">{copy.body}</Txt>
+        </View>
+        <View style={styles.actions}>
+          {vendorStatus === "approved" ? <Button label="Open the Seller Center" size="lg" onPress={() => void switchWorkspaceMode("sell_only")} /> : null}
+          {vendorStatus === "none" || vendorStatus === "rejected" ? (
+            <Button label={vendorStatus === "none" ? "Start your application" : "Apply again"} variant="accent" size="lg" onPress={() => router.push("/vendor/apply")} />
+          ) : null}
+          {vendorStatus !== "none" && vendorStatus !== "approved" ? <Button label="Contact support" icon="headphones" variant="outline" size="lg" onPress={support} /> : null}
+        </View>
+        {application ? (
+          <SellerSection title="What you sent" gap={0}>
+            <FigureLine label="Business name" value={application.businessName} />
+            <FigureLine label={application.offerings.includes("products") ? "Store name" : "Trading name"} value={application.storeName} />
+            <FigureLine label="What you do" value={application.offerings.length > 1 ? "Products and services" : application.offerings[0] === "services" ? "Services" : "Products"} />
+            <FigureLine label={application.offerings.includes("products") ? "Category" : "Main trade"} value={application.businessCategory} />
+            <FigureLine label="Where you are" value={[application.city, application.region].filter(Boolean).join(", ")} />
+            <FigureLine label="Phone" value={application.phoneNumber} last />
+          </SellerSection>
+        ) : null}
+      </SellerScroll>
     );
   }
-
   return (
-    <VendorScreenShell title="Vendor Status" showSettings={false}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[
-          vendorStyles.content,
-          { paddingBottom: insets.bottom + rV(28) },
-        ]}
-      >
-        <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth }]}>
-          <AccountListCard>
-            <StatusBadge status={vendorStatus} />
-            <VendorSectionHeader title={currentCopy.title} description={currentCopy.body} />
-            {error ? (
-              <Text style={{ fontFamily: Fonts.text, fontSize: rMS(12), color: colors.dangerText }}>
-                {error}
-              </Text>
-            ) : null}
-          </AccountListCard>
-
-          {vendorStatus === "none" ? (
-            <AccountEmptyState
-              icon="briefcase-outline"
-              title="Start your vendor journey"
-              message="ODOS keeps the customer and vendor experience on the same account. Apply once and come back here for review updates."
-            />
-          ) : (
-            <AccountListCard>
-              <VendorSectionHeader
-                title="Application summary"
-                description="Details from your latest vendor submission."
-              />
-              {detailItems.map((item, index) => (
-                <VendorDetailRow
-                  key={item.label}
-                  label={item.label}
-                  value={item.value}
-                  isLast={index === detailItems.length - 1 && !rejectionNote}
-                />
-              ))}
-              {rejectionNote ? (
-                <VendorNoticeCard title="Review note" body={rejectionNote} />
-              ) : null}
-            </AccountListCard>
-          )}
-
-          <AccountActionButton
-            label={primaryLabel}
-            variant="primary"
-            onPress={() => {
-              if (vendorStatus === "approved") {
-                router.push("/vendor/dashboard" as any);
-                return;
-              }
-
-              router.push("/vendor/apply" as any);
-            }}
-          />
-        </View>
-      </ScrollView>
-    </VendorScreenShell>
+    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      <ScreenHeader title="Your application" />
+      {body}
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  top: { gap: 10, paddingTop: 8 },
+  badge: { flexDirection: "row" },
+  actions: { gap: 10 },
+});
