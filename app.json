@@ -9,11 +9,16 @@
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#ffffff",
     "ios": {
+      "icon": {
+        "light": "./assets/images/icon.png",
+        "dark": "./assets/images/icon-dark.png",
+        "tinted": "./assets/images/icon-tinted.png"
+      },
       "supportsTablet": false,
       "bundleIdentifier": "com.paul.odos",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSLocationWhenInUseUsageDescription": "ODOS uses your location to show stores near you, pin a delivery address and put your own store on the map."
+        "NSLocationWhenInUseUsageDescription": "ODOS uses your location to show shops near you, pin a delivery address and put your own shop on the map."
       },
       "usesAppleSignIn": true
     },
@@ -24,7 +29,7 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "monochromeImage": "./assets/images/adaptive-icon-monochrome.png",
-        "backgroundColor": "#ff6a2b"
+        "backgroundColor": "#ffffff"
       },
       "backgroundColor": "#ffffff"
     },
@@ -63,7 +68,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "ODOS uses your location to show stores near you, pin a delivery address and put your own store on the map."
+          "locationWhenInUsePermission": "ODOS uses your location to show shops near you, pin a delivery address and put your own shop on the map."
         }
       ],
       [
