@@ -69,9 +69,9 @@ export function InventoryList({ initialFilter = "all" }: { initialFilter?: Stock
   }, [facts.reorder, filter, performance, products, query, windowDays]);
 
   const save = useCallback(
-    async (product: VendorProduct, stock: number) => {
+    async (product: VendorProduct, stock: number, stockWas: number) => {
       try {
-        await patchStock(session, product.id, stock);
+        await patchStock(session, product.id, stock, stockWas);
         showSuccessToast(`${product.name}: ${stock} in stock`);
         return true;
       } catch (failure) {

@@ -54,7 +54,10 @@ export async function parseApiErrorMessage(
   // a deploy problem, and the person reading this screen is a shop owner who
   // cannot deploy anything — so they get a plain sentence, and the actionable
   // detail goes to the console where a developer will actually see it.
-  if (response.status === 404 || response.status === 405) {
+  // A record that is gone answers 404 too, with a sentence of its own.
+  const reason = response.status === 404 ? await response.clone().json().then((body) => (body as { detail?: unknown } | null)?.detail, () => null) : null;
+  const gone = typeof reason === "string" && reason.trim() !== "" && reason !== "Not Found";
+  if ((response.status === 404 && !gone) || response.status === 405) {
     if (__DEV__) {
       console.warn(
         `[ODOS] ${response.status} on ${response.url} — the app expects an endpoint this ` +

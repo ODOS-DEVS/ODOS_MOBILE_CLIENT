@@ -1,5 +1,6 @@
 import { API_BASE_URL } from "@/constants/auth";
 import { resolveCatalogImage } from "@/constants/catalogImages";
+import { ApiError } from "@/services/apiClient";
 import {
   VENDOR_MAX_PAGE,
   buildHeaders,
@@ -162,7 +163,7 @@ export async function patchVendorProductPrice(
     body: formData,
   });
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
+    throw new ApiError(await parseErrorMessage(response), response.status);
   }
   const payload = await parseResponse<VendorProductApi>(response);
   if (!payload) {
@@ -244,7 +245,7 @@ async function sendProductPatch(accessToken: string, productId: string, formData
     body: formData,
   });
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
+    throw new ApiError(await parseErrorMessage(response), response.status);
   }
   const payload = await parseResponse<VendorProductApi>(response);
   if (!payload) {
@@ -278,7 +279,10 @@ export async function updateVendorProduct(
     // No discount is sent as the price itself.
     formData.append("old_price", cedisWire(changes.oldPrice ?? changes.price));
   }
-  if (changes.stock !== undefined) formData.append("stock", String(changes.stock));
+  if (changes.stock !== undefined) {
+    formData.append("stock", String(changes.stock));
+    if (changes.stockWas !== undefined) formData.append("stock_was", String(changes.stockWas));
+  }
   const lists = [
     ["color_options", changes.colorOptions, ", "],
     ["size_options", changes.sizeOptions, ", "],
@@ -338,7 +342,7 @@ export async function deleteVendorProduct(session: VendorSessionContext, product
   );
 
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
+    throw new ApiError(await parseErrorMessage(response), response.status);
   }
 }
 
@@ -358,7 +362,7 @@ export async function updateVendorProductStatus(
   );
 
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
+    throw new ApiError(await parseErrorMessage(response), response.status);
   }
 
   const payload = await parseResponse<VendorProductApi>(response);
@@ -372,6 +376,8 @@ export async function patchVendorProductStock(
   session: VendorSessionContext,
   productId: string,
   stock: number,
+  /** The count they were looking at, so a sale made since is not undone. */
+  stockWas: number,
 ) {
   const accessToken = requireAccessToken(session);
   const response = await fetch(
@@ -379,12 +385,12 @@ export async function patchVendorProductStock(
     {
       method: "PATCH",
       headers: buildHeaders(accessToken),
-      body: JSON.stringify({ stock }),
+      body: JSON.stringify({ stock, stock_was: stockWas }),
     },
   );
 
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
+    throw new ApiError(await parseErrorMessage(response), response.status);
   }
 
   const payload = await parseResponse<VendorProductApi>(response);

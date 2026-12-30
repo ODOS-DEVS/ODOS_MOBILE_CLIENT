@@ -8,6 +8,7 @@ import { SaveButton, SellerScreen, SellerScroll } from "@/components/vendor/Sell
 import { useToast } from "@/context/ToastContext";
 import { useCatalogCategories } from "@/hooks/useCatalog";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
+import { ApiError } from "@/services/apiClient";
 import { useStoreStore } from "@/stores/storeStore";
 import { useResponsive } from "@/styles/responsive";
 import type { VendorProduct } from "@/types/store";
@@ -87,6 +88,8 @@ export function ProductForm({
   const [draft, setDraft] = useState<ProductDraft>(start);
   const [errors, setErrors] = useState<ProductErrors>({});
   const [done, setDone] = useState(false);
+  /** The count an edit replaces. */
+  const [counted, setCounted] = useState(product?.stock);
   const [part, setPart] = useState<Part>("words");
   const [partOpen, setPartOpen] = useState(false);
   const openPart = (next: Part) => {
@@ -150,7 +153,7 @@ export function ProductForm({
     }
     try {
       if (product) {
-        await updateProduct(session, product.id, productChanges(product, draft, input));
+        await updateProduct(session, product.id, { ...productChanges(product, draft, input), stockWas: counted });
         showSuccessToast(backToReview ? "Saved. ODOS will review it before it shows again." : "Product saved");
       } else {
         await createProduct(session, input, createKey);
@@ -158,6 +161,15 @@ export function ProductForm({
       }
       setDone(true);
     } catch (error) {
+      if (product && error instanceof ApiError && error.status === 409) {
+        const fresh = useStoreStore.getState().products.find((entry) => entry.id === product.id);
+        if (fresh) {
+          setCounted(fresh.stock);
+          change({ stock: String(fresh.stock) });
+        }
+      }
+      // Deleted on another phone: there is nothing left to edit.
+      if (product && error instanceof ApiError && error.status === 404) setDone(true);
       showErrorToast(error instanceof Error ? error.message : "We couldn’t save this product. Try again.");
     }
   };

@@ -125,6 +125,8 @@ export type VendorProductChanges = {
   /** Null takes the discount off. */
   oldPrice?: number | null;
   stock?: number;
+  /** The count they were looking at, so a sale made since is not undone. */
+  stockWas?: number;
   colorOptions?: string[];
   sizeOptions?: string[];
   specifications?: string[];

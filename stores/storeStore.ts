@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import { ApiError } from "@/services/apiClient";
 import { bulkUpdateVendorProducts, createVendorProduct, deleteVendorProduct, fetchVendorProducts, findVendorProduct, patchVendorProductPrice, patchVendorProductStock, updateVendorProduct, updateVendorProductStatus } from "@/services/sellerProductsService";
 import { VENDOR_MAX_PAGE } from "@/services/sellerRequest";
 import { fetchVendorProductPerformance } from "@/services/sellerStockService";
@@ -67,6 +68,7 @@ type StoreStoreState = {
     session: VendorSessionContext,
     productId: string,
     stock: number,
+    stockWas: number,
   ) => Promise<VendorProduct>;
   bulkUpdateProducts: (
     session: VendorSessionContext,
@@ -118,6 +120,15 @@ function mergeCatalogue(shown: VendorProduct[], read: VendorProduct[], complete:
     return mine && mine.updatedAt > product.updatedAt ? mine : product;
   });
   return complete ? merged : [...merged, ...kept.values()];
+}
+
+/** After a refusal that says this phone is behind: another phone deleted the product, or a sale changed its stock. */
+async function catchUp(session: VendorSessionContext, productId: string, error: unknown) {
+  const status = error instanceof ApiError ? error.status : 0;
+  if (status !== 404 && status !== 409) return;
+  const fresh = status === 409 ? await findVendorProduct(session, productId).catch(() => undefined) : null;
+  if (fresh) useStoreStore.getState().upsertRealtimeProduct(fresh);
+  else if (fresh === null) useStoreStore.setState((state) => ({ products: state.products.filter((product) => product.id !== productId) }));
 }
 
 export const useStoreStore = create<StoreStoreState>((set, get) => ({
@@ -236,6 +247,9 @@ export const useStoreStore = create<StoreStoreState>((set, get) => ({
         ),
       }));
       return updatedProduct;
+    } catch (error) {
+      await catchUp(session, productId, error);
+      throw error;
     } finally {
       set({ updatingProductId: null });
     }
@@ -275,6 +289,7 @@ export const useStoreStore = create<StoreStoreState>((set, get) => ({
       }));
       return updatedProduct;
     } catch (error) {
+      await catchUp(session, productId, error);
       const nextMessage =
         error instanceof Error
           ? error.message
@@ -296,6 +311,7 @@ export const useStoreStore = create<StoreStoreState>((set, get) => ({
         updatingProductId: null,
       }));
     } catch (error) {
+      await catchUp(session, productId, error);
       const nextMessage =
         error instanceof Error
           ? error.message
@@ -320,6 +336,7 @@ export const useStoreStore = create<StoreStoreState>((set, get) => ({
       }));
       return updatedProduct;
     } catch (error) {
+      await catchUp(session, productId, error);
       const nextMessage =
         error instanceof Error
           ? error.message
@@ -332,10 +349,10 @@ export const useStoreStore = create<StoreStoreState>((set, get) => ({
     }
   },
 
-  patchProductStock: async (session, productId, stock) => {
+  patchProductStock: async (session, productId, stock, stockWas) => {
     set({ updatingProductId: productId, error: null });
     try {
-      const updatedProduct = await patchVendorProductStock(session, productId, stock);
+      const updatedProduct = await patchVendorProductStock(session, productId, stock, stockWas);
       set((state) => ({
         products: state.products.map((product) =>
           product.id === updatedProduct.id ? updatedProduct : product,
@@ -344,6 +361,7 @@ export const useStoreStore = create<StoreStoreState>((set, get) => ({
       }));
       return updatedProduct;
     } catch (error) {
+      await catchUp(session, productId, error);
       const nextMessage =
         error instanceof Error
           ? error.message

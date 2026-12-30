@@ -17,7 +17,7 @@ export const StockRow = memo(function StockRow({
   product: VendorProduct;
   /** How fast it sells and what to order, when there are sales to go on. */
   note: string | null;
-  onSave: (product: VendorProduct, stock: number) => Promise<boolean>;
+  onSave: (product: VendorProduct, stock: number, stockWas: number) => Promise<boolean>;
 }) {
   const { width, fontScale } = useWindowDimensions();
   // Beside the name there is no room left for the name itself.
@@ -25,6 +25,9 @@ export const StockRow = memo(function StockRow({
   const [draft, setDraft] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const waiting = useRef<number | null>(null);
+  /** The count the next one replaces: what was on screen when the change began. */
+  const from = useRef<number | null>(null);
+  const sending = useRef(Promise.resolve(true));
   const latest = useRef({ product, onSave });
   useEffect(() => {
     latest.current = { product, onSave };
@@ -35,13 +38,27 @@ export const StockRow = memo(function StockRow({
     timer.current = null;
     const next = waiting.current;
     waiting.current = null;
-    if (next === null || next === latest.current.product.stock) {
-      if (next !== null) setDraft(null);
+    if (next === null) return;
+    const was = from.current ?? latest.current.product.stock;
+    if (next === was) {
+      rest();
       return;
     }
-    await latest.current.onSave(latest.current.product, next);
-    // A tap made during the save has its own save coming.
-    if (waiting.current === null) setDraft(null);
+    from.current = next;
+    // One after another, because each is checked against the one before.
+    sending.current = sending.current.then((saved) => saved && latest.current.onSave(latest.current.product, next, was));
+    if (!(await sending.current)) {
+      sending.current = Promise.resolve(true);
+      rest();
+    } else if (waiting.current === null && from.current === next) rest();
+  };
+  /** Back to the shop's own count. */
+  const rest = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    waiting.current = null;
+    from.current = null;
+    setDraft(null);
   };
   // Scrolling the row away must not lose a count that was still settling.
   const flush = useRef(save);
@@ -51,6 +68,7 @@ export const StockRow = memo(function StockRow({
   useEffect(() => () => void flush.current(), []);
 
   const change = (next: number) => {
+    from.current ??= product.stock;
     waiting.current = Math.max(0, next);
     setDraft(String(Math.max(0, next)));
     if (timer.current) clearTimeout(timer.current);
@@ -87,10 +105,11 @@ export const StockRow = memo(function StockRow({
         onStep={change}
         onType={(digits) => {
           if (timer.current) clearTimeout(timer.current);
+          from.current ??= product.stock;
           waiting.current = digits ? Number(digits) : null;
           setDraft(digits);
         }}
-        onBlur={() => (waiting.current === null ? setDraft(null) : void save())}
+        onBlur={() => void (waiting.current === null ? (draft === "" ? rest() : undefined) : save())}
         style={stacked ? styles.under : undefined}
       />
     </View>

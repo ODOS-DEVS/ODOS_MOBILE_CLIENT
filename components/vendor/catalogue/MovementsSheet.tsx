@@ -10,6 +10,8 @@ const REASONS: Record<string, string> = {
   manual: "You changed it",
   bulk: "Changed with others",
   order_sale: "Sold",
+  order_reserve: "Held for an order",
+  order_release: "Put back",
   return_restock: "Returned to stock",
   system: "Changed by ODOS",
 };

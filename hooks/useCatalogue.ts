@@ -17,7 +17,7 @@ export function useCatalogue() {
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    if (!session.accessToken) return;
+    if (!session.accessToken || !session.userId) return;
     await Promise.all([fetchProducts(session), fetchPerformance(session, { days: 30 })]);
   }, [fetchPerformance, fetchProducts, session]);
 

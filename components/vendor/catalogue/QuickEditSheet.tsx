@@ -2,6 +2,7 @@ import { Button, discountPercent, formatPrice, Sheet, Txt } from "@/components/u
 import { CountStepper } from "@/components/vendor/catalogue/CountStepper";
 import { CedisField } from "@/components/vendor/CedisField";
 import { useToast } from "@/context/ToastContext";
+import { ApiError } from "@/services/apiClient";
 import { useStoreStore } from "@/stores/storeStore";
 import type { VendorProduct } from "@/types/store";
 import type { VendorSessionContext } from "@/types/vendor";
@@ -26,6 +27,8 @@ function EditForm({ edit: { product, field }, open, session, onClose }: { edit: 
   const [price, setPrice] = useState(product.price > 0 ? String(product.price) : "");
   const [compareAt, setCompareAt] = useState(discounted ? String(discounted) : "");
   const [stock, setStock] = useState(String(product.stock));
+  /** The count this one replaces. */
+  const [counted, setCounted] = useState(product.stock);
   const [saving, setSaving] = useState(false);
 
   const now = parseCedis(price);
@@ -33,17 +36,23 @@ function EditForm({ edit: { product, field }, open, session, onClose }: { edit: 
   const tooLow = was.amount != null && now.amount != null && was.amount <= now.amount;
   const off = now.amount && was.amount && !tooLow ? discountPercent(now.amount, was.amount) : 0;
   const priceChanged = now.amount !== product.price || (was.amount ?? null) !== discounted;
-  const stockChanged = stock !== "" && Number(stock) !== product.stock;
+  const stockChanged = stock !== "" && Number(stock) !== counted;
   const valid = Boolean(now.amount) && !was.problem && !tooLow && stock !== "";
 
   const save = async () => {
     setSaving(true);
     try {
       if (priceChanged && now.amount) await patchPrice(session, product.id, { price: now.amount, oldPrice: was.amount ?? undefined });
-      if (stockChanged) await patchStock(session, product.id, Number(stock));
+      if (stockChanged) await patchStock(session, product.id, Number(stock), counted);
       showSuccessToast("Saved");
       onClose();
     } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 404) onClose();
+      const fresh = failure instanceof ApiError && failure.status === 409 ? useStoreStore.getState().products.find((entry) => entry.id === product.id) : undefined;
+      if (fresh) {
+        setCounted(fresh.stock);
+        setStock(String(fresh.stock));
+      }
       showErrorToast(failure instanceof Error ? failure.message : "That didn’t save. Try again.");
     } finally {
       setSaving(false);

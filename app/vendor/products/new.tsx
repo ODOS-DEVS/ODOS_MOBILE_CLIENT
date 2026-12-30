@@ -23,7 +23,7 @@ export default function VendorProductScreen() {
   const title = editing ? "Edit product" : "Add product";
 
   useEffect(() => {
-    if (!wanted || !session.accessToken) return;
+    if (!wanted || !session.accessToken || !session.userId) return;
     let here = true;
     fetchProduct(session, wanted).then(
       (product) => here && setLookup({ state: "done", product }),
