@@ -6,7 +6,8 @@ import { BuyBar } from "@/components/product/BuyBar";
 import { PriceAlert } from "@/components/product/PriceAlert";
 import { ProductGrid } from "@/components/home/ProductForms";
 import ProductGallery, { galleryHeight, ProductThumbs } from "@/components/product/ProductGallery";
-import { PRODUCT_HEADER, PRODUCT_TABS, ProductHeader, type ProductPart } from "@/components/product/ProductHeader";
+import { PAGE_TABS, PHOTO_HEADER, type PageTab } from "@/components/catalog/PhotoHeader";
+import { ProductHeader } from "@/components/product/ProductHeader";
 import { ProductOfferCard } from "@/components/product/ProductOfferCard";
 import { ColourOptions, SizeOptions } from "@/components/product/ProductOptions";
 import { ProductRail } from "@/components/product/ProductRail";
@@ -70,7 +71,7 @@ type Params = {
 };
 
 const LOW_STOCK = 5;
-const PARTS: ProductPart[] = [
+const PARTS: PageTab[] = [
   { key: "overview", label: "Overview" },
   { key: "details", label: "Details" },
   { key: "reviews", label: "Reviews" },
@@ -252,12 +253,12 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
   const showOptions = () => {
     haptic.warning();
     setShowMissing(true);
-    scroll.current?.scrollTo({ y: Math.max(0, optionsAt.current - insets.top - PRODUCT_HEADER - PRODUCT_TABS - 16), animated: true });
+    scroll.current?.scrollTo({ y: Math.max(0, optionsAt.current - insets.top - PHOTO_HEADER - PAGE_TABS - 16), animated: true });
   };
 
   // The height of what covers the top of the page once it has scrolled.
-  const covered = insets.top + PRODUCT_HEADER + PRODUCT_TABS;
-  const solidAt = photoHeight - insets.top - PRODUCT_HEADER - 24;
+  const covered = insets.top + PHOTO_HEADER + PAGE_TABS;
+  const solidAt = photoHeight - insets.top - PHOTO_HEADER - 24;
   useEffect(() => {
     const id = scrollY.addListener(({ value }) => {
       const passed = PARTS.filter(({ key }) => value + covered + 40 >= (partsAt.current[key] ?? Infinity));

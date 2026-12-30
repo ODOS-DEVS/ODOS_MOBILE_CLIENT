@@ -6,7 +6,7 @@ import type { CatalogProductItem } from "@/hooks/useCatalog";
 import { PRODUCT_CARD_GAP_X, PRODUCT_CARD_GAP_Y, useResponsive } from "@/styles/responsive";
 import { openProductDetail } from "@/utils/productNavigation";
 import React, { useCallback } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View, type FlatListProps } from "react-native";
+import { ActivityIndicator, Animated, RefreshControl, StyleSheet, View, type FlatList, type FlatListProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export type ProductListProps = {
@@ -35,6 +35,9 @@ export type ProductListProps = {
   footer?: React.ReactElement | null;
   hideSeller?: boolean;
   viewOnly?: boolean;
+  /** Follows how far down the list is, for a bar that floats over it. */
+  scrollY?: Animated.Value;
+  listRef?: React.Ref<FlatList<CatalogProductItem>>;
 } & Pick<FlatListProps<CatalogProductItem>, "keyboardShouldPersistTaps" | "keyboardDismissMode">;
 
 /** A grid of products that only draws what is near the screen, with its loading, empty and failed states. */
@@ -58,6 +61,8 @@ export function ProductList({
   footer,
   hideSeller,
   viewOnly,
+  scrollY,
+  listRef,
   ...rest
 }: ProductListProps) {
   const { colors } = useTheme();
@@ -89,7 +94,8 @@ export function ProductList({
   );
 
   return (
-    <FlatList
+    <Animated.FlatList
+      ref={listRef}
       key={columns}
       data={waiting || problem ? NONE : products}
       keyExtractor={(item) => item.id}
@@ -134,7 +140,9 @@ export function ProductList({
       }
       onEndReached={moreProblem ? undefined : onMore}
       onEndReachedThreshold={0.8}
-      refreshControl={onRefresh ? <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={colors.muted} /> : undefined}
+      refreshControl={onRefresh ? <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={colors.muted} progressViewOffset={scrollY ? insets.top : 0} /> : undefined}
+      scrollEventThrottle={16}
+      onScroll={scrollY ? Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true }) : undefined}
       initialNumToRender={columns * 3}
       maxToRenderPerBatch={columns * 3}
       windowSize={7}

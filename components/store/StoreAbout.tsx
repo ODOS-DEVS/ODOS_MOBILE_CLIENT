@@ -1,5 +1,7 @@
 import { openStoreMap } from "@/components/store/StorefrontExperience";
-import { Button, ListRow, RowGroup, SectionHeader, Txt, type ListRowProps } from "@/components/ui";
+import { Button, Icon, ListRow, RowGroup, SectionHeader, Txt, type ListRowProps } from "@/components/ui";
+import { radius } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
 import type { StoreItem } from "@/hooks/useCommerce";
 import { computeStoreOpenStatus, getDayKey, getWeekScheduleRows } from "@/utils/storeHours";
 import React from "react";
@@ -18,7 +20,8 @@ const LINKS: { key: "whatsappUrl" | "instagramUrl" | "tiktokUrl" | "facebookUrl"
 const isWebLink = (value?: string) => /^https?:\/\//i.test(value ?? "");
 
 /** The shop in its own words, when it opens, and every way to reach it. */
-export function StoreAbout({ store }: { store: StoreItem }) {
+export function StoreAbout({ store, delivery }: { store: StoreItem; /** What bringing something here costs. Left out for a shop that only does services. */ delivery?: React.ReactNode }) {
+  const { colors } = useTheme();
   const { businessHours: hours } = store;
   const today = getDayKey(new Date());
   const links = LINKS.filter(({ key }) => isWebLink(store[key]));
@@ -33,6 +36,15 @@ export function StoreAbout({ store }: { store: StoreItem }) {
   return (
     <View style={styles.about}>
       {store.description ? <Txt>{store.description}</Txt> : <Txt color="muted">This shop hasn’t written about itself yet. Ask them anything in chat.</Txt>}
+      {store.verified ? (
+        <View style={[styles.checked, { backgroundColor: colors.surfaceMuted }]}>
+          <Icon name="badge-check" size={20} color={colors.accentInk} />
+          <Txt variant="label" weight="medium" style={styles.grow}>
+            ODOS has checked this shop’s papers.
+          </Txt>
+        </View>
+      ) : null}
+      {delivery}
       {rows.length ? (
         <RowGroup>
           {rows.map((row, index) => (
@@ -68,6 +80,7 @@ export function StoreAbout({ store }: { store: StoreItem }) {
 
 const styles = StyleSheet.create({
   about: { gap: 20 },
+  checked: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: radius.md, padding: 12 },
   week: { gap: 8 },
   heading: { marginBottom: 4 },
   day: { flexDirection: "row", gap: 12 },
