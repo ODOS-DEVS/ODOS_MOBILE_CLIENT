@@ -35,6 +35,24 @@ const guide = (item: NonNullable<SuggestApi["resources"]>[number]): Found => ({
   detail: item.summary ?? undefined,
 });
 
+const shopsIn = (data?: SuggestApi) =>
+  (data?.stores ?? []).slice(0, 3).map((item): Found => ({
+    id: item.id,
+    slug: item.slug,
+    title: item.title,
+    imageUrl: resolveApiMediaUrl(item.image_url),
+    detail: item.city ?? item.category ?? undefined,
+  }));
+
+const servicesIn = (data?: SuggestApi) =>
+  (data?.services ?? []).slice(0, 3).map((item): Found => ({
+    id: item.id,
+    slug: item.slug,
+    title: item.title,
+    imageUrl: resolveApiMediaUrl(item.image_url),
+    detail: item.provider_name ?? undefined,
+  }));
+
 /** What the typed words could mean, a moment after the typing stops. */
 export function useSearchSuggestions(typed: string) {
   const wanted = normaliseQuery(typed);
@@ -49,20 +67,8 @@ export function useSearchSuggestions(typed: string) {
   const found = useMemo(
     () => ({
       products: (data?.products ?? []).map(mapProduct),
-      services: (data?.services ?? []).slice(0, 3).map((item): Found => ({
-        id: item.id,
-        slug: item.slug,
-        title: item.title,
-        imageUrl: resolveApiMediaUrl(item.image_url),
-        detail: item.provider_name ?? undefined,
-      })),
-      stores: (data?.stores ?? []).slice(0, 3).map((item): Found => ({
-        id: item.id,
-        slug: item.slug,
-        title: item.title,
-        imageUrl: resolveApiMediaUrl(item.image_url),
-        detail: item.city ?? item.category ?? undefined,
-      })),
+      services: servicesIn(data),
+      stores: shopsIn(data),
       categories: (data?.categories ?? []).slice(0, 3).map((item): Found => ({
         id: item.id,
         slug: item.slug,
@@ -88,10 +94,12 @@ export function useSearchResults(query: string) {
     { staleTimeMs: 60_000 },
   );
   const products = useMemo(() => data?.results.map(({ product }) => mapProduct(product)) ?? NONE, [data]);
-  const around = useCachedQuery<SuggestApi>(words.length >= SHORTEST_QUERY ? suggestUrl(words, "&include=resources&limit=3") : null, {
+  const around = useCachedQuery<SuggestApi>(words.length >= SHORTEST_QUERY ? suggestUrl(words, "&include=resources,stores,services&limit=3") : null, {
     staleTimeMs: 5 * 60_000,
   }).data;
   const guides = useMemo(() => (around?.resources ?? []).map(guide), [around]);
+  const shops = useMemo(() => shopsIn(around), [around]);
+  const services = useMemo(() => servicesIn(around), [around]);
   return {
     products,
     isLoading: Boolean(words) && isLoading,
@@ -100,6 +108,9 @@ export function useSearchResults(query: string) {
     /** The server found more than it sends at once. */
     isCut: products.length >= MOST_RESULTS,
     guides,
+    /** Shops and services that answer to the same words. */
+    shops,
+    services,
     didYouMean: data && products.length < FEW ? (around?.did_you_mean ?? null) : null,
   };
 }

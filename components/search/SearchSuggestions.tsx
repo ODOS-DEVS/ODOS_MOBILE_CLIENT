@@ -8,7 +8,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { searchHistory } from "@/hooks/deviceLists";
 import { useCatalogProducts, type CatalogProductItem } from "@/hooks/useCatalog";
 import { useStockedCategories } from "@/hooks/useStockedCategories";
-import { SHORTEST_QUERY, useSearchSuggestions } from "@/hooks/useSearch";
+import { SHORTEST_QUERY, useSearchSuggestions, type Found } from "@/hooks/useSearch";
 import { initialsFrom, openCategory } from "@/utils/categoryNavigation";
 import { openProductDetail } from "@/utils/productNavigation";
 import { router } from "expo-router";
@@ -31,7 +31,8 @@ function Matched({ title, typed }: { title: string; typed: string }) {
   );
 }
 
-function Row({
+/** One thing the words found, with its picture. */
+export function FoundRow({
   title,
   typed = "",
   detail,
@@ -76,6 +77,9 @@ const Heading = ({ children }: { children: string }) => (
     {children}
   </Txt>
 );
+
+export const openFoundShop = ({ id, title }: Found) => router.push({ pathname: "/(root)/screens/stores/[id]", params: { id, title } });
+export const openFoundService = ({ id }: Found) => router.push({ pathname: "/(root)/screens/services/[serviceId]", params: { serviceId: id } });
 
 /** Someone who cannot name the thing can still describe it. */
 const AskRow = ({ divider }: { divider?: boolean }) => (
@@ -177,7 +181,7 @@ export function SearchSuggestions({ typed, inset, onSearch }: { typed: string; i
     <View style={styles.found}>
       {didYouMean ? (
         <View style={side}>
-          <Row icon="spell-check" title={didYouMean} detail="Did you mean this?" onPress={() => onSearch(didYouMean)} />
+          <FoundRow icon="spell-check" title={didYouMean} detail="Did you mean this?" onPress={() => onSearch(didYouMean)} />
         </View>
       ) : null}
       {products.length ? (
@@ -202,7 +206,7 @@ export function SearchSuggestions({ typed, inset, onSearch }: { typed: string; i
         <View style={side}>
           <Heading>Categories</Heading>
           {categories.map((item) => (
-            <Row key={item.id} image={item.imageUrl} typed={typed} title={item.title} onPress={then(() => openCategory(item))} />
+            <FoundRow key={item.id} image={item.imageUrl} typed={typed} title={item.title} onPress={then(() => openCategory(item))} />
           ))}
         </View>
       ) : null}
@@ -210,14 +214,14 @@ export function SearchSuggestions({ typed, inset, onSearch }: { typed: string; i
         <View style={side}>
           <Heading>Shops</Heading>
           {stores.map((item) => (
-            <Row
+            <FoundRow
               key={item.id}
               round
               image={item.imageUrl}
               typed={typed}
               title={item.title}
               detail={item.detail}
-              onPress={then(() => router.push({ pathname: "/(root)/screens/stores/[id]", params: { id: item.id, title: item.title } }))}
+              onPress={then(() => openFoundShop(item))}
             />
           ))}
         </View>
@@ -226,13 +230,13 @@ export function SearchSuggestions({ typed, inset, onSearch }: { typed: string; i
         <View style={side}>
           <Heading>Services</Heading>
           {services.map((item) => (
-            <Row
+            <FoundRow
               key={item.id}
               image={item.imageUrl}
               typed={typed}
               title={item.title}
               detail={item.detail}
-              onPress={then(() => router.push({ pathname: "/(root)/screens/services/[serviceId]", params: { serviceId: item.id } }))}
+              onPress={then(() => openFoundService(item))}
             />
           ))}
         </View>
@@ -241,7 +245,7 @@ export function SearchSuggestions({ typed, inset, onSearch }: { typed: string; i
         <View style={side}>
           <Heading>Guides and videos</Heading>
           {guides.map((item) => (
-            <Row key={item.id} icon="book-open" typed={typed} title={item.title} onPress={then(() => openResource(item.slug))} />
+            <FoundRow key={item.id} icon="book-open" typed={typed} title={item.title} onPress={then(() => openResource(item.slug))} />
           ))}
         </View>
       ) : null}

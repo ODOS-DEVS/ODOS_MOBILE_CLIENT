@@ -1,7 +1,8 @@
 import { FilterBar } from "@/components/catalog/FilterBar";
 import { ProductList } from "@/components/catalog/ProductList";
 import { openResource } from "@/components/help/resources/ResourceRow";
-import { IconButton, ListRow, Press, RowGroup, SectionHeader, Txt } from "@/components/ui";
+import { Button, ListRow, Press, RowGroup, SectionHeader, Txt } from "@/components/ui";
+import { FoundRow, openFoundService, openFoundShop } from "@/components/search/SearchSuggestions";
 import { useCatalogCategories } from "@/hooks/useCatalog";
 import { countWords, showWords, useFilteredProducts, useFilterStores } from "@/hooks/useProductFilters";
 import { MOST_RESULTS, useSearchResults } from "@/hooks/useSearch";
@@ -27,7 +28,7 @@ export function SearchResults({
   onSearch: (words: string) => void;
 }) {
   const { horizontalPadding: pad } = useResponsive();
-  const { products: found, isLoading, problem, refresh, isCut, guides, didYouMean } = useSearchResults(query);
+  const { products: found, isLoading, problem, refresh, isCut, guides, shops, services, didYouMean } = useSearchResults(query);
   const { categories } = useCatalogCategories();
   const { stores, freeStores, idFor, slugFor } = useFilterStores();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -86,6 +87,8 @@ export function SearchResults({
               message: "Take a filter off to see more.",
               action: { label: "Clear all filters", onPress: () => onFilters({ sort: filters.sort }) },
             }
+          : shops.length || services.length
+          ? { icon: "search-x", title: `No products for “${query}”`, message: "What we found is above.", compact: true }
           : {
               icon: "search-x",
               title: `Nothing for “${query}”`,
@@ -99,7 +102,7 @@ export function SearchResults({
           <View style={[styles.top, { paddingHorizontal: pad }]}>
             <View style={styles.grow}>
               <Txt variant="label" color="muted" accessibilityLiveRegion="polite">
-                {isLoading ? "Searching…" : isCut && !narrowed ? `The ${MOST_RESULTS} closest matches` : products.length ? countWords(products.length) : "No results"}
+                {isLoading ? "Searching…" : isCut && !narrowed ? `The ${MOST_RESULTS} closest matches` : products.length || !(shops.length || services.length) ? countWords(products.length) : `${shops.length + services.length} found`}
               </Txt>
               {didYouMean ? (
                 <Press onPress={() => onSearch(didYouMean)} accessibilityLabel={`Search for ${didYouMean} instead`} style={styles.mean}>
@@ -113,14 +116,27 @@ export function SearchResults({
                 </Press>
               ) : null}
             </View>
-            <IconButton
-              icon={isSaved ? "bookmark" : "bookmark-outline"}
-              selected={isSaved}
-              disabled={isSaving}
-              label={isSaved ? "Search saved. Open saved searches" : "Save this search and hear about new matches"}
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={isSaved ? "check" : "bell"}
+              loading={isSaving}
+              style={styles.save}
+              label={isSaved ? "Search saved" : "Save search"}
+              accessibilityLabel={isSaved ? "Search saved. Open saved searches" : "Save this search and hear about new matches"}
               onPress={() => (isSaved ? router.push("/(root)/screens/saved-searches") : void save())}
             />
           </View>
+          {!narrowed && shops.length + services.length > 0 ? (
+            <View style={[styles.others, { paddingHorizontal: pad }]}>
+              {shops.map((item) => (
+                <FoundRow key={item.id} round image={item.imageUrl} title={item.title} typed={query} detail={["Shop", item.detail].filter(Boolean).join(", ")} onPress={() => openFoundShop(item)} />
+              ))}
+              {services.map((item) => (
+                <FoundRow key={item.id} image={item.imageUrl} title={item.title} typed={query} detail={["Service", item.detail].filter(Boolean).join(", ")} onPress={() => openFoundService(item)} />
+              ))}
+            </View>
+          ) : null}
           {found.length > 1 ? (
             <FilterBar filters={resolved} onChange={onFilters} options={options} inset={pad} resultLabel={showWords(products.length)} />
           ) : null}
@@ -152,6 +168,9 @@ export function SearchResults({
 const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", gap: 12, paddingBottom: 6 },
   grow: { flex: 1 },
+  // Lines its words up with the edge of the list below.
+  save: { marginRight: -12 },
   mean: { minHeight: 40, justifyContent: "center" },
+  others: { paddingBottom: 12 },
   guides: { marginTop: 26 },
 });
