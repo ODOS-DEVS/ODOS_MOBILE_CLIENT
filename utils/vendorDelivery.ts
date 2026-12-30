@@ -94,6 +94,8 @@ export function riderAvailability(rider: Pick<RiderOption, "state" | "minutesAwa
   return rider.minutesAway === null ? "Online" : `${minutesLabel(Math.max(rider.minutesAway, 1))} away`;
 }
 
+export const firstName = (name: string) => name.split(" ")[0];
+
 const CHANGE_RIDER_REASONS = ["They are taking too long", "I can't reach them", "They told me they can't come"];
 
 /** Why a shop asks for another rider. Sent as written, and kept on the delivery's record. */

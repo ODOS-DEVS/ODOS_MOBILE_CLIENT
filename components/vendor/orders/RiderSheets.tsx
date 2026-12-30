@@ -4,7 +4,7 @@ import { useVendorOrderActions } from "@/hooks/useVendorOrderActions";
 import { getRiderOptions } from "@/services/vendorOrdersService";
 import type { RiderOption, RiderOptions, VendorOrder } from "@/types/vendorOrder";
 import { vehicleLabel } from "@/utils/deliveryStatus";
-import { changeRiderReasons, riderAvailability } from "@/utils/vendorDelivery";
+import { changeRiderReasons, firstName, riderAvailability } from "@/utils/vendorDelivery";
 import React, { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { Choice, ChoiceGroup } from "./Choice";
@@ -13,8 +13,6 @@ import { Choice, ChoiceGroup } from "./Choice";
 const ANYONE = "anyone";
 /** Riders move, so the list is asked for again while it is open. */
 const REFRESH_MS = 20_000;
-
-const firstName = (name: string) => name.split(" ")[0];
 
 function riderFacts(rider: RiderOption) {
   return [

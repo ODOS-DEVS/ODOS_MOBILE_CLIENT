@@ -4,6 +4,7 @@ import { useVendorSession } from "@/hooks/useVendorSession";
 import * as api from "@/services/vendorOrdersService";
 import { useVendorOrdersStore } from "@/stores/vendorOrdersStore";
 import type { VendorCancelReason, VendorOrder } from "@/types/vendorOrder";
+import { firstName } from "@/utils/vendorDelivery";
 import { isCollect, nextStep, vendorOrderStatusLabel } from "@/utils/vendorOrderFulfillment";
 import { acknowledgeVendorOrder, cancelVendorOrderReminders } from "@/utils/vendorOrderReminders";
 import { useMemo } from "react";
@@ -162,7 +163,7 @@ export function useVendorOrderActions() {
           () => api.chooseRider(token, order.id, rider.courierId),
           own
             ? `${rider.name} has this order`
-            : `We're asking ${rider.name}. If they can't take it, we'll ask other riders nearby.`,
+            : `We're asking ${firstName(rider.name)}. If they can't take it, we'll ask other riders nearby.`,
           "We couldn't do that. Try again.",
         ),
 

@@ -109,7 +109,7 @@ function AnswerSheet({ order, approve, open, onClose }: { order: VendorOrder; ap
     >
       <Txt>
         {approve
-          ? `This stops order ${order.orderNumber} and starts a refund for ${formatMoney(order.totalAmount)}.`
+          ? `This stops order ${order.orderNumber} and refunds the customer. The items go back on your shelf.`
           : `Order ${order.orderNumber} stays live. Tell the customer why. They’ll see this.`}
       </Txt>
       <TextField

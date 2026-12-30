@@ -39,6 +39,8 @@ export function InviteRiderSheet({ open, onClose, onInvited }: { open: boolean; 
       onClose();
     } catch (error) {
       showToast(messageOf(error, "We couldn’t send that invite. Try again."), "error");
+      // It may have gone through with the answer lost: then it shows in the list behind.
+      onInvited();
     } finally {
       setSaving(false);
     }
