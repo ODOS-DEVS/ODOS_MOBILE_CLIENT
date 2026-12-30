@@ -1,4 +1,4 @@
-import { Button, Sheet, TextField } from "@/components/ui";
+import { Button, haptic, Sheet, TextField } from "@/components/ui";
 import type { PackageView } from "@/utils/orderView";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -32,6 +32,13 @@ export default function DeliveryProblemSheet({
   const [reason, setReason] = useState<Reason | null>(null);
   const [about, setAbout] = useState(EVERY);
   const [details, setDetails] = useState("");
+  const [asked, setAsked] = useState(false);
+
+  const send = () => {
+    setAsked(true);
+    if (!reason) return haptic.error();
+    onSubmit({ reason, details: details.trim() || undefined, packageId: about === EVERY ? undefined : about });
+  };
 
   return (
     <Sheet
@@ -39,19 +46,11 @@ export default function DeliveryProblemSheet({
       onClose={onClose}
       title="Report a problem"
       footer={
-        <Button
-          full
-          label="Report problem"
-          loading={busy}
-          disabled={!reason}
-          onPress={() =>
-            reason && onSubmit({ reason, details: details.trim() || undefined, packageId: about === EVERY ? undefined : about })
-          }
-        />
+        <Button full size="lg" variant="accent" label="Send report" loading={busy} onPress={send} />
       }
     >
       <View style={styles.body}>
-        <ChoiceList label="What went wrong?" options={REASONS} value={reason} onChange={setReason} />
+        <ChoiceList label="What went wrong?" options={REASONS} value={reason} onChange={setReason} errorMessage={asked && !reason ? "Choose what went wrong." : undefined} />
         {packages.length > 1 ? (
           // Naming the package also limits the hold on the money to that one shop.
           <ChoiceList

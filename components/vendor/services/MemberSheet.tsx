@@ -71,7 +71,7 @@ export function MemberSheet({ open, onClose, member, count, onSaved }: { open: b
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title={member ? member.fullName : "Add someone"} footer={<Button full size="lg" label={member ? "Save changes" : "Add to team"} loading={busy === "save"} disabled={busy === "remove"} onPress={save} />}>
+    <Sheet open={open} onClose={onClose} title={member ? member.fullName : "Add someone"} footer={<Button full size="lg" variant="accent" label={member ? "Save changes" : "Add to team"} loading={busy === "save"} disabled={busy === "remove"} onPress={save} />}>
       <TextField label="Full name" value={fullName} onChangeText={setFullName} maxLength={160} placeholder="Ama Boateng" autoCapitalize="words" containerStyle={styles.field} />
       <TextField label="What they do" hint="Optional" value={roleTitle} onChangeText={setRoleTitle} maxLength={120} placeholder="Senior stylist" containerStyle={styles.field} />
       <TextField label="Phone" hint="Only you see this" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={30} containerStyle={styles.field} />

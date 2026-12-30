@@ -1,4 +1,4 @@
-import { ReportForm } from "@/components/safety/ReportSheet";
+import { ReportSheet } from "@/components/safety/ReportSheet";
 import { useBlock } from "@/components/safety/useBlock";
 import { BLOCK_EFFECT, reportWords } from "@/components/safety/words";
 import { Button, IconButton, ListRow, Notice, Sheet, Txt } from "@/components/ui";
@@ -33,7 +33,8 @@ export function SafetyMenu({
   style?: StyleProp<ViewStyle>;
 }) {
   const [open, setOpen] = useState(false);
-  const [step, setStep] = useState<"menu" | "report" | "block">("menu");
+  const [reporting, setReporting] = useState(false);
+  const [step, setStep] = useState<"menu" | "block">("menu");
   const { requireAuth } = useRequireAuth();
   const { busy, failed, block, unblock } = useBlock(name, onBlockChange);
   const close = () => setOpen(false);
@@ -44,15 +45,13 @@ export function SafetyMenu({
     setOpen(true);
   };
 
-  const title = step === "report" ? reportWords(target).title : step === "block" ? `Block ${name}?` : name;
+  const title = step === "block" ? `Block ${name}?` : name;
 
   return (
     <>
       <IconButton icon="ellipsis" label={`Report or block ${name}`} onPress={start} style={style} />
       <Sheet open={open} onClose={close} title={title}>
-        {step === "report" ? (
-          <ReportForm target={target} targetId={targetId} onDone={close} />
-        ) : step === "block" ? (
+        {step === "block" ? (
           <>
             <Txt color="muted">{BLOCK_EFFECT[knownAs]}</Txt>
             {failed ? <Notice tone="danger" message={failed} /> : null}
@@ -69,7 +68,14 @@ export function SafetyMenu({
           </>
         ) : (
           <>
-            <ListRow icon="flag" title={reportWords(target).title} onPress={() => setStep("report")} />
+            <ListRow
+              icon="flag"
+              title={reportWords(target).title}
+              onPress={() => {
+                close();
+                setReporting(true);
+              }}
+            />
             {myBlockId ? (
               <ListRow
                 icon="ban"
@@ -86,6 +92,7 @@ export function SafetyMenu({
           </>
         )}
       </Sheet>
+      <ReportSheet open={reporting} onClose={() => setReporting(false)} target={target} targetId={targetId} />
     </>
   );
 }

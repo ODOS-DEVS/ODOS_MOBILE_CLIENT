@@ -5,29 +5,33 @@ import { useTheme } from "@/context/ThemeContext";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { useVisit } from "@/hooks/useVisit";
 import { sendReport, type ReportReason, type ReportTarget } from "@/services/safetyService";
 import React, { useState } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 type Subject = { target: ReportTarget; targetId: string };
+type SheetProps = Subject & { open: boolean; onClose: () => void };
 
-/** The questions themselves, for a sheet that is already open. */
-export function ReportForm({ target, targetId, onDone }: Subject & { onDone: () => void }) {
+function ReportForm({ open, onClose, target, targetId }: SheetProps) {
   const { accessToken } = useAuth();
   const { showSuccessToast } = useToast();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState("");
+  const [asked, setAsked] = useState(false);
 
   const send = async () => {
-    if (!reason || sending) return;
+    if (sending) return;
+    setAsked(true);
+    if (!reason) return haptic.error();
     setSending(true);
     setFailed("");
     try {
       const thanks = await sendReport({ target, targetId, reason, note }, accessToken);
       haptic.success();
-      onDone();
+      onClose();
       showSuccessToast(thanks);
     } catch (error) {
       haptic.error();
@@ -37,7 +41,17 @@ export function ReportForm({ target, targetId, onDone }: Subject & { onDone: () 
   };
 
   return (
-    <>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={reportWords(target).title}
+      footer={
+        <>
+          <Notice tone="danger" message={failed} />
+          <Button label="Send report" size="lg" variant="accent" full onPress={send} loading={sending} />
+        </>
+      }
+    >
       <Txt color="muted">{reportWords(target).seen}</Txt>
       <View style={styles.group}>
         <Txt variant="label">What’s wrong with it?</Txt>
@@ -46,32 +60,28 @@ export function ReportForm({ target, targetId, onDone }: Subject & { onDone: () 
             <Chip key={value} label={reasonLabel(value)} selected={reason === value} onPress={() => setReason(value)} />
           ))}
         </View>
+        {asked && !reason ? (
+          <Txt variant="small" color="danger" accessibilityRole="alert">
+            Choose what’s wrong.
+          </Txt>
+        ) : null}
       </View>
       <TextField
         label="Anything to add?"
-        hint={
-          <Txt variant="small" color="muted">
-            Optional
-          </Txt>
-        }
+        hint="Optional"
         value={note}
         onChangeText={setNote}
         maxLength={500}
         multiline
         numberOfLines={3}
       />
-      {failed ? <Notice tone="danger" message={failed} /> : null}
-      <Button label="Send report" full onPress={send} loading={sending} disabled={!reason} />
-    </>
+    </Sheet>
   );
 }
 
-export function ReportSheet({ open, onClose, target, targetId }: Subject & { open: boolean; onClose: () => void }) {
-  return (
-    <Sheet open={open} onClose={onClose} title={reportWords(target).title}>
-      <ReportForm target={target} targetId={targetId} onDone={onClose} />
-    </Sheet>
-  );
+export function ReportSheet(props: SheetProps) {
+  const visit = useVisit(props.open);
+  return visit ? <ReportForm key={visit} {...props} /> : null;
 }
 
 /** The quiet line at the end of a shop or product page. */

@@ -60,15 +60,18 @@ export function PackageSheet({ open, onClose, serviceId, status, row, count, onS
   const [inclusions, setInclusions] = useState(row?.inclusions ?? []);
   const [least, setLeast] = useState(String(row?.minQuantity ?? 1));
   const [offered, setOffered] = useState(row?.isActive ?? true);
+  const [asked, setAsked] = useState(false);
   const money = parseCedis(price);
   const minutes = durationMinutes(length);
   const review = menuEditTriggersReview(status, row, { name, description, inclusions });
   const ready = name.trim().length >= 2 && money.amount !== null && money.amount > 0 && minutes !== undefined;
 
-  const save = () =>
-    run(
+  const save = () => {
+    setAsked(true);
+    if (!ready || !accessToken) return haptic.error();
+    void run(
       () =>
-        savePackage(accessToken!, serviceId, row?.id ?? null, {
+        savePackage(accessToken, serviceId, row?.id ?? null, {
           name: name.trim(),
           description: description.trim() || null,
           price: money.amount!,
@@ -80,16 +83,17 @@ export function PackageSheet({ open, onClose, serviceId, status, row, count, onS
         }),
       row ? "Package updated." : "Package added.",
     );
+  };
 
   return (
     <Sheet
       open={open}
       onClose={onClose}
       title={row ? "Edit package" : "New package"}
-      footer={<Button full size="lg" label={review ? "Save and send for review" : "Save package"} loading={saving} disabled={!ready || !accessToken} onPress={() => void save()} />}
+      footer={<Button full size="lg" variant="accent" label={review ? "Save and send for review" : "Save package"} loading={saving} onPress={save} />}
     >
-      <TextField label="What is it called?" value={name} onChangeText={setName} maxLength={140} placeholder="Knotless, medium" containerStyle={styles.field} />
-      <CedisField label="Price" value={price} onChangeText={setPrice} placeholder="250" containerStyle={styles.field} />
+      <TextField label="What is it called?" value={name} onChangeText={setName} maxLength={140} errorMessage={asked && name.trim().length < 2 ? "Give it a name." : undefined} placeholder="Knotless, medium" containerStyle={styles.field} />
+      <CedisField label="Price" value={price} onChangeText={setPrice} errorMessage={asked && !money.amount ? (money.problem ?? "Set a price.") : undefined} placeholder="250" containerStyle={styles.field} />
       <DurationField label="How long does it take?" value={length} onChange={setLength} />
       <ListField label="What does it include?" help="Add one thing at a time." placeholder="Hair included" values={inclusions} most={20} maxLength={160} onChange={setInclusions} />
       <TextField label="A line about it" hint="Optional" value={description} onChangeText={setDescription} maxLength={500} containerStyle={styles.field} />
@@ -121,16 +125,19 @@ export function ExtraSheet({ open, onClose, serviceId, status, row, count, onSav
   const [most, setMost] = useState(String(row?.maxQuantity ?? 1));
   const [length, setLength] = useState(() => durationDraft(row?.durationMinutes));
   const [offered, setOffered] = useState(row?.isActive ?? true);
+  const [asked, setAsked] = useState(false);
   const money = parseCedis(price);
   const minutes = durationMinutes(length);
   const tooLong = (minutes ?? 0) > 1440;
   const review = menuEditTriggersReview(status, row, { name, description });
   const ready = name.trim().length >= 2 && money.amount !== null && minutes !== undefined && !tooLong;
 
-  const save = () =>
-    run(
+  const save = () => {
+    setAsked(true);
+    if (!ready || !accessToken) return haptic.error();
+    void run(
       () =>
-        saveAddon(accessToken!, serviceId, row?.id ?? null, {
+        saveAddon(accessToken, serviceId, row?.id ?? null, {
           name: name.trim(),
           description: description.trim() || null,
           price: money.amount!,
@@ -141,16 +148,17 @@ export function ExtraSheet({ open, onClose, serviceId, status, row, count, onSav
         }),
       "Extra saved.",
     );
+  };
 
   return (
     <Sheet
       open={open}
       onClose={onClose}
       title={row ? "Edit extra" : "New extra"}
-      footer={<Button full size="lg" label={review ? "Save and send for review" : "Save extra"} loading={saving} disabled={!ready || !accessToken} onPress={() => void save()} />}
+      footer={<Button full size="lg" variant="accent" label={review ? "Save and send for review" : "Save extra"} loading={saving} onPress={save} />}
     >
-      <TextField label="Name" value={name} onChangeText={setName} maxLength={140} placeholder="Hair treatment" containerStyle={styles.field} />
-      <CedisField label="Price" value={price} onChangeText={setPrice} placeholder="60" containerStyle={styles.field} />
+      <TextField label="Name" value={name} onChangeText={setName} maxLength={140} errorMessage={asked && name.trim().length < 2 ? "Give it a name." : undefined} placeholder="Hair treatment" containerStyle={styles.field} />
+      <CedisField label="Price" value={price} onChangeText={setPrice} errorMessage={asked && money.amount === null ? (money.problem ?? "Set a price.") : undefined} placeholder="60" containerStyle={styles.field} />
       <TextField
         label="Most a customer can add"
         value={most}

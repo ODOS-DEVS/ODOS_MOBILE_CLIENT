@@ -1,4 +1,4 @@
-import { Button, Sheet, TextField } from "@/components/ui";
+import { Button, haptic, Sheet, TextField } from "@/components/ui";
 import type { Order } from "@/types/order";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -16,10 +16,16 @@ export function ReceiverSheet({ open, onClose, ...rest }: Props) {
 
 function ReceiverForm({ order, busy, onSave }: Omit<Props, "open" | "onClose">) {
   const [name, setName] = useState(order.receiver_name ?? "");
+  const [asked, setAsked] = useState(false);
+  const save = () => {
+    setAsked(true);
+    if (name.trim()) onSave(name.trim());
+    else haptic.error();
+  };
   return (
     <View style={styles.body}>
-      <TextField label="Their name" value={name} onChangeText={setName} autoCapitalize="words" autoComplete="off" autoFocus maxLength={120} returnKeyType="done" />
-      <Button full size="lg" variant="accent" label="Save" loading={busy} disabled={!name.trim()} onPress={() => onSave(name.trim())} />
+      <TextField label="Their name" value={name} onChangeText={setName} autoCapitalize="words" autoComplete="off" autoFocus maxLength={120} returnKeyType="done" errorMessage={asked && !name.trim() ? "Enter their name." : undefined} />
+      <Button full size="lg" variant="accent" label="Save" loading={busy} onPress={save} />
       {order.receiver_name ? <Button full variant="ghost" label="I'll receive it myself" disabled={busy} onPress={() => onSave(null)} /> : null}
     </View>
   );

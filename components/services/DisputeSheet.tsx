@@ -31,10 +31,12 @@ export function DisputeSheet({
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [asked, setAsked] = useState(false);
   const words = account.trim().length;
 
   const send = async () => {
-    if (!reason) return;
+    setAsked(true);
+    if (!reason || words < MIN_ACCOUNT) return haptic.error();
     setProblem(null);
     setBusy(true);
     try {
@@ -58,12 +60,20 @@ export function DisputeSheet({
     }
   };
 
+  const missing = !asked ? null : !reason ? "Choose what the problem is." : words < MIN_ACCOUNT ? "Tell us what happened, in a sentence or two." : null;
+
   return (
     <Sheet
       open={open}
       onClose={onClose}
       title="What went wrong?"
-      footer={<Button full label="Send to ODOS" loading={busy} disabled={!reason || words < MIN_ACCOUNT} onPress={() => void send()} />}
+      footer={
+        <>
+          {/* This form is longer than the sheet, so what stops it is said where the button is. */}
+          <Notice tone="danger" message={missing ?? problem ?? ""} />
+          <Button full size="lg" variant="accent" label="Send to ODOS" loading={busy} onPress={() => void send()} />
+        </>
+      }
     >
       <Txt color="muted">
         {amountHeld > 0
@@ -87,6 +97,7 @@ export function DisputeSheet({
         maxLength={MAX_ACCOUNT}
         placeholder="What was agreed, what was actually done, and when. The more specific you are, the faster this is settled."
         helperText={words < MIN_ACCOUNT ? `At least ${MIN_ACCOUNT} characters` : undefined}
+        errorMessage={asked && words < MIN_ACCOUNT ? `Say a little more, at least ${MIN_ACCOUNT} characters.` : undefined}
         containerStyle={styles.field}
       />
       <View style={styles.part}>
@@ -106,7 +117,6 @@ export function DisputeSheet({
         </View>
         <FilePicks files={files} onChange={setFiles} limit={MAX_EVIDENCE} documents />
       </View>
-      {problem ? <Notice tone="danger" message={problem} /> : null}
     </Sheet>
   );
 }

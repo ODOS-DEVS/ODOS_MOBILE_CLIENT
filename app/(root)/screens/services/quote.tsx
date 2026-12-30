@@ -61,6 +61,7 @@ function QuoteForm({ service, firstPackage }: { service: ServiceDetail; firstPac
   const [sentAs, setSentAs] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [at, setAt] = useState(0);
+  const [asked, setAsked] = useState(false);
   const back = useCallback(() => setAt((now) => Math.max(0, now - 1)), []);
   const [days] = useState(() => bookableDays(service.leadTimeHours, service.maxAdvanceDays));
   useUnsavedGuard(!sentAs && Boolean(brief.trim() || files.length), "What you wrote hasn’t been sent yet.");
@@ -106,6 +107,12 @@ function QuoteForm({ service, firstPackage }: { service: ServiceDetail; firstPac
     }
   };
 
+  const next = () => {
+    setAsked(true);
+    if (at === 0 && words < BRIEF.min) return haptic.error();
+    setAt(at + 1);
+  };
+
   const field = { marginBottom: 0 };
 
   return (
@@ -125,9 +132,9 @@ function QuoteForm({ service, firstPackage }: { service: ServiceDetail; firstPac
       refusal={refusal}
       bar={
         at < STEPS - 1 ? (
-          <Button full label="Next" disabled={words < BRIEF.min || onBreak.away} onPress={() => setAt(at + 1)} style={styles.fill} />
+          <Button full label="Next" disabled={onBreak.away} onPress={next} style={styles.fill} />
         ) : (
-          <Button full variant="accent" label={user ? "Send my request" : "Log in to send"} loading={sending} disabled={words < BRIEF.min || Boolean(badBudget)} onPress={() => void send()} style={styles.fill} />
+          <Button full variant="accent" label={user ? "Send my request" : "Log in to send"} loading={sending} disabled={Boolean(badBudget)} onPress={() => void send()} style={styles.fill} />
         )
       }
     >
@@ -143,6 +150,7 @@ function QuoteForm({ service, firstPackage }: { service: ServiceDetail; firstPac
             maxLength={BRIEF.max}
             placeholder="Size, condition, how many, anything unusual."
             helperText={words < BRIEF.min ? `At least ${BRIEF.min} characters` : undefined}
+            errorMessage={asked && words < BRIEF.min ? `Say a little more, at least ${BRIEF.min} characters.` : undefined}
             containerStyle={field}
           />
           <FormPart title="Photos" optional hint="A photo gets you a more accurate price.">

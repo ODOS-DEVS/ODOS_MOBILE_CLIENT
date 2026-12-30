@@ -18,9 +18,12 @@ export function BookingReviewSheet({
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const [saving, setSaving] = useState(false);
+  const [asked, setAsked] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const publish = async () => {
+    setAsked(true);
+    if (!rating) return haptic.error();
     setProblem(null);
     setSaving(true);
     try {
@@ -39,12 +42,12 @@ export function BookingReviewSheet({
       open={open}
       onClose={onClose}
       title="How did it go?"
-      footer={<Button full variant="accent" label="Publish review" loading={saving} disabled={!rating} onPress={() => void publish()} />}
+      footer={<Button full size="lg" variant="accent" label="Post review" loading={saving} onPress={() => void publish()} />}
     >
       <Txt color="muted">
         {`Your review${serviceName ? ` of ${serviceName}` : ""} helps the next person decide. You can leave one for each booking.`}
       </Txt>
-      <StarPicker value={rating} onChange={setRating} />
+      <StarPicker value={rating} onChange={setRating} missing={asked} />
       <TextField
         label="Anything to add?"
         hint="Optional"

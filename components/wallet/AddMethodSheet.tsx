@@ -30,6 +30,7 @@ export function AddMethodSheet({ open, onClose, onSaved }: { open: boolean; onCl
   const [last4, setLast4] = useState("");
   const [expiry, setExpiry] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [asked, setAsked] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const verification = usePhoneVerification(phone, { linkToProfile: false });
 
@@ -38,7 +39,17 @@ export function AddMethodSheet({ open, onClose, onSaved }: { open: boolean; onCl
   const expiryProblem = expiry.length === 5 && !isCardExpiryValid(expiry) ? "That card has expired" : undefined;
   const ready = kind === "momo" ? Boolean(number) && !known && verification.isVerified : last4.length === 4 && !expiryProblem && (expiry === "" || expiry.length === 5);
 
+  const phoneProblem = known
+    ? "This mobile money number is already added"
+    : !asked || verification.isVerified
+      ? undefined
+      : number
+        ? "Verify this number first, with the code we text you."
+        : "Enter your mobile money number.";
+
   const save = async () => {
+    setAsked(true);
+    if (!ready) return haptic.error();
     setProblem(null);
     setIsSaving(true);
     try {
@@ -50,6 +61,7 @@ export function AddMethodSheet({ open, onClose, onSaved }: { open: boolean; onCl
       );
       haptic.success();
       showSuccessToast("Payment method added");
+      setAsked(false);
       setPhone("");
       setCardName("");
       setLast4("");
@@ -69,11 +81,14 @@ export function AddMethodSheet({ open, onClose, onSaved }: { open: boolean; onCl
       open={open}
       onClose={onClose}
       title="Add a way to pay"
-      footer={<Button full size="lg" variant="accent" label="Save it" loading={isSaving} disabled={!ready} onPress={() => void save()} />}
+      footer={<Button full size="lg" variant="accent" label="Save" loading={isSaving} onPress={() => void save()} />}
     >
       <Segmented
         value={kind}
-        onChange={setKind}
+        onChange={(next) => {
+          setKind(next);
+          setAsked(false);
+        }}
         options={[
           { value: "momo", label: "Mobile money" },
           { value: "card", label: "Bank card" },
@@ -108,7 +123,7 @@ export function AddMethodSheet({ open, onClose, onSaved }: { open: boolean; onCl
             label="Phone number"
             value={phone}
             onChangeText={(next) => setPhone(formatPhoneInput(next))}
-            fieldError={known ? "This mobile money number is already added" : undefined}
+            fieldError={phoneProblem}
             verification={verification}
             onSendCode={async () => {
               const sent = await verification.handleSendCode();
@@ -129,6 +144,7 @@ export function AddMethodSheet({ open, onClose, onSaved }: { open: boolean; onCl
               value={last4}
               onChangeText={(next) => setLast4(next.replace(/\D/g, "").slice(0, 4))}
               placeholder="8451"
+              errorMessage={asked && last4.length < 4 ? "Enter all four" : undefined}
               keyboardType="number-pad"
               containerStyle={styles.half}
             />
@@ -136,7 +152,7 @@ export function AddMethodSheet({ open, onClose, onSaved }: { open: boolean; onCl
               label="Expiry"
               value={expiry}
               onChangeText={(next) => setExpiry(formatCardExpiryInput(next))}
-              errorMessage={expiryProblem}
+              errorMessage={expiryProblem ?? (asked && expiry && expiry.length < 5 ? "Use MM/YY" : undefined)}
               placeholder="MM/YY"
               keyboardType="number-pad"
               containerStyle={styles.half}

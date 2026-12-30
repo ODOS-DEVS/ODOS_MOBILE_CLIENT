@@ -25,6 +25,7 @@ export function OfferSheet({
   const [message, setMessage] = useState("");
   const [length, setLength] = useState(() => durationDraft(quotation.estimatedDurationMinutes));
   const [busy, setBusy] = useState(false);
+  const [asked, setAsked] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const first = viewer === "provider" && quotation.status === "requested";
   const price = parseCedis(amount);
@@ -32,7 +33,8 @@ export function OfferSheet({
   const ready = price.amount !== null && price.amount > 0 && !price.problem && minutes !== undefined;
 
   const send = async () => {
-    if (!ready || price.amount === null) return;
+    setAsked(true);
+    if (!ready || price.amount === null) return haptic.error();
     setProblem(null);
     setBusy(true);
     try {
@@ -51,12 +53,12 @@ export function OfferSheet({
       open={open}
       onClose={onClose}
       title={first ? "Send a quote" : "Make an offer"}
-      footer={<Button full label={first ? "Send quote" : "Send offer"} loading={busy} disabled={!ready} onPress={() => void send()} />}
+      footer={<Button full size="lg" variant="accent" label={first ? "Send quote" : "Send offer"} loading={busy} onPress={() => void send()} />}
     >
       {viewer === "provider" ? (
         <Txt color="muted">The full price for the job as they described it. They can accept it or come back with their own.</Txt>
       ) : null}
-      <CedisField label={viewer === "provider" ? "Your price" : "Your offer"} value={amount} onChangeText={setAmount} placeholder="0" containerStyle={{ marginBottom: 0 }} />
+      <CedisField label={viewer === "provider" ? "Your price" : "Your offer"} value={amount} onChangeText={setAmount} errorMessage={asked && !price.amount ? (price.problem ?? "Enter a price.") : undefined} placeholder="0" containerStyle={{ marginBottom: 0 }} />
       {viewer === "provider" ? <DurationField label="How long will it take?" value={length} onChange={setLength} /> : null}
       <TextField
         label="What it covers"

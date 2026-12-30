@@ -10,17 +10,19 @@ export function ChoiceList<T extends string>({
   options,
   value,
   onChange,
+  errorMessage,
 }: {
   label: string;
   options: readonly { value: T; label: string }[];
   value: T | null;
   onChange: (value: T) => void;
+  errorMessage?: string;
 }) {
   const { colors } = useTheme();
   return (
     <View style={styles.wrap}>
       <Txt variant="label">{label}</Txt>
-      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.list, { borderColor: colors.line }]}>
+      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.list, { borderColor: errorMessage ? colors.danger : colors.line }]}>
         {options.map((option, index) => {
           const chosen = option.value === value;
           return (
@@ -46,6 +48,11 @@ export function ChoiceList<T extends string>({
           );
         })}
       </View>
+      {errorMessage ? (
+        <Txt variant="small" color="danger" accessibilityRole="alert">
+          {errorMessage}
+        </Txt>
+      ) : null}
     </View>
   );
 }
