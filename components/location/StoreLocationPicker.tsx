@@ -6,9 +6,9 @@ import {
   DEFAULT_MAP_REGION,
   geocodeStoreAddress,
   hasStoreCoordinates,
-  looksLikeGhanaGpsCode,
   reverseGeocodeStoreLocation,
 } from "@/utils/location";
+import { looksLikeGhanaGpsCode } from "@/utils/ghanaGpsCode";
 import type { Camera as MapboxCamera } from "@rnmapbox/maps";
 import {
   fromMapboxPosition,

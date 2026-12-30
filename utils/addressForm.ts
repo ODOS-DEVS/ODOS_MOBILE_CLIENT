@@ -1,4 +1,4 @@
-import { looksLikeGhanaGpsCode } from "@/utils/location";
+import { looksLikeGhanaGpsCode } from "@/utils/ghanaGpsCode";
 import { validateGhanaPhone } from "@/utils/phone";
 
 export type AddressDraft = {

@@ -9,7 +9,7 @@ import { usePhoneVerification } from "@/hooks/usePhoneVerification";
 import { useVisit } from "@/hooks/useVisit";
 import { addressProblems, type AddressDraft, type AddressErrors } from "@/utils/addressForm";
 import { matchGhanaRegion } from "@/utils/ghanaLocations";
-import { normalizeGhanaGpsCode } from "@/utils/location";
+import { normalizeGhanaGpsCode } from "@/utils/ghanaGpsCode";
 import { formatPhoneInput } from "@/utils/phone";
 import { problemText } from "@/utils/problemText";
 import React, { useState } from "react";

@@ -1,5 +1,7 @@
 import * as Location from "expo-location";
 
+import { looksLikeGhanaGpsCode, normalizeGhanaGpsCode } from "@/utils/ghanaGpsCode";
+
 /**
  * The viewport shape this module has always produced. Previously imported as
  * `Region` from react-native-maps; declared locally now that Mapbox is the map
@@ -29,8 +31,6 @@ export type StoreCoordinates = {
   longitude: number;
 };
 
-const GHANA_GPS_CODE_PATTERN = /^[A-Z]{2}-[A-Z0-9]{2,8}(-[A-Z0-9]{2,8})?$/i;
-
 export function hasStoreCoordinates(
   latitude?: number | null,
   longitude?: number | null,
@@ -41,15 +41,6 @@ export function hasStoreCoordinates(
     typeof longitude === "number" &&
     Number.isFinite(longitude)
   );
-}
-
-export function normalizeGhanaGpsCode(value: string) {
-  return value.trim().replace(/\s+/g, "").toUpperCase();
-}
-
-export function looksLikeGhanaGpsCode(value: string) {
-  const normalized = normalizeGhanaGpsCode(value);
-  return GHANA_GPS_CODE_PATTERN.test(normalized);
 }
 
 export function buildMapRegion(
