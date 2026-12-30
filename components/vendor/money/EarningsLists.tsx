@@ -1,7 +1,7 @@
 import { Badge, formatMoney, Icon, Press, ShowMoreButton, Txt, type IconName } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import type { WalletEntry, Withdrawal } from "@/services/vendorMoneyService";
-import { accountEnding, walletEntryNote, withdrawalLook } from "@/utils/earnings";
+import { accountEnding, walletEntryNote, walletEntryTitle, withdrawalLook } from "@/utils/earnings";
 import { shortDay } from "@/utils/shortDate";
 import { router } from "expo-router";
 import React, { useState } from "react";
@@ -72,7 +72,11 @@ export function WalletHistory({ entries }: { entries: WalletEntry[] }) {
         <Txt variant="label" weight="regular" color="muted" style={styles.empty}>
           Your share of each delivered order comes in here, and withdrawals leave from here.
         </Txt>
-      ) : null}
+      ) : (
+        <Txt variant="small" color="muted" style={styles.empty}>
+          Balances here include money still on hold.
+        </Txt>
+      )}
       {entries.slice(0, shown).map((entry) => {
         const note = walletEntryNote(entry.kind);
         const { orderId } = entry;
@@ -80,7 +84,15 @@ export function WalletHistory({ entries }: { entries: WalletEntry[] }) {
           <>
             <Mark icon={entry.amount < 0 ? "arrow-up-right" : "arrow-down-left"} />
             <View style={styles.words}>
-              <Txt variant="label">{entry.title}</Txt>
+              <View style={styles.top}>
+                <Txt variant="label" style={styles.name}>
+                  {walletEntryTitle(entry.title)}
+                </Txt>
+                <Txt variant="label" weight="semibold" tabular color={entry.amount < 0 ? "foreground" : "success"}>
+                  {entry.amount < 0 ? "" : "+"}
+                  {formatMoney(entry.amount)}
+                </Txt>
+              </View>
               {note ? (
                 <Txt variant="small" color="muted">
                   {note}
@@ -96,12 +108,6 @@ export function WalletHistory({ entries }: { entries: WalletEntry[] }) {
                 </Txt>
               ) : null}
             </View>
-            <View style={styles.sums}>
-              <Txt variant="label" weight="semibold" tabular color={entry.amount < 0 ? "foreground" : "success"}>
-                {entry.amount < 0 ? "" : "+"}
-                {formatMoney(entry.amount)}
-              </Txt>
-            </View>
           </>
         );
         return orderId ? (
@@ -109,7 +115,7 @@ export function WalletHistory({ entries }: { entries: WalletEntry[] }) {
             key={entry.id}
             sink={0.99}
             onPress={() => router.push({ pathname: "/vendor/orders/[orderId]", params: { orderId } })}
-            accessibilityLabel={`${entry.title}, ${formatMoney(entry.amount)}, ${shortDay(entry.createdAt)}`}
+            accessibilityLabel={`${walletEntryTitle(entry.title)}, ${formatMoney(entry.amount)}, ${shortDay(entry.createdAt)}`}
             accessibilityHint="Opens the order"
             style={styles.row}
           >
@@ -130,6 +136,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 10 },
   mark: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   words: { flex: 1, minWidth: 0, gap: 2 },
-  sums: { alignItems: "flex-end", flexShrink: 0, maxWidth: "45%" },
+  top: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  name: { flex: 1 },
   empty: { paddingTop: 8 },
 });

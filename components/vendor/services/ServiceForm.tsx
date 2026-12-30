@@ -150,9 +150,11 @@ export function ServiceForm({ service }: { service?: ServiceDetail }) {
               label="Short summary"
               hint="Optional"
               value={draft.summary}
-              onChangeText={(summary) => change({ summary })}
+              onChangeText={(summary) => change({ summary: summary.replace(/\n/g, " ") })}
+              multiline
+              numberOfLines={2}
               maxLength={300}
-              helperText="One line, shown under the name."
+              helperText="A sentence, shown under the name."
               containerStyle={styles.field}
             />
             <TextField label="Full description" hint="Optional" value={draft.description} onChangeText={(description) => change({ description })} multiline numberOfLines={5} placeholder="What you do, how you work, and what makes it worth it." containerStyle={styles.field} />

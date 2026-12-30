@@ -10,7 +10,7 @@ import React from "react";
 export default function VendorServicesScreen() {
   const { data } = useSellerQuery("provider-state", getProviderState);
   return (
-    <SellerScreen title="Services" actions={data?.servicesEnabled ? <IconButton icon="plus" label="Add a service" onPress={() => router.push("/vendor/services/new" as never)} /> : null}>
+    <SellerScreen title="Services" actions={data?.servicesEnabled ? <IconButton icon="plus" variant="accent" label="Add a service" onPress={() => router.push("/vendor/services/new" as never)} /> : null}>
       <ServicesHome />
     </SellerScreen>
   );

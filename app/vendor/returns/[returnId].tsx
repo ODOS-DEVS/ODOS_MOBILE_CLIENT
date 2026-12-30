@@ -12,7 +12,7 @@ import { ApiError } from "@/services/apiClient";
 import { getVendorReturn, updateVendorReturn } from "@/services/vendorMoneyService";
 import { resolveApiMediaUrl } from "@/utils/media";
 import { shortDay } from "@/utils/shortDate";
-import { vendorReturnActions, vendorReturnLook, type ReturnAction } from "@/utils/vendorReturns";
+import { vendorReturnActions, vendorReturnLook, vendorReturnNext, type ReturnAction } from "@/utils/vendorReturns";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -119,8 +119,11 @@ function Return({ id }: { id: string }) {
 
       {actions.length > 0 ? (
         <Panel title="Your decision">
+          <Txt variant="label" weight="regular" color="muted">
+            {vendorReturnNext(item.status)}
+          </Txt>
           <TextField
-            label="Note to the shopper"
+            label="Note to the customer"
             hint="Optional"
             value={note}
             onChangeText={setNote}

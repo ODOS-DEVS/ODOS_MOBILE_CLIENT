@@ -24,7 +24,7 @@ export function ServiceWorkSections({ work }: { work: ServiceWork }) {
                 description={[job.title, job.customer, job.city].filter(Boolean).join(", ")}
                 value={formatMoney(job.amount)}
                 divider={index < shown.length - 1}
-                onPress={toBookings}
+                onPress={() => router.push(`/vendor/bookings/${job.id}` as never)}
               />
             ))}
           </RowGroup>
@@ -33,10 +33,10 @@ export function ServiceWorkSections({ work }: { work: ServiceWork }) {
         )}
       </SellerSection>
       {work.quotesToPrice.length ? (
-        <SellerSection title="Quote requests" actionLabel="View all" onAction={toBookings}>
+        <SellerSection title="Quote requests" actionLabel="All quotes" onAction={() => router.push("/vendor/bookings?queue=quotes" as never)}>
           <RowGroup>
             {work.quotesToPrice.slice(0, 3).map((quote, index, shown) => (
-              <ListRow key={quote.id} divider={index < shown.length - 1} title={quote.reference} description={quote.brief} onPress={toBookings} />
+              <ListRow key={quote.id} divider={index < shown.length - 1} title={quote.title} description={quote.brief} onPress={() => router.push(`/vendor/quotes/${quote.id}` as never)} />
             ))}
           </RowGroup>
         </SellerSection>

@@ -49,7 +49,7 @@ function Returns() {
           title={queue === "open" ? "No open returns" : "No resolved returns yet"}
           message={
             queue === "open"
-              ? "When a shopper asks to return one of your products, it shows here for you to decide."
+              ? "When a customer asks to return one of your products, it shows here for you to decide."
               : "Returns you’ve refunded, exchanged or declined show here."
           }
         />

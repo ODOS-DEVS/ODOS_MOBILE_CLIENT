@@ -12,7 +12,7 @@ const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
 export const reviewStatus = (status: string) =>
   STATUS[status] ?? { label: status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, " "), tone: "neutral" as const };
 
-/** A product put forward to ODOS, and what ODOS said. */
+/** A product sent to ODOS, and what ODOS said. */
 export function ReviewedProduct({
   title,
   imageUrl,

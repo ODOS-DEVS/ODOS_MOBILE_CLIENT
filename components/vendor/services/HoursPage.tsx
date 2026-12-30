@@ -1,4 +1,4 @@
-import { BottomBar, Button, ErrorState, haptic, Icon, IconButton, Notice, Press, Sheet, TextField, Txt } from "@/components/ui";
+import { BottomBar, Button, ErrorState, haptic, Icon, IconButton, Notice, Press, Sheet, TextField, Toggle, Txt } from "@/components/ui";
 import { DateField } from "@/components/vendor/DateField";
 import { SaveButton, SellerScreen, SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
 import { SellerSection } from "@/components/vendor/SellerSection";
@@ -15,7 +15,7 @@ import { onDay } from "@/utils/orderDates";
 import { problemText } from "@/utils/problemText";
 import { formatTimeLabel } from "@/utils/storeHours";
 import React, { useState } from "react";
-import { FlatList, StyleSheet, Switch, View } from "react-native";
+import { FlatList, StyleSheet, View } from "react-native";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const USUAL = { startTime: "09:00", endTime: "17:00" };
@@ -97,16 +97,10 @@ export function HoursPage({ serviceId }: { serviceId: string }) {
                   <Txt variant="small" color="muted">
                     {open ? "Open" : "Closed"}
                   </Txt>
-                  <Switch
+                  <Toggle
                     value={open}
-                    accessibilityLabel={`Open on ${name}`}
-                    onValueChange={(on) => {
-                      haptic.tap();
-                      change(on ? [...rules, { weekday, ...USUAL }] : rules.filter((rule) => rule.weekday !== weekday));
-                    }}
-                    trackColor={{ false: colors.line, true: colors.accent }}
-                    thumbColor={colors.onImage}
-                    ios_backgroundColor={colors.line}
+                    label={`Open on ${name}`}
+                    onChange={(on) => change(on ? [...rules, { weekday, ...USUAL }] : rules.filter((rule) => rule.weekday !== weekday))}
                   />
                 </View>
                 {windows.map(({ rule, at }) => (

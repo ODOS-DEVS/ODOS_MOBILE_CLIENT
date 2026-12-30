@@ -48,7 +48,7 @@ export function ListRow({
   const { colors } = useTheme();
   const body = (
     <>
-      {leading ?? (icon ? <Icon name={icon} size={20} color={destructive ? colors.danger : colors.muted} /> : null)}
+      {leading ?? (icon ? <Icon name={icon} size={20} filled={false} color={destructive ? colors.danger : colors.muted} /> : null)}
       <View style={styles.words}>
         <Txt weight="medium" color={destructive ? "danger" : "foreground"} numberOfLines={2}>
           {title}
@@ -85,6 +85,26 @@ export function ListRow({
   );
 }
 
+export function Toggle({ value, onChange, disabled, label }: { value: boolean; onChange: (next: boolean) => void; disabled?: boolean; label: string }) {
+  const { colors } = useTheme();
+  return (
+    <Switch
+      value={value}
+      disabled={disabled}
+      accessibilityLabel={label}
+      onValueChange={(next) => {
+        haptic.tap();
+        onChange(next);
+      }}
+      trackColor={{ false: colors.line, true: colors.accent }}
+      thumbColor="#ffffff"
+      // Browsers only: they turn the thumb green when it is on.
+      {...(Platform.OS === "web" ? { activeThumbColor: "#ffffff" } : null)}
+      ios_backgroundColor={colors.line}
+    />
+  );
+}
+
 /** A setting that is on or off. */
 export function ToggleRow({
   value,
@@ -92,28 +112,7 @@ export function ToggleRow({
   disabled,
   ...row
 }: Omit<ListRowProps, "value" | "badge" | "trailing" | "onPress"> & { value: boolean; onChange: (next: boolean) => void }) {
-  const { colors } = useTheme();
-  return (
-    <ListRow
-      {...row}
-      trailing={
-        <Switch
-          value={value}
-          disabled={disabled}
-          accessibilityLabel={row.title}
-          onValueChange={(next) => {
-            haptic.tap();
-            onChange(next);
-          }}
-          trackColor={{ false: colors.line, true: colors.accent }}
-          thumbColor="#ffffff"
-          // Browsers only: they turn the thumb green when it is on.
-          {...(Platform.OS === "web" ? { activeThumbColor: "#ffffff" } : null)}
-          ios_backgroundColor={colors.line}
-        />
-      }
-    />
-  );
+  return <ListRow {...row} trailing={<Toggle value={value} disabled={disabled} label={row.title} onChange={onChange} />} />;
 }
 
 /** Holds rows that belong together. `soft` is a quiet fill in place of the outline. */

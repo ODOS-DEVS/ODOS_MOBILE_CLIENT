@@ -105,7 +105,7 @@ export const OrderRow = memo(function OrderRow({ order, busy, selecting = false,
         {photo(56)}
         <View style={styles.words}>
           <View style={styles.top}>
-            <Txt variant="subheading" numberOfLines={1} style={styles.name}>
+            <Txt variant="subheading" numberOfLines={2} style={styles.name}>
               {order.customerName ?? "Customer"}
             </Txt>
             {selecting ? (
@@ -169,7 +169,7 @@ export const OrderRow = memo(function OrderRow({ order, busy, selecting = false,
 const styles = StyleSheet.create({
   ticket: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 12, gap: 10 },
   main: { flexDirection: "row", gap: 12 },
-  top: { flexDirection: "row", alignItems: "center", gap: 10 },
+  top: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   name: { flex: 1, minWidth: 0 },
   words: { flex: 1, minWidth: 0, gap: 2 },
   tick: { width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },

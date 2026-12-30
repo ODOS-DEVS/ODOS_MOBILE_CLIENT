@@ -160,7 +160,7 @@ function Quote({
       >
         <View style={styles.head}>
           <Txt variant="subheading" accessibilityRole="header">
-            {service?.title ?? "Request for a price"}
+            {quotation.serviceTitle ?? service?.title ?? "Request for a price"}
           </Txt>
           <Txt variant="small" color="muted">{[quotationLabel(quotation.status, viewer), left ? `${left} left to answer` : null].filter(Boolean).join(", ")}</Txt>
         </View>
@@ -207,20 +207,17 @@ function Quote({
 
       {canOffer ? (
         <View onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}>
-          <BottomBar
-            note={
-              canAccept ? (
-                <View style={styles.answers}>
-                  <Button variant="outline" label="Decline" loading={busy === "decline"} onPress={() => void decline()} style={styles.screen} />
-                  <Button variant="outline" label="Counter offer" onPress={() => setSheet("offer")} style={styles.wider} />
-                </View>
-              ) : undefined
-            }
-          >
+          <BottomBar>
             {canAccept ? (
-              <Button full variant="accent" label={`Accept ${formatMoney(quotation.quotedAmount ?? 0)}`} onPress={() => setSheet("accept")} style={styles.screen} />
+              <View style={styles.answers}>
+                <Button full variant="accent" label={`Accept ${formatMoney(quotation.quotedAmount ?? 0)}`} onPress={() => setSheet("accept")} />
+                <View style={styles.others}>
+                  <Button variant="outline" label="Counter offer" onPress={() => setSheet("offer")} style={styles.screen} />
+                  <Button variant="outline" label="Decline" loading={busy === "decline"} onPress={() => void decline()} style={styles.screen} />
+                </View>
+              </View>
             ) : (
-              <Button full variant={priced ? "outline" : "accent"} label={priced ? "Change your offer" : "Send a price"} onPress={() => setSheet("offer")} style={styles.screen} />
+              <Button full variant={priced ? "outline" : "accent"} label={priced ? "Change your offer" : "Send a quote"} onPress={() => setSheet("offer")} style={styles.screen} />
             )}
           </BottomBar>
         </View>
@@ -239,6 +236,6 @@ const styles = StyleSheet.create({
   content: { width: "100%", maxWidth: 720, alignSelf: "center", paddingTop: 4, paddingBottom: 28, gap: 18 },
   head: { gap: 2 },
   start: { alignSelf: "flex-start" },
-  answers: { flexDirection: "row", gap: 10 },
-  wider: { flex: 1.4 },
+  answers: { flex: 1, gap: 8 },
+  others: { flexDirection: "row", gap: 8 },
 });

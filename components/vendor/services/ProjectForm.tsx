@@ -119,7 +119,7 @@ export function ProjectForm({ project }: { project?: ProviderProject }) {
         {project ? <ProjectPhotos project={project} onChange={put} /> : null}
         <SellerSection title="The job" gap={18}>
           <TextField label="Title" value={draft.title} onChangeText={(title) => change({ title })} maxLength={160} placeholder="Full rewiring of a 3-bedroom house in East Legon" containerStyle={styles.field} />
-          <TextField label="Short summary" hint="Optional" value={draft.summary} onChangeText={(summary) => change({ summary })} maxLength={300} helperText="One line customers see on the card." containerStyle={styles.field} />
+          <TextField label="Short summary" hint="Optional" value={draft.summary} onChangeText={(summary) => change({ summary: summary.replace(/\n/g, " ") })} multiline numberOfLines={2} maxLength={300} helperText="A sentence customers see on the card." containerStyle={styles.field} />
           <TextField
             label="The story"
             hint="Optional"

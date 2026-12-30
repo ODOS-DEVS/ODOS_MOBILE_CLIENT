@@ -20,12 +20,12 @@ import { RefreshControl, SectionList, StyleSheet, View } from "react-native";
 type Queue = "open" | "quotes" | "closed";
 const QUEUES: { value: Queue; label: string }[] = [
   { value: "open", label: "Jobs" },
-  { value: "quotes", label: "Enquiries" },
+  { value: "quotes", label: "Quotes" },
   { value: "closed", label: "Closed" },
 ];
 const EMPTY: Record<Queue, { title: string; message: string }> = {
   open: { title: "No jobs yet", message: "When someone books you, the job lands here with everything you need to do it." },
-  quotes: { title: "No enquiries yet", message: "When a customer asks for a quote on one of your services, it appears here." },
+  quotes: { title: "No quote requests yet", message: "When a customer asks for a quote on one of your services, it shows here for you to price." },
   closed: { title: "Nothing closed yet", message: "Completed and cancelled bookings collect here." },
 };
 const readQueue = (value?: string): Queue => (value === "done" ? "closed" : (QUEUES.find((queue) => queue.value === value)?.value ?? "open"));
@@ -58,7 +58,7 @@ function byDay(open: Booking[], today: string): Section[] {
   return [...groups].map(([title, data]) => ({ title, data }));
 }
 
-/** A provider's work: requests to answer, jobs coming up, enquiries to price, and what is finished. */
+/** A provider's work: requests to answer, jobs coming up, quotes to price, and what is finished. */
 export function BookingsList({ queueParam }: { queueParam?: string }) {
   const { colors } = useTheme();
   const bottom = useSellerBottom();
@@ -88,13 +88,13 @@ export function BookingsList({ queueParam }: { queueParam?: string }) {
     () => (bookings.data ?? []).filter((booking) => !isBookingOpen(booking.status)).sort((a, b) => Date.parse(b.scheduledStartAt ?? b.createdAt) - Date.parse(a.scheduledStartAt ?? a.createdAt)),
     [bookings.data],
   );
-  const enquiries = useMemo(
+  const requests = useMemo(
     () => [...(quotes.data ?? [])].sort((a, b) => Number(isQuotationOpen(b.status)) - Number(isQuotationOpen(a.status)) || Date.parse(b.createdAt) - Date.parse(a.createdAt)),
     [quotes.data],
   );
   const counts: Record<Queue, number | undefined> = {
     open: bookings.data ? open.length : undefined,
-    quotes: quotes.data ? enquiries.filter((quote) => isYourTurn(quote, "provider")).length || undefined : undefined,
+    quotes: quotes.data ? requests.filter((quote) => isYourTurn(quote, "provider")).length || undefined : undefined,
     closed: undefined,
   };
 
@@ -102,9 +102,9 @@ export function BookingsList({ queueParam }: { queueParam?: string }) {
   const today = isoDay(new Date(now));
   const sections = useMemo<Section[]>(() => {
     if (queue === "open") return byDay(open, today);
-    const rows = queue === "quotes" ? enquiries : closed;
+    const rows = queue === "quotes" ? requests : closed;
     return rows.length ? [{ title: "", data: rows }] : [];
-  }, [closed, enquiries, open, queue, today]);
+  }, [closed, requests, open, queue, today]);
 
   // The day in one glance.
   const asking = open.filter((booking) => booking.status === "pending_provider" && !booking.isSelfBooking).length;
@@ -159,7 +159,7 @@ export function BookingsList({ queueParam }: { queueParam?: string }) {
           source.data ? (
             <EmptyState icon={queue === "quotes" ? "file-text" : "calendar-check"} {...EMPTY[queue]} />
           ) : source.error ? (
-            <ErrorState error={source.error} title={queue === "quotes" ? "We couldn’t load your enquiries" : "We couldn’t load your bookings"} retrying={source.isRefreshing} onRetry={() => void source.refresh()} />
+            <ErrorState error={source.error} title={queue === "quotes" ? "We couldn’t load your quotes" : "We couldn’t load your bookings"} retrying={source.isRefreshing} onRetry={() => void source.refresh()} />
           ) : (
             <SellerSkeleton rows={4} />
           )

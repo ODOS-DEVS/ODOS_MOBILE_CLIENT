@@ -40,7 +40,7 @@ export type ListingStep = { label: string; to: OwnServiceStatus; done: string; n
 
 /** The one move open to a listing. Only ODOS can make a new one live. */
 export function listingStep(status: string): ListingStep {
-  if (status === "active") return { label: "Pause", to: "paused", done: "Paused. Shoppers can’t see it now.", needsApproval: false };
+  if (status === "active") return { label: "Pause this service", to: "paused", done: "Paused. Shoppers can’t see it now.", needsApproval: false };
   if (status === "pending_review") return { label: "Withdraw from review", to: "draft", done: "Withdrawn. It’s a draft again.", needsApproval: false };
   if (status === "paused") return { label: "Put back live", to: "pending_review", done: "Back where shoppers can see it.", needsApproval: true };
   return { label: "Submit for review", to: "pending_review", done: "Sent for review. ODOS publishes it once it’s approved.", needsApproval: true };

@@ -13,7 +13,7 @@ export default function SellerServicesTab() {
       requires="services"
       actions={
         <>
-          <IconButton icon="plus" label="Add a service" onPress={() => router.push("/vendor/services/new" as never)} />
+          <IconButton icon="plus" variant="accent" label="Add a service" onPress={() => router.push("/vendor/services/new" as never)} />
           <SellerMenuButton />
         </>
       }

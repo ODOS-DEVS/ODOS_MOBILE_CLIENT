@@ -163,7 +163,7 @@ export default TextInputField;
 const styles = StyleSheet.create({
   container: { gap: 6, marginBottom: 16 },
   labelRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 },
-  label: { flexShrink: 0 },
+  label: { flexShrink: 1 },
   box: {
     flexDirection: "row",
     alignItems: "center",

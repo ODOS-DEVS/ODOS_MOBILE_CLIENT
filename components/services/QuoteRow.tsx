@@ -19,7 +19,7 @@ export const isYourTurn = (quotation: Quotation, viewer: Party) => isQuotationOp
 const markOf = (quotation: Quotation, viewer: Party): IconName =>
   isYourTurn(quotation, viewer) ? "hand-coins" : quotation.status === "accepted" ? "check" : isQuotationOpen(quotation.status) ? "hourglass" : "x";
 
-/** One request for a price, like a line in an inbox: what was asked, the number on the table, and whose turn it is. */
+/** One request for a price, like a line in an inbox: which service, the number on the table, what was asked, and whose turn it is. */
 export const QuoteRow = memo(function QuoteRow({ quotation, viewer }: { quotation: Quotation; viewer: Party }) {
   const { colors } = useTheme();
   const open = isQuotationOpen(quotation.status);
@@ -27,6 +27,8 @@ export const QuoteRow = memo(function QuoteRow({ quotation, viewer }: { quotatio
   const yours = isYourTurn(quotation, viewer);
   const who = viewer === "provider" ? (quotation.customerName ?? "A customer") : quotation.reference;
   const label = open && quotation.status === "sent" ? (quotation.canAccept ? "Your turn to answer" : "Waiting for them") : quotationLabel(quotation.status, viewer);
+  const price =
+    quotation.quotedAmount !== null ? formatMoney(quotation.quotedAmount) : quotation.budgetAmount !== null ? `Budget ${formatMoney(quotation.budgetAmount)}` : "No price yet";
   const photos = quotation.attachments.length;
   // What a provider needs to know before opening it.
   const about =
@@ -43,7 +45,7 @@ export const QuoteRow = memo(function QuoteRow({ quotation, viewer }: { quotatio
     <Press
       sink={0.98}
       onPress={() => openQuote(quotation.id, viewer)}
-      accessibilityLabel={[who, quotation.customerBrief.slice(0, 120), about, label, quotation.quotedAmount !== null ? formatMoney(quotation.quotedAmount) : null].filter(Boolean).join(". ")}
+      accessibilityLabel={[quotation.serviceTitle, who, quotation.customerBrief.slice(0, 120), about, label, quotation.quotedAmount !== null ? formatMoney(quotation.quotedAmount) : null].filter(Boolean).join(". ")}
       style={styles.row}
     >
       <View style={[styles.mark, { backgroundColor: yours ? colors.accentSoft : colors.surfaceMuted }]}>
@@ -51,24 +53,25 @@ export const QuoteRow = memo(function QuoteRow({ quotation, viewer }: { quotatio
       </View>
       <View style={styles.words}>
         <View style={styles.top}>
-          <Txt variant="label" weight="bold" tabular numberOfLines={1} style={styles.words}>
-            {quotation.quotedAmount !== null
-              ? formatMoney(quotation.quotedAmount)
-              : quotation.budgetAmount !== null
-                ? `Budget ${formatMoney(quotation.budgetAmount)}`
-                : "No price yet"}
+          <Txt variant="label" weight="bold" tabular numberOfLines={2} style={styles.words}>
+            {quotation.serviceTitle ?? price}
           </Txt>
           <Txt variant="caption" color="muted">
             {onShortDay(quotation.createdAt)}
           </Txt>
         </View>
+        {quotation.serviceTitle ? (
+          <Txt variant="label" tabular>
+            {price}
+          </Txt>
+        ) : null}
         <Txt variant="small" numberOfLines={2}>{quotation.customerBrief}</Txt>
         {about ? (
-          <Txt variant="caption" color="muted" numberOfLines={1}>
+          <Txt variant="caption" color="muted" numberOfLines={2}>
             {about}
           </Txt>
         ) : null}
-        <Txt variant="caption" weight="medium" color={yours ? "accentInk" : "muted"} numberOfLines={1}>
+        <Txt variant="caption" weight="medium" color={yours ? "accentInk" : "muted"} numberOfLines={2}>
           {[viewer === "provider" ? who : null, label, left ? `${left} left` : null].filter(Boolean).join(", ")}
         </Txt>
       </View>

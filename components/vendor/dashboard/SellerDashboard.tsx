@@ -27,11 +27,12 @@ import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { useSellerSetup } from "@/hooks/useSellerSetup";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { getSellerSales, getSellerTotals, getServiceWork, type SalesPoint, type SellerSales } from "@/services/sellerInsightsService";
-import { getEarnings } from "@/services/vendorMoneyService";
+import { getEarnings, listVendorReturns } from "@/services/vendorMoneyService";
 import { getVendorOrderSummary, listVendorOrders } from "@/services/vendorOrdersService";
 import { useStoreStore } from "@/stores/storeStore";
 import { useVendorOrdersStore } from "@/stores/vendorOrdersStore";
 import type { VendorOrder } from "@/types/vendorOrder";
+import { vendorReturnNeedsShop } from "@/utils/vendorReturns";
 import { router } from "expo-router";
 import React from "react";
 import { StyleSheet, View } from "react-native";
@@ -83,11 +84,12 @@ function Today() {
   const sales = useSellerQuery(products ? "sales:7d" : null, (token) => getSellerSales(token, "7d"));
   const earnings = useSellerQuery("earnings", getEarnings);
   const work = useSellerQuery(services ? "service-work" : null, getServiceWork);
+  const returns = useSellerQuery(products ? "returns" : null, listVendorReturns);
   const setup = useSellerSetup();
 
   const refresh = () => {
     void fetchStoreProfile(session);
-    for (const query of [totals, summary, waiting, sales, earnings, work]) void query.refresh();
+    for (const query of [totals, summary, waiting, sales, earnings, work, returns]) void query.refresh();
   };
 
   if (!totals.data && totals.error) return <ErrorState error={totals.error} onRetry={refresh} />;
@@ -112,8 +114,8 @@ function Today() {
       { label: "Packed, ready to go", count: products ? ready : 0, icon: "package-check", href: "/vendor/orders?tab=active" },
       { label: "Customers asking to cancel", count: s?.cancellationRequests ?? 0, icon: "circle-x", href: "/vendor/orders", tone: "warning" },
       { label: "Bookings to answer", count: answer, icon: "calendar-clock", href: "/vendor/bookings", tone: "warning" },
-      { label: "Quotes to price", count: quotes, icon: "message-square", href: "/vendor/bookings", tone: "warning" },
-      { label: "Returns to deal with", count: sales.data?.openReturns ?? 0, icon: "rotate-ccw", href: "/vendor/returns", tone: "warning" },
+      { label: "Quotes to price", count: quotes, icon: "message-square", href: "/vendor/bookings?queue=quotes", tone: "warning" },
+      { label: "Returns to deal with", count: returns.data?.filter((entry) => vendorReturnNeedsShop(entry.status)).length ?? 0, icon: "rotate-ccw", href: "/vendor/returns", tone: "warning" },
       { label: "Out of stock", count: products ? t.outOfStockCount : 0, icon: "package-x", href: "/vendor/inventory?show=out", tone: "danger" },
       { label: "Running low", count: products ? t.lowStockCount : 0, icon: "triangle-alert", href: "/vendor/inventory?show=low" },
       { label: "Service listings to fix", count: w?.listings.filter((listing) => listing.status === "rejected").length ?? 0, icon: "wrench", href: "/vendor/services", tone: "warning" },
@@ -135,7 +137,7 @@ function Today() {
         <FigureGroup
           figures={[
             { label: "To answer", value: String(answer), onPress: () => open("/vendor/bookings") },
-            { label: "To price", value: String(quotes), onPress: () => open("/vendor/bookings") },
+            { label: "To price", value: String(quotes), onPress: () => open("/vendor/bookings?queue=quotes") },
             { label: "Coming up", value: String(w?.diary.length ?? 0), onPress: () => open("/vendor/bookings") },
           ]}
         />

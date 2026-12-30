@@ -357,6 +357,8 @@ export type Quotation = {
   locationMode: ServiceLocationMode | null;
   locationCity: string | null;
   quotedAmount: number | null;
+  /** Null from a server that doesn’t send it yet. */
+  serviceTitle: string | null;
   /** What the customer said they had to spend. Never a cap. */
   budgetAmount: number | null;
   packageId: string | null;

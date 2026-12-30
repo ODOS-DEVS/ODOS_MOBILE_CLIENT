@@ -1,9 +1,9 @@
-import { Button, Icon, Press, Sheet, Txt, haptic } from "@/components/ui";
+import { Button, Icon, Press, Sheet, Toggle, Txt, haptic } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { formatTimeLabel, getDayLabel, type BusinessHoursMap } from "@/utils/storeHours";
 import React, { useState } from "react";
-import { FlatList, StyleSheet, Switch, View } from "react-native";
+import { FlatList, StyleSheet, View } from "react-native";
 
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
 type Day = (typeof DAYS)[number];
@@ -42,16 +42,10 @@ export default function StoreHoursEditor({ value, onChange }: { value: BusinessH
               <Txt variant="small" color="muted">
                 {hours.closed ? "Closed" : "Open"}
               </Txt>
-              <Switch
+              <Toggle
                 value={!hours.closed}
-                accessibilityLabel={`Open on ${name}`}
-                onValueChange={(open) => {
-                  haptic.tap();
-                  change(day, { closed: !open, open: hours.open || "09:00", close: hours.close || "17:00" });
-                }}
-                trackColor={{ false: colors.line, true: colors.accent }}
-                thumbColor={colors.onImage}
-                ios_backgroundColor={colors.line}
+                label={`Open on ${name}`}
+                onChange={(open) => change(day, { closed: !open, open: hours.open || "09:00", close: hours.close || "17:00" })}
               />
             </View>
             {hours.closed ? null : (

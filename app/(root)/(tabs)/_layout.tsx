@@ -9,6 +9,7 @@ import { useToast } from "@/context/ToastContext";
 import { useChatInbox } from "@/hooks/useChatInbox";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { useVendorQuickAccess } from "@/hooks/useVendorQuickAccess";
+import { useVendorSession } from "@/hooks/useVendorSession";
 import { getServiceWork } from "@/services/sellerInsightsService";
 import { useStoreStore } from "@/stores/storeStore";
 import { useWorkspaceModeStore } from "@/stores/workspaceModeStore";
@@ -42,6 +43,12 @@ export default function TabsLayout() {
   const hydrated = useWorkspaceModeStore((state) => state.hydrated);
   const selling = hydrated && isApprovedVendor && mode === "sell_only";
   const offerings = useStoreStore((state) => state.storeProfile?.offerings);
+  const fetchStoreProfile = useStoreStore((state) => state.fetchStoreProfile);
+  const { session } = useVendorSession();
+  // The three middle tabs depend on what the shop offers, whichever seller page opens first.
+  useEffect(() => {
+    if (selling && !offerings) void fetchStoreProfile(session);
+  }, [fetchStoreProfile, offerings, selling, session]);
   const offersServices = Boolean(offerings?.includes("services"));
   const sellsProducts = !offerings || offerings.includes("products");
   const bookings = useSellerQuery(selling && offersServices ? "service-work" : null, getServiceWork);

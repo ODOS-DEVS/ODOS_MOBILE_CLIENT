@@ -15,7 +15,7 @@ const add = () => router.push("/vendor/projects/new" as never);
 export default function VendorProjectsScreen() {
   const { data, error, refresh, isRefreshing } = useProjects();
   return (
-    <SellerScreen title="Past work" requires="services" actions={data?.length && data.length < MOST_PROJECTS ? <IconButton icon="plus" label="Add a project" onPress={add} /> : null}>
+    <SellerScreen title="Past work" requires="services" actions={data?.length && data.length < MOST_PROJECTS ? <IconButton icon="plus" variant="accent" label="Add a project" onPress={add} /> : null}>
       {!data ? (
         error ? <ErrorState error={error} title="We couldn’t load your past work" retrying={isRefreshing} onRetry={() => void refresh()} /> : <SellerSkeleton rows={3} />
       ) : (

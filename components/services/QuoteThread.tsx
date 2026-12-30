@@ -98,8 +98,9 @@ function Offer({ offer, mine }: { offer: QuotationOffer; mine: boolean }) {
         {formatMoney(offer.amount)}
       </Txt>
       {offer.message ? <Txt variant="small" color={ink}>{offer.message}</Txt> : null}
+      {offer.estimatedDurationMinutes ? <Txt variant="small" color={ink}>{`Takes ${formatDuration(offer.estimatedDurationMinutes).toLowerCase()}`}</Txt> : null}
       <Txt variant="caption" color="muted">
-        {[offer.estimatedDurationMinutes ? `Takes ${formatDuration(offer.estimatedDurationMinutes).toLowerCase()}` : null, onDayAt(offer.createdAt)].filter(Boolean).join(", ")}
+        {onDayAt(offer.createdAt)}
       </Txt>
     </View>
   );

@@ -30,28 +30,38 @@ export type ReturnAction = {
 const APPROVE: ReturnAction = {
   status: "approved",
   label: "Approve",
-  confirm: { title: "Approve this return?", message: "The shopper will be told to send the item back." },
+  confirm: { title: "Approve this return?", message: "We ask the customer to send the item back. You refund them once you have it." },
 };
 const DECLINE: ReturnAction = {
   status: "rejected",
   label: "Decline",
   destructive: true,
-  confirm: { title: "Decline this return?", message: "The shopper is told, and this can’t be reopened." },
+  confirm: { title: "Decline this return?", message: "The customer is told, and this can’t be reopened." },
 };
 const RECEIVE: ReturnAction = {
   status: "received",
   label: "Mark item received",
-  confirm: { title: "Item received?", message: "Confirm the item is back with you. You can refund the shopper after this." },
+  confirm: { title: "Item received?", message: "Confirm the item is back with you. You can refund the customer after this." },
 };
 const REFUND: ReturnAction = {
   status: "refunded",
-  label: "Refund the shopper",
+  label: "Refund the customer",
   confirm: {
     title: "Refund this return?",
     message:
-      "The amount moves out of your wallet balance. Refunds above the limit for shops are settled by ODOS instead. You’ll be told if this is one.",
+      "The amount comes out of your earnings. Refunds above the limit for shops are settled by ODOS instead. You’ll be told if this is one.",
   },
 };
+
+/** Waiting on the shop, not on the customer to send the item back. */
+export const vendorReturnNeedsShop = (status: string) => status === "requested" || status === "under_review" || status === "received";
+
+/** What answering does, said before the buttons. */
+export function vendorReturnNext(status: string): string {
+  if (status === "received") return "You have the item back. The refund comes out of your earnings.";
+  if (status === "approved" || status === "awaiting_return") return "The customer is sending the item back. Check it when it arrives, then refund them.";
+  return "If you approve, the customer sends the item back. You refund them once you have it.";
+}
 
 /**
  * What the shop may do next, in the order the server allows. A refund is only offered once
@@ -60,7 +70,7 @@ const REFUND: ReturnAction = {
 export function vendorReturnActions(status: string): ReturnAction[] {
   switch (status) {
     case "requested":
-      return [APPROVE, { status: "under_review", label: "Start reviewing" }, DECLINE];
+      return [APPROVE, { status: "under_review", label: "Look into it first" }, DECLINE];
     case "under_review":
       return [APPROVE, DECLINE];
     case "approved":

@@ -231,6 +231,7 @@ export const toQuotation = (raw: Raw): Quotation => ({
   locationMode: raw.location_mode ?? null,
   locationCity: raw.location_city ?? null,
   quotedAmount: raw.quoted_amount ?? null,
+  serviceTitle: raw.service_title ?? null,
   budgetAmount: raw.budget_amount ?? null,
   packageId: raw.package_id ?? null,
   packageTitle: raw.package_title ?? null,

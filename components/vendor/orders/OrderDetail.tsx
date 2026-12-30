@@ -143,7 +143,13 @@ export function OrderDetail({
                 <OrderStage order={order} />
               )}
               {order.rescheduleNote ? <Notice tone="warning" title="The customer asked for another time" message={order.rescheduleNote} /> : null}
-              {order.deliveryProblem ? <Notice tone="danger" title="Delivery problem" message={order.deliveryProblem} /> : null}
+              {order.deliveryProblem ? (
+                <Notice
+                  tone="danger"
+                  title="Delivery problem"
+                  message={phone && open && sends ? `${order.deliveryProblem.replace(/\.$/, "")}. Call the customer to agree what happens next.` : order.deliveryProblem}
+                />
+              ) : null}
             </View>
 
             {order.delivery && !live && !sentWithoutRider ? <RiderPanel order={order} delivery={order.delivery} /> : null}

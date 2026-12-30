@@ -84,7 +84,6 @@ function NotOffered({ requires }: { requires: BusinessOffering }) {
         title="Your business doesn’t offer services yet"
         message="Your service listings and bookings live here. Switch services on to start listing the work you do."
         action={{ label: "Start offering services", onPress: () => router.replace("/vendor/services" as never) }}
-        style={styles.center}
       />
     );
   }
@@ -97,7 +96,6 @@ function NotOffered({ requires }: { requires: BusinessOffering }) {
         label: "Ask ODOS support",
         onPress: () => router.push({ pathname: "/screens/support/chat", params: { subject: "Selling products" } } as never),
       }}
-      style={styles.center}
     />
   );
 }
@@ -158,6 +156,5 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   tabHead: { flexDirection: "row", alignItems: "center", gap: 0, minHeight: 56, paddingBottom: 6 },
   tabName: { flex: 1, minWidth: 0 },
-  center: { flex: 1, justifyContent: "center", paddingHorizontal: 24 },
   column: { width: "100%", maxWidth: 720, alignSelf: "center" },
 });

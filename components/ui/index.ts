@@ -12,7 +12,7 @@ export { Glass } from "./Glass";
 export { haptic } from "./haptics";
 export { Icon, type IconName } from "./Icon";
 export { IconButton, type IconButtonProps } from "./IconButton";
-export { ListRow, RowGroup, ToggleRow, type ListRowProps } from "./ListRow";
+export { ListRow, RowGroup, Toggle, ToggleRow, type ListRowProps } from "./ListRow";
 export { Media, type MediaProps } from "./Media";
 export { Money, Price } from "./Money";
 export { discountPercent, formatMoney, formatPrice } from "./formatMoney";

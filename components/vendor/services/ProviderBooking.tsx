@@ -140,10 +140,11 @@ function Job({ booking, setBooking, refresh, refreshing }: { booking: Booking; s
   const lastNote = ["declined", "cancelled"].includes(booking.status) ? [...booking.history].reverse().find((event) => event.toStatus === booking.status && event.note)?.note : null;
 
   const where = bookingAddress(booking);
+  const goer = booking.assignedMember?.fullName.split(" ")[0];
   const quick: QuickAction[] = [
     ...(where && booking.locationMode === "customer" ? [{ icon: "navigation" as const, label: "Directions", onPress: () => void openDirections(where) }] : []),
     ...(open && booking.status !== "disputed" && !booking.isSelfBooking
-      ? [{ icon: "users" as const, label: booking.assignedMember?.fullName.split(" ")[0] ?? "Who’s going?", hint: "Chooses who from your team does this job", onPress: () => setAssigning(true) }]
+      ? [{ icon: "users" as const, label: goer ? `${goer} is going` : "Who’s going?", hint: "Chooses who from your team does this job", onPress: () => setAssigning(true) }]
       : []),
     ...(booking.isSelfBooking ? [] : [{ icon: "message-circle" as const, label: "Message", onPress: () => void message() }]),
   ];

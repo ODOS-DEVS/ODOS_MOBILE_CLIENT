@@ -33,7 +33,7 @@ export function NextBooking({ booking }: { booking: Booking }) {
             <Txt variant="small" color="muted" numberOfLines={1}>
               {bookingWhen(booking).text}
             </Txt>
-            <Txt variant="small" color="muted" numberOfLines={1}>
+            <Txt variant="small" color="muted" numberOfLines={2}>
               {[booking.serviceTitle, booking.providerName ? `with ${booking.providerName}` : null].filter(Boolean).join(" ")}
             </Txt>
           </View>
@@ -65,16 +65,18 @@ export const BookingRow = memo(function BookingRow({ booking }: { booking: Booki
           <Txt variant="label" numberOfLines={2}>
             {booking.serviceTitle ?? `Booking ${booking.bookingNumber}`}
           </Txt>
-          <Txt variant="small" color="muted" numberOfLines={1}>
-            {[booking.providerName ?? booking.bookingNumber, open ? bookingWhen(booking).text : null].filter(Boolean).join(", ")}
+          <Txt variant="small" color="muted" numberOfLines={2}>
+            {[open ? bookingWhen(booking).text : null, booking.providerName ?? booking.bookingNumber].filter(Boolean).join(", ")}
           </Txt>
-          <Txt variant="caption" weight="medium" numberOfLines={1}>
-            {bookingStatusLabel(booking.status, "customer")}
-          </Txt>
+          <View style={styles.foot}>
+            <Txt variant="caption" weight="medium" style={styles.status}>
+              {bookingStatusLabel(booking.status, "customer")}
+            </Txt>
+            <Txt variant="label" weight="bold" tabular>
+              {booking.totalAmount > 0 ? formatMoney(booking.totalAmount) : "Free"}
+            </Txt>
+          </View>
         </View>
-        <Txt variant="label" weight="bold" tabular>
-          {booking.totalAmount > 0 ? formatMoney(booking.totalAmount) : "Free"}
-        </Txt>
       </Press>
       {mustPay(booking) || toReview ? (
         <Button
@@ -95,5 +97,7 @@ const styles = StyleSheet.create({
   row: { paddingVertical: 9, gap: 10 },
   main: { flexDirection: "row", alignItems: "center", gap: 12 },
   words: { flex: 1, minWidth: 0, gap: 1 },
+  foot: { flexDirection: "row", alignItems: "baseline", gap: 10 },
+  status: { flex: 1 },
   step: { alignSelf: "flex-start", marginLeft: 64 },
 });

@@ -36,6 +36,7 @@ export const ProviderBookingRow = memo(function ProviderBookingRow({
   const where = bookingAddress(booking);
   const status = bookingStatusLabel(booking.status, "provider");
   const asking = providerActions(booking, now).includes("declined");
+  const goer = booking.assignedMember?.fullName.split(" ")[0];
   const working = open && !asking && booking.status !== "disputed" && !booking.isSelfBooking;
 
   const body = (
@@ -48,7 +49,7 @@ export const ProviderBookingRow = memo(function ProviderBookingRow({
     >
       <DateTile booking={booking} />
       <View style={styles.words}>
-        <Txt variant="small" color="muted" numberOfLines={1}>
+        <Txt variant="small" color="muted" numberOfLines={2}>
           {open ? (when.asked ? `${when.text}, as they asked` : when.text) : status}
         </Txt>
         <Txt variant="label" weight="bold" numberOfLines={2}>
@@ -57,17 +58,17 @@ export const ProviderBookingRow = memo(function ProviderBookingRow({
         <Txt variant="small" color="muted" numberOfLines={2}>
           {[booking.customerName ?? booking.bookingNumber, where].filter(Boolean).join(", ")}
         </Txt>
+        {ended ? null : (
+          <Txt variant="label" weight="bold" tabular>
+            {booking.totalAmount > 0 ? formatMoney(booking.providerNetAmount ?? booking.totalAmount) : "Free"}
+            {booking.totalAmount > 0 ? (
+              <Txt variant="small" color="muted">
+                {booking.providerNetAmount !== null ? " to you" : booking.amountPaid > 0 ? " paid" : " to pay"}
+              </Txt>
+            ) : null}
+          </Txt>
+        )}
       </View>
-      {!ended ? (
-        <View>
-          <Txt variant="label" weight="bold" tabular align="right">
-            {formatMoney(booking.providerNetAmount ?? booking.totalAmount)}
-          </Txt>
-          <Txt variant="caption" color="muted" align="right">
-            {booking.providerNetAmount !== null ? "to you" : "they pay"}
-          </Txt>
-        </View>
-      ) : null}
     </Press>
   );
   if (!open) return <View style={styles.closed}>{body}</View>;
@@ -93,7 +94,7 @@ export const ProviderBookingRow = memo(function ProviderBookingRow({
                 size="sm"
                 variant="outline"
                 icon="users"
-                label={booking.assignedMember?.fullName.split(" ")[0] ?? "Who’s going?"}
+                label={goer ? (next ? goer : `${goer} is going`) : "Who’s going?"}
                 onPress={() => onAssign(booking)}
                 accessibilityLabel={`Who is going to ${title}. ${booking.assignedMember?.fullName ?? "Not decided yet"}`}
                 style={next ? undefined : styles.fill}

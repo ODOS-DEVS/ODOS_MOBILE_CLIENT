@@ -30,19 +30,21 @@ const PROVIDER_MOVES: Record<BookingStatus, BookingStatus[]> = {
 const PROVIDER_LABELS: Record<BookingStatus, string> = {
   pending_provider: "Awaiting your response",
   pending_payment: "Awaiting payment",
-  confirmed: "Confirmed",
+  confirmed: "Booked",
   in_progress: "In progress",
   completed: "Completed",
   cancelled: "Cancelled",
   declined: "Declined",
   expired: "Expired",
-  disputed: "Disputed",
+  disputed: "Payment on hold",
 };
 
 const CUSTOMER_LABELS: Record<BookingStatus, string> = {
   ...PROVIDER_LABELS,
   pending_provider: "Waiting for the provider",
   pending_payment: "Ready to pay",
+  in_progress: "Work has started",
+  disputed: "ODOS is looking into it",
 };
 
 export function bookingStatusLabel(status: BookingStatus, viewer: Party): string {

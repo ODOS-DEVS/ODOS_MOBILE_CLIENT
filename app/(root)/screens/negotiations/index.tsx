@@ -139,10 +139,10 @@ function OfferRow({ row, viewer }: { row: Negotiation; viewer: NegotiationActor 
     <Press sink={0.98} onPress={() => openNegotiation(row.id)} accessibilityLabel={`${row.productTitle}, ${who}, ${summary}${price ? `, ${formatMoney(price)}` : ""}`} style={styles.row}>
       <Media source={row.productImageUrl} name={row.productTitle} width={64} style={[styles.photo, quiet ? styles.quiet : null]} />
       <View style={styles.words}>
-        <Txt variant="label" numberOfLines={1}>
+        <Txt variant="label" numberOfLines={2}>
           {row.productTitle}
         </Txt>
-        <Txt variant="small" color="muted" numberOfLines={1}>
+        <Txt variant="small" color="muted" numberOfLines={2}>
           {who}
         </Txt>
         <Txt variant="caption" weight="medium" color={myMove || agreed ? "accentInk" : "muted"} numberOfLines={2}>

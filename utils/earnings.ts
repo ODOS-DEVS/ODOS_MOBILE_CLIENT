@@ -26,6 +26,10 @@ const ENTRY_NOTES: Record<string, string> = {
 };
 export const walletEntryNote = (kind: string): string | null => ENTRY_NOTES[kind] ?? null;
 
+/** The server's titles are written for its own books. */
+export const walletEntryTitle = (title: string) =>
+  title.replace(/^Order #(\S+) settled$/, "Order $1").replace(/^Withdrawal request submitted$/, "Withdrawal");
+
 const WITHDRAWAL_LOOK: Record<string, { label: string; tone: BadgeTone }> = {
   pending: { label: "With ODOS", tone: "warning" },
   approved: { label: "Approved", tone: "accent" },

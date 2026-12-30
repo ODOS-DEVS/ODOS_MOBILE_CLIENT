@@ -26,7 +26,7 @@ export function EmptyState({ icon, title, message, action, secondary, compact = 
   const { colors } = useTheme();
   return (
     <View style={[styles.wrap, compact ? styles.compact : null, style]}>
-      {icon ? <Icon name={icon} size={compact ? 26 : 38} color={colors.muted} strokeWidth={compact ? 1.75 : 1.5} /> : null}
+      {icon ? <Icon name={icon} filled={false} size={compact ? 26 : 38} color={colors.muted} strokeWidth={compact ? 1.75 : 1.5} /> : null}
       <View style={styles.words}>
         <Txt variant="subheading" align="center" accessibilityRole="header">
           {title}

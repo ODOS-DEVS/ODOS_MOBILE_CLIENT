@@ -26,7 +26,7 @@ export default function VendorFlashSalesScreen() {
       footer={
         some ? (
           <BottomBar>
-            <Button label="Put a product forward" variant="accent" size="lg" onPress={nominate} style={styles.fill} />
+            <Button label="Enter a product" variant="accent" size="lg" onPress={nominate} style={styles.fill} />
           </BottomBar>
         ) : null
       }
@@ -42,7 +42,7 @@ export default function VendorFlashSalesScreen() {
               title={next?.title ?? "Sell a lot, fast"}
               body="Offer a product at a lower price for a few hours. ODOS checks it, then shows it to everyone."
             >
-              {some ? null : <Button variant="accent" label="Put a product forward" onPress={nominate} style={styles.start} />}
+              {some ? null : <Button variant="accent" label="Enter a product" onPress={nominate} style={styles.start} />}
             </StateCard>
           ) : null}
           {!list.data ? (
@@ -52,7 +52,7 @@ export default function VendorFlashSalesScreen() {
               <RowSkeleton />
             </View>
           ) : some ? (
-            <SellerSection title="What you’ve put forward" gap={4}>
+            <SellerSection title="What you’ve sent" gap={4}>
               {list.data.map((entry) => (
                 <ReviewedProduct
                   key={entry.id}

@@ -26,10 +26,10 @@ export const SELLER_MENU: { label: string; items: SellerMenuItem[] }[] = [
   {
     label: "Selling",
     items: [
-      { href: "/vendor/orders", label: "Orders", icon: "shopping-bag", count: "orders", countLabel: "new", requires: "products" },
+      { href: "/vendor/orders", label: "Orders", icon: "shopping-bag", count: "orders", countLabel: "open", requires: "products" },
       { href: "/vendor/products", label: "Products", icon: "package", requires: "products" },
       { href: "/vendor/inventory", label: "Inventory", icon: "boxes", count: "lowStock", countLabel: "running low", requires: "products" },
-      { href: "/vendor/returns", label: "Returns", icon: "rotate-cw", count: "returns", countLabel: "open", requires: "products" },
+      { href: "/vendor/returns", label: "Returns", icon: "rotate-cw", count: "returns", countLabel: "waiting for you", requires: "products" },
       { href: "/vendor/refunds", label: "Refunds", icon: "banknote", requires: "products" },
     ],
   },

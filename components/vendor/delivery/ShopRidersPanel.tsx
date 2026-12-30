@@ -52,12 +52,13 @@ export function ShopRidersPanel({ riders, error, onReload }: Props) {
 
   const revoke = async (invite: RiderInvite) => {
     const agreed = await confirm({
-      title: "Revoke this invite?",
+      title: "Cancel this invite?",
       message: `${invite.fullName} won’t join your riders if they sign up with ${invite.phoneNumber}.`,
-      confirmLabel: "Revoke invite",
+      confirmLabel: "Cancel invite",
+      cancelLabel: "Keep it",
       destructive: true,
     });
-    if (agreed) await run(invite.id, () => revokeInvite(accessToken, invite.id), "Invite revoked", "We couldn’t revoke that invite. Try again.");
+    if (agreed) await run(invite.id, () => revokeInvite(accessToken, invite.id), "Invite cancelled", "We couldn’t cancel that invite. Try again.");
   };
 
   const active = riders?.riders.filter((rider) => rider.active) ?? [];
@@ -182,7 +183,7 @@ function InviteLine({ invite, busy, divider, onRevoke }: { invite: RiderInvite; 
           {invite.phoneNumber}
         </Txt>
       </View>
-      <Button size="sm" variant="ghost" label="Revoke" accessibilityLabel={`Revoke the invite for ${invite.fullName}`} loading={busy} onPress={onRevoke} />
+      <Button size="sm" variant="ghost" label="Cancel" accessibilityLabel={`Cancel the invite for ${invite.fullName}`} loading={busy} onPress={onRevoke} />
     </View>
   );
 }

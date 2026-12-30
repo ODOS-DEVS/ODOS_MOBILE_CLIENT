@@ -180,7 +180,7 @@ export type ServiceWork = {
   open: number;
   /** Confirmed work with a date still to come, soonest first. */
   diary: { id: string; title: string; customer: string | null; city: string | null; startsAt: string; amount: number }[];
-  quotesToPrice: { id: string; reference: string; brief: string }[];
+  quotesToPrice: { id: string; title: string; brief: string }[];
   listings: { id: string; status: string; rating: number | null; reviewCount: number }[];
 };
 
@@ -198,7 +198,7 @@ type BookingRead = {
 export async function getServiceWork(accessToken: Token): Promise<ServiceWork> {
   const [bookings, quotes, listings] = await Promise.all([
     apiJson<BookingRead[]>("/vendor/services/bookings/all", { accessToken }),
-    apiJson<{ id: string; reference: string; status: string; customer_brief?: string }[]>("/vendor/services/quotations/all", { accessToken }),
+    apiJson<{ id: string; reference: string; status: string; service_title?: string | null; customer_brief?: string }[]>("/vendor/services/quotations/all", { accessToken }),
     apiJson<{ id: string; status: string; rating?: number | null; review_count?: number }[]>("/vendor/services", { accessToken }),
   ]);
   const count = (status: string) => bookings.filter((booking) => booking.status === status).length;
@@ -230,7 +230,7 @@ export async function getServiceWork(accessToken: Token): Promise<ServiceWork> {
       })),
     quotesToPrice: quotes
       .filter((quote) => quote.status === "requested")
-      .map((quote) => ({ id: quote.id, reference: quote.reference, brief: quote.customer_brief ?? "" })),
+      .map((quote) => ({ id: quote.id, title: quote.service_title ?? quote.reference, brief: quote.customer_brief ?? "" })),
     listings: listings.map((listing) => ({
       id: listing.id,
       status: listing.status,
