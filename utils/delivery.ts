@@ -35,10 +35,10 @@ export type DeliveryPackageQuote = {
   trip?: number;
 };
 
-/** The chosen speed if it can be used, else the first that can. */
+/** The chosen speed if it can be used, else the first that can. Fetching it is only ever the shopper's own choice. */
 export function resolveActiveDeliveryMethod(options: DeliveryOption[], chosen: DeliveryMethodId): DeliveryMethodId {
   if (options.find((option) => option.id === chosen)?.available) return chosen;
-  return options.find((option) => option.available)?.id ?? "economy";
+  return options.find((option) => option.available && option.id !== "collect")?.id ?? "economy";
 }
 
 /** The API refuses a pin outside these edges too. */

@@ -10,6 +10,8 @@ export type CheckoutProblem = {
   lineKey?: string;
   /** The repair one button can make, when the message says what would work. */
   fix?: CheckoutFix;
+  /** Checkout has already read the new figures, so looking at them is all there is to do. */
+  updated?: boolean;
 };
 
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -25,6 +27,10 @@ export function describeCheckoutProblem(
   maxPerLine: number = MAX_LINE_QUANTITY,
 ): CheckoutProblem {
   let message = rawMessage.trim();
+  const changed = /^Some item prices changed/i.test(message) ? "A price" : /^Delivery fee changed/i.test(message) ? "The delivery price" : null;
+  if (changed) {
+    return { message: `${changed} changed while you were checking out. We've updated your order, so check the new total before you pay.`, updated: true };
+  }
 
   let line = lines.find((entry) => entry.productId && message.includes(entry.productId));
   if (line) {

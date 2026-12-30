@@ -5,7 +5,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { QuantityStepper } from "@/components/ui/QuantityStepper";
 import { useCart } from "@/context/CartContext";
 import { useToast } from "@/context/ToastContext";
-import { MAX_LINE_QUANTITY } from "@/utils/cartLines";
+import { allInCart, MAX_LINE_QUANTITY } from "@/utils/cartLines";
 import { openProductDetail } from "@/utils/productNavigation";
 import { cleanOptions, initialOption, needsChoosing } from "@/utils/variantChoice";
 import React, { useRef } from "react";
@@ -72,7 +72,7 @@ const AddToCartBtn = ({
     }
     if (quantity >= most) {
       haptic.warning();
-      showErrorToast(item.stock && item.stock <= most ? `You already have all ${most} in your cart.` : `You can buy ${most} of one item at a time.`);
+      showErrorToast(item.stock && item.stock <= most ? allInCart(most) : `You can buy ${most} of one item at a time.`);
       return;
     }
     // The dot carries the news into the cart, so no message has to cover the page.

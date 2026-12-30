@@ -162,7 +162,7 @@ export function applyAgreedPrices(lines: CartLine[], agreed: Map<string, AgreedP
 
 /** Why a line cannot be bought as it stands, or null. */
 export function lineProblem(line: CartLine): string | null {
-  if (line.gone) return "No longer sold";
+  if (line.gone) return "Not available right now";
   if (line.stock === 0) return "Sold out";
   if (line.stock != null && line.quantity > line.stock) return `Only ${line.stock} left`;
   if (line.negotiatedUnitPrice != null && line.agreedQuantity && line.quantity > line.agreedQuantity) {
@@ -170,6 +170,10 @@ export function lineProblem(line: CartLine): string | null {
   }
   return null;
 }
+
+/** Said when someone adds one more than there are. */
+export const allInCart = (stock: number) =>
+  stock === 1 ? "The last one is already in your cart." : `All ${stock} that are left are already in your cart.`;
 
 export type CartGroup<S> = {
   storeId: string | null;

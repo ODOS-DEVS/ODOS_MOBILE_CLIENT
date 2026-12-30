@@ -46,7 +46,7 @@ import { useForYouRecommendations, useSimilarProducts } from "@/hooks/useRecomme
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { BEHAVIOR_EVENT_TYPES, trackBehaviorEvent } from "@/services/behaviorTracking";
 import { useResponsive } from "@/styles/responsive";
-import { maxQuantity, MAX_LINE_QUANTITY, roundMoney, type CartLineInput } from "@/utils/cartLines";
+import { allInCart, maxQuantity, MAX_LINE_QUANTITY, roundMoney, type CartLineInput } from "@/utils/cartLines";
 import { getSecondsRemaining } from "@/utils/countdown";
 import { pinOf } from "@/utils/delivery";
 import { CachedFetchError } from "@/utils/fetchCache";
@@ -282,7 +282,7 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
         agreed && most === agreed.quantity
           ? `Your agreed price covers ${agreed.quantity}, and they're already in your cart.`
           : stock <= MAX_LINE_QUANTITY
-            ? `You already have all ${most} in your cart.`
+            ? allInCart(most)
             : `You can buy ${most} of one item at a time.`,
       );
       return;

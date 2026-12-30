@@ -31,7 +31,7 @@ export default function CartScreen() {
   const { requireAuth } = useRequireAuth();
   const { selectedAddress } = useProfile();
   const { cart, cartItemCount, isSyncingCart, cartLoadError, refreshCart, setQuantity, removeItem, restoreItem } = useCart();
-  const { stores, isLoading: storesLoading, error: storesError } = useStores({});
+  const { stores, isLoading: storesLoading, error: storesError, refresh: refreshStores } = useStores({});
   const [removed, setRemoved] = useState<Removed | null>(null);
   const [isPulling, setIsPulling] = useState(false);
 
@@ -60,8 +60,9 @@ export default function CartScreen() {
     pin: pinOf(selectedAddress),
   });
   const quote = delivery.isCurrent ? delivery.quote : null;
-  // Without a place on the map there is no true price yet; checkout asks for it.
-  const shipping = quote && !quote.needsPin ? quote.shippingAmount : null;
+  const byDay = quote?.options.find((option) => option.id === quote.selectedMethod);
+  // Without a place on the map, or a day it can come, there is no true price yet; checkout sorts that out.
+  const shipping = quote && !quote.needsPin && byDay?.available !== false ? quote.shippingAmount : null;
   const visits = quote ? visitsOf(quote.packages) : [];
   const total = cartSubtotal(sellable) + (shipping ?? 0);
   const stuck = orderable.filter((line) => lineProblem(line) || line.toChoose);
@@ -105,7 +106,7 @@ export default function CartScreen() {
             refreshing={isPulling}
             onRefresh={() => {
               setIsPulling(true);
-              void refreshCart().finally(() => setIsPulling(false));
+              void Promise.all([refreshCart(), refreshStores()]).finally(() => setIsPulling(false));
             }}
             tintColor={colors.muted}
           />
@@ -152,7 +153,7 @@ export default function CartScreen() {
                 onRemoveAll={() => remove(group.lines.map((line) => line.key), `Removed everything from ${group.name}`)}
               />
             ))}
-            {visits.length > 0 && groups.length > 1 ? (
+            {visits.length > 0 && (quote?.packages.length ?? 0) > 1 ? (
               <View style={[styles.visits, { backgroundColor: colors.surfaceMuted }]}>
                 <Icon name="motorbike" size={18} color={colors.foreground} />
                 <Txt variant="small" style={styles.words}>

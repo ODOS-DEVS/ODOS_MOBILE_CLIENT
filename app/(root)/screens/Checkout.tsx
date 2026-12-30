@@ -36,6 +36,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useBlockBackNavigation } from "@/hooks/useBlockBackNavigation";
 import { useStore } from "@/hooks/useCommerce";
+import { refreshShownQueries } from "@/hooks/useCachedQuery";
 import { useDeliveryQuote } from "@/hooks/useDeliveryQuote";
 import { useDeliveryStore } from "@/stores/deliveryStore";
 import { useResponsive } from "@/styles/responsive";
@@ -150,6 +151,7 @@ function CheckoutForm() {
   const quote = delivery.quote;
   const method = quote ? resolveActiveDeliveryMethod(quote.options, selectedMethodId) : selectedMethodId;
   const chosenSpeed = quote?.options.find((option) => option.id === method && option.available);
+  const mustChoose = delivery.isCurrent && !chosenSpeed;
   const collecting = method === "collect";
   // Delivery is priced by distance, so until the door is on the map there is no price to pay.
   const needsPin = Boolean(quote?.needsPin) && !collecting;
@@ -200,7 +202,10 @@ function CheckoutForm() {
       unsure: offline && fromWallet,
     });
     // The refusal is usually news about price or stock, so show the new figures behind it.
+    if (offline) return;
     void basket.refresh();
+    void refreshShownQueries((url) => url.includes("/catalog/stores"));
+    delivery.retry();
   };
 
   const pay = async () => {
@@ -323,7 +328,7 @@ function CheckoutForm() {
               voucher.discount > 0 && { label: "Discount", value: `−${formatMoney(voucher.discount)}`, tone: "success" },
               {
                 label: collecting ? "Collecting it yourself" : "Delivery",
-                value: shipping !== null ? (shipping > 0 ? formatMoney(shipping) : "Free") : needsPin ? "After you mark your place" : delivery.failed ? "No price yet" : "Calculating…",
+                value: shipping !== null ? (shipping > 0 ? formatMoney(shipping) : "Free") : needsPin ? "After you mark your place" : delivery.failed ? "No price yet" : mustChoose ? "Not available" : "Calculating…",
               },
             ]}
           />
@@ -346,9 +351,11 @@ function CheckoutForm() {
                   ? "Your wallet is short for this order"
                   : delivery.failed
                     ? "You can pay once delivery has a price"
-                    : fromWallet
-                      ? "Paid from your ODOS wallet"
-                      : "You pay on a secure page"}
+                    : mustChoose && !needsPin
+                      ? "Choose a delivery option to go on"
+                      : fromWallet
+                        ? "Paid from your ODOS wallet"
+                        : "You pay on a secure page"}
             </Txt>
           </View>
         }
@@ -372,7 +379,7 @@ function CheckoutForm() {
               label="Pay now"
               accessibilityLabel={isPlacing ? (fromWallet ? "Placing order" : "Starting payment") : priced ? `Pay ${formatMoney(total)}` : undefined}
               variant="accent"
-              loading={isPlacing || (!priced && !delivery.failed)}
+              loading={isPlacing || (!priced && !delivery.failed && !mustChoose)}
               disabled={!priced || !paying || Boolean(paying.problem) || Boolean(blocked)}
               onPress={() => void pay()}
               style={styles.go}
@@ -392,8 +399,12 @@ function CheckoutForm() {
         onQuantity={basket.setQuantity}
         onRemove={basket.remove}
         onRemoveVoucher={voucher.remove}
-        reviewLabel={refusal?.unsure ? "See my orders" : buyNow ? "Back to my order" : "Review cart"}
-        onReview={() => (refusal?.unsure ? router.replace("/(root)/screens/profileScreens/orders") : review())}
+        reviewLabel={refusal?.unsure ? "See my orders" : refusal?.problem.updated ? "See the new total" : buyNow ? "Back to my order" : "Review cart"}
+        onReview={() => {
+          if (refusal?.unsure) router.replace("/(root)/screens/profileScreens/orders");
+          else if (refusal?.problem.updated) scroll.current?.scrollToEnd({ animated: true });
+          else review();
+        }}
       />
     </View>
   );
