@@ -6,6 +6,7 @@ import { apiJson } from "@/services/apiClient";
 import { paymentOutcome } from "@/utils/paymentOutcome";
 import { forgetPendingPayment } from "@/utils/pendingPayment";
 import { problemText } from "@/utils/problemText";
+import { clearSellerAnswers } from "@/utils/sellerAnswers";
 import { router } from "expo-router";
 import React, { useCallback, useEffect } from "react";
 
@@ -16,10 +17,12 @@ export const checkBookingPayment = (accessToken: string, reference: string) =>
 
 const outcomeOf = (answer: BookingPayment) => paymentOutcome(answer.payment_status);
 
-const openBooking = (bookingId?: string) =>
-  bookingId
-    ? router.replace({ pathname: "/(root)/screens/services/booking/[bookingId]", params: { bookingId } })
-    : router.replace("/(root)/(tabs)/profile");
+const openBooking = (bookingId?: string) => {
+  // The booking was last seen unpaid, and would be shown that way again.
+  clearSellerAnswers();
+  if (bookingId) router.replace({ pathname: "/(root)/screens/services/booking/[bookingId]", params: { bookingId } });
+  else router.replace("/(root)/(tabs)/profile");
+};
 
 /** What became of a service booking's payment, which ODOS holds until the work is done. */
 export function BookingPaymentResult({ reference, token, bookingId }: { reference: string; token: string; bookingId?: string }) {

@@ -1,9 +1,11 @@
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { useProfile } from "@/context/ProfileContext";
+import { ApiError } from "@/services/apiClient";
 import { createCheckoutSessionRequest, createWalletCheckoutRequest } from "@/services/checkoutService";
 import { useDeliveryStore } from "@/stores/deliveryStore";
 import type { Order, OrderPayload } from "@/types/order";
+import { attemptAnswered, attemptKey } from "@/utils/attemptKey";
 import { rememberPendingPayment } from "@/utils/pendingPayment";
 import { readReturnParams } from "@/utils/paymentReturn";
 import * as Linking from "expo-linking";
@@ -13,13 +15,16 @@ import { useCallback, useState } from "react";
 
 export type Refusal = {
   message: string;
-  /** The request never got an answer, so the message is ours and not the server's. */
+  /** Nobody can say what became of the request, so the message is ours and not the server's. */
   offline: boolean;
 };
 
+/** The server broke half way, or is still busy with the first try. */
+const isUnsure = (error: unknown) => error instanceof ApiError && (error.status === 409 || error.status >= 500);
+
 const refusalFrom = (error: unknown, offline: string): Refusal =>
   // fetch throws a TypeError when it could not reach the server at all.
-  error instanceof Error && error.name !== "TypeError"
+  error instanceof Error && error.name !== "TypeError" && !isUnsure(error)
     ? { message: error.message, offline: false }
     : { message: offline, offline: true };
 
@@ -53,7 +58,8 @@ export function usePlaceOrder() {
       setIsPlacing(true);
       try {
         if (fromWallet) {
-          const { order: placed } = await createWalletCheckoutRequest(accessToken, order);
+          const { order: placed } = await createWalletCheckoutRequest(accessToken, order, attemptKey(order));
+          attemptAnswered();
           afterPurchase(placed);
           router.replace({ pathname: "/(root)/screens/order-success", params: { orderId: placed.id } });
           return null;

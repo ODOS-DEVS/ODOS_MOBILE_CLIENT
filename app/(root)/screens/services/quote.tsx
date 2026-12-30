@@ -18,6 +18,7 @@ import { useResponsive } from "@/styles/responsive";
 import type { ServiceDetail, ServiceLocationMode } from "@/types/service";
 import { bookableDays } from "@/utils/bookingDays";
 import { parseCedis } from "@/utils/priceInput";
+import { attemptAnswered, attemptKey } from "@/utils/attemptKey";
 import { problemText } from "@/utils/problemText";
 import type { PickedFile } from "@/utils/sellerFiles";
 import { router, useLocalSearchParams } from "expo-router";
@@ -80,14 +81,16 @@ function QuoteForm({ service, firstPackage }: { service: ServiceDetail; firstPac
     setRefusal(null);
     setSending(true);
     try {
-      const quotation = await requestQuotation(accessToken, service.id, {
+      const wanted = {
         brief,
         preferredDate: date,
         locationMode: mode,
         locationCity: town.trim() || null,
         budgetAmount: budget.trim() ? money.amount : null,
         packageId,
-      });
+      };
+      const quotation = await requestQuotation(accessToken, service.id, wanted, attemptKey([service.id, wanted]));
+      attemptAnswered();
       haptic.success();
       let attached = true;
       if (files.length) {

@@ -1,6 +1,6 @@
 import { API_BASE_URL } from "@/constants/auth";
 import { CHECKOUT_PATH } from "@/constants/payments";
-import { formatApiDetail } from "@/services/apiClient";
+import { ApiError, formatApiDetail } from "@/services/apiClient";
 import type {
   CheckoutSession,
   CheckoutSessionPayload,
@@ -144,17 +144,19 @@ export async function verifyWalletTopupRequest(accessToken: string, reference: s
 export async function createWalletCheckoutRequest(
   accessToken: string,
   payload: WalletCheckoutPayload,
+  key: string,
 ) {
   const response = await fetch(`${API_BASE_URL}/wallet/customer/checkout`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${accessToken}`,
+      "Idempotency-Key": key,
     },
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
+    throw new ApiError(await parseErrorMessage(response), response.status);
   }
   return (await response.json()) as WalletCheckoutResult;
 }

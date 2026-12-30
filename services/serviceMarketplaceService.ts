@@ -224,6 +224,7 @@ export async function requestQuotation(
     budgetAmount: number | null;
     packageId: string | null;
   },
+  key: string,
 ) {
   const json = {
     brief: input.brief.trim(),
@@ -233,7 +234,7 @@ export async function requestQuotation(
     budget_amount: input.budgetAmount,
     package_id: input.packageId,
   };
-  return toQuotation(await apiJson<Raw>(`/services/${enc(serviceId)}/quotations`, post(accessToken, json)));
+  return toQuotation(await apiJson<Raw>(`/services/${enc(serviceId)}/quotations`, { ...post(accessToken, json), headers: { "Idempotency-Key": key } }));
 }
 
 export async function fetchMyQuotations(accessToken: string) {
