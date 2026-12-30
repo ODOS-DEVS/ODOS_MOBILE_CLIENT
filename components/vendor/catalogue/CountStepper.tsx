@@ -33,7 +33,7 @@ export function CountStepper({
   const ground = { backgroundColor: colors.background };
   return (
     <View style={[styles.box, { backgroundColor: colors.surfaceMuted }, style]}>
-      <IconButton icon="minus" label={`One less ${name}`} disabled={now <= 0} onPress={() => onStep(Math.max(0, now - 1))} size={wide ? 52 : 40} style={ground} />
+      <IconButton icon="minus" label={`One less ${name}`} disabled={now <= 0} onPress={() => onStep(Math.max(0, now - 1))} size={wide ? 44 : 34} style={ground} />
       <TextInput
         value={text}
         onChangeText={(typed) => onType(typed.replace(/\D/g, "").slice(0, 6))}
@@ -47,13 +47,13 @@ export function CountStepper({
         keyboardAppearance={isDark ? "dark" : "light"}
         style={[styles.count, wide ? styles.wide : null, { color: colors.foreground }]}
       />
-      <IconButton icon="plus" label={`One more ${name}`} onPress={() => onStep(now + 1)} size={wide ? 52 : 40} style={ground} />
+      <IconButton icon="plus" label={`One more ${name}`} onPress={() => onStep(now + 1)} size={wide ? 44 : 34} style={ground} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   box: { flexDirection: "row", alignItems: "center", borderRadius: radius.full, padding: 4 },
-  count: { width: 48, height: 40, padding: 0, textAlign: "center", fontFamily: Fonts.bold, fontSize: 16, fontVariant: ["tabular-nums"] },
-  wide: { flex: 1, width: undefined, height: 52, fontSize: 24 },
+  count: { width: 44, height: 34, padding: 0, textAlign: "center", fontFamily: Fonts.bold, fontSize: 16, fontVariant: ["tabular-nums"] },
+  wide: { flex: 1, width: undefined, height: 44, fontSize: 18 },
 });

@@ -59,14 +59,13 @@ export function SafetyMenu({
             <Button
               label="Block"
               variant="danger"
-              size="lg"
               full
               loading={busy}
               onPress={async () => {
                 if (await block(target, targetId)) close();
               }}
             />
-            <Button label="Cancel" variant="outline" size="lg" full disabled={busy} onPress={close} />
+            <Button label="Cancel" variant="outline" full disabled={busy} onPress={close} />
           </>
         ) : (
           <>

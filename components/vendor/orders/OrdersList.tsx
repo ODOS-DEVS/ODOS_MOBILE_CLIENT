@@ -171,7 +171,7 @@ export function OrdersList({ bottomInset, tabParam, back }: { bottomInset: numbe
       <View style={[frame, { paddingTop: top + 8 }]}>
         <View style={[styles.top, { paddingHorizontal: horizontalPadding }]}>
           {back && !selection ? (
-            <IconButton icon="arrow-left" variant="soft" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(root)/(tabs)/vendor"))} />
+            <IconButton icon="arrow-left" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(root)/(tabs)/vendor"))} />
           ) : null}
           <Txt variant="title" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
             {selection ? `${picked.length} chosen` : "Orders"}
@@ -179,22 +179,22 @@ export function OrdersList({ bottomInset, tabParam, back }: { bottomInset: numbe
           {selection ? (
             <>
               <Button size="sm" variant="ghost" label={allPicked ? "None" : "All"} accessibilityLabel={allPicked ? "Choose none" : "Choose all"} onPress={() => setSelection(allPicked ? [] : orders.map((row) => row.id))} />
-              <IconButton icon="x" variant="soft" label="Stop choosing" onPress={() => setSelection(null)} />
+              <IconButton icon="x" label="Stop choosing" onPress={() => setSelection(null)} />
             </>
           ) : (
             <>
               <IconButton
                 icon={searching ? "x" : "search"}
-                variant="soft"
+               
                 label={searching ? "Close search" : "Search your orders"}
                 onPress={() => {
                   setTyped("");
                   setSearching(!searching);
                 }}
               />
-              {tab === "overdue" ? null : <IconButton icon="arrow-up-down" variant="soft" label="Sort orders" selected={order !== natural} onPress={() => setSorting(true)} />}
+              {tab === "overdue" ? null : <IconButton icon="arrow-up-down" label="Sort orders" selected={order !== natural} onPress={() => setSorting(true)} />}
               {tab !== "done" && orders.length > 1 ? (
-                <IconButton icon="list-checks" variant="soft" label="Choose several orders" onPress={() => setSelection([])} />
+                <IconButton icon="list-checks" label="Choose several orders" onPress={() => setSelection([])} />
               ) : null}
             </>
           )}
@@ -257,15 +257,17 @@ export function OrdersList({ bottomInset, tabParam, back }: { bottomInset: numbe
             {grouped && item.status !== orders[index - 1]?.status ? (
               <GroupHeading status={item.status} count={orders.filter((row) => row.status === item.status).length} />
             ) : null}
-            <OrderRow
-              order={item}
-              busy={busyIds.includes(item.id)}
-              selecting={selection !== null}
-              selected={selection?.includes(item.id) ?? false}
-              onOpen={openOrder}
-              onToggle={toggle}
-              onAdvance={advance}
-            />
+            <View style={styles.row}>
+              <OrderRow
+                order={item}
+                busy={busyIds.includes(item.id)}
+                selecting={selection !== null}
+                selected={selection?.includes(item.id) ?? false}
+                onOpen={openOrder}
+                onToggle={toggle}
+                onAdvance={advance}
+              />
+            </View>
           </>
         )}
         ListEmptyComponent={
@@ -353,8 +355,8 @@ export function OrdersList({ bottomInset, tabParam, back }: { bottomInset: numbe
 function GroupHeading({ status, count }: { status: VendorOrderStatus; count: number }) {
   return (
     <View style={styles.group}>
-      <Txt variant="heading" accessibilityLabel={`${GROUPS[status]}, ${count}`}>{GROUPS[status]}</Txt>
-      <Txt variant="subheading" color="muted" tabular accessible={false}>
+      <Txt variant="label" color="muted" accessibilityRole="header" accessibilityLabel={`${GROUPS[status]}, ${count}`}>{GROUPS[status]}</Txt>
+      <Txt variant="label" weight="regular" color="muted" tabular accessible={false}>
         {count}
       </Txt>
     </View>
@@ -365,12 +367,13 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   chips: { marginBottom: 6 },
   list: { flex: 1 },
-  header: { paddingBottom: 4 },
+  header: { paddingTop: 6 },
   more: { minHeight: 56, justifyContent: "center" },
   bar: { borderTopLeftRadius: 28, borderTopRightRadius: 28, borderCurve: "continuous", paddingTop: 14, paddingHorizontal: 16, boxShadow: "0 -6px 24px rgba(22,22,24,0.08)" },
-  top: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 56, paddingBottom: 8 },
+  top: { flexDirection: "row", alignItems: "center", minHeight: 52, paddingBottom: 4, marginRight: -10 },
   title: { flex: 1, minWidth: 0 },
-  group: { flexDirection: "row", alignItems: "baseline", gap: 8, paddingTop: 14, paddingBottom: 12 },
+  group: { flexDirection: "row", alignItems: "baseline", gap: 6, paddingTop: 14, paddingBottom: 10 },
+  row: { paddingBottom: 12 },
   steps: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   step: { flexGrow: 1 },
   hint: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, flex: 1 },

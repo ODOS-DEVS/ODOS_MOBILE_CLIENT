@@ -1,6 +1,7 @@
 import { Icon } from "@/components/ui/Icon";
 import { Press } from "@/components/ui/Press";
 import { Txt } from "@/components/ui/Txt";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import React from "react";
 import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
@@ -39,7 +40,7 @@ export default function SocialSignInRow({
         sink={0.985}
         accessibilityLabel="Continue with Google"
         accessibilityState={{ disabled: off, busy: googleLoading }}
-        style={[styles.button, { backgroundColor: colors.surfaceMuted }]}
+        style={[styles.button, { borderColor: colors.line }]}
       >
         {googleLoading ? (
           <ActivityIndicator size="small" color={colors.foreground} />
@@ -47,7 +48,7 @@ export default function SocialSignInRow({
           <Image source={require("@/assets/images/Icon - Google.png")} style={styles.google} resizeMode="contain" />
         )}
         {showApple ? null : (
-          <Txt variant="label" weight="semibold" maxFontSizeMultiplier={1.5} style={styles.words}>
+          <Txt variant="label" weight="semibold" maxFontSizeMultiplier={1.5}>
             Continue with Google
           </Txt>
         )}
@@ -61,12 +62,12 @@ export default function SocialSignInRow({
           accessibilityLabel="Continue with Apple"
           accessibilityState={{ disabled: off, busy: appleLoading }}
           // Apple asks for black on light and white on dark, which ink on paper already is.
-          style={[styles.button, { backgroundColor: colors.foreground }]}
+          style={[styles.button, { borderColor: colors.foreground, backgroundColor: colors.foreground }]}
         >
           {appleLoading ? (
             <ActivityIndicator size="small" color={colors.background} />
           ) : (
-            <Icon name="logo-apple" size={24} color={isDark ? colors.background : colors.surface} />
+            <Icon name="logo-apple" size={22} color={isDark ? colors.background : colors.surface} />
           )}
         </Press>
       ) : null}
@@ -82,11 +83,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
-    minHeight: 56,
-    borderRadius: 18,
+    minHeight: 50,
+    borderWidth: 1,
+    borderRadius: radius.lg,
     borderCurve: "continuous",
     paddingHorizontal: 16,
   },
   google: { width: 20, height: 20 },
-  words: { fontSize: 15 },
 });

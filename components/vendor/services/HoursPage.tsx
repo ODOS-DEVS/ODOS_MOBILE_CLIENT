@@ -80,8 +80,8 @@ export function HoursPage({ serviceId }: { serviceId: string }) {
         ) : null
       }
     >
-      <SellerScroll gap={36}>
-        <SellerSection title="Your week" description="Customers are only offered times inside these hours." gap={4}>
+      <SellerScroll gap={30}>
+        <SellerSection title="Your week" description="Customers are only offered times inside these hours." gap={12}>
           {listing.data && !listing.data.durationMinutes ? (
             <Notice message="This service has no usual length, so customers pick a day and you agree the time. Set a length under Details to offer exact times." />
           ) : null}
@@ -89,9 +89,9 @@ export function HoursPage({ serviceId }: { serviceId: string }) {
             const windows = rules.map((rule, at) => ({ rule, at })).filter(({ rule }) => rule.weekday === weekday);
             const open = windows.length > 0;
             return (
-              <View key={name} style={[styles.day, { backgroundColor: open ? colors.surfaceMuted : colors.background }]}>
+              <View key={name} style={[styles.day, { borderColor: colors.line }]}>
                 <View style={styles.row}>
-                  <Txt weight="bold" color={open ? "foreground" : "muted"} style={styles.fill}>
+                  <Txt variant="label" weight="bold" color={open ? "foreground" : "muted"} style={styles.fill}>
                     {name}
                   </Txt>
                   <Txt variant="small" color="muted">
@@ -116,9 +116,9 @@ export function HoursPage({ serviceId }: { serviceId: string }) {
                         key={edge}
                         onPress={() => setPicking({ at, edge })}
                         accessibilityLabel={`${name}, ${edge === "startTime" ? "opens" : "closes"} ${formatTimeLabel(rule[edge])}`}
-                        style={[styles.time, { backgroundColor: rule.startTime >= rule.endTime ? colors.dangerSoft : colors.background }]}
+                        style={[styles.time, { backgroundColor: rule.startTime >= rule.endTime ? colors.dangerSoft : colors.surfaceMuted }]}
                       >
-                        <Txt weight="bold" tabular style={styles.fill}>
+                        <Txt variant="label" tabular style={styles.fill}>
                           {formatTimeLabel(rule[edge])}
                         </Txt>
                         <Icon name="chevron-down" size={16} color={colors.muted} />
@@ -176,7 +176,6 @@ export function HoursPage({ serviceId }: { serviceId: string }) {
 }
 
 function DayOff({ serviceId }: { serviceId: string }) {
-  const { colors } = useTheme();
   const { accessToken } = useVendorSession();
   const { showSuccessToast, showErrorToast } = useToast();
   const [day, setDay] = useState<string | null>(null);
@@ -256,10 +255,10 @@ function DayOff({ serviceId }: { serviceId: string }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   flush: { marginBottom: 0 },
-  day: { borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 16, paddingVertical: 4, marginBottom: 6 },
+  day: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 14, paddingVertical: 4, marginBottom: 6 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 50 },
   window: { flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 8 },
-  time: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 54, borderRadius: radius.md, borderCurve: "continuous", paddingHorizontal: 14 },
+  time: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, borderRadius: radius.md, borderCurve: "continuous", paddingHorizontal: 14 },
   start: { alignSelf: "flex-start" },
   closed: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, paddingVertical: 6 },
   copy: { alignSelf: "flex-start", marginTop: 14 },

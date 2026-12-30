@@ -13,7 +13,7 @@ export default function ProfileScreen() {
   const { user, isHydrating } = useAuth();
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <ScreenHeader title={user ? undefined : "Your details"} />
+      <ScreenHeader title="Your details" />
       {!user && !isHydrating ? (
         <SignInState icon="user" title="Log in to see your profile" message="Your name, phone number and where you live are kept with your account." />
       ) : user ? (

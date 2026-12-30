@@ -76,20 +76,20 @@ function RefundRow({ refund }: { refund: VendorRefund }) {
       sink={0.99}
       onPress={() => router.push({ pathname: "/vendor/orders/[orderId]", params: { orderId: refund.orderId } })}
       accessibilityLabel={`Order ${refund.orderNumber}, ${formatMoney(refund.amount)}, ${look.label}`}
-      style={[styles.row, { backgroundColor: colors.surfaceMuted }]}
+      style={[styles.row, { borderColor: colors.line }]}
     >
       <View style={styles.top}>
-        <Txt weight="semibold" style={styles.words}>
+        <Txt variant="subheading" style={styles.words}>
           Order {refund.orderNumber}
         </Txt>
-        <Txt variant="subheading" tabular>
+        <Txt variant="label" weight="bold" tabular>
           {formatMoney(refund.amount)}
         </Txt>
       </View>
-      <Txt variant="label" weight="regular" color="muted">
+      <Txt variant="small" color="muted">
         {refund.customerName ?? "Customer"}, cancelled on {shortDay(refund.createdAt)}
       </Txt>
-      {refund.reasonNote ? <Txt variant="label" weight="regular">“{refund.reasonNote}”</Txt> : null}
+      {refund.reasonNote ? <Txt variant="small">“{refund.reasonNote}”</Txt> : null}
       <View style={styles.badges}>
         <Badge label={look.label} tone={look.tone} />
         {refund.wholeOrder ? <Txt variant="small" color="muted">Whole order</Txt> : null}
@@ -100,8 +100,8 @@ function RefundRow({ refund }: { refund: VendorRefund }) {
 
 const styles = StyleSheet.create({
   rows: { gap: 10 },
-  row: { gap: 5, padding: 18, borderRadius: radius.lg, borderCurve: "continuous" },
+  row: { gap: 3, borderWidth: 1, padding: 14, borderRadius: radius.lg, borderCurve: "continuous" },
   top: { flexDirection: "row", gap: 12 },
   words: { flex: 1 },
-  badges: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 3 },
+  badges: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 5 },
 });

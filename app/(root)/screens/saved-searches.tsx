@@ -1,5 +1,4 @@
-import { PageIntro } from "@/components/catalog/PageIntro";
-import { EmptyState, ErrorState, formatPrice, IconButton, Media, Press, RowSkeleton, ScreenHeader, Segmented, Txt } from "@/components/ui";
+import { EmptyState, ErrorState, formatPrice, IconButton, Media, Press, RowGroup, RowSkeleton, ScreenHeader, Segmented, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -13,12 +12,12 @@ import { router, type Href } from "expo-router";
 import React, { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
-function SearchRow({ search, onAlerts, onDelete }: { search: SavedSearch; onAlerts: (on: boolean) => void; onDelete: () => void }) {
+function SearchRow({ search, divider, onAlerts, onDelete }: { search: SavedSearch; divider: boolean; onAlerts: (on: boolean) => void; onDelete: () => void }) {
   const { colors } = useTheme();
   const title = savedSearchTitle(search);
   const about = [search.scope === "services" ? "Services" : null, ...describeFilters(search.filters, formatPrice)].filter(Boolean).join(", ");
   return (
-    <View style={[styles.search, { backgroundColor: colors.surfaceMuted }]}>
+    <View style={[styles.row, divider ? { borderBottomWidth: 1, borderBottomColor: colors.line } : null]}>
       <Press
         sink={0.99}
         onPress={() => router.push(savedSearchRoute(search) as Href)}
@@ -26,7 +25,7 @@ function SearchRow({ search, onAlerts, onDelete }: { search: SavedSearch; onAler
         accessibilityHint="Shows the results"
         style={styles.words}
       >
-        <Txt variant="subheading" accessibilityRole="none" numberOfLines={2}>
+        <Txt weight="medium" numberOfLines={2}>
           {title}
         </Txt>
         <Txt variant="small" color="muted">
@@ -44,13 +43,14 @@ function SearchRow({ search, onAlerts, onDelete }: { search: SavedSearch; onAler
   );
 }
 
-function AlertRow({ alert }: { alert: PriceAlert }) {
+function AlertRow({ alert, divider }: { alert: PriceAlert; divider: boolean }) {
+  const { colors } = useTheme();
   const { toggle } = usePriceAlert(alert.productId);
   const { product, currentPrice, priceAtSubscription } = alert;
   const title = product?.title ?? "A product that was taken down";
   const cheaper = currentPrice !== null && currentPrice < priceAtSubscription;
   return (
-    <View style={styles.alert}>
+    <View style={[styles.row, divider ? { borderBottomWidth: 1, borderBottomColor: colors.line } : null]}>
       <Press
         sink={0.99}
         disabled={!product}
@@ -59,7 +59,7 @@ function AlertRow({ alert }: { alert: PriceAlert }) {
         accessibilityHint="Opens the product"
         style={styles.product}
       >
-        <Media source={product?.imageUrl} name={title} width={84} style={styles.photo} />
+        <Media source={product?.imageUrl} name={title} width={PHOTO} style={styles.photo} />
         <View style={styles.words}>
           <Txt weight="medium" numberOfLines={2}>
             {title}
@@ -101,22 +101,11 @@ export default function SavedSearchesScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader />
+      <ScreenHeader title="Saved searches and alerts" />
       <ScrollView
         contentContainerStyle={styles.page}
         refreshControl={user ? <RefreshControl refreshing={isRefreshing} onRefresh={() => void pull()} tintColor={colors.muted} /> : undefined}
       >
-        <PageIntro
-          title="Watching for you"
-          message={
-            !user
-              ? undefined
-              : view === "searches"
-                ? "New items that match, once a day in your notifications."
-                : "A notification the moment one gets cheaper."
-          }
-          inset={pad}
-        />
         {!user ? (
           <EmptyState
             icon="bookmark-outline"
@@ -131,21 +120,25 @@ export default function SavedSearchesScreen() {
               onChange={setView}
               options={[
                 { value: "searches", label: "Searches", count: searches.searches.length },
-                { value: "prices", label: "Prices", count: alerts.alerts.length },
+                { value: "prices", label: "Price alerts", count: alerts.alerts.length },
               ]}
             />
+            <Txt variant="small" color="muted">
+              {view === "searches" ? "We tell you once a day about new items that match." : "We tell you as soon as one gets cheaper."}
+            </Txt>
             {view === "searches" ? (
               searches.searches.length ? (
-                <View style={styles.searches}>
-                  {searches.searches.map((search) => (
+                <RowGroup>
+                  {searches.searches.map((search, index) => (
                     <SearchRow
                       key={search.id}
                       search={search}
+                      divider={index < searches.searches.length - 1}
                       onAlerts={(on) => void searches.setAlerts(search, on)}
                       onDelete={() => void searches.remove(search)}
                     />
                   ))}
-                </View>
+                </RowGroup>
               ) : searches.isLoading ? (
                 <RowSkeleton />
               ) : searches.problem ? (
@@ -160,7 +153,11 @@ export default function SavedSearchesScreen() {
                 />
               )
             ) : alerts.alerts.length ? (
-                alerts.alerts.map((alert) => <AlertRow key={alert.productId} alert={alert} />)
+              <RowGroup>
+                {alerts.alerts.map((alert, index) => (
+                  <AlertRow key={alert.productId} alert={alert} divider={index < alerts.alerts.length - 1} />
+                ))}
+              </RowGroup>
               ) : alerts.isLoading ? (
                 <RowSkeleton />
               ) : alerts.problem ? (
@@ -180,14 +177,14 @@ export default function SavedSearchesScreen() {
   );
 }
 
+const PHOTO = 64;
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  page: { paddingBottom: 96 },
-  lists: { gap: 20 },
-  searches: { gap: 10 },
-  search: { flexDirection: "row", alignItems: "center", borderRadius: radius.lg, borderCurve: "continuous", paddingLeft: 18, paddingRight: 8, paddingVertical: 12 },
-  words: { flex: 1, minWidth: 0, minHeight: 48, justifyContent: "center", gap: 2 },
-  alert: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 4 },
-  product: { flex: 1, flexDirection: "row", alignItems: "center", gap: 14 },
-  photo: { width: 84, height: 84, borderRadius: radius.lg, borderCurve: "continuous" },
+  page: { paddingTop: 4, paddingBottom: 96 },
+  lists: { gap: 12 },
+  row: { flexDirection: "row", alignItems: "center", paddingLeft: 14, paddingRight: 4, paddingVertical: 10 },
+  words: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center", gap: 1 },
+  product: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
+  photo: { width: PHOTO, height: PHOTO, borderRadius: radius.md, borderCurve: "continuous" },
 });

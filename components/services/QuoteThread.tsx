@@ -1,7 +1,6 @@
-import { Pop } from "@/components/brand/Reveal";
 import { SharedFiles } from "@/components/services/SharedFiles";
 import { formatMoney, Icon, Txt, type IconName } from "@/components/ui";
-import { cloth, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { Party, Quotation, QuotationOffer, SharedFile } from "@/types/service";
 import { fromDay } from "@/utils/bookingDays";
@@ -38,10 +37,8 @@ export function QuoteThread({ quotation, viewer, open, onRemoveFile }: { quotati
       ))}
       {waiting ? (
         <View style={styles.waiting}>
-          <Pop delay={200}>
-            <View style={[styles.dot, { backgroundColor: colors.accent }]} />
-          </Pop>
-          <Txt variant="label" color="muted" style={styles.fill}>
+          <Icon name="hourglass" size={14} color={colors.muted} />
+          <Txt variant="small" color="muted" style={styles.fill}>
             {waiting}
           </Txt>
         </View>
@@ -68,8 +65,8 @@ function Brief({ quotation, mine }: { quotation: Quotation; mine: boolean }) {
       </Txt>
       {facts.map(([icon, text]) => (
         <View key={icon} style={styles.fact}>
-          <Icon name={icon} size={16} color={colors[ink]} />
-          <Txt variant="label" color={ink} style={styles.fill}>
+          <Icon name={icon} size={14} color={mine ? colors.mutedOnInverse : colors.muted} />
+          <Txt variant="small" color={ink} style={styles.fill}>
             {text}
           </Txt>
         </View>
@@ -86,22 +83,22 @@ function Offer({ offer, mine }: { offer: QuotationOffer; mine: boolean }) {
   const agreed = offer.status === "accepted";
   const live = offer.status === "pending";
   // The price on the table stands out. The ones before it step back.
-  const { fill, ink } = agreed ? cloth.leaf : live && !mine ? cloth.maize : live ? cloth.sky : { fill: colors.surfaceMuted, ink: colors.muted };
-  const words = { color: ink };
+  const stands = agreed || (live && !mine);
+  const ink = live || agreed ? "foreground" : "muted";
   return (
     <View
       accessible
       accessibilityLabel={[mine ? "You offered" : "They offered", formatMoney(offer.amount), offer.message, agreed ? "Agreed" : live ? null : "Since replaced"].filter(Boolean).join(". ")}
-      style={[styles.bubble, mine ? styles.mine : styles.theirs, { backgroundColor: fill }]}
+      style={[styles.bubble, mine ? styles.mine : styles.theirs, { backgroundColor: stands ? colors.accentSoft : colors.surfaceMuted }]}
     >
-      <Txt variant="small" weight="semibold" style={words}>
+      <Txt variant="small" weight="medium" color={stands ? "accentInk" : "muted"}>
         {agreed ? "Agreed" : mine ? "You offered" : "They offered"}
       </Txt>
-      <Txt variant={live || agreed ? "title" : "heading"} accessibilityRole="none" tabular style={[words, live || agreed ? null : styles.replaced]}>
+      <Txt variant={live || agreed ? "heading" : "subheading"} accessibilityRole="none" color={ink} tabular style={live || agreed ? null : styles.replaced}>
         {formatMoney(offer.amount)}
       </Txt>
-      {offer.message ? <Txt style={words}>{offer.message}</Txt> : null}
-      <Txt variant="caption" style={words}>
+      {offer.message ? <Txt variant="small" color={ink}>{offer.message}</Txt> : null}
+      <Txt variant="caption" color="muted">
         {[offer.estimatedDurationMinutes ? `Takes ${formatDuration(offer.estimatedDurationMinutes).toLowerCase()}` : null, onDayAt(offer.createdAt)].filter(Boolean).join(", ")}
       </Txt>
     </View>
@@ -110,12 +107,11 @@ function Offer({ offer, mine }: { offer: QuotationOffer; mine: boolean }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
-  thread: { gap: 12 },
-  bubble: { maxWidth: "86%", minWidth: "56%", borderRadius: radius.xl, borderCurve: "continuous", padding: 18, gap: 6 },
-  mine: { alignSelf: "flex-end", borderBottomRightRadius: 8 },
-  theirs: { alignSelf: "flex-start", borderBottomLeftRadius: 8 },
+  thread: { gap: 10 },
+  bubble: { maxWidth: "82%", minWidth: "48%", borderRadius: radius.xl, borderCurve: "continuous", paddingHorizontal: 14, paddingVertical: 11, gap: 4 },
+  mine: { alignSelf: "flex-end", borderBottomRightRadius: 5 },
+  theirs: { alignSelf: "flex-start", borderBottomLeftRadius: 5 },
   fact: { flexDirection: "row", alignItems: "center", gap: 8 },
   replaced: { textDecorationLine: "line-through" },
-  waiting: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
-  dot: { width: 14, height: 14, borderRadius: 7 },
+  waiting: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 },
 });

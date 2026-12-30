@@ -98,7 +98,7 @@ export default function NegotiationScreen() {
 
   const page = (body: React.ReactNode) => (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="Your offer" />
+      <ScreenHeader title="Offer" />
       {body}
     </View>
   );
@@ -112,9 +112,9 @@ export default function NegotiationScreen() {
         <ErrorState title="We couldn't load this offer" error={error} onRetry={() => void load()} />
       ) : (
         <View accessibilityLabel="Loading the offer" style={styles.loading}>
-          <Skeleton height={84} />
-          <Skeleton width="55%" height={96} />
-          <Skeleton width="55%" height={96} style={styles.right} />
+          <Skeleton height={76} />
+          <Skeleton width="50%" height={64} />
+          <Skeleton width="50%" height={64} style={styles.right} />
         </View>
       ),
     );
@@ -143,7 +143,7 @@ export default function NegotiationScreen() {
     });
 
   const decline = async () => {
-    if (await confirm({ title: "Decline this offer?", message: `This ends the talk. ${viewer === "customer" ? "You can start another offer later." : "The buyer can make another offer."}`, confirmLabel: "Decline", destructive: true })) {
+    if (await confirm({ title: "Decline this offer?", message: `This ends the offer. ${viewer === "customer" ? "You can start another offer later." : "The buyer can make another offer."}`, confirmLabel: "Decline", destructive: true })) {
       await act("reject", () => rejectNegotiationOffer(n.id, null, accessToken), "Offer declined");
     }
   };
@@ -155,7 +155,7 @@ export default function NegotiationScreen() {
         subtitle={n.reference}
         actions={
           viewer === "customer" || n.threadId ? (
-            <IconButton icon="message-circle" variant="soft" label={viewer === "customer" ? "Message the seller" : "Message the buyer"} onPress={message} />
+            <IconButton icon="message-circle" label={viewer === "customer" ? "Message the seller" : "Message the buyer"} onPress={message} />
           ) : null
         }
       />
@@ -165,61 +165,55 @@ export default function NegotiationScreen() {
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
         contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding }]}
       >
-        <Press sink={0.99} onPress={openProduct} accessibilityLabel={n.productTitle} accessibilityHint="Opens the product" style={[styles.product, { backgroundColor: colors.surfaceMuted }]}>
-          <Media source={n.productImageUrl} name={n.productTitle} width={64} style={styles.photo} />
+        <Press sink={0.99} onPress={openProduct} accessibilityLabel={n.productTitle} accessibilityHint="Opens the product" style={[styles.product, { borderColor: colors.line }]}>
+          <Media source={n.productImageUrl} name={n.productTitle} width={52} style={styles.photo} />
           <View style={styles.words}>
-            <Txt variant="subheading" numberOfLines={2}>
+            <Txt variant="label" numberOfLines={2}>
               {n.productTitle}
             </Txt>
-            {variant || listed !== n.listedUnitPrice ? (
-              <Txt variant="small" color="muted" tabular>
-                {[variant, listed !== n.listedUnitPrice ? `now ${formatPrice(listed)}` : ""].filter(Boolean).join(", ")}
-              </Txt>
-            ) : null}
+            <Txt variant="small" color="muted" tabular>
+              {[variant, `${listed !== n.listedUnitPrice ? "Now" : "Listed at"} ${formatPrice(listed)}`].filter(Boolean).join(", ")}
+            </Txt>
           </View>
-          <Icon name="chevron-right" size={20} color={colors.muted} />
+          <Icon name="chevron-right" size={18} color={colors.muted} />
         </Press>
 
         <OfferHistory offers={n.offers} viewer={viewer} listed={n.listedUnitPrice} sellerName={n.storeName ?? "The seller"} />
         {n.agreement ? <AgreementCard negotiation={n} viewer={viewer} /> : null}
         {mine ? (
-          <Txt variant="label" color="muted" accessibilityLiveRegion="polite">
+          <Txt variant="small" color="muted" accessibilityLiveRegion="polite">
             Waiting for {other} to answer. We&apos;ll tell you when they do.
           </Txt>
         ) : null}
         {!n.agreement && n.status !== "open" ? (
-          <Txt variant="label" color="muted" align="center" accessibilityLiveRegion="polite">
-            {n.status === "withdrawn" ? "This offer was taken back." : n.status === "expired" ? "Time ran out on this one." : "This one ended without a deal."} The listed price still stands.
+          <Txt variant="small" color="muted" align="center" accessibilityLiveRegion="polite">
+            {n.status === "withdrawn" ? "This offer was withdrawn." : n.status === "expired" ? "This offer has expired." : "This offer was declined."} The listed price still stands.
           </Txt>
         ) : null}
       </ScrollView>
 
       {myMove ? (
-        <BottomBar
-        >
+        <BottomBar>
           <View style={styles.actions}>
             <Button
               full
-              size="lg"
               variant="accent"
-              label={`Take ${formatPrice(pending.unitPrice)}`}
+              label={`Accept ${formatPrice(pending.unitPrice)}`}
               accessibilityHint={`Agrees ${formatMoney(pending.unitPrice)} each for ${pending.quantity}`}
               loading={doing === "accept"}
               disabled={Boolean(doing)}
-              onPress={() => void act("accept", () => acceptNegotiationOffer(n.id, accessToken), "It's a deal")}
+              onPress={() => void act("accept", () => acceptNegotiationOffer(n.id, accessToken), "Offer accepted")}
             />
             <View style={styles.pair}>
-              <Button label="Name another price" variant="outline" disabled={Boolean(doing)} onPress={() => setIsCountering(true)} style={styles.wide} />
-              <Button label="Say no" variant="ghost" loading={doing === "reject"} disabled={Boolean(doing)} onPress={() => void decline()} style={styles.half} />
+              <Button label="Counter offer" variant="outline" disabled={Boolean(doing)} onPress={() => setIsCountering(true)} style={styles.half} />
+              <Button label="Decline" variant="outline" loading={doing === "reject"} disabled={Boolean(doing)} onPress={() => void decline()} style={styles.half} />
             </View>
           </View>
         </BottomBar>
       ) : mine ? (
-        <BottomBar
-        >
+        <BottomBar>
           <Button
-            label="Take my offer back"
-            size="lg"
+            label="Withdraw offer"
             variant="outline"
             loading={doing === "withdraw"}
             onPress={() => void act("withdraw", () => withdrawNegotiationOffer(n.id, accessToken), "Offer withdrawn")}
@@ -231,8 +225,7 @@ export default function NegotiationScreen() {
       ) : n.status === "open" || viewer === "customer" ? (
         <BottomBar>
           <Button
-            size="lg"
-            label={n.status === "open" ? "Name your price" : "Make another offer"}
+            label={n.status === "open" ? "Make an offer" : "Make another offer"}
             onPress={n.status === "open" ? () => setIsCountering(true) : openProduct}
             style={styles.half}
           />
@@ -246,7 +239,7 @@ export default function NegotiationScreen() {
         listed={listed}
         quantity={pending?.quantity ?? 1}
         isSending={doing === "counter"}
-        onSend={(offer) => void act("counter", () => counterNegotiationOffer(n.id, offer, accessToken), "Your price is with them")}
+        onSend={(offer) => void act("counter", () => counterNegotiationOffer(n.id, offer, accessToken), "Offer sent")}
       />
     </View>
   );
@@ -254,14 +247,13 @@ export default function NegotiationScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  loading: { padding: 20, gap: 16 },
-  content: { gap: 24, paddingTop: 8, paddingBottom: 28, width: "100%", maxWidth: 720, alignSelf: "center" },
-  product: { flexDirection: "row", alignItems: "center", gap: 14, borderRadius: radius.lg, borderCurve: "continuous", padding: 12, paddingRight: 16 },
-  photo: { width: 64, height: 64, borderRadius: radius.md },
+  loading: { padding: 20, gap: 14 },
+  content: { gap: 16, paddingTop: 4, paddingBottom: 24, width: "100%", maxWidth: 720, alignSelf: "center" },
+  product: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 12 },
+  photo: { width: 52, height: 52, borderRadius: radius.md },
   words: { flex: 1, minWidth: 0, gap: 2 },
   right: { alignSelf: "flex-end" },
   actions: { flex: 1, gap: 8 },
   pair: { flexDirection: "row", gap: 8 },
   half: { flex: 1 },
-  wide: { flex: 1.8, paddingHorizontal: 10 },
 });

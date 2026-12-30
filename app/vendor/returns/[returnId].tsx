@@ -3,6 +3,7 @@ import { Line, Panel } from "@/components/vendor/orders/Panel";
 import { PhotoViewer } from "@/components/vendor/returns/PhotoViewer";
 import { SellerScreen, SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
 import { radius } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { messageOf } from "@/hooks/useVendorOrderActions";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
@@ -27,6 +28,7 @@ export default function VendorReturnScreen() {
 
 function Return({ id }: { id: string }) {
   const { accessToken } = useVendorSession();
+  const { colors } = useTheme();
   const { showToast } = useToast();
   const query = useSellerQuery(id ? `return:${id}` : null, (token) => getVendorReturn(token, id));
   const [note, setNote] = useState("");
@@ -77,11 +79,11 @@ function Return({ id }: { id: string }) {
 
   return (
     <SellerScroll gap={0} isRefreshing={query.isRefreshing} onRefresh={() => void query.refresh()}>
-      <View style={styles.head}>
-        <Media source={resolveApiMediaUrl(item.productImageUrl)} name={item.productTitle} width={104} style={styles.photo} />
+      <View style={[styles.head, { borderColor: colors.line }]}>
+        <Media source={resolveApiMediaUrl(item.productImageUrl)} name={item.productTitle} width={72} style={styles.photo} />
         <View style={styles.words}>
-          <Txt variant="heading">{item.productTitle}</Txt>
-          <Txt variant="label" weight="regular" color="muted" tabular>
+          <Txt variant="subheading">{item.productTitle}</Txt>
+          <Txt variant="small" color="muted" tabular>
             Quantity {item.quantity}
           </Txt>
           <Badge label={look.label} tone={look.tone} />
@@ -91,13 +93,13 @@ function Return({ id }: { id: string }) {
       <Panel title={item.requestType === "exchange" ? "Exchange request" : "Refund request"}>
         <View style={styles.reason}>
           <Txt variant="subheading">{item.reason}</Txt>
-          {item.details ? <Txt>{item.details}</Txt> : null}
+          {item.details ? <Txt variant="label" weight="regular">{item.details}</Txt> : null}
         </View>
         {photos.length > 0 ? (
           <View style={styles.photos}>
             {photos.map((url, index) => (
               <Press key={url} onPress={() => setPhoto(index)} accessibilityLabel={`Open photo ${index + 1} of ${photos.length}`}>
-                <Media source={url} name="Photo" alt="" width={96} style={styles.evidence} />
+                <Media source={url} name="Photo" alt="" width={84} style={styles.evidence} />
               </Press>
             ))}
           </View>
@@ -106,7 +108,7 @@ function Return({ id }: { id: string }) {
         <Line label="Asked on" value={shortDay(item.createdAt) ?? ""} />
         {item.refundAmount !== null ? <Line label="Refund amount" value={formatMoney(item.refundAmount)} /> : null}
         {item.note ? <Line label="Note on file" value={item.note} /> : null}
-        <RowGroup soft>
+        <RowGroup>
           <ListRow
             icon="receipt-text"
             title={`Order ${item.orderNumber}`}
@@ -127,18 +129,21 @@ function Return({ id }: { id: string }) {
             helperText="Saved with whichever decision you take."
             containerStyle={styles.flush}
           />
-          {actions.map((action, index) => (
-            <Button
-              key={action.status}
-              full
-              size="lg"
-              label={action.label}
-              variant={index === 0 ? "accent" : action.destructive ? "danger" : "outline"}
-              loading={saving === action.status}
-              disabled={saving !== null}
-              onPress={() => void apply(action)}
-            />
-          ))}
+          {/* The step forward on its own line, the other answers under it. */}
+          <View style={styles.answers}>
+            {actions.map((action, index) => (
+              <Button
+                key={action.status}
+                size={index === 0 ? "lg" : "md"}
+                label={action.label}
+                variant={index === 0 ? "accent" : action.destructive ? "danger" : "outline"}
+                loading={saving === action.status}
+                disabled={saving !== null}
+                onPress={() => void apply(action)}
+                style={index === 0 ? styles.first : styles.other}
+              />
+            ))}
+          </View>
         </Panel>
       ) : null}
       <PhotoViewer photos={photos} start={photo} onClose={() => setPhoto(null)} />
@@ -147,11 +152,14 @@ function Return({ id }: { id: string }) {
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: "row", alignItems: "center", gap: 16, paddingBottom: 20 },
-  photo: { width: 104, height: 104, borderRadius: radius.lg },
+  head: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 12 },
+  photo: { width: 72, height: 72, borderRadius: radius.md },
   words: { flex: 1, minWidth: 0, gap: 4, alignItems: "flex-start" },
   reason: { gap: 4 },
   photos: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   evidence: { width: 84, height: 84, borderRadius: radius.md },
+  answers: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  first: { width: "100%" },
+  other: { flexGrow: 1, flexBasis: "40%" },
   flush: { marginBottom: 0 },
 });

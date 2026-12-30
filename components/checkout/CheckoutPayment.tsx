@@ -15,7 +15,7 @@ export function CheckoutPayment({ ways, chosen, onChoose }: { ways: PayChoice[];
   const short = chosen?.kind === "wallet" && chosen.problem;
   return (
     <View style={styles.block}>
-      <Txt variant="heading">Pay with</Txt>
+      <Txt variant="heading">Payment</Txt>
       <PickRow
         lead={<PayLogo kind={chosen?.kind ?? "card"} network={chosen?.saved?.network} />}
         title={chosen?.label ?? "Choose how to pay"}
@@ -28,7 +28,9 @@ export function CheckoutPayment({ ways, chosen, onChoose }: { ways: PayChoice[];
         <Button
           label="Top up your wallet"
           variant="outline"
+          size="sm"
           icon="plus"
+          style={styles.topUp}
           onPress={() => router.push({ pathname: "/(root)/screens/profileScreens/Account/Wallet", params: { fromCheckout: "1" } })}
         />
       ) : null}
@@ -56,4 +58,4 @@ export function CheckoutPayment({ ways, chosen, onChoose }: { ways: PayChoice[];
   );
 }
 
-const styles = StyleSheet.create({ block: { gap: 14 }, choices: { gap: 10 } });
+const styles = StyleSheet.create({ block: { gap: 12 }, choices: { gap: 8 }, topUp: { alignSelf: "flex-start" } });

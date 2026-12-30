@@ -12,7 +12,7 @@ export function FormPart({ title, hint, optional, children }: { title: string; h
           {optional ? <Txt variant="small" color="muted">{"  Optional"}</Txt> : null}
         </Txt>
         {hint ? (
-          <Txt variant="label" weight="regular" color="muted">
+          <Txt variant="small" color="muted">
             {hint}
           </Txt>
         ) : null}
@@ -23,6 +23,6 @@ export function FormPart({ title, hint, optional, children }: { title: string; h
 }
 
 const styles = StyleSheet.create({
-  part: { gap: 14 },
-  head: { gap: 3 },
+  part: { gap: 12 },
+  head: { gap: 2 },
 });

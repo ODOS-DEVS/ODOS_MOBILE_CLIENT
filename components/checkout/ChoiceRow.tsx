@@ -1,4 +1,4 @@
-import { Badge, haptic, Icon, Press, Txt, type IconName } from "@/components/ui";
+import { Badge, haptic, Press, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import React from "react";
@@ -11,7 +11,6 @@ export function ChoiceRow({
   problem,
   trailing,
   badge,
-  icon,
   end,
   selected,
   disabled = false,
@@ -23,8 +22,6 @@ export function ChoiceRow({
   problem?: string | null;
   trailing?: string;
   badge?: string;
-  /** Replaces the ring on the left. */
-  icon?: IconName;
   /** On the right when there is no price, such as a payment logo. */
   end?: React.ReactNode;
   selected: boolean;
@@ -45,21 +42,14 @@ export function ChoiceRow({
         haptic.tap();
         onPress();
       }}
-      // The ring only marks the chosen one; it is always there so nothing moves.
-      style={[styles.row, { backgroundColor: colors.surfaceMuted, borderColor: selected ? colors.foreground : colors.surfaceMuted }]}
+      style={[styles.row, { borderColor: selected ? colors.foreground : colors.line }]}
     >
-      {icon ? (
-        <View style={[styles.icon, { backgroundColor: selected ? colors.foreground : colors.background }]}>
-          <Icon name={icon} size={20} color={selected ? colors.background : disabled ? colors.muted : colors.foreground} />
-        </View>
-      ) : (
-        <View style={[styles.ring, selected ? { backgroundColor: colors.foreground } : { backgroundColor: colors.background }]}>
-          {selected ? <Icon name="check" size={14} color={colors.background} /> : null}
-        </View>
-      )}
+      <View style={[styles.ring, { borderColor: selected ? colors.foreground : disabled ? colors.line : colors.muted }]}>
+        {selected ? <View style={[styles.mark, { backgroundColor: colors.foreground }]} /> : null}
+      </View>
       <View style={styles.words}>
         <View style={styles.titleRow}>
-          <Txt variant="subheading" color={disabled ? "muted" : "foreground"} style={styles.shrink}>
+          <Txt variant="label" color={disabled ? "muted" : "foreground"} style={styles.shrink}>
             {title}
           </Txt>
           {badge ? <Badge label={badge} /> : null}
@@ -71,7 +61,7 @@ export function ChoiceRow({
         ) : null}
       </View>
       {trailing ? (
-        <Txt variant="subheading" tabular>
+        <Txt variant="label" weight="bold" tabular>
           {trailing}
         </Txt>
       ) : (
@@ -85,17 +75,17 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
-    minHeight: 68,
-    borderWidth: 2,
+    gap: 12,
+    minHeight: 58,
+    borderWidth: 1,
     borderRadius: radius.lg,
     borderCurve: "continuous",
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 10,
   },
-  ring: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  icon: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  words: { flex: 1, minWidth: 0, gap: 2 },
+  ring: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  mark: { width: 10, height: 10, borderRadius: 5 },
+  words: { flex: 1, minWidth: 0, gap: 1 },
   titleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   shrink: { flexShrink: 1 },
 });

@@ -20,9 +20,9 @@ function Refund({ refund }: { refund: OrderRefund }) {
   // Only a confirmation from the payment provider makes it "paid back".
   const settled = status === "successful" && Boolean(refund.confirmed_at);
   return (
-    <Card style={styles.refund}>
+    <Card outline style={styles.refund}>
       <View style={styles.top}>
-        <Txt variant="title" tabular accessibilityRole="text">
+        <Txt variant="heading" tabular accessibilityRole="text">
           {formatMoney(refund.amount)}
         </Txt>
         <Badge label={refundStateLabel(refund)} tone={settled ? "success" : (TONE[status] ?? "neutral")} />

@@ -1,9 +1,7 @@
 import { FilterBar } from "@/components/catalog/FilterBar";
 import { ProductList } from "@/components/catalog/ProductList";
 import { openResource } from "@/components/help/resources/ResourceRow";
-import { IconButton, Press, SectionHeader, Txt } from "@/components/ui";
-import { radius } from "@/constants/theme";
-import { useTheme } from "@/context/ThemeContext";
+import { IconButton, ListRow, Press, RowGroup, SectionHeader, Txt } from "@/components/ui";
 import { useCatalogCategories } from "@/hooks/useCatalog";
 import { countWords, showWords, useFilteredProducts, useFilterStores } from "@/hooks/useProductFilters";
 import { MOST_RESULTS, useSearchResults } from "@/hooks/useSearch";
@@ -28,7 +26,6 @@ export function SearchResults({
   onFilters: (filters: ProductFilters) => void;
   onSearch: (words: string) => void;
 }) {
-  const { colors } = useTheme();
   const { horizontalPadding: pad } = useResponsive();
   const { products: found, isLoading, problem, refresh, isCut, guides, didYouMean } = useSearchResults(query);
   const { categories } = useCatalogCategories();
@@ -94,15 +91,15 @@ export function SearchResults({
               title: `Nothing for “${query}”`,
               message: "Describe what you need and ODOS will help you find it.",
               action: { label: "Ask ODOS", icon: "sparkles", onPress: () => router.push({ pathname: "/(root)/screens/assistant", params: { screen: "search" } }) },
-              secondary: { label: "Look through the aisles", onPress: () => router.navigate("/(root)/(tabs)/category") },
+              secondary: { label: "Browse categories", onPress: () => router.navigate("/(root)/(tabs)/category") },
             }
       }
       header={
         <>
           <View style={[styles.top, { paddingHorizontal: pad }]}>
             <View style={styles.grow}>
-              <Txt variant="heading" accessibilityLiveRegion="polite">
-                {isLoading ? "Searching…" : isCut && !narrowed ? `The ${MOST_RESULTS} closest matches` : countWords(products.length)}
+              <Txt variant="label" color="muted" accessibilityLiveRegion="polite">
+                {isLoading ? "Searching…" : isCut && !narrowed ? `The ${MOST_RESULTS} closest matches` : products.length ? countWords(products.length) : "No results"}
               </Txt>
               {didYouMean ? (
                 <Press onPress={() => onSearch(didYouMean)} accessibilityLabel={`Search for ${didYouMean} instead`} style={styles.mean}>
@@ -118,7 +115,6 @@ export function SearchResults({
             </View>
             <IconButton
               icon={isSaved ? "bookmark" : "bookmark-outline"}
-              variant="soft"
               selected={isSaved}
               disabled={isSaving}
               label={isSaved ? "Search saved. Open saved searches" : "Save this search and hear about new matches"}
@@ -133,24 +129,19 @@ export function SearchResults({
       footer={
         guides.length ? (
           <View style={[styles.guides, { paddingHorizontal: pad }]}>
-            <SectionHeader title="From Resources" actionLabel="All guides" onAction={() => router.push("/(root)/screens/resources/browse")} />
-            {guides.map((item) => (
-              <Press
-                key={item.id}
-                sink={0.99}
-                onPress={() => openResource(item.slug)}
-                style={[styles.guide, { backgroundColor: colors.surfaceMuted }]}
-              >
-                <Txt variant="label" weight="semibold">
-                  {item.title}
-                </Txt>
-                {item.detail ? (
-                  <Txt variant="small" color="muted" numberOfLines={2}>
-                    {item.detail}
-                  </Txt>
-                ) : null}
-              </Press>
-            ))}
+            <SectionHeader title="Guides" actionLabel="All guides" onAction={() => router.push("/(root)/screens/resources/browse")} />
+            <RowGroup>
+              {guides.map((item, index) => (
+                <ListRow
+                  key={item.id}
+                  icon="book-open"
+                  title={item.title}
+                  description={item.detail || undefined}
+                  onPress={() => openResource(item.slug)}
+                  divider={index < guides.length - 1}
+                />
+              ))}
+            </RowGroup>
           </View>
         ) : null
       }
@@ -159,9 +150,8 @@ export function SearchResults({
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 8, paddingBottom: 14 },
+  top: { flexDirection: "row", alignItems: "center", gap: 12, paddingBottom: 6 },
   grow: { flex: 1 },
   mean: { minHeight: 40, justifyContent: "center" },
-  guides: { gap: 8, marginTop: 32 },
-  guide: { gap: 2, minHeight: 64, justifyContent: "center", borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 16, paddingVertical: 14 },
+  guides: { marginTop: 26 },
 });

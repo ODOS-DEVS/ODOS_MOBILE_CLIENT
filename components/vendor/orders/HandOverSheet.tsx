@@ -63,7 +63,7 @@ export function HandOverSheet({ order, open, onClose }: { order: VendorOrder; op
               },
             ]}
           >
-            <Txt variant="display" tabular maxFontSizeMultiplier={1.2}>
+            <Txt variant="title" accessibilityRole="none" tabular maxFontSizeMultiplier={1.2}>
               {code[index] ?? ""}
             </Txt>
           </View>
@@ -96,7 +96,7 @@ export function HandOverSheet({ order, open, onClose }: { order: VendorOrder; op
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 10 },
-  box: { flex: 1, minHeight: 76, borderWidth: 2, borderRadius: radius.lg, borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
+  box: { flex: 1, minHeight: 60, borderWidth: 1.5, borderRadius: radius.lg, borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
   // One real field over the boxes, so pasting and deleting work as they do anywhere else.
   input: { color: "transparent", backgroundColor: "transparent", fontSize: 16, outlineStyle: "solid", outlineWidth: 0 },
 });

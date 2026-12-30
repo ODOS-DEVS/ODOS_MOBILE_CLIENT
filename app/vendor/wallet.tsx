@@ -1,6 +1,4 @@
-import { BottomBar, Button, ErrorState, formatMoney, Icon, ListRow, Notice, Press, Segmented, Sheet, Skeleton, Txt, type IconName } from "@/components/ui";
-import { Reveal } from "@/components/brand/Reveal";
-import { ClothPanel } from "@/components/vendor/ClothPanel";
+import { BottomBar, Button, ErrorState, formatMoney, Icon, ListRow, Notice, RowGroup, Rule, Segmented, Sheet, Skeleton, Txt, type IconName } from "@/components/ui";
 import { WalletHistory, Withdrawals } from "@/components/vendor/money/EarningsLists";
 import { PayoutSheet } from "@/components/vendor/money/PayoutSheet";
 import { WithdrawSheet } from "@/components/vendor/money/WithdrawSheet";
@@ -33,7 +31,7 @@ export default function VendorEarningsScreen() {
 
   if (!earnings) {
     return (
-      <SellerScreen>
+      <SellerScreen title="Earnings">
         {query.error ? <ErrorState error={query.error} title="We couldn’t load your earnings" onRetry={() => void refresh()} /> : <Loading />}
       </SellerScreen>
     );
@@ -46,6 +44,7 @@ export default function VendorEarningsScreen() {
 
   return (
     <SellerScreen
+      title="Earnings"
       footer={
         <BottomBar
           note={
@@ -67,24 +66,28 @@ export default function VendorEarningsScreen() {
         </BottomBar>
       }
     >
-      <SellerScroll gap={28} isRefreshing={query.isRefreshing} onRefresh={() => void refresh()}>
-        <View style={styles.top}>
-          <Txt variant="title">Earnings</Txt>
-          <Reveal>
-            <ClothPanel tone="leaf" eyebrow="Ready to withdraw" number={formatMoney(earnings.withdrawable)} style={styles.balance} />
-          </Reveal>
-          <Reveal order={1} style={styles.pots}>
-            <Pot
-              icon="clock"
-              title={earnings.held > 0 ? `${formatMoney(earnings.held)} on hold` : "Nothing on hold"}
-              line={earnings.held > 0 && next ? `Next ${formatMoney(next.amount)}, due ${shortDay(next.at)}` : "See how you’re paid"}
-              onPress={() => setSheet("hold")}
-            />
-            {earnings.pendingWithdrawals > 0 ? (
-              <Pot icon="send" title={`${formatMoney(earnings.pendingWithdrawals)} asked for`} line="ODOS is checking the request" onPress={() => setTab("withdrawals")} />
-            ) : null}
-          </Reveal>
-        </View>
+      <SellerScroll isRefreshing={query.isRefreshing} onRefresh={() => void refresh()}>
+        <RowGroup>
+          <View style={styles.balance}>
+            <Txt variant="small" color="muted">
+              Ready to withdraw
+            </Txt>
+            <Txt variant="display" tabular numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+              {formatMoney(earnings.withdrawable)}
+            </Txt>
+          </View>
+          <Rule />
+          <ListRow
+            icon="clock"
+            title={earnings.held > 0 ? `${formatMoney(earnings.held)} on hold` : "Nothing on hold"}
+            description={earnings.held > 0 && next ? `Next ${formatMoney(next.amount)}, due ${shortDay(next.at)}` : "See how you’re paid"}
+            divider={earnings.pendingWithdrawals > 0}
+            onPress={() => setSheet("hold")}
+          />
+          {earnings.pendingWithdrawals > 0 ? (
+            <ListRow icon="send" title={`${formatMoney(earnings.pendingWithdrawals)} asked for`} description="ODOS is checking the request" onPress={() => setTab("withdrawals")} />
+          ) : null}
+        </RowGroup>
 
         {unverified ? (
           <Notice
@@ -97,15 +100,15 @@ export default function VendorEarningsScreen() {
 
         {payout ? (
           <SellerSection title="Paid to">
-            <View style={styles.flush}>
+            <RowGroup>
               <ListRow
                 icon={payout.method === "bank_transfer" ? "landmark" : "smartphone"}
-                title={`${payout.provider ?? "Your account"} ${accountEnding(payout.accountMasked)}`}
-                description={payout.name}
+                title={payout.provider ?? "Your account"}
+                description={[payout.name, accountEnding(payout.accountMasked)].filter(Boolean).join(", ")}
                 value="Change"
                 onPress={() => setSheet("payout")}
               />
-            </View>
+            </RowGroup>
           </SellerSection>
         ) : null}
 
@@ -144,30 +147,10 @@ export default function VendorEarningsScreen() {
 function Loading() {
   return (
     <SellerScroll gap={14}>
-      <Skeleton height={34} width="50%" />
-      <Skeleton height={132} round={radius.xl} />
+      <Skeleton height={190} round={radius.lg} />
       <Skeleton height={76} round={radius.lg} />
-      <Skeleton height={76} round={radius.lg} />
+      <Skeleton height={220} round={radius.lg} />
     </SellerScroll>
-  );
-}
-
-/** Money that is the shop's but can't leave yet, and why. */
-function Pot({ icon, title, line, onPress }: { icon: IconName; title: string; line: string; onPress: () => void }) {
-  const { colors } = useTheme();
-  return (
-    <Press onPress={onPress} sink={0.985} accessibilityLabel={`${title}. ${line}`} style={[styles.pot, { backgroundColor: colors.surfaceMuted }]}>
-      <Icon name={icon} size={22} />
-      <View style={styles.fill}>
-        <Txt variant="subheading" tabular>
-          {title}
-        </Txt>
-        <Txt variant="small" color="muted" tabular>
-          {line}
-        </Txt>
-      </View>
-      <Icon name="chevron-right" size={18} color={colors.muted} />
-    </Press>
   );
 }
 
@@ -200,7 +183,7 @@ function HoldDetails({ earnings }: { earnings: Earnings }) {
       {steps.map((step) => (
         <View key={step.title} style={styles.step}>
           <View style={[styles.mark, { backgroundColor: colors.surfaceMuted }]}>
-            <Icon name={step.icon} size={20} />
+            <Icon name={step.icon} size={18} />
           </View>
           <View style={styles.fill}>
             <Txt variant="label">{step.title}</Txt>
@@ -216,13 +199,9 @@ function HoldDetails({ earnings }: { earnings: Earnings }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
-  top: { gap: 12 },
-  balance: { paddingVertical: 28, marginTop: 4 },
-  pots: { gap: 10 },
-  pot: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 72, borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 18, paddingVertical: 14 },
+  balance: { gap: 2, padding: 14 },
   verify: { alignSelf: "flex-start", marginTop: 6 },
-  flush: { marginHorizontal: -16 },
   history: { gap: 10 },
   step: { flexDirection: "row", alignItems: "center", gap: 14 },
-  mark: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  mark: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
 });

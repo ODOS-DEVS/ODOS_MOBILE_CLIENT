@@ -64,7 +64,7 @@ export const StockRow = memo(function StockRow({
     <View style={[styles.row, stacked && styles.stacked]}>
       <Media source={product.imageUrl} name={product.name} style={styles.photo} />
       <View style={[styles.words, stacked && styles.wide]}>
-        <Txt weight="semibold" numberOfLines={3}>
+        <Txt variant="label" numberOfLines={3}>
           {product.name}
         </Txt>
         <Txt variant="small" color="muted" tabular>
@@ -99,9 +99,9 @@ export const StockRow = memo(function StockRow({
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 11 },
-  photo: { width: 60, height: 60, borderRadius: radius.md, alignSelf: "flex-start" },
+  photo: { width: 56, height: 56, borderRadius: radius.md, alignSelf: "flex-start" },
   stacked: { flexWrap: "wrap" },
   wide: { flexBasis: 0, flexGrow: 1, minWidth: 180 },
-  under: { marginLeft: 72 },
+  under: { marginLeft: 68 },
   words: { flex: 1, minWidth: 0, gap: 2 },
 });

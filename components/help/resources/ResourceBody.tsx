@@ -1,6 +1,6 @@
 import { Disclosure } from "@/components/help/Disclosure";
 import { Icon, Media, Txt } from "@/components/ui";
-import { clothFor, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { ResourceBlock } from "@/types/resources";
 import { parseInline } from "@/utils/resources/body";
@@ -54,8 +54,8 @@ export function Steps({ children }: { children: React.ReactNode }) {
       {steps.map((step, index) => (
         <View key={index} style={styles.step}>
           <View style={styles.rail}>
-            <View style={[styles.number, { backgroundColor: clothFor(String(index), index).fill }]}>
-              <Txt variant="label" weight="extrabold" tabular maxFontSizeMultiplier={1.2} style={{ color: clothFor(String(index), index).ink }}>
+            <View style={[styles.number, { backgroundColor: colors.surfaceMuted }]}>
+              <Txt variant="caption" weight="semibold" tabular maxFontSizeMultiplier={1.2}>
                 {index + 1}
               </Txt>
             </View>
@@ -75,7 +75,7 @@ function Block({ block }: { block: ResourceBlock }) {
       return <InlineText text={block.text} />;
     case "heading":
       return (
-        <Txt variant="heading" style={styles.heading}>
+        <Txt variant="subheading" accessibilityRole="header" style={styles.heading}>
           {block.text}
         </Txt>
       );
@@ -117,7 +117,7 @@ function Block({ block }: { block: ResourceBlock }) {
         <Steps>
           {block.items.map((step, index) => (
             <View key={index} style={styles.stepWords}>
-              {step.title ? <Txt variant="subheading">{step.title}</Txt> : null}
+              {step.title ? <Txt variant="label">{step.title}</Txt> : null}
               {step.text ? <InlineText text={step.text} /> : null}
               {step.imageUrl ? <Picture url={step.imageUrl} alt={step.title} /> : null}
             </View>
@@ -153,23 +153,23 @@ export function ResourceBody({ blocks, onPlace }: { blocks: ResourceBlock[]; onP
 }
 
 const styles = StyleSheet.create({
-  body: { gap: 18 },
-  prose: { lineHeight: 25 },
+  body: { gap: 14 },
+  prose: { lineHeight: 22 },
   link: { textDecorationLine: "underline" },
-  heading: { paddingTop: 12 },
+  heading: { paddingTop: 8 },
   tip: { flexDirection: "row", gap: 12, padding: 14, borderRadius: radius.lg },
   fill: { flex: 1, minWidth: 0 },
   figure: { gap: 8 },
   picture: { width: "100%", aspectRatio: 16 / 10, borderRadius: radius.lg },
   list: { gap: 8 },
   point: { flexDirection: "row", gap: 12 },
-  dot: { width: 5, height: 5, borderRadius: 3, marginTop: 10 },
-  step: { flexDirection: "row", gap: 14 },
+  dot: { width: 5, height: 5, borderRadius: 3, marginTop: 9 },
+  step: { flexDirection: "row", gap: 12 },
   rail: { alignItems: "center" },
-  number: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  number: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   line: { flex: 1, width: 1 },
-  stepBody: { flex: 1, minWidth: 0, paddingTop: 3 },
-  stepGap: { paddingBottom: 24 },
-  stepWords: { gap: 6 },
+  stepBody: { flex: 1, minWidth: 0, paddingTop: 2 },
+  stepGap: { paddingBottom: 16 },
+  stepWords: { gap: 4 },
   questions: { borderTopWidth: 1 },
 });

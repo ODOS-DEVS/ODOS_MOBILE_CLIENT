@@ -1,170 +1,173 @@
-import { Awning } from "@/components/brand/Awning";
 import { closedWords } from "@/components/cards/StoreCard";
-import type { Cloth } from "@/components/catalog/PageIntro";
-import { Button, Icon, IconButton, Media, Skeleton, Txt } from "@/components/ui";
-import { radius } from "@/constants/theme";
+import SearchField from "@/components/search/SearchField";
+import { Button, formatPrice, Icon, IconButton, Media, Notice, Press, Rating, ScreenHeader, Skeleton, Txt, type IconName } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import type { StoreItem } from "@/hooks/useCommerce";
 import { useSaveStore } from "@/hooks/useSavedStores";
-import { useIsFocused } from "expo-router";
-import { StatusBar } from "expo-status-bar";
+import { computeStoreOpenStatus, formatTimeLabel, getDayKey } from "@/utils/storeHours";
+import { router } from "expo-router";
 import React from "react";
-import { Animated, Linking, StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const BAR = 60;
-const LOGO = 76;
-const WINDOW = 232;
-/** How far to scroll before the name has gone under the bar. */
-const STORE_NAME_GONE = 110;
+const COVER = 2.4;
+const LOGO = 68;
 
-/** The top edge of the shop's sign. It stays while the page scrolls, and takes the name once the sign has gone. */
-export function StoreBar({
-  title,
-  cloth,
-  scrollY,
-  onBack,
-  onSearch,
-  onShare,
-}: {
-  title: string;
-  cloth: Cloth;
-  scrollY: Animated.Value;
-  onBack: () => void;
-  onSearch?: () => void;
-  onShare: () => void;
-}) {
+export const openStoreMap = ({ id, title }: Pick<StoreItem, "id" | "title">) =>
+  router.push({ pathname: "/(root)/screens/stores/map", params: { storeId: id, title } });
+
+/** Back, a search of this shop alone, and share. Without products to search it is a plain header. */
+export function StoreBar({ title, onBack, onSearch, onShare }: { title: string; onBack: () => void; onSearch?: () => void; onShare: () => void }) {
   const { top } = useSafeAreaInsets();
-  const focused = useIsFocused();
-  const named = scrollY.interpolate({ inputRange: [STORE_NAME_GONE - 40, STORE_NAME_GONE], outputRange: [0, 1], extrapolate: "clamp" });
+  const share = <IconButton icon="share" label="Share this shop" onPress={onShare} />;
+  if (!onSearch) return <ScreenHeader title={title} onBack={onBack} actions={share} />;
   return (
-    <View style={[styles.bar, { height: top + BAR, paddingTop: top, backgroundColor: cloth.fill }]}>
-      {focused ? <StatusBar style={cloth.ink === "#ffffff" ? "light" : "dark"} /> : null}
-      <IconButton icon="arrow-left" variant="soft" label="Back" onPress={onBack} />
-      <Animated.View style={[styles.grow, { opacity: named }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        <Txt variant="subheading" numberOfLines={1} style={{ color: cloth.ink }}>
-          {title}
-        </Txt>
-      </Animated.View>
-      {onSearch ? <IconButton icon="search" variant="soft" label={`Search ${title}`} onPress={onSearch} /> : null}
-      <IconButton icon="share" variant="soft" label="Share this store" onPress={onShare} />
+    <View style={[styles.bar, { paddingTop: top + 4 }]}>
+      <IconButton icon="arrow-left" label="Back" onPress={onBack} />
+      <View style={styles.grow}>
+        <SearchField embedded placeholder={`Search ${title}`} onPress={onSearch} />
+      </View>
+      {share}
     </View>
   );
 }
 
-/** The shop front: its sign, the awning, and the window under it. Then the two ways to keep in touch. */
-export function StoreTop({ store, cloth, inset, width, onChat }: { store: StoreItem; cloth: Cloth; inset: number; width: number; onChat: () => void }) {
+/** When the shop can serve someone, in a few words. Nothing when it keeps no hours. */
+function hoursWords(store: StoreItem) {
+  const closed = closedWords(store);
+  if (closed) return closed;
+  if (!computeStoreOpenStatus(store.businessHours)) return null;
+  const closes = formatTimeLabel(store.businessHours?.[getDayKey(new Date())]?.close);
+  return closes ? `Open until ${closes.replace(":00", "")}` : "Open now";
+}
+
+/** What delivery costs, with the shop's own offer after it. */
+function costOfDelivery({ deliveryFeeFrom, deliveryBadge }: StoreItem, toYou: number | null) {
+  const from = toYou ?? deliveryFeeFrom;
+  if (typeof from !== "number") return deliveryBadge ?? "Delivery is priced by distance";
+  if (from <= 0) return "Free delivery";
+  return [`Delivery ${toYou === null ? "" : "to you "}from ${formatPrice(from)}`, deliveryBadge].filter(Boolean).join(". ");
+}
+
+function Fact({ icon, children }: { icon: IconName; children: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.fact}>
+      <Icon name={icon} size={14} color={colors.muted} />
+      <Txt variant="small" style={styles.shrink}>
+        {children}
+      </Txt>
+    </View>
+  );
+}
+
+/** The top of a shop's page: cover, mark and name, what to know before buying, then save and message. */
+export function StoreTop({
+  store,
+  loaded,
+  servicesOnly,
+  deliveryToYou,
+  inset,
+  width,
+  onChat,
+}: {
+  store: StoreItem;
+  /** False while only what the card knew is here. */
+  loaded: boolean;
+  servicesOnly: boolean;
+  deliveryToYou: number | null;
+  inset: number;
+  width: number;
+  onChat: () => void;
+}) {
   const { colors } = useTheme();
   const { isSaved, isSaving, toggle } = useSaveStore(store);
-  const ink = { color: cloth.ink };
-  const place = [store.city, store.region].filter((part, index, all) => part && all.indexOf(part) === index).join(", ");
-  const rated = typeof store.rating === "number" && store.rating > 0;
-  const closed = closedWords(store);
+  const place = store.city ?? store.region ?? (store.address ? "See the map" : null);
+  const hours = hoursWords(store);
 
   return (
     <View>
-      <View pointerEvents="none" style={[styles.above, { backgroundColor: cloth.fill }]} />
-      <View style={[styles.sign, { backgroundColor: cloth.fill, paddingHorizontal: inset }]}>
-        <View style={styles.grow}>
-          <View accessible accessibilityRole="header" accessibilityLabel={`${store.title}${store.verified ? ", checked by ODOS" : ""}`}>
-            <Txt variant="hero" accessibilityRole="none" maxFontSizeMultiplier={1.3} style={[styles.name, ink]}>
-              {store.title}
-            </Txt>
-          </View>
-          <View style={styles.about}>
-            {store.verified ? (
-              <View style={styles.fact}>
-                <Icon name="badge-check" size={17} color={cloth.ink} strokeWidth={2.4} />
-                <Txt variant="small" weight="semibold" style={ink}>
-                  Checked by ODOS
-                </Txt>
-              </View>
-            ) : null}
-            {rated ? (
-              <View style={styles.fact} accessible accessibilityLabel={`Rated ${store.rating!.toFixed(1)} out of 5`}>
-                <Icon name="star" size={15} color={cloth.ink} filled />
-                <Txt variant="small" weight="bold" tabular style={ink}>
-                  {store.rating!.toFixed(1)}
-                </Txt>
-              </View>
-            ) : null}
-            {place ? (
-              <Txt variant="small" weight="semibold" style={ink}>
-                {place}
-              </Txt>
-            ) : null}
-          </View>
+      <Media source={store.imageBanner ?? store.image} name={store.title} width={width} style={styles.cover} />
+      <View style={[styles.head, { paddingHorizontal: inset }]}>
+        <Media source={store.logoImage ?? store.image} name={store.title} width={LOGO} style={[styles.logo, { borderColor: colors.background }]} />
+        <View style={styles.name} accessible accessibilityRole="header" accessibilityLabel={`${store.title}${store.verified ? ", checked by ODOS" : ""}`}>
+          <Txt variant="heading" accessibilityRole="none" numberOfLines={2} style={styles.shrink}>
+            {store.title}
+          </Txt>
+          {store.verified ? <Icon name="badge-check" size={17} color={colors.accentInk} strokeWidth={2.25} /> : null}
         </View>
-        {store.logoImage ? <Media source={store.logoImage} name={store.title} width={LOGO} style={[styles.logo, { borderColor: colors.onImage }]} /> : null}
       </View>
-      <View style={[styles.window, { backgroundColor: colors.surfaceMuted }]}>
-        <Media source={store.imageBanner ?? store.image} name={store.title} width={width} style={StyleSheet.absoluteFill} />
-        <Awning width={width} fill={cloth.fill} height={38} strips={9} />
-        {closed ? (
-          <View style={[styles.closed, { backgroundColor: colors.surface }]}>
-            <Txt variant="label" weight="bold">
-              {store.isOnVacation ? "On a break" : `Closed. ${closed}`}
-            </Txt>
-          </View>
-        ) : null}
+
+      <View style={[styles.facts, { paddingHorizontal: inset }]}>
+        <View style={styles.line}>
+          {typeof store.rating === "number" && store.rating > 0 ? <Rating value={store.rating} /> : null}
+          {place ? (
+            <Press onPress={() => openStoreMap(store)} hitSlop={12} accessibilityRole="link" accessibilityLabel={`${place}. See it on the map`}>
+              <Fact icon="map-pin">{place}</Fact>
+            </Press>
+          ) : null}
+          {hours ? <Fact icon="clock">{hours}</Fact> : null}
+        </View>
+        {!loaded ? null : servicesOnly ? (
+          <Fact icon="shield-check">Your payment is held safely until the job is done</Fact>
+        ) : store.isOnVacation ? null : (
+          <Fact icon="motorbike">{costOfDelivery(store, deliveryToYou)}</Fact>
+        )}
       </View>
+
       <View style={[styles.actions, { paddingHorizontal: inset }]}>
-        <Button size="lg" label="Chat" icon="message-circle" onPress={onChat} style={styles.grow} accessibilityLabel={`Chat with ${store.title}`} />
         <Button
-          size="lg"
           label={isSaved ? "Saved" : "Save"}
           icon={isSaved ? "bookmark" : "bookmark-outline"}
-          variant="outline"
+          variant={isSaved ? "outline" : "primary"}
           loading={isSaving}
           onPress={() => void toggle()}
-          style={styles.grow}
-          accessibilityLabel={isSaved ? `Remove ${store.title} from saved stores` : `Save ${store.title}`}
+          style={styles.action}
+          accessibilityLabel={isSaved ? `Remove ${store.title} from saved shops` : `Save ${store.title}`}
         />
+        <Button label="Message" icon="message-circle" variant="outline" onPress={onChat} style={styles.action} accessibilityLabel={`Message ${store.title}`} />
         {store.phone ? (
-          <IconButton icon="phone" variant="soft" size={58} iconSize={22} label={`Call ${store.title}`} onPress={() => void Linking.openURL(`tel:${store.phone}`)} style={styles.call} />
+          <IconButton icon="phone" variant="soft" size={46} label={`Call ${store.title}`} onPress={() => void Linking.openURL(`tel:${store.phone}`)} style={styles.call} />
         ) : null}
       </View>
       {store.isOnVacation ? (
-        <Txt color="muted" style={[styles.away, { paddingHorizontal: inset }]}>
-          {store.vacationMessage || "This shop is not taking orders. Save it to find it again when it is back."}
-        </Txt>
+        <Notice message={store.vacationMessage || "This shop is not taking orders. Save it to find it again when it is back."} style={{ marginHorizontal: inset, marginTop: 14 }} />
       ) : null}
     </View>
   );
 }
 
 /** The same shapes while the shop is on its way. */
-export function StoreWaiting({ inset }: { inset: number }) {
+export function StoreWaiting({ inset, onBack }: { inset: number; onBack: () => void }) {
   const { colors } = useTheme();
-  const { top } = useSafeAreaInsets();
   return (
-    <View accessibilityLabel="Loading the store" style={[styles.waiting, { backgroundColor: colors.background, paddingTop: top + BAR }]}>
-      <View style={{ paddingHorizontal: inset, gap: 12 }}>
-        <Skeleton width="70%" height={40} />
-        <Skeleton width="45%" height={18} />
-      </View>
-      <Skeleton height={WINDOW} round={radius.sheet} />
-      <View style={[styles.actions, { paddingHorizontal: inset }]}>
-        <Skeleton height={58} round={20} style={styles.grow} />
-        <Skeleton height={58} round={20} style={styles.grow} />
+    <View accessibilityLabel="Loading the shop" style={[styles.screen, { backgroundColor: colors.background }]}>
+      <ScreenHeader onBack={onBack} />
+      <Skeleton round={0} style={{ aspectRatio: COVER }} />
+      <View style={[styles.waiting, { paddingHorizontal: inset }]}>
+        <Skeleton width="60%" height={20} />
+        <Skeleton width="80%" height={14} />
+        <Skeleton height={46} round={12} />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   grow: { flex: 1, minWidth: 0 },
-  bar: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14 },
-  above: { position: "absolute", left: 0, right: 0, bottom: "100%", height: 600 },
-  sign: { flexDirection: "row", alignItems: "center", gap: 14, paddingTop: 6, paddingBottom: 20 },
-  name: { fontSize: 34, lineHeight: 38, letterSpacing: -1.4 },
-  about: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 14, rowGap: 4, marginTop: 8 },
-  fact: { flexDirection: "row", alignItems: "center", gap: 4 },
+  shrink: { flexShrink: 1 },
+  bar: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingBottom: 8 },
+  cover: { width: "100%", aspectRatio: COVER },
+  // The mark sits partly over the cover. The name starts below it and grows down.
+  head: { flexDirection: "row", alignItems: "flex-start", gap: 12, marginTop: -LOGO * 0.36 },
   logo: { width: LOGO, height: LOGO, borderRadius: LOGO / 2, borderWidth: 3 },
-  window: { height: WINDOW, overflow: "hidden", borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet, borderCurve: "continuous" },
-  closed: { position: "absolute", left: 16, bottom: 16, maxWidth: "88%", borderRadius: radius.full, paddingHorizontal: 14, paddingVertical: 8 },
-  actions: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 16 },
-  call: { borderRadius: 20 },
-  away: { marginTop: 14 },
-  waiting: { flex: 1, gap: 18 },
+  name: { flex: 1, minWidth: 0, minHeight: LOGO * 0.64, flexDirection: "row", alignItems: "center", gap: 5, marginTop: LOGO * 0.36, paddingTop: 6 },
+  facts: { gap: 5, marginTop: 10 },
+  line: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 14, rowGap: 5 },
+  fact: { flexDirection: "row", alignItems: "center", gap: 5 },
+  action: { flex: 1, minWidth: 0, paddingHorizontal: 10 },
+  actions: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 14 },
+  call: { borderRadius: 12 },
+  waiting: { gap: 12, marginTop: 20 },
 });

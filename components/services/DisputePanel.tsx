@@ -1,8 +1,7 @@
 import { FormPart } from "@/components/services/FormPart";
 import { SharedFiles } from "@/components/services/SharedFiles";
-import { Button, Card, confirm, ErrorState, haptic, Notice, TextField, Txt } from "@/components/ui";
+import { Button, confirm, ErrorState, haptic, Notice, RowGroup, TextField, Txt } from "@/components/ui";
 import { PhotoSourceSheet } from "@/components/vendor/PhotoSourceSheet";
-import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { ApiError } from "@/services/apiClient";
@@ -43,9 +42,6 @@ export function DisputePanel({
   onChanged: () => void;
 }) {
   const { showSuccessToast, showErrorToast } = useToast();
-  const { colors } = useTheme();
-  // An outline button is the colour of the panel it stands on.
-  const lifted = { backgroundColor: colors.background };
   const { data: dispute, error, refresh, isRefreshing } = query;
   const [replying, setReplying] = useState(false);
   const [statement, setStatement] = useState("");
@@ -96,13 +92,13 @@ export function DisputePanel({
 
   return (
     <FormPart title={isOpen ? "The problem" : dispute.status === "withdrawn" ? "Problem withdrawn" : "Problem settled"}>
-      <Card style={styles.card}>
+      <RowGroup style={styles.card}>
       <View style={styles.side}>
         <Txt variant="small" color="muted">
           {mine ? "You said" : viewer === "provider" ? "The customer said" : "The provider said"}
         </Txt>
-        <Txt weight="semibold">{disputeReason(dispute.reasonCode)}</Txt>
-        <Txt variant="label" weight="regular" selectable>
+        <Txt variant="label">{disputeReason(dispute.reasonCode)}</Txt>
+        <Txt variant="small" selectable>
           {dispute.description}
         </Txt>
         {wanted ? (
@@ -116,7 +112,7 @@ export function DisputePanel({
           <Txt variant="small" color="muted">
             {`${mine ? "They replied" : "You replied"}${dispute.respondentRespondedAt ? `, ${onDayAt(dispute.respondentRespondedAt)}` : ""}`}
           </Txt>
-          <Txt variant="label" weight="regular" selectable>
+          <Txt variant="small" selectable>
             {dispute.respondentStatement}
           </Txt>
         </View>
@@ -141,10 +137,10 @@ export function DisputePanel({
           </View>
         ) : (
           <View style={styles.form}>
-            <Txt variant="label" weight="regular" color="muted">
+            <Txt variant="small" color="muted">
               ODOS has one side of this so far. Your account of the work matters.
             </Txt>
-            <Button label="Respond" onPress={() => setReplying(true)} style={styles.start} />
+            <Button size="sm" label="Respond" onPress={() => setReplying(true)} style={styles.start} />
           </View>
         )
       ) : isOpen && mine ? (
@@ -167,7 +163,7 @@ export function DisputePanel({
       ) : null}
       {isOpen ? (
         <View style={styles.row}>
-          {room > 0 ? <Button size="sm" variant="outline" icon="paperclip" label="Add evidence" loading={busy === "files"} onPress={() => setAdding(true)} style={lifted} /> : null}
+          {room > 0 ? <Button size="sm" variant="outline" icon="paperclip" label="Add evidence" loading={busy === "files"} onPress={() => setAdding(true)} /> : null}
           {mine ? <Button size="sm" variant="ghost" label="Withdraw" loading={busy === "withdraw"} onPress={() => void withdraw()} /> : null}
         </View>
       ) : null}
@@ -182,13 +178,13 @@ export function DisputePanel({
         limit={Math.max(1, room)}
         onPicked={(files: PickedFile[]) => void run("files", () => addDisputeEvidence(accessToken, bookingId, files), "Added to the case.", "We couldn’t add that. Check your connection and try again.")}
       />
-      </Card>
+      </RowGroup>
     </FormPart>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 16 },
+  card: { gap: 14, padding: 14 },
   side: { gap: 3 },
   form: { gap: 10 },
   field: { marginBottom: 0 },

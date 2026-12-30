@@ -3,7 +3,7 @@ import { BusinessStep, KindStep, LookStep, PlaceStep, StoreStep, VerifyStep } fr
 import type { StepProps } from "@/components/vendor/application/parts";
 import { WorkStep } from "@/components/vendor/application/WorkStep";
 import { SaveButton, SellerScroll } from "@/components/vendor/SellerScreen";
-import { StepDots } from "@/components/vendor/StepDots";
+import { StepBar } from "@/components/vendor/SellerSection";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
@@ -124,13 +124,13 @@ export function ApplicationForm({ previous }: { previous: VendorApplication | nu
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
       <ScreenHeader title={previous ? "Apply again" : "Sell on ODOS"} onBack={goBack} />
-      <View style={{ paddingHorizontal: horizontalPadding }}>
-        <StepDots at={at} of={steps.length} />
+      <View style={{ paddingHorizontal: horizontalPadding, paddingVertical: 6 }}>
+        <StepBar done={at + 1} of={steps.length} label={`Step ${at + 1} of ${steps.length}`} />
       </View>
       <View style={styles.fill}>
         <SellerScroll key={step.id} gap={20}>
           <Animated.View entering={calm ? undefined : (back ? FadeInLeft : FadeInRight).duration(220)} style={styles.step}>
-            <Txt variant="title">{step.title}</Txt>
+            <Txt variant="heading">{step.title}</Txt>
             {kept && step.id === kept.step && !unkept ? <Notice message="Welcome back. We kept your answers, but not your address, Ghana Card number or photos, so add those again." /> : null}
             {step.id === "kind" ? <KindStep {...props} servicesOpen={trades.data?.length !== 0} /> : null}
             {step.id === "business" ? <BusinessStep {...props} categories={categories} /> : null}
@@ -164,5 +164,5 @@ export function ApplicationForm({ previous }: { previous: VendorApplication | nu
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  step: { gap: 20, paddingTop: 8 },
+  step: { gap: 16, paddingTop: 10 },
 });

@@ -1,31 +1,12 @@
-import { Icon, Media, Press, Txt, type IconName } from "@/components/ui";
-import { clothFor, radius } from "@/constants/theme";
+import { Media, Press, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { MerchandisingCampaignItem } from "@/hooks/useMerchandisingCampaigns";
 import { trackPromoClick } from "@/services/promoTracking";
 import { campaignTiming } from "@/utils/campaignTiming";
-import { inkFor } from "@/utils/contrast";
 import { navigateToMerchandisingCampaign } from "@/utils/promoNavigation";
 import React from "react";
 import { StyleSheet, View } from "react-native";
-
-/** The campaign's own colour, or a cloth when it has none, with words on it that can be read. */
-export function useCampaignInk({ themeColor, slug }: Pick<MerchandisingCampaignItem, "themeColor" | "slug">) {
-  const { colors } = useTheme();
-  if (!themeColor) return clothFor(slug);
-  return { fill: themeColor, ink: inkFor(themeColor) === "light" ? colors.onImage : colors.alwaysDark };
-}
-
-export function CampaignFact({ icon, ink, children }: { icon: IconName; ink: string; children: string }) {
-  return (
-    <View style={styles.fact}>
-      <Icon name={icon} size={16} color={ink} />
-      <Txt variant="small" weight="semibold" tabular style={{ color: ink }}>
-        {children}
-      </Txt>
-    </View>
-  );
-}
 
 export const productsWord = (count: number) => `${count} ${count === 1 ? "product" : "products"}`;
 
@@ -70,5 +51,4 @@ const styles = StyleSheet.create({
   art: { aspectRatio: 2 },
   words: { gap: 1, padding: 12 },
   facts: { marginTop: 4 },
-  fact: { flexDirection: "row", alignItems: "center", gap: 6 },
 });

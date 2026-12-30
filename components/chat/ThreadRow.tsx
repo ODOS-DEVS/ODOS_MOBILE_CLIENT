@@ -9,7 +9,7 @@ import { StyleSheet, View } from "react-native";
 /** Who a conversation is with: the shop for a shopper, the shopper for a shop. */
 export function threadFace(thread: ChatThread, selling: boolean): { name: string; photo?: string | null } {
   if (selling) return { name: thread.counterpart.name.trim() || "Shopper", photo: thread.counterpart.avatarUrl };
-  return { name: thread.store.title.trim() || thread.counterpart.name.trim() || "Store", photo: thread.store.imageUrl };
+  return { name: thread.store.title.trim() || thread.counterpart.name.trim() || "Shop", photo: thread.store.imageUrl };
 }
 
 /** One conversation in a list. New messages are bold and counted. */
@@ -27,7 +27,7 @@ export function ThreadRow({
   const unread = thread.unreadCount;
   const subject = thread.service?.title ? thread.service : thread.product;
   const about = subject?.title;
-  const last = previewText(thread.lastMessageText) || (selling ? "Opened a conversation" : "Say hello");
+  const last = previewText(thread.lastMessageText) || (selling ? "Opened a conversation" : "No messages yet");
   const when = threadTime(thread);
 
   return (
@@ -38,12 +38,12 @@ export function ThreadRow({
       style={styles.row}
     >
       <View>
-        <Media source={photo} name={name} width={58} style={styles.face} />
-        {about ? <Media source={subject?.imageUrl} name={about} width={28} style={[styles.about, { borderColor: colors.background }]} /> : null}
+        <Media source={photo} name={name} width={48} style={styles.face} />
+        {about ? <Media source={subject?.imageUrl} name={about} width={22} style={[styles.about, { borderColor: colors.background }]} /> : null}
       </View>
       <View style={styles.words}>
         <View style={styles.line}>
-          <Txt weight={unread ? "extrabold" : "semibold"} numberOfLines={1} style={styles.name}>
+          <Txt variant="label" weight={unread ? "bold" : "semibold"} numberOfLines={1} style={styles.name}>
             {name}
           </Txt>
           <Txt variant="caption" weight={unread ? "bold" : "medium"} color={unread ? "accentInk" : "muted"} tabular>
@@ -51,7 +51,7 @@ export function ThreadRow({
           </Txt>
         </View>
         <View style={styles.line}>
-          <Txt variant="label" weight={unread ? "semibold" : "regular"} color={unread ? "foreground" : "muted"} numberOfLines={1} style={styles.name}>
+          <Txt variant="small" weight={unread ? "medium" : "regular"} color={unread ? "foreground" : "muted"} numberOfLines={1} style={styles.name}>
             {last}
           </Txt>
           {unread ? (
@@ -73,10 +73,10 @@ export function ThreadRow({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 84, paddingVertical: 10 },
-  face: { width: 58, height: 58, borderRadius: radius.full },
-  about: { position: "absolute", right: -7, bottom: -3, width: 28, height: 28, borderRadius: 10, borderWidth: 2 },
-  words: { flex: 1, minWidth: 0, gap: 2 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingVertical: 9 },
+  face: { width: 48, height: 48, borderRadius: radius.full },
+  about: { position: "absolute", right: -4, bottom: -2, width: 22, height: 22, borderRadius: 7, borderWidth: 2 },
+  words: { flex: 1, minWidth: 0, gap: 1 },
   line: { flexDirection: "row", alignItems: "center", gap: 8 },
   name: { flex: 1, minWidth: 0 },
   count: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },

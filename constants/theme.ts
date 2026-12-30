@@ -116,9 +116,4 @@ export const THEME_PREFERENCE_KEY = "odos_theme_preference";
 const dot = { fill: "#ff6a2b", ink: "#161618", soft: "#ff8f5e" };
 const night = { fill: "#161618", ink: "#ffffff", soft: "#3b3b40" };
 
-/** The older names stand for the same two grounds until every screen has moved to the plain layout. */
-export const cloth = { dot, night, maize: night, leaf: night, indigo: night, rose: night, sky: night } as const;
-export type ClothName = keyof typeof cloth;
-export function clothFor(_name: string, _index?: number) {
-  return cloth.night;
-}
+export const cloth = { dot, night } as const;

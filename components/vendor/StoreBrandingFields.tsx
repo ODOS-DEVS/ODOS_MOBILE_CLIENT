@@ -1,7 +1,6 @@
-import { Awning } from "@/components/brand/Awning";
 import { Icon, Media, Press, Txt } from "@/components/ui";
 import { PhotoSourceSheet } from "@/components/vendor/PhotoSourceSheet";
-import { clothFor, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { PickedFile } from "@/utils/sellerFiles";
 import React, { useState } from "react";
@@ -31,23 +30,20 @@ export function StoreBrandingFields({
 }) {
   const { colors } = useTheme();
   const [picking, setPicking] = useState<Which | null>(null);
-  const [width, setWidth] = useState(0);
-  const { fill, ink } = clothFor(name || "Shop");
   const shown = facts.filter(Boolean);
 
   return (
-    <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={[styles.page, { backgroundColor: colors.surfaceMuted }]}>
+    <View style={[styles.page, { borderColor: colors.line }]}>
       <Press
         onPress={() => setPicking("banner")}
         sink={0.99}
         accessibilityLabel={banner ? "Change the cover photo" : "Add a cover photo"}
-        style={[styles.banner, { backgroundColor: fill }]}
+        style={[styles.banner, { backgroundColor: colors.surfaceMuted }]}
       >
         {banner ? <Media source={banner} name={name} style={StyleSheet.absoluteFill} /> : null}
-        {!banner && width ? <Awning width={width} fill={fill} /> : null}
-        <View style={[styles.pill, { backgroundColor: banner ? colors.surface : ink }]}>
-          <Icon name="camera" size={16} color={banner ? colors.foreground : fill} />
-          <Txt variant="caption" weight="bold" style={{ color: banner ? colors.foreground : fill }}>
+        <View style={[styles.pill, { backgroundColor: colors.surface }]}>
+          <Icon name="camera" size={16} />
+          <Txt variant="caption" weight="bold">
             {banner ? "Change cover" : "Add a cover"}
           </Txt>
         </View>
@@ -56,11 +52,11 @@ export function StoreBrandingFields({
         <Press
           onPress={() => setPicking("logo")}
           accessibilityLabel={logo ? "Change the logo" : "Add a logo"}
-          style={[styles.logo, { borderColor: colors.surfaceMuted, backgroundColor: colors.surfaceMuted }]}
+          style={[styles.logo, { borderColor: colors.background, backgroundColor: colors.background }]}
         >
           <Media source={logo || null} name={name || "Shop"} style={styles.logoPhoto} />
-          <View style={[styles.logoChange, { backgroundColor: colors.foreground, borderColor: colors.surfaceMuted }]}>
-            <Icon name="camera" size={14} color={colors.background} />
+          <View style={[styles.logoChange, { backgroundColor: colors.foreground, borderColor: colors.background }]}>
+            <Icon name="camera" size={13} color={colors.background} />
           </View>
         </Press>
         <Txt variant="heading" accessibilityRole="none">
@@ -90,11 +86,11 @@ export function StoreBrandingFields({
 }
 
 const styles = StyleSheet.create({
-  page: { borderRadius: radius.xl, borderCurve: "continuous", overflow: "hidden" },
-  banner: { aspectRatio: 2.4, overflow: "hidden" },
-  pill: { position: "absolute", right: 12, bottom: 12, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 34, borderRadius: radius.full, paddingHorizontal: 12 },
-  body: { paddingHorizontal: 18, paddingBottom: 20, gap: 4 },
-  logo: { width: 88, height: 88, borderRadius: radius.lg, borderWidth: 4, marginTop: -48, marginLeft: -4, marginBottom: 6 },
-  logoPhoto: { flex: 1, borderRadius: radius.lg - 4, overflow: "hidden" },
-  logoChange: { position: "absolute", right: -10, bottom: -6, width: 32, height: 32, borderRadius: 16, borderWidth: 3, alignItems: "center", justifyContent: "center" },
+  page: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", overflow: "hidden" },
+  banner: { aspectRatio: 3, overflow: "hidden" },
+  pill: { position: "absolute", right: 10, bottom: 10, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 32, borderRadius: radius.full, paddingHorizontal: 12 },
+  body: { paddingHorizontal: 14, paddingBottom: 14, gap: 3 },
+  logo: { width: 68, height: 68, borderRadius: radius.lg, borderWidth: 3, marginTop: -34, marginLeft: -3, marginBottom: 6 },
+  logoPhoto: { flex: 1, borderRadius: radius.lg - 3, overflow: "hidden" },
+  logoChange: { position: "absolute", right: -8, bottom: -6, width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: "center", justifyContent: "center" },
 });

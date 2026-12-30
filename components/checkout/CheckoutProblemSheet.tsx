@@ -40,13 +40,13 @@ export function CheckoutProblemSheet({
       footer={
         <>
           {fix?.kind === "setQuantity" && lineKey ? (
-            <Button full size="lg" label={`Change to ${fix.quantity}`} onPress={then(() => onQuantity(lineKey, fix.quantity))} />
+            <Button full size="lg" variant="accent" label={`Change to ${fix.quantity}`} onPress={then(() => onQuantity(lineKey, fix.quantity))} />
           ) : fix?.kind === "remove" && lineKey ? (
-            <Button full size="lg" label="Remove it from my order" onPress={then(() => onRemove(lineKey))} />
+            <Button full size="lg" variant="accent" label="Remove it from my order" onPress={then(() => onRemove(lineKey))} />
           ) : fix?.kind === "removeVoucher" ? (
-            <Button full size="lg" label="Remove the promo code" onPress={then(onRemoveVoucher)} />
+            <Button full size="lg" variant="accent" label="Remove the promo code" onPress={then(onRemoveVoucher)} />
           ) : null}
-          <Button full size="lg" variant={fix ? "ghost" : "primary"} label={reviewLabel} onPress={then(onReview)} />
+          <Button full size="lg" variant={fix ? "ghost" : "accent"} label={reviewLabel} onPress={then(onReview)} />
         </>
       }
     >

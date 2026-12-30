@@ -13,13 +13,13 @@ export function Figures({ rows }: { rows: (Figure | false | null)[] }) {
           <View key={row.label} style={styles.row} accessible accessibilityLabel={`${row.label}, ${row.value}`}>
             <Txt
               variant={row.total ? "body" : "label"}
-              weight={row.total ? "semibold" : "regular"}
+              weight={row.total ? "bold" : "regular"}
               color={row.tone ?? (row.total ? "foreground" : "muted")}
               style={styles.label}
             >
               {row.label}
             </Txt>
-            <Txt variant={row.total ? "body" : "label"} weight={row.total ? "semibold" : "regular"} color={row.tone ?? "foreground"} tabular align="right">
+            <Txt variant={row.total ? "body" : "label"} weight={row.total ? "bold" : "regular"} color={row.tone ?? "foreground"} tabular align="right">
               {row.value}
             </Txt>
           </View>

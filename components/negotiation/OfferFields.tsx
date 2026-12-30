@@ -23,7 +23,7 @@ export function useOfferDraft(start: Partial<OfferDraft> = {}) {
   return useState<OfferDraft>({ price: "", quantity: 1, message: "", ...start });
 }
 
-/** One big number to say, then how many and a few words. Used for a first offer and for an answer to one. */
+/** The price, then how many and a few words. Used for a first offer and for an answer to one. */
 export function OfferFields({
   draft,
   onChange,
@@ -48,8 +48,8 @@ export function OfferFields({
   return (
     <View style={styles.fields}>
       <View style={styles.group}>
-        <View style={[styles.price, { backgroundColor: colors.surfaceMuted }]}>
-          <Txt variant="heading" accessibilityRole="none" color="muted" maxFontSizeMultiplier={1.3}>
+        <View style={[styles.price, { borderColor: colors.line }]}>
+          <Txt variant="subheading" accessibilityRole="none" color="muted" maxFontSizeMultiplier={1.3}>
             GH₵
           </Txt>
           <TextInput
@@ -62,14 +62,14 @@ export function OfferFields({
             onBlur={() => setRefusal(null)}
             keyboardType="decimal-pad"
             placeholder={String(Math.floor(listed * 0.9))}
-            placeholderTextColor={colors.line}
+            placeholderTextColor={colors.muted}
             selectionColor={colors.accent}
             maxFontSizeMultiplier={1.3}
             accessibilityLabel="Your price for each one, in cedis"
-            style={[type.hero, styles.input, { color: wrong ? colors.danger : colors.foreground }]}
+            style={[type.title, styles.input, { color: wrong ? colors.danger : colors.foreground }]}
           />
         </View>
-        <Txt variant="label" align="center" color={wrong ? "danger" : good ? "success" : "muted"} accessibilityLiveRegion="polite">
+        <Txt variant="small" color={wrong ? "danger" : good ? "accentInk" : "muted"} accessibilityLiveRegion="polite">
           {wrong ??
             (good
               ? `${sums.percent > 0 ? `${sums.percent}% less than` : "Just under"} the ${formatPrice(listed)} asked${draft.quantity > 1 ? `. ${formatMoney(sums.total)} for ${draft.quantity}` : ""}`
@@ -86,16 +86,16 @@ export function OfferFields({
 
       <View style={styles.quantity}>
         <View style={styles.words}>
-          <Txt variant="subheading">How many?</Txt>
+          <Txt variant="label">Quantity</Txt>
           <Txt variant="small" color="muted">
-            The price will cover exactly this many.
+            The price covers exactly this many.
           </Txt>
         </View>
         <QuantityStepper value={draft.quantity} max={Math.max(1, Math.min(stock || MAX_LINE_QUANTITY, MAX_LINE_QUANTITY))} onChange={(quantity) => set({ quantity })} />
       </View>
 
       <TextField
-        label="Say something"
+        label="Message"
         hint="Optional"
         value={draft.message}
         onChangeText={(message) => set({ message })}
@@ -110,11 +110,11 @@ export function OfferFields({
 }
 
 const styles = StyleSheet.create({
-  fields: { gap: 24 },
-  group: { gap: 12 },
-  price: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 96, borderRadius: radius.xl, borderCurve: "continuous", paddingHorizontal: 20 },
-  input: { minWidth: 90, flexShrink: 1, lineHeight: undefined, paddingVertical: 12 },
-  ideas: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 },
+  fields: { gap: 18 },
+  group: { gap: 8 },
+  price: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 56, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 14 },
+  input: { flex: 1, minWidth: 0, lineHeight: undefined, paddingVertical: 10 },
+  ideas: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   field: { marginBottom: 0 },
   quantity: { flexDirection: "row", alignItems: "center", gap: 14 },
   words: { flex: 1, gap: 2 },

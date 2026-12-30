@@ -1,12 +1,11 @@
+import { FlashClock } from "@/components/deals/FlashSaleCountdown";
 import { Shelf, SectionWaiting, type HomeSectionProps } from "@/components/home/HomeSection";
 import { discountPercent, formatPrice, Icon, Media, Press, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { CatalogProductItem } from "@/hooks/useCatalog";
-import { useCountdown } from "@/hooks/useCountdown";
 import { useDealsHub } from "@/hooks/useDealsHub";
 import { useHomeProducts } from "@/hooks/useHomeProducts";
-import { splitCountdown } from "@/utils/countdown";
 import { pinned } from "@/utils/homeRows";
 import { openProductDetail } from "@/utils/productNavigation";
 import { router } from "expo-router";
@@ -15,27 +14,6 @@ import { StyleSheet, View } from "react-native";
 
 const TILE = 116;
 const offBy = (product: CatalogProductItem) => discountPercent(product.price ?? 0, product.oldPrice);
-const two = (value: number) => String(value).padStart(2, "0");
-
-/** The time left on the sale, a box for each part of it. */
-function Clock({ endsAt }: { endsAt?: string | null }) {
-  const { colors } = useTheme();
-  const seconds = useCountdown(endsAt);
-  if (seconds <= 0) return null;
-  const { days, hours, minutes, seconds: rest } = splitCountdown(seconds);
-  const parts = days > 0 ? [`${days}d`, `${two(hours)}h`, `${two(minutes)}m`] : [two(hours), two(minutes), two(rest)];
-  return (
-    <View accessible accessibilityLabel={`Ends in ${days} days, ${hours} hours and ${minutes} minutes`} style={styles.clock}>
-      {parts.map((part, index) => (
-        <View key={index} style={[styles.box, { backgroundColor: colors.foreground }]}>
-          <Txt variant="caption" weight="bold" color="background" tabular maxFontSizeMultiplier={1.2}>
-            {part}
-          </Txt>
-        </View>
-      ))}
-    </View>
-  );
-}
 
 function Reduction({ product }: { product: CatalogProductItem }) {
   const { colors } = useTheme();
@@ -87,7 +65,7 @@ export function HomeDeals({ config, inset }: HomeSectionProps) {
         <Txt variant="heading" numberOfLines={1} style={styles.name}>
           {config.title ?? (sale ? "Flash sale" : "Deals")}
         </Txt>
-        {sale ? <Clock endsAt={sale.endsAt} /> : null}
+        {sale ? <FlashClock endsAt={sale.endsAt} /> : null}
         <View style={styles.grow} />
         <Press accessibilityRole="link" accessibilityLabel="See all deals" onPress={open} hitSlop={8} style={styles.all}>
           <Txt variant="label" color="muted">
@@ -111,8 +89,6 @@ const styles = StyleSheet.create({
   name: { flexShrink: 1 },
   grow: { flex: 1 },
   all: { flexDirection: "row", alignItems: "center", gap: 2, minHeight: 32 },
-  clock: { flexDirection: "row", gap: 3 },
-  box: { minWidth: 26, alignItems: "center", borderRadius: 5, paddingHorizontal: 5, paddingVertical: 3 },
   tile: { width: TILE },
   photo: { width: TILE, height: TILE, borderRadius: radius.md },
   tag: { position: "absolute", top: 6, left: 6, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 },

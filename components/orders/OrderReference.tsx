@@ -1,5 +1,5 @@
 import { DeliverySteps } from "@/components/tracking";
-import { formatMoney, Sheet, Txt } from "@/components/ui";
+import { Card, formatMoney, Sheet, Txt } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import type { Order } from "@/types/order";
 import type { TrackedEvent } from "@/types/tracking";
@@ -28,39 +28,42 @@ function Block({ title, lines }: { title: string; lines: (string | null | undefi
   );
 }
 
-/** What was agreed when the order was placed. */
+/** Where it goes, how it was paid for and what it came to. */
 export function OrderReference({ order }: { order: Order }) {
-  const collecting = isCollect(order);
   return (
-    <View style={styles.wrap}>
-      <Figures
-        rows={[
-          { label: "Items", value: formatMoney(order.subtotal_amount) },
-          { label: deliveryMethodLabel(order), value: order.shipping_amount ? formatMoney(order.shipping_amount) : "Free" },
-          order.discount_amount > 0 && {
-            label: order.voucher_code ? `Voucher ${order.voucher_code}` : "Discount",
-            value: `−${formatMoney(order.discount_amount)}`,
-            tone: "success",
-          },
-          { label: "Total", value: formatMoney(order.total_amount), total: true },
-        ]}
-      />
-      {collecting ? (
-        <Block title="Who is collecting" lines={[order.address_full_name, order.address_phone]} />
-      ) : (
-        <Block
-          title={isOrderDelivered(order) ? "Delivered to" : "Going to"}
-          lines={[
-            order.receiver_name ? `${order.receiver_name} will receive it for ${order.address_full_name}` : order.address_full_name,
-            order.address_street,
-            [order.address_city, order.address_region].filter(Boolean).join(", "),
-            order.address_phone,
-            order.delivery_instructions && `Note for the rider: ${order.delivery_instructions}`,
+    <>
+      <Card outline>
+        {isCollect(order) ? (
+          <Block title="Who is collecting" lines={[order.address_full_name, order.address_phone]} />
+        ) : (
+          <Block
+            title={isOrderDelivered(order) ? "Delivered to" : "Going to"}
+            lines={[
+              order.receiver_name ? `${order.receiver_name} will receive it for ${order.address_full_name}` : order.address_full_name,
+              order.address_street,
+              [order.address_city, order.address_region].filter(Boolean).join(", "),
+              order.address_phone,
+              order.delivery_instructions && `Note for the rider: ${order.delivery_instructions}`,
+            ]}
+          />
+        )}
+      </Card>
+      <Card outline style={styles.paid}>
+        <Block title="Payment" lines={[order.payment_label, paymentStateLabel(order)]} />
+        <Figures
+          rows={[
+            { label: "Items", value: formatMoney(order.subtotal_amount) },
+            { label: deliveryMethodLabel(order), value: order.shipping_amount ? formatMoney(order.shipping_amount) : "Free" },
+            order.discount_amount > 0 && {
+              label: order.voucher_code ? `Voucher ${order.voucher_code}` : "Discount",
+              value: `−${formatMoney(order.discount_amount)}`,
+              tone: "success",
+            },
+            { label: "Total", value: formatMoney(order.total_amount), total: true },
           ]}
         />
-      )}
-      <Block title="Paid with" lines={[order.payment_label, paymentStateLabel(order)]} />
-    </View>
+      </Card>
+    </>
   );
 }
 
@@ -69,7 +72,7 @@ export function OrderHistorySheet({ order, rider, open, onClose }: { order: Orde
   const { colors } = useTheme();
   const history = [...orderView(order).history].reverse();
   return (
-    <Sheet open={open} onClose={onClose} title="What happened when" description={`Order ${order.order_number}`}>
+    <Sheet open={open} onClose={onClose} title="Order history" description={`Order ${order.order_number}`}>
       {rider.length ? (
         <View style={styles.wrap}>
           <Txt variant="subheading">Your rider</Txt>
@@ -100,11 +103,12 @@ export function OrderHistorySheet({ order, rider, open, onClose }: { order: Orde
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 22 },
+  wrap: { gap: 14 },
+  paid: { gap: 12 },
   block: { gap: 2 },
   event: { flexDirection: "row", gap: 14 },
-  rail: { width: 14, alignItems: "center", paddingTop: 4 },
-  dot: { width: 14, height: 14, borderRadius: 7 },
-  thread: { width: 3, borderRadius: 2, flexGrow: 1, marginTop: 4 },
-  words: { flex: 1, paddingBottom: 18, gap: 1 },
+  rail: { width: 10, alignItems: "center", paddingTop: 5 },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  thread: { width: 2, borderRadius: 1, flexGrow: 1, marginTop: 4 },
+  words: { flex: 1, paddingBottom: 14, gap: 1 },
 });

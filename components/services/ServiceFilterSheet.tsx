@@ -30,8 +30,8 @@ export function ServiceFilterSheet({
       title="Sort and filter"
       footer={
         <View style={styles.footer}>
-          <Button size="lg" variant="outline" label="Clear" disabled={!countFilters(filters)} onPress={() => onChange(NO_FILTERS)} />
-          <Button size="lg" label={`Show ${total}`} accessibilityLabel={`Show ${total} ${total === 1 ? "service" : "services"}`} onPress={onClose} style={styles.show} />
+          <Button variant="outline" label="Clear" disabled={!countFilters(filters)} onPress={() => onChange(NO_FILTERS)} />
+          <Button label={`Show ${total}`} accessibilityLabel={`Show ${total} ${total === 1 ? "service" : "services"}`} onPress={onClose} style={styles.show} />
         </View>
       }
     >

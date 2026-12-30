@@ -56,7 +56,7 @@ export function OrderPaymentResult({ reference, token }: { reference: string; to
     return <BookingPaymentView answer={answer.booking} isChecking={isChecking} onCheck={again} />;
   }
 
-  const toOrders = <Button full size="lg" label="View your orders" onPress={openOrders} />;
+  const toOrders = <Button full size="lg" variant="outline" label="View your orders" onPress={openOrders} />;
   const toCart = <Button full size="lg" variant="outline" label="Back to cart" onPress={() => router.replace("/(root)/(tabs)/cart")} />;
 
   if (!verified) {
@@ -71,7 +71,7 @@ export function OrderPaymentResult({ reference, token }: { reference: string; to
         }
         actions={
           <>
-            <Button full size="lg" label="Check again" loading={isChecking} onPress={() => void again()} />
+            <Button full size="lg" variant="accent" label="Check again" loading={isChecking} onPress={() => void again()} />
             <Button full size="lg" variant="outline" label="View your orders" onPress={openOrders} />
           </>
         }
@@ -99,7 +99,7 @@ export function OrderPaymentResult({ reference, token }: { reference: string; to
         }`}
         actions={
           <>
-            <Button full size="lg" label="View the order and refund" onPress={() => openOrder(order.id)} />
+            <Button full size="lg" variant="accent" label="View the order and refund" onPress={() => openOrder(order.id)} />
             {toCart}
           </>
         }
@@ -141,7 +141,7 @@ export function OrderPaymentResult({ reference, token }: { reference: string; to
         message="Approve the prompt on your phone to finish paying. This page updates itself the moment it comes through."
         actions={
           <>
-            <Button full size="lg" label="Check now" loading={isChecking} onPress={() => void again()} />
+            <Button full size="lg" variant="accent" label="Check now" loading={isChecking} onPress={() => void again()} />
             <Button full size="lg" variant="outline" label="View your orders" onPress={openOrders} />
             <Button full variant="ghost" label="I'm not paying for this" loading={isCancelling} onPress={() => void giveUp()} />
           </>
@@ -164,7 +164,7 @@ export function OrderPaymentResult({ reference, token }: { reference: string; to
       }
       actions={
         <>
-          <Button full size="lg" label="Back to cart" onPress={() => router.replace("/(root)/(tabs)/cart")} />
+          <Button full size="lg" variant="accent" label="Back to cart" onPress={() => router.replace("/(root)/(tabs)/cart")} />
           <Button full size="lg" variant="outline" label="View your orders" onPress={openOrders} />
         </>
       }

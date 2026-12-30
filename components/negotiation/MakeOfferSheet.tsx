@@ -66,15 +66,15 @@ export default function MakeOfferSheet({
     <Sheet
       open={visible}
       onClose={onClose}
-      title="Name your price"
+      title="Make an offer"
       description={variant ? `${productTitle}, ${variant}` : productTitle}
-      footer={<Button full size="lg" variant="accent" label="Send offer" loading={isSending} disabled={!offer} onPress={() => void send()} />}
+      footer={<Button full variant="accent" label="Send offer" loading={isSending} disabled={!offer} onPress={() => void send()} />}
     >
       {negotiationNote ? <Notice title="The seller says" message={negotiationNote} /> : null}
       <OfferFields draft={draft} onChange={setDraft} listed={listedPrice} stock={stock} showIdeas />
       {problem ? <Notice tone="danger" message={problem} /> : null}
       <Txt variant="small" color="muted">
-        The seller can say yes, say no, or come back with another price.
+        The seller can accept, decline, or send a counter offer.
       </Txt>
     </Sheet>
   );

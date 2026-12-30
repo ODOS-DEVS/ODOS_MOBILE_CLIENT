@@ -3,6 +3,7 @@ import { MovementsSheet } from "@/components/vendor/catalogue/MovementsSheet";
 import { StockRow } from "@/components/vendor/catalogue/StockRow";
 import { SearchBox } from "@/components/vendor/orders/SearchBox";
 import { SellerSkeleton, useSellerBottom } from "@/components/vendor/SellerScreen";
+import { FigureGroup } from "@/components/vendor/SellerSection";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useCatalogue } from "@/hooks/useCatalogue";
@@ -15,13 +16,12 @@ import { isLowStockProduct, isOutOfStockProduct } from "@/utils/vendorProductCat
 import { shareStockFile } from "@/utils/shareStockFile";
 import { router } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
-import { FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
+import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 
 export type StockFilter = "all" | "low" | "out" | "reorder";
 
 /** Stock counts, what sells fast enough to need more, and what each change was. */
 export function InventoryList({ initialFilter = "all" }: { initialFilter?: StockFilter }) {
-  const { width } = useWindowDimensions();
   const { colors } = useTheme();
   const { horizontalPadding } = useResponsive();
   const bottom = useSellerBottom();
@@ -128,26 +128,25 @@ export function InventoryList({ initialFilter = "all" }: { initialFilter?: Stock
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void refresh()} tintColor={colors.muted} colors={[colors.accent]} />}
         ListHeaderComponent={
           <View style={styles.head}>
+            <View style={{ paddingHorizontal: horizontalPadding }}>
+              <FigureGroup
+                figures={[
+                  { label: "Stock value", value: formatPrice(facts.value) },
+                  { label: "Units", value: facts.units.toLocaleString("en-GH") },
+                ]}
+              />
+            </View>
             <View style={[styles.tools, { paddingHorizontal: horizontalPadding }]}>
-              <View style={styles.fill}>
-                <Txt variant={width < 360 ? "heading" : "title"} tabular numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-                  {formatPrice(facts.value)}
-                </Txt>
-                <Txt variant="small" color="muted" tabular>
-                  {`of stock at today’s prices, ${plural(facts.units, "unit")}`}
-                </Txt>
-              </View>
-              <IconButton icon="history" variant="soft" label="Stock movements" onPress={() => setMovements(true)} />
+              <SearchBox value={query} onChange={setQuery} label="Search stock" placeholder="Search products" style={styles.fill} />
+              <IconButton icon="history" variant="soft" size={46} label="Stock movements" onPress={() => setMovements(true)} />
               <IconButton
                 icon="download"
                 variant="soft"
+                size={46}
                 label={canExport ? "Save stock as a spreadsheet" : "Save stock as a spreadsheet, waiting for all products to load"}
                 disabled={!canExport || exporting}
                 onPress={() => void download()}
               />
-            </View>
-            <View style={{ paddingHorizontal: horizontalPadding }}>
-              <SearchBox value={query} onChange={setQuery} label="Search stock" placeholder="Search products" />
             </View>
             <ChipRow inset={horizontalPadding}>
               {filters
@@ -191,7 +190,7 @@ export function InventoryList({ initialFilter = "all" }: { initialFilter?: Stock
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { flex: 1, justifyContent: "center" },
-  head: { gap: 14, paddingTop: 4, paddingBottom: 6 },
+  head: { gap: 12, paddingTop: 4, paddingBottom: 6 },
   tools: { flexDirection: "row", alignItems: "center", gap: 8 },
   foot: { paddingVertical: 20 },
 });

@@ -1,7 +1,8 @@
 import { bookingAddress, bookingWhen } from "@/components/services/BookingFacts";
 import { DateTile } from "@/components/services/DateTile";
 import { openDirections } from "@/components/services/QuickActions";
-import { Button, Card, formatMoney, IconButton, Press, Txt } from "@/components/ui";
+import { Button, formatMoney, IconButton, Press, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { Booking, BookingStatus } from "@/types/service";
 import { BOOKING_ACTION_LABELS, bookingStatusLabel, isBookingOpen, providerActions, providerNextStep } from "@/utils/serviceBookings";
@@ -27,8 +28,6 @@ export const ProviderBookingRow = memo(function ProviderBookingRow({
   onRefuse: (booking: Booking) => void;
 }) {
   const { colors } = useTheme();
-  // An outline button is the colour of the card it stands on.
-  const lifted = { backgroundColor: colors.background };
   const open = isBookingOpen(booking.status);
   const ended = ["cancelled", "declined", "expired"].includes(booking.status);
   const next = providerNextStep(booking, now);
@@ -47,12 +46,12 @@ export const ProviderBookingRow = memo(function ProviderBookingRow({
       accessibilityHint="Opens the booking"
       style={styles.main}
     >
-      <DateTile booking={booking} viewer="provider" />
+      <DateTile booking={booking} />
       <View style={styles.words}>
         <Txt variant="small" color="muted" numberOfLines={1}>
           {open ? (when.asked ? `${when.text}, as they asked` : when.text) : status}
         </Txt>
-        <Txt weight="bold" numberOfLines={2}>
+        <Txt variant="label" weight="bold" numberOfLines={2}>
           {booking.packageTitle ? `${title}, ${booking.packageTitle}` : title}
         </Txt>
         <Txt variant="small" color="muted" numberOfLines={2}>
@@ -61,7 +60,7 @@ export const ProviderBookingRow = memo(function ProviderBookingRow({
       </View>
       {!ended ? (
         <View>
-          <Txt weight="bold" tabular align="right">
+          <Txt variant="label" weight="bold" tabular align="right">
             {formatMoney(booking.providerNetAmount ?? booking.totalAmount)}
           </Txt>
           <Txt variant="caption" color="muted" align="right">
@@ -74,10 +73,10 @@ export const ProviderBookingRow = memo(function ProviderBookingRow({
   if (!open) return <View style={styles.closed}>{body}</View>;
 
   return (
-    <Card style={styles.card}>
+    <View style={[styles.card, { borderColor: colors.line }]}>
       {body}
       {booking.customerNote ? (
-        <Txt variant="label" weight="regular" numberOfLines={3}>
+        <Txt variant="small" numberOfLines={3}>
           {`“${booking.customerNote}”`}
         </Txt>
       ) : null}
@@ -87,22 +86,24 @@ export const ProviderBookingRow = memo(function ProviderBookingRow({
         </Txt>
       ) : (
         <View style={styles.foot}>
-          {asking ? <Button variant="outline" label="Decline" onPress={() => onRefuse(booking)} accessibilityLabel={`Decline, ${title}`} style={[styles.fill, lifted]} /> : null}
+          {asking ? <Button size="sm" variant="outline" label="Decline" onPress={() => onRefuse(booking)} accessibilityLabel={`Decline, ${title}`} style={styles.fill} /> : null}
           {working ? (
             <>
               <Button
+                size="sm"
                 variant="outline"
                 icon="users"
                 label={booking.assignedMember?.fullName.split(" ")[0] ?? "Who’s going?"}
                 onPress={() => onAssign(booking)}
                 accessibilityLabel={`Who is going to ${title}. ${booking.assignedMember?.fullName ?? "Not decided yet"}`}
-                style={[next ? null : styles.fill, lifted]}
+                style={next ? undefined : styles.fill}
               />
-              {where && booking.locationMode === "customer" ? <IconButton icon="navigation" variant="outline" label={`Directions to ${where}`} onPress={() => void openDirections(where)} style={lifted} /> : null}
+              {where && booking.locationMode === "customer" ? <IconButton icon="navigation" variant="outline" size={36} iconSize={18} label={`Directions to ${where}`} onPress={() => void openDirections(where)} /> : null}
             </>
           ) : null}
           {next ? (
             <Button
+              size="sm"
               label={next === "pending_payment" || next === "confirmed" ? "Accept" : BOOKING_ACTION_LABELS[next]!}
               loading={busy}
               onPress={() => onMove(booking, next)}
@@ -114,18 +115,18 @@ export const ProviderBookingRow = memo(function ProviderBookingRow({
               Waiting for them to pay
             </Txt>
           ) : booking.status === "disputed" ? (
-            <Button variant="outline" label="See the problem" onPress={() => onOpen(booking)} style={[styles.fill, lifted]} />
+            <Button size="sm" variant="outline" label="See the problem" onPress={() => onOpen(booking)} style={styles.fill} />
           ) : null}
         </View>
       )}
-    </Card>
+    </View>
   );
 });
 
 const styles = StyleSheet.create({
-  card: { gap: 14, padding: 14, marginBottom: 12 },
+  card: { gap: 12, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 12, marginBottom: 12 },
   closed: { paddingVertical: 10 },
-  main: { flexDirection: "row", alignItems: "center", gap: 14 },
+  main: { flexDirection: "row", alignItems: "center", gap: 12 },
   words: { flex: 1, minWidth: 0, gap: 1 },
   foot: { flexDirection: "row", alignItems: "center", gap: 8 },
   fill: { flexGrow: 1, flexShrink: 1, paddingHorizontal: 14 },

@@ -92,7 +92,6 @@ export default function ReturnsScreen() {
         refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void refresh()} tintColor={colors.muted} />}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Txt variant="title">Returns</Txt>
             {ordersError ? <Notice tone="warning" message="We couldn't refresh, so this may be out of date. Pull down to try again." /> : null}
             <Segmented
               value={tab}
@@ -130,7 +129,7 @@ export default function ReturnsScreen() {
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <ScreenHeader onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" as Href })} />
+      <ScreenHeader title="Returns" onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" as Href })} />
       {body}
       <ReturnRequestSheet
         target={target}
@@ -155,9 +154,9 @@ function ItemRow({ line, item, onStart }: { line: Line; item: OrderItem; onStart
   return (
     <View style={styles.row}>
       <Press sink={0.99} accessibilityRole="link" accessibilityLabel={`${item.title}, order ${line.order.order_number}`} onPress={() => openOrder(line.order)} style={styles.product}>
-        <Media source={resolveOrderItemImageSource(item)} name={item.title} width={76} style={styles.photo} />
+        <Media source={resolveOrderItemImageSource(item)} name={item.title} width={64} style={styles.photo} />
         <View style={styles.words}>
-          <Txt weight="semibold" numberOfLines={2} style={styles.name}>
+          <Txt variant="label" numberOfLines={2}>
             {item.title}
           </Txt>
           <Txt variant="small" color={line.request ? "danger" : "muted"}>
@@ -181,8 +180,7 @@ function RequestPath({ status }: { status: string }) {
     <View style={styles.path} accessible accessibilityLabel={`Step ${at + 1} of 3: ${STAGES[at]}`}>
       {STAGES.map((name, index) => (
         <View key={name} style={styles.step}>
-          <View style={[styles.bar, { backgroundColor: index <= at ? colors.foreground : colors.line }]} />
-          {index === at ? <View style={[styles.dot, { backgroundColor: colors.accent, borderColor: colors.surface }]} /> : null}
+          <View style={[styles.bar, { backgroundColor: index <= at ? colors.accent : colors.line }]} />
           <Txt variant="caption" weight={index === at ? "bold" : "medium"} color={index <= at ? "foreground" : "muted"}>
             {name}
           </Txt>
@@ -196,10 +194,10 @@ function RequestCard({ line, request }: { line: Line; request: ReturnRequest }) 
   const status = returnStatusCopy(request.status);
   const name = line.item?.title ?? "Item no longer on the order";
   return (
-    <Card style={styles.card}>
+    <Card outline style={styles.card}>
       <Press sink={0.99} accessibilityRole="link" accessibilityLabel={`${name}, ${status.label}`} onPress={() => openOrder(line.order)} style={styles.request}>
         <View style={styles.words}>
-          <Txt variant="heading" accessibilityRole="text" color={status.tone === "danger" ? "danger" : "foreground"}>
+          <Txt variant="subheading" accessibilityRole="text" color={status.tone === "danger" ? "danger" : "foreground"}>
             {status.label}
           </Txt>
           <Txt variant="label" numberOfLines={2}>
@@ -209,14 +207,14 @@ function RequestCard({ line, request }: { line: Line; request: ReturnRequest }) 
             {returnTypeLabel(request.request_type)}, {request.quantity === 1 ? "1 item" : `${request.quantity} items`}, sent {onDay(request.created_at)}
           </Txt>
         </View>
-        <Media source={line.item ? resolveOrderItemImageSource(line.item) : null} name={name} width={76} style={styles.photo} />
+        <Media source={line.item ? resolveOrderItemImageSource(line.item) : null} name={name} width={64} style={styles.photo} />
       </Press>
       <RequestPath status={request.status} />
       <Txt variant="label" weight="regular">
         {status.next}
       </Txt>
       {request.refund_amount != null ? (
-        <Txt variant="subheading" tabular>
+        <Txt variant="label" weight="bold" tabular>
           {formatMoney(request.refund_amount)} back to you
         </Txt>
       ) : null}
@@ -246,16 +244,14 @@ const styles = StyleSheet.create({
   list: { gap: 14 },
   header: { gap: 14, paddingTop: 4, paddingBottom: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  product: { flex: 1, flexDirection: "row", alignItems: "center", gap: 14, minHeight: 76 },
-  photo: { width: 76, height: 76, borderRadius: radius.lg },
-  words: { flex: 1, minWidth: 0, gap: 3 },
-  name: { lineHeight: 20, letterSpacing: -0.2 },
-  card: { gap: 16 },
-  request: { flexDirection: "row", gap: 14 },
-  path: { flexDirection: "row", gap: 4, paddingTop: 6 },
-  step: { flex: 1, gap: 10 },
-  bar: { height: 6, borderRadius: 3 },
-  dot: { position: "absolute", right: 0, top: -6, width: 18, height: 18, borderRadius: 9, borderWidth: 3 },
+  product: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64 },
+  photo: { width: 64, height: 64, borderRadius: radius.md },
+  words: { flex: 1, minWidth: 0, gap: 2 },
+  card: { gap: 12 },
+  request: { flexDirection: "row", gap: 12 },
+  path: { flexDirection: "row", gap: 4 },
+  step: { flex: 1, gap: 6 },
+  bar: { height: 4, borderRadius: 2 },
   photos: { flexDirection: "row", gap: 8 },
   proof: { width: 56, height: 56, borderRadius: radius.md },
 });

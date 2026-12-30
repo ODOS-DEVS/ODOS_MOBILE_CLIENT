@@ -1,6 +1,6 @@
 import { Pop } from "@/components/brand/Reveal";
 import { BottomBar, Icon, Txt, useReducedMotion, type IconName } from "@/components/ui";
-import { cloth, radius } from "@/constants/theme";
+import type { ThemeTokens } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import React, { useEffect } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -9,13 +9,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export type ResultTone = "waiting" | "good" | "warning";
 
-const LOOK = {
-  waiting: { ...cloth.sky, icon: null },
-  good: { ...cloth.leaf, icon: "check" },
-  warning: { ...cloth.maize, icon: "circle-alert" },
-} as const satisfies Record<ResultTone, { fill: string; ink: string; soft: string; icon: IconName | null }>;
+const MARK: Record<Exclude<ResultTone, "waiting">, { fill: keyof ThemeTokens; ink: keyof ThemeTokens; icon: IconName }> = {
+  good: { fill: "accent", ink: "accentForeground", icon: "check" },
+  warning: { fill: "warningSoft", ink: "warning", icon: "circle-alert" },
+};
 
-/** The answer to "did my payment work?": a field of cloth that says it, then what to do. */
+/** The answer to "did my payment work?": a mark, what happened in a line or two, then what to do. */
 export function ResultView({
   tone,
   title,
@@ -31,27 +30,29 @@ export function ResultView({
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { fill, ink, icon } = LOOK[tone];
+  const mark = tone === "waiting" ? null : MARK[tone];
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={[styles.field, { backgroundColor: fill, paddingTop: insets.top + 48 }]}>
-          {icon ? (
-            <Pop key={tone} style={[styles.mark, { backgroundColor: ink }]}>
-              <Icon name={icon} size={32} color={fill} />
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 40 }, children ? null : styles.alone]}>
+        <View style={styles.top}>
+          {mark ? (
+            <Pop key={tone} style={[styles.mark, { backgroundColor: colors[mark.fill] }]}>
+              <Icon name={mark.icon} size={30} color={colors[mark.ink]} strokeWidth={2.6} />
             </Pop>
           ) : (
-            <Bounce color={cloth.dot.fill} />
+            <Bounce color={colors.accent} />
           )}
           {/* Changes in place while a payment settles, so it is read out. */}
           <View accessibilityLiveRegion="polite" style={styles.words}>
-            <Txt variant="hero" style={{ color: ink }}>
+            <Txt variant="title" align="center">
               {title}
             </Txt>
-            <Txt style={{ color: ink }}>{message}</Txt>
+            <Txt color="muted" align="center">
+              {message}
+            </Txt>
           </View>
         </View>
-        {children ? <View style={styles.more}>{children}</View> : null}
+        {children}
       </ScrollView>
       {actions ? (
         <BottomBar>
@@ -71,7 +72,7 @@ function Bounce({ color }: { color: string }) {
     up.set(withRepeat(withTiming(1, { duration: 420, easing: Easing.out(Easing.quad) }), -1, true));
     return () => cancelAnimation(up);
   }, [reduced, up]);
-  const style = useAnimatedStyle(() => ({ transform: [{ translateY: -26 * up.value }] }));
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: -20 * up.value }] }));
   return (
     <View style={styles.floor}>
       <Animated.View style={[styles.dot, { backgroundColor: color }, style]} />
@@ -81,12 +82,12 @@ function Bounce({ color }: { color: string }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { flexGrow: 1, paddingBottom: 24 },
-  field: { flexGrow: 1, justifyContent: "flex-end", minHeight: 380, gap: 26, paddingHorizontal: 24, paddingBottom: 34, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet, borderCurve: "continuous" },
-  mark: { width: 68, height: 68, borderRadius: 34, alignItems: "center", justifyContent: "center" },
-  floor: { height: 68, justifyContent: "flex-end" },
-  dot: { width: 36, height: 36, borderRadius: 18 },
-  words: { gap: 12, maxWidth: 480 },
-  more: { paddingHorizontal: 24, paddingTop: 26 },
+  content: { flexGrow: 1, gap: 24, paddingHorizontal: 20, paddingBottom: 24, width: "100%", maxWidth: 560, alignSelf: "center" },
+  alone: { justifyContent: "center" },
+  top: { alignItems: "center", gap: 18 },
+  mark: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center" },
+  floor: { height: 64, justifyContent: "flex-end" },
+  dot: { width: 28, height: 28, borderRadius: 14 },
+  words: { gap: 8, maxWidth: 420 },
   actions: { flex: 1, gap: 6 },
 });

@@ -6,7 +6,7 @@ import { Txt } from "@/components/ui/Txt";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import React from "react";
-import { StyleSheet, Switch, View, type StyleProp, type ViewStyle } from "react-native";
+import { Platform, StyleSheet, Switch, View, type StyleProp, type ViewStyle } from "react-native";
 
 export type ListRowProps = {
   title: string;
@@ -64,7 +64,7 @@ export function ListRow({
           {value}
         </Txt>
       ) : null}
-      {badge ? <Badge {...badge} /> : null}
+      {badge ? <Badge {...badge} style={styles.badge} /> : null}
       {trailing ?? (onPress ? <Icon name="chevron-right" size={18} color={colors.muted} /> : null)}
     </>
   );
@@ -107,6 +107,8 @@ export function ToggleRow({
           }}
           trackColor={{ false: colors.line, true: colors.accent }}
           thumbColor="#ffffff"
+          // Browsers only: they turn the thumb green when it is on.
+          {...(Platform.OS === "web" ? { activeThumbColor: "#ffffff" } : null)}
           ios_backgroundColor={colors.line}
         />
       }
@@ -128,5 +130,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 56, paddingHorizontal: 16, paddingVertical: 10 },
   words: { flex: 1, minWidth: 0, gap: 1 },
   value: { flexShrink: 1, maxWidth: "40%" },
+  badge: { alignSelf: "center" },
   group: { borderWidth: 1, borderRadius: radius.lg, overflow: "hidden" },
 });

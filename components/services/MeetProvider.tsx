@@ -19,7 +19,7 @@ export function MeetProvider({ service }: { service: ServiceDetail }) {
 
   return (
     <View style={styles.wrap}>
-      <SectionHeader title="Who you’re booking" description={provider.headline ?? undefined} style={styles.head} />
+      <SectionHeader title="About the provider" description={provider.headline ?? undefined} style={styles.head} />
       <Txt>
         {provider.bio ??
           `${provider.name} offers ${service.title} on ODOS${provider.city ? ` from ${provider.city}` : ""}. Ask them anything before you book. Messages are free.`}
@@ -28,8 +28,8 @@ export function MeetProvider({ service }: { service: ServiceDetail }) {
         <View style={styles.list}>
           {provider.credentials.map((item) => (
             <View key={item} style={styles.line}>
-              <Icon name="award" size={18} color={colors.muted} />
-              <Txt variant="label" weight="regular" style={styles.fill}>
+              <Icon name="award" size={16} color={colors.muted} />
+              <Txt variant="small" style={styles.fill}>
                 {item}
               </Txt>
             </View>
@@ -38,16 +38,16 @@ export function MeetProvider({ service }: { service: ServiceDetail }) {
       ) : null}
       {facts.map(([label, value]) => (
         <View key={label} style={styles.fact}>
-          <Txt variant="label" weight="regular" color="muted">
+          <Txt variant="small" color="muted">
             {label}
           </Txt>
-          <Txt variant="label" align="right" style={styles.fill}>
+          <Txt variant="small" weight="medium" align="right" style={styles.fill}>
             {value}
           </Txt>
         </View>
       ))}
       <Team storeId={provider.storeId} />
-      <Button label="Visit their page" variant="outline" onPress={() => openProvider(provider.storeId)} style={styles.visit} />
+      <Button size="sm" label="See their page" variant="outline" onPress={() => openProvider(provider.storeId)} style={styles.visit} />
     </View>
   );
 }
@@ -67,14 +67,12 @@ export function Team({ storeId }: { storeId: string }) {
   if (!team.length) return null;
   return (
     <View style={styles.list}>
-      <Txt variant="heading">
-        Who does the work
-      </Txt>
+      <Txt variant="subheading">Who does the work</Txt>
       {team.map((person) => (
         <View key={person.id} style={styles.person}>
-          <Media source={person.avatarUrl} name={person.fullName} width={56} style={styles.face} />
+          <Media source={person.avatarUrl} name={person.fullName} width={44} style={styles.face} />
           <View style={styles.fill}>
-            <Txt weight="semibold">{person.fullName}</Txt>
+            <Txt variant="label">{person.fullName}</Txt>
             {person.roleTitle || person.specialties.length ? (
               <Txt variant="small" color="muted">
                 {person.roleTitle ?? person.specialties.join(", ")}
@@ -88,13 +86,13 @@ export function Team({ storeId }: { storeId: string }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 14 },
+  wrap: { gap: 12 },
   head: { marginBottom: 0 },
-  list: { gap: 14 },
+  list: { gap: 12 },
   line: { flexDirection: "row", gap: 10 },
   fill: { flex: 1 },
   fact: { flexDirection: "row", justifyContent: "space-between", gap: 20 },
   person: { flexDirection: "row", alignItems: "center", gap: 12 },
-  face: { width: 56, height: 56, borderRadius: 28 },
+  face: { width: 44, height: 44, borderRadius: 22 },
   visit: { alignSelf: "flex-start" },
 });

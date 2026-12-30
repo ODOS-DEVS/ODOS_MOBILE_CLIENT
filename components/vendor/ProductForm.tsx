@@ -242,10 +242,11 @@ export function ProductForm({
 
         <View style={styles.rest}>
           <Txt variant="heading">{product ? "More about it" : "Add more if you like"}</Txt>
-          <RowGroup soft>
-            {rows.map((row) => (
+          <RowGroup>
+            {rows.map((row, index) => (
               <ListRow
                 key={row.part}
+                divider={index < rows.length - 1}
                 title={PART_TITLE[row.part]}
                 description={row.now}
                 badge={Object.keys(errors).some((key) => PART_OF[key as keyof ProductDraft] === row.part) ? { label: "Fix this", tone: "danger" } : undefined}
@@ -362,7 +363,7 @@ const styles = StyleSheet.create({
   price: { flex: 1 },
   stock: { width: 112 },
   usual: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: -4, marginBottom: 16 },
-  rest: { gap: 14 },
+  rest: { gap: 12 },
   flush: { paddingHorizontal: 0 },
   offers: { paddingTop: 12 },
 });

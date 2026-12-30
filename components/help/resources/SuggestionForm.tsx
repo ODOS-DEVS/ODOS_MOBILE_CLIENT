@@ -17,7 +17,7 @@ const WHO: { value: ResourceAudience | null; label: string }[] = [
 
 /** Where people ask for a guide that isn't there yet. It needs no account. */
 export function SuggestionForm({
-  heading = "What should we explain next?",
+  heading = "Suggest a guide",
   description = "Tell us what you'd like to see a video or guide about. The ODOS team reads every suggestion.",
 }: {
   heading?: string;
@@ -62,7 +62,7 @@ export function SuggestionForm({
     return (
       <View style={styles.wrap} accessibilityLiveRegion="polite">
         <View style={styles.done}>
-          <Icon name="circle-check" size={22} color={colors.success} />
+          <Icon name="circle-check" size={20} color={colors.accentInk} />
           <Txt variant="heading">Thanks, we&apos;ve got it</Txt>
         </View>
         <Txt color="muted">
@@ -77,7 +77,7 @@ export function SuggestionForm({
     <View style={styles.wrap}>
       <View style={styles.intro}>
         <Txt variant="heading">{heading}</Txt>
-        <Txt color="muted">{description}</Txt>
+        <Txt variant="small" color="muted">{description}</Txt>
       </View>
       <TextField
         label="Topic"
@@ -97,16 +97,16 @@ export function SuggestionForm({
         </View>
       </View>
       {problem ? <Notice tone="danger" message={problem} /> : null}
-      <Button label="Send suggestion" loading={state === "sending"} onPress={() => void send()} style={styles.start} />
+      <Button variant="outline" label="Send suggestion" loading={state === "sending"} onPress={() => void send()} style={styles.start} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 16, paddingTop: 4 },
-  intro: { gap: 6 },
+  wrap: { gap: 14 },
+  intro: { gap: 2 },
   done: { flexDirection: "row", alignItems: "center", gap: 10 },
-  who: { gap: 10 },
+  who: { gap: 8 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   start: { alignSelf: "flex-start" },
 });

@@ -1,7 +1,7 @@
 import { Stars } from "@/components/reviews/Stars";
 import { SafetyMenu } from "@/components/safety";
 import { Txt } from "@/components/ui";
-import { clothFor, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { ProductReview } from "@/hooks/useReviews";
 import { onShortDay } from "@/utils/orderDates";
@@ -11,12 +11,11 @@ import { StyleSheet, View } from "react-native";
 /** One shopper's words, and the shop's answer under them. */
 export function ReviewRow({ review, onBlockChange }: { review: ProductReview; onBlockChange?: () => void }) {
   const { colors } = useTheme();
-  const face = clothFor(review.author);
   return (
     <View style={styles.row}>
       <View style={styles.head}>
-        <View importantForAccessibility="no-hide-descendants" style={[styles.face, { backgroundColor: face.fill }]}>
-          <Txt variant="subheading" maxFontSizeMultiplier={1} style={{ color: face.ink }}>
+        <View importantForAccessibility="no-hide-descendants" style={[styles.face, { backgroundColor: colors.surfaceMuted }]}>
+          <Txt variant="label" weight="bold" maxFontSizeMultiplier={1}>
             {review.author.trim().charAt(0).toUpperCase()}
           </Txt>
         </View>
@@ -51,10 +50,10 @@ export function ReviewRow({ review, onBlockChange }: { review: ProductReview; on
 }
 
 const styles = StyleSheet.create({
-  row: { gap: 12 },
-  head: { flexDirection: "row", alignItems: "center", gap: 12 },
-  face: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  who: { flex: 1, minWidth: 0, gap: 3 },
+  row: { gap: 8 },
+  head: { flexDirection: "row", alignItems: "center", gap: 10 },
+  face: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  who: { flex: 1, minWidth: 0, gap: 1 },
   rated: { flexDirection: "row", alignItems: "center", gap: 8 },
-  reply: { marginLeft: 24, borderRadius: radius.lg, borderTopLeftRadius: 6, borderCurve: "continuous", padding: 14, gap: 2 },
+  reply: { borderRadius: radius.md, borderCurve: "continuous", padding: 12, gap: 2 },
 });

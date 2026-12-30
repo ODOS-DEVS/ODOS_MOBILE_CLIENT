@@ -62,7 +62,6 @@ export default function SignInScreen() {
 
   return (
     <AuthScreenLayout
-      place="shop"
       title="Welcome back"
       subtitle="Log in to track orders and check out faster."
       corner={

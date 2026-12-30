@@ -41,10 +41,12 @@ type StoreCardProps = {
   width: number;
   /** Takes the place of the town when the list is sorted by it. */
   distance?: string | null;
+  /** The cover's width over its height. A card as wide as the page takes a slimmer one. */
+  ratio?: number;
 };
 
 /** A shop: its picture and mark, then its name, rating, place and delivery. */
-const StoreCard = React.memo(function StoreCard({ store, width, distance }: StoreCardProps) {
+const StoreCard = React.memo(function StoreCard({ store, width, distance, ratio = 2 }: StoreCardProps) {
   const { colors } = useTheme();
   const { title, verified, rating } = store;
   const closed = useMemo(() => closedWords(store), [store]);
@@ -56,11 +58,11 @@ const StoreCard = React.memo(function StoreCard({ store, width, distance }: Stor
     <Press
       sink={0.98}
       accessibilityLabel={[title, verified ? "verified" : null, closed, place, delivery].filter(Boolean).join(", ")}
-      accessibilityHint="Opens the store"
+      accessibilityHint="Opens the shop"
       style={[styles.shop, { width, borderColor: colors.line }]}
       onPress={() => openStore(store)}
     >
-      <Media source={store.imageBanner ?? store.image} name={title} width={width} style={styles.cover}>
+      <Media source={store.imageBanner ?? store.image} name={title} width={width} style={{ aspectRatio: ratio }}>
         {/* A closed shop steps back before a word is read. It still opens: people browse and plan. */}
         {closed ? (
           <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}>
@@ -111,7 +113,6 @@ const StoreCard = React.memo(function StoreCard({ store, width, distance }: Stor
 
 const styles = StyleSheet.create({
   shop: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", overflow: "hidden" },
-  cover: { aspectRatio: 2 },
   words: { gap: 2, padding: 12 },
   rating: { flexDirection: "row", alignItems: "center", gap: 3 },
   closed: { position: "absolute", bottom: 8, right: 8, maxWidth: "86%", borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 4 },

@@ -1,4 +1,5 @@
 import { Icon, Txt, type IconName } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { ServiceDetail, ServiceLocationMode } from "@/types/service";
 import { cancellationTermsText } from "@/utils/bookingTerms";
@@ -47,14 +48,12 @@ export function AtAGlance({ service }: { service: ServiceDetail }) {
   ];
 
   return (
-    <View style={styles.facts}>
-      {facts.map((fact) => (
-        <View key={fact.title} accessible accessibilityLabel={[fact.title, fact.text, fact.more].filter(Boolean).join(". ")} style={styles.fact}>
-          <View style={[styles.icon, { backgroundColor: colors.surfaceMuted }]}>
-            <Icon name={fact.icon} size={20} strokeWidth={2.1} color={colors.foreground} />
-          </View>
+    <View style={[styles.facts, { borderColor: colors.line }]}>
+      {facts.map((fact, index) => (
+        <View key={fact.title} accessible accessibilityLabel={[fact.title, fact.text, fact.more].filter(Boolean).join(". ")} style={[styles.fact, index ? { borderTopWidth: 1, borderTopColor: colors.line } : null]}>
+          <Icon name={fact.icon} size={18} color={colors.muted} />
           <View style={styles.words}>
-            <Txt weight="semibold">{fact.text}</Txt>
+            <Txt variant="label">{fact.text}</Txt>
             {fact.more ? (
               <Txt variant="small" color="muted">
                 {fact.more}
@@ -68,8 +67,7 @@ export function AtAGlance({ service }: { service: ServiceDetail }) {
 }
 
 const styles = StyleSheet.create({
-  facts: { gap: 16 },
-  fact: { flexDirection: "row", alignItems: "center", gap: 14 },
-  icon: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
-  words: { flex: 1 },
+  facts: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 14 },
+  fact: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 11 },
+  words: { flex: 1, gap: 1 },
 });

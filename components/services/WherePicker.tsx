@@ -18,7 +18,7 @@ export function WherePicker({ modes, value, onChange }: { modes: ServiceLocation
         return (
           <Press
             key={mode}
-            sink={0.95}
+            sink={0.97}
             onPress={() => {
               haptic.tap();
               onChange(mode);
@@ -26,10 +26,10 @@ export function WherePicker({ modes, value, onChange }: { modes: ServiceLocation
             accessibilityRole="radio"
             accessibilityState={{ checked: picked }}
             accessibilityLabel={placeLabel(mode) ?? mode}
-            style={[styles.tile, { backgroundColor: picked ? colors.foreground : colors.surfaceMuted }]}
+            style={[styles.tile, { borderColor: picked ? colors.foreground : colors.line }]}
           >
-            <Icon name={MARK[mode]} size={26} strokeWidth={2.1} color={picked ? colors.background : colors.foreground} />
-            <Txt weight="bold" color={picked ? "background" : "foreground"}>
+            <Icon name={MARK[mode]} size={20} color={picked ? colors.accentInk : colors.muted} />
+            <Txt variant="label" style={styles.words}>
               {placeLabel(mode) ?? mode}
             </Txt>
           </Press>
@@ -41,5 +41,6 @@ export function WherePicker({ modes, value, onChange }: { modes: ServiceLocation
 
 const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  tile: { flexGrow: 1, flexBasis: "45%", minHeight: 112, justifyContent: "space-between", gap: 14, borderRadius: radius.lg, borderCurve: "continuous", padding: 18 },
+  tile: { flexGrow: 1, flexBasis: "45%", minHeight: 52, flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 14, paddingVertical: 10 },
+  words: { flex: 1 },
 });

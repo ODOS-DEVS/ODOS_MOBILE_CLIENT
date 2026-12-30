@@ -19,10 +19,10 @@ export default function VendorProjectsScreen() {
       {!data ? (
         error ? <ErrorState error={error} title="We couldn’t load your past work" retrying={isRefreshing} onRetry={() => void refresh()} /> : <SellerSkeleton rows={3} />
       ) : (
-        <SellerScroll onRefresh={() => void refresh()} isRefreshing={isRefreshing} gap={24}>
+        <SellerScroll onRefresh={() => void refresh()} isRefreshing={isRefreshing} gap={22}>
           {data.length ? (
             <>
-              <Txt color="muted">Finished jobs with their photos. They appear in the gallery on your service pages, so customers can see what you do before they book.</Txt>
+              <Txt variant="label" weight="regular" color="muted">Finished jobs with their photos. They appear in the gallery on your service pages, so customers can see what you do before they book.</Txt>
               {data.map((project) => (
                 <ProjectCard key={project.id} project={project} />
               ))}
@@ -62,11 +62,11 @@ function ProjectCard({ project }: { project: ProviderProject }) {
     >
       {before && after ? (
         <View style={styles.pair}>
-          <Media source={before.url} name={project.title} alt="Before" style={[styles.half, { borderRadius: radius.xl }]} />
-          <Media source={after.url} name={project.title} alt="After" style={[styles.half, { borderRadius: radius.xl }]} />
+          <Media source={before.url} name={project.title} alt="Before" style={[styles.half, { borderRadius: radius.lg }]} />
+          <Media source={after.url} name={project.title} alt="After" style={[styles.half, { borderRadius: radius.lg }]} />
         </View>
       ) : (
-        <Media source={project.coverUrl ?? project.images[0]?.url} name={project.title} style={[styles.cover, { borderRadius: radius.xl, backgroundColor: colors.surfaceMuted }]} />
+        <Media source={project.coverUrl ?? project.images[0]?.url} name={project.title} style={[styles.cover, { borderRadius: radius.lg, backgroundColor: colors.surfaceMuted }]} />
       )}
       <Txt variant="subheading">{project.title}</Txt>
       {where ? (
@@ -89,7 +89,7 @@ function ProjectCard({ project }: { project: ProviderProject }) {
 const styles = StyleSheet.create({
   card: { gap: 3 },
   pair: { flexDirection: "row", gap: 6, marginBottom: 8 },
-  half: { flex: 1, aspectRatio: 0.9 },
-  cover: { width: "100%", aspectRatio: 16 / 10, marginBottom: 8 },
+  half: { flex: 1, aspectRatio: 1 },
+  cover: { width: "100%", aspectRatio: 16 / 9, marginBottom: 8 },
   badges: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 3 },
 });

@@ -39,7 +39,7 @@ export function BookingPaymentResult({ reference, token, bookingId }: { referenc
       message={`${problemText(error, "Check your connection and try again.")} If you were charged, it will show on your booking.`}
       actions={
         <>
-          <Button full size="lg" label="Check again" loading={isChecking} onPress={() => void again()} />
+          <Button full size="lg" variant="accent" label="Check again" loading={isChecking} onPress={() => void again()} />
           <Button full size="lg" variant="outline" label="Go to your booking" onPress={() => openBooking(bookingId)} />
         </>
       }
@@ -57,7 +57,7 @@ export function BookingPaymentResult({ reference, token, bookingId }: { referenc
 export function BookingPaymentView({ answer, isChecking, onCheck }: { answer: BookingPayment; isChecking: boolean; onCheck: () => Promise<void> }) {
   const outcome = outcomeOf(answer);
   const go = (primary: boolean) => (
-    <Button full size="lg" variant={primary ? "primary" : "outline"} label="Go to your booking" onPress={() => openBooking(answer.booking_id)} />
+    <Button full size="lg" variant={primary ? "accent" : "outline"} label="Go to your booking" onPress={() => openBooking(answer.booking_id)} />
   );
   if (outcome === "paid") {
     return (
@@ -77,7 +77,7 @@ export function BookingPaymentView({ answer, isChecking, onCheck }: { answer: Bo
         message="Approve the prompt on your phone to finish paying. This page updates itself the moment it comes through."
         actions={
           <>
-            <Button full size="lg" label="Check now" loading={isChecking} onPress={() => void onCheck()} />
+            <Button full size="lg" variant="accent" label="Check now" loading={isChecking} onPress={() => void onCheck()} />
             {go(false)}
           </>
         }

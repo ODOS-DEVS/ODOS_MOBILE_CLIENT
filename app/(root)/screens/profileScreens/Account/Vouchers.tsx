@@ -1,7 +1,6 @@
 import { SignInState } from "@/components/orders/SignInState";
-import { BottomBar, Button, Chip, ChipRow, EmptyState, ErrorState, haptic, ScreenHeader, Sheet, Skeleton, TextField, Txt } from "@/components/ui";
-import { VoucherTicket } from "@/components/wallet/VoucherTicket";
-import { radius } from "@/constants/theme";
+import { BottomBar, Button, Chip, ChipRow, EmptyState, ErrorState, haptic, ScreenHeader, Sheet, Skeleton, TextField } from "@/components/ui";
+import { VoucherCard } from "@/components/wallet/VoucherCard";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { useProfile } from "@/context/ProfileContext";
@@ -43,16 +42,13 @@ export default function VouchersScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader />
+      <ScreenHeader title="Vouchers" />
       <ScrollView
         style={styles.screen}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={false} onRefresh={() => void refreshVouchers()} tintColor={colors.muted} />}
       >
-        <Txt variant="title" style={{ paddingHorizontal: horizontalPadding }}>
-          Vouchers
-        </Txt>
         {vouchers.length ? (
           <ChipRow inset={horizontalPadding}>
             {FILTERS.map(({ id, label }) => (
@@ -62,11 +58,10 @@ export default function VouchersScreen() {
         ) : null}
         <View style={[styles.tickets, { paddingHorizontal: horizontalPadding }]}>
           {shown.length > 0 ? (
-            shown.map((voucher, index) => (
-              <VoucherTicket
+            shown.map((voucher) => (
+              <VoucherCard
                 key={voucher.id}
                 voucher={voucher}
-                index={index}
                 onUse={() => use(voucher)}
                 onCopy={() => {
                   haptic.tap();
@@ -76,8 +71,8 @@ export default function VouchersScreen() {
             ))
           ) : isLoadingVouchers || isHydrating ? (
             <View accessibilityLabel="Loading your vouchers" style={styles.tickets}>
-              <Skeleton height={186} round={radius.lg} />
-              <Skeleton height={186} round={radius.lg} />
+              <Skeleton height={146} />
+              <Skeleton height={146} />
             </View>
           ) : vouchersError ? (
             <ErrorState title="We couldn't load your vouchers" error={vouchersError} onRetry={() => void refreshVouchers()} />
@@ -180,7 +175,7 @@ function CodeSheet({ open, onClose, onRedeem }: { open: boolean; onClose: () => 
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { gap: 18, paddingTop: 4, paddingBottom: 28, width: "100%", maxWidth: 720, alignSelf: "center" },
+  content: { gap: 14, paddingTop: 4, paddingBottom: 28, width: "100%", maxWidth: 720, alignSelf: "center" },
   field: { marginBottom: 0 },
   tickets: { gap: 14 },
 });

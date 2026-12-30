@@ -119,7 +119,7 @@ export function Composer({ placeholder, onSend, sending = false, attachments = f
                 Recording
               </Txt>
             </View>
-            <IconButton icon="check" label="Finish recording" variant="accent" size={48} onPress={() => void finish()} />
+            <IconButton icon="check" label="Finish recording" variant="accent" size={44} onPress={() => void finish()} />
           </>
         ) : voice ? (
           <>
@@ -129,11 +129,11 @@ export function Composer({ placeholder, onSend, sending = false, attachments = f
                 <VoiceNote uri={voice.uri} seconds={voice.durationSeconds} />
               </View>
             </View>
-            <IconButton icon="send" label="Send voice message" variant="accent" size={48} disabled={sending} onPress={() => void sendVoice()} />
+            <IconButton icon="send" label="Send voice message" variant="accent" size={44} disabled={sending} onPress={() => void sendVoice()} />
           </>
         ) : (
           <>
-            {attachments ? <IconButton icon="image" size={48} iconSize={22} label="Add a photo" onPress={() => void pick()} /> : null}
+            {attachments ? <IconButton icon="image" size={44} iconSize={22} label="Add a photo" onPress={() => void pick()} /> : null}
             {dictation ? (
               <IconButton
                 icon={dictation.listening ? "stop" : "mic"}
@@ -157,9 +157,9 @@ export function Composer({ placeholder, onSend, sending = false, attachments = f
               />
             </View>
             {speak ? (
-              <IconButton icon="mic" label="Record a voice message" variant="soft" size={48} onPress={() => void record()} />
+              <IconButton icon="mic" label="Record a voice message" variant="soft" size={44} onPress={() => void record()} />
             ) : (
-              <IconButton icon="send" label="Send" variant="accent" size={48} disabled={!ready} onPress={() => void send()} />
+              <IconButton icon="send" label="Send" variant="accent" size={44} disabled={!ready} onPress={() => void send()} />
             )}
           </>
         )}
@@ -187,17 +187,17 @@ function RecordingDot() {
 const styles = StyleSheet.create({
   wrap: { paddingTop: 8, paddingHorizontal: 10, gap: 10 },
   row: { flexDirection: "row", alignItems: "flex-end", gap: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
-  box: { flex: 1, minWidth: 0, borderWidth: 2, borderRadius: 24, borderCurve: "continuous", minHeight: 48, justifyContent: "center" },
+  box: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 22, borderCurve: "continuous", minHeight: 44, justifyContent: "center" },
   bar: { flexDirection: "row", alignItems: "center", justifyContent: "flex-start", gap: 10, paddingHorizontal: 14 },
   fill: { flex: 1 },
   input: {
     fontFamily: Fonts.regular,
-    fontSize: 16,
-    lineHeight: 22,
+    fontSize: 15,
+    lineHeight: 21,
     maxHeight: 132,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 10,
+    paddingHorizontal: 14,
+    paddingTop: 9,
+    paddingBottom: 9,
     outlineWidth: 0,
   },
   photoRow: { flexDirection: "row", alignItems: "flex-start", gap: 6, paddingLeft: 6 },

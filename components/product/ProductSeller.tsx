@@ -1,5 +1,5 @@
 import AssistantEntryButton from "@/components/assistant/AssistantEntryButton";
-import { Button, formatPrice, Icon, Media, Press, Rating, Txt } from "@/components/ui";
+import { Button, formatPrice, Icon, ListRow, Media, Press, Rating, RowGroup, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -12,15 +12,27 @@ import { StyleSheet, View } from "react-native";
 
 const openStore = (store: StoreItem) => router.push({ pathname: "/(root)/screens/stores/[id]", params: { id: store.id } });
 
-/** What it costs to bring this to the shopper's saved place, once ODOS has said. */
-export function DeliveryFrom({ amount }: { amount: number | null }) {
-  const { colors } = useTheme();
-  if (amount === null) return null;
+/** Getting it, and sending it back: what it costs to bring here once ODOS has said, and where the rules are. */
+export function ProductPromises({ amount, badge, place, paused }: { amount: number | null; badge?: string; /** The shopper's saved town. */ place?: string | null; paused: boolean }) {
+  const free = amount === 0;
   return (
-    <View style={styles.delivery}>
-      <Icon name="motorbike" size={17} color={colors.accentInk} />
-      <Txt variant="small">{amount > 0 ? `Delivery from ${formatPrice(amount)} to you` : "Free delivery to you"}</Txt>
-    </View>
+    <RowGroup>
+      {paused ? null : (
+        <ListRow
+          divider
+          icon="motorbike"
+          title={amount === null ? "Delivery" : free ? "Free delivery" : `Delivery from ${formatPrice(amount)}`}
+          description={[place ? `To ${place}.` : "Add your address to see the price.", badge && !free ? `${badge}.` : null].filter(Boolean).join(" ")}
+          onPress={() => router.push("/(root)/screens/profileScreens/Account/Addresses")}
+        />
+      )}
+      <ListRow
+        icon="undo-2"
+        title="Returns and support"
+        description="Damaged, or not what was shown? Ask for a return from your order."
+        onPress={() => router.push("/(root)/screens/profileScreens/helpAndSupport/LegalPolicy")}
+      />
+    </RowGroup>
   );
 }
 
@@ -76,8 +88,7 @@ export function ProductSeller({ product, store }: { product: CatalogProductItem;
 }
 
 const styles = StyleSheet.create({
-  delivery: { flexDirection: "row", alignItems: "center", gap: 8 },
-  block: { gap: 14 },
+  block: { gap: 12 },
   shop: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 12 },
   line: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
   logo: { width: 44, height: 44, borderRadius: 22 },

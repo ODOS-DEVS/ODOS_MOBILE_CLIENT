@@ -22,13 +22,12 @@ export default function ProductReviewsScreen() {
   const score = Number(rating) || 0;
   const [limit, setLimit] = useState(PAGE);
   const { reviews, isLoadingProductReviews, productReviewsError, refreshProductReviews } = useProductReviews(productId, limit);
-  // The count is stored with the product, so it can outlive reviews that were removed or whose writer is blocked.
-  const nothingToRead = !isLoadingProductReviews && !productReviewsError && reviews.length === 0;
+  const total = Math.max(Number(count) || 0, reviews.length);
   const first = isLoadingProductReviews && reviews.length === 0;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader title={title ?? "Reviews"} />
+      <ScreenHeader title="Reviews" subtitle={title} />
       <FlatList
         data={reviews}
         keyExtractor={(review) => review.id}
@@ -36,15 +35,16 @@ export default function ProductReviewsScreen() {
         contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 90 }]}
         refreshControl={<RefreshControl refreshing={false} onRefresh={() => void refreshProductReviews()} tintColor={colors.muted} />}
         ListHeaderComponent={
-          score > 0 && !nothingToRead ? (
+          // The score is stored with the product and can outlive reviews that were removed, so it waits for one to read.
+          score > 0 && reviews.length > 0 ? (
             <View style={styles.score}>
-              <Txt variant="hero" tabular style={styles.big}>
+              <Txt variant="display" accessibilityRole="text" tabular>
                 {score.toFixed(1)}
               </Txt>
               <View style={styles.words}>
-                <Stars value={score} size={20} />
+                <Stars value={score} size={16} />
                 <Txt variant="label" color="muted">
-                  from {count} {count === "1" ? "review" : "reviews"}
+                  from {total} {total === 1 ? "review" : "reviews"}
                 </Txt>
               </View>
             </View>
@@ -80,9 +80,8 @@ export default function ProductReviewsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { flexGrow: 1, gap: 32, paddingTop: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
-  score: { flexDirection: "row", alignItems: "center", gap: 16 },
-  big: { fontSize: 64, lineHeight: 70 },
-  words: { gap: 6 },
+  content: { flexGrow: 1, gap: 22, paddingTop: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
+  score: { flexDirection: "row", alignItems: "center", gap: 12 },
+  words: { gap: 2 },
   loading: { gap: 14, paddingTop: 12 },
 });

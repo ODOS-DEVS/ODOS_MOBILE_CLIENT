@@ -39,7 +39,7 @@ export function BookingReviewSheet({
       open={open}
       onClose={onClose}
       title="How did it go?"
-      footer={<Button full size="lg" variant="accent" label="Publish review" loading={saving} disabled={!rating} onPress={() => void publish()} />}
+      footer={<Button full variant="accent" label="Publish review" loading={saving} disabled={!rating} onPress={() => void publish()} />}
     >
       <Txt color="muted">
         {`Your review${serviceName ? ` of ${serviceName}` : ""} helps the next person decide. You can leave one for each booking.`}

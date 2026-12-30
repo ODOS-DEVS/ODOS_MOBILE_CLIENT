@@ -1,7 +1,7 @@
 import { openNegotiation } from "@/components/negotiation/MakeOfferSheet";
 import { SignInState } from "@/components/orders/SignInState";
 import { Chip, ChipRow, EmptyState, ErrorState, formatMoney, formatPrice, Media, Press, RowSkeleton, ScreenHeader, Segmented, Txt } from "@/components/ui";
-import { cloth, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { countNegotiations, listNegotiations, type Negotiation, type NegotiationActor, type NegotiationFilter } from "@/services/negotiationService";
@@ -127,39 +127,33 @@ export default function NegotiationsScreen() {
   );
 }
 
-/** The product, and the last price said about it. The ones waiting on me stand out in colour. */
+/** The product, the last price said about it, and whose turn it is. */
 function OfferRow({ row, viewer }: { row: Negotiation; viewer: NegotiationActor }) {
-  const { colors } = useTheme();
   const price = row.agreement?.agreedUnitPrice ?? row.latestOffer?.unitPrice ?? null;
   const myMove = row.status === "open" && row.awaiting === viewer;
   const summary = negotiationSummary(row, viewer);
   const who = viewer === "vendor" ? (row.customerName ?? "Shopper") : (row.storeName ?? "Seller");
-  const mine = row.latestOffer?.actorRole === viewer;
-  const tag = myMove ? cloth.maize : row.status === "agreed" ? cloth.leaf : null;
-  const quiet = !tag && row.status !== "open";
+  const agreed = row.status === "agreed";
+  const quiet = !agreed && row.status !== "open";
   return (
     <Press sink={0.98} onPress={() => openNegotiation(row.id)} accessibilityLabel={`${row.productTitle}, ${who}, ${summary}${price ? `, ${formatMoney(price)}` : ""}`} style={styles.row}>
-      <Media source={row.productImageUrl} name={row.productTitle} width={84} style={[styles.photo, quiet ? styles.quiet : null]} />
+      <Media source={row.productImageUrl} name={row.productTitle} width={64} style={[styles.photo, quiet ? styles.quiet : null]} />
       <View style={styles.words}>
+        <Txt variant="label" numberOfLines={1}>
+          {row.productTitle}
+        </Txt>
         <Txt variant="small" color="muted" numberOfLines={1}>
           {who}
         </Txt>
-        <Txt variant="subheading" numberOfLines={1}>
-          {row.productTitle}
+        <Txt variant="caption" weight="medium" color={myMove || agreed ? "accentInk" : "muted"} numberOfLines={2}>
+          {summary}
         </Txt>
-        <View style={styles.said}>
-          {price ? (
-            <View style={[styles.bubble, mine && !tag ? styles.nibRight : styles.nibLeft, { backgroundColor: tag?.fill ?? colors.surfaceMuted }]}>
-              <Txt variant="label" weight="extrabold" tabular style={tag ? { color: tag.ink } : null}>
-                {formatPrice(price)}
-              </Txt>
-            </View>
-          ) : null}
-          <Txt variant="small" color={myMove ? "foreground" : "muted"} weight={myMove ? "bold" : undefined} numberOfLines={2} style={styles.summary}>
-            {row.status === "agreed" ? (viewer === "customer" ? "It's a deal. Ready to buy" : "It's a deal") : summary}
-          </Txt>
-        </View>
       </View>
+      {price ? (
+        <Txt variant="label" weight="bold" tabular color={quiet ? "muted" : "foreground"}>
+          {formatPrice(price)}
+        </Txt>
+      ) : null}
     </Press>
   );
 }
@@ -169,13 +163,8 @@ const styles = StyleSheet.create({
   role: { paddingBottom: 12 },
   content: { flexGrow: 1, paddingTop: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
   loading: { gap: 14, paddingTop: 12 },
-  row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 10 },
-  photo: { width: 84, height: 84, borderRadius: radius.lg },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 },
+  photo: { width: 64, height: 64, borderRadius: radius.md },
   quiet: { opacity: 0.5 },
-  words: { flex: 1, minWidth: 0, gap: 2 },
-  said: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
-  bubble: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 },
-  nibLeft: { borderBottomLeftRadius: 4 },
-  nibRight: { borderBottomRightRadius: 4 },
-  summary: { flex: 1 },
+  words: { flex: 1, minWidth: 0, gap: 1 },
 });

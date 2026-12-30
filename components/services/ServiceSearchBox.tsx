@@ -39,12 +39,12 @@ export function ServiceSearchBox({
   };
 
   return (
-    <View style={styles.wrap}>
+    <View>
       <SearchField embedded value={query} onChangeText={onQuery} placeholder="Plumber, braider, painter" />
       <View style={styles.place}>
         <Press sink={0.99} onPress={() => setChoosing(true)} accessibilityLabel={place ? `Where, ${place}` : "Where, any town or area"} style={styles.where}>
-          <Icon name="map-pin" size={18} strokeWidth={2.2} color={colors.foreground} />
-          <Txt variant="label" weight="bold" numberOfLines={1} style={styles.shrink}>
+          <Icon name="map-pin" size={16} color={colors.accentInk} />
+          <Txt variant="label" numberOfLines={1} style={styles.shrink}>
             {place ? `Near ${place}` : "Anywhere in Ghana"}
           </Txt>
           <Icon name="chevron-down" size={16} color={colors.muted} />
@@ -73,12 +73,11 @@ export function ServiceSearchBox({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 4 },
   place: { flexDirection: "row", alignItems: "center" },
-  where: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 7, minHeight: 48, paddingHorizontal: 6 },
+  where: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, paddingHorizontal: 2 },
   shrink: { flexShrink: 1 },
   words: { flex: 1 },
-  search: { marginHorizontal: 24, marginTop: 16 },
+  search: { marginHorizontal: 24, marginTop: 12 },
   towns: { paddingVertical: 8, paddingBottom: 32 },
-  town: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 50, paddingHorizontal: 24 },
+  town: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingHorizontal: 24 },
 });

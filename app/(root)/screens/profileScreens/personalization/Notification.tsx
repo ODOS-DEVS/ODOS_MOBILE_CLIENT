@@ -39,7 +39,7 @@ export default function NotificationSettingsScreen() {
           title="On this phone"
           description="Everything stays in your notifications list, even with these off."
         >
-          <RowGroup soft>
+          <RowGroup>
             <ToggleRow
               title="Allow notifications"
               description="Turn this off to hear nothing from ODOS on your phone"
@@ -60,7 +60,7 @@ export default function NotificationSettingsScreen() {
                 ))
               : null}
           </RowGroup>
-          <RowGroup soft>
+          <RowGroup>
             {Platform.OS === "web" ? null : (
               <ListRow
                 icon="settings"

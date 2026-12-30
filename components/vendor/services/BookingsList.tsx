@@ -1,8 +1,8 @@
 import { QUOTES_KEY, loadQuotes } from "@/components/services/QuoteScreen";
-import { StatePanel } from "@/components/services/StatePanel";
 import { isYourTurn, QuoteRow } from "@/components/services/QuoteRow";
 import { Chip, ChipRow, EmptyState, ErrorState, formatMoney, Txt } from "@/components/ui";
 import { SellerSkeleton, useSellerBottom } from "@/components/vendor/SellerScreen";
+import { StateCard } from "@/components/vendor/SellerSection";
 import { AssignSheet, RefuseSheet } from "@/components/vendor/services/BookingSheets";
 import { ProviderBookingRow } from "@/components/vendor/services/ProviderBookingRow";
 import { useBookingMoves } from "@/components/vendor/services/useBookingMoves";
@@ -113,9 +113,8 @@ export function BookingsList({ queueParam }: { queueParam?: string }) {
   const coming = agreed.reduce((sum, booking) => sum + (booking.providerNetAmount ?? 0), 0);
   const summary = (
     <View style={styles.head}>
-      <StatePanel
-        tone={asking ? "maize" : onToday ? "indigo" : "sky"}
-        over={new Date(now).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+      <StateCard
+        note={new Date(now).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
         title={onToday ? `${plural(onToday, "job", "jobs")} today` : asking ? `${plural(asking, "request", "requests")} to answer` : "Nothing on today"}
         body={[onToday && asking ? `${plural(asking, "request", "requests")} to answer.` : null, coming > 0 ? `${formatMoney(coming)} coming to you from booked work.` : null].filter(Boolean).join(" ") || undefined}
       />
@@ -144,7 +143,7 @@ export function BookingsList({ queueParam }: { queueParam?: string }) {
         ListHeaderComponent={queue === "open" && open.length ? summary : undefined}
         renderSectionHeader={({ section }) =>
           section.title ? (
-            <Txt variant="heading" style={styles.group}>
+            <Txt variant="label" color="muted" accessibilityRole="header" style={styles.group}>
               {section.title}
             </Txt>
           ) : null
@@ -184,5 +183,5 @@ export function BookingsList({ queueParam }: { queueParam?: string }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   head: { paddingTop: 12 },
-  group: { paddingTop: 26, paddingBottom: 12 },
+  group: { paddingTop: 18, paddingBottom: 10 },
 });

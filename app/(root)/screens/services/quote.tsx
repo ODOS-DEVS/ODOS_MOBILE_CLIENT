@@ -111,7 +111,7 @@ function QuoteForm({ service, firstPackage }: { service: ServiceDetail; firstPac
   return (
     <StepFrame
       header={service.title}
-      title={["What do you need done?", "When and where?", "Help them price it"][at]}
+      title={["What do you need done?", "When and where?", "Your budget"][at]}
       hint={
         [
           `${provider} replies with a price. Nothing is booked or charged until you accept it.`,
@@ -125,9 +125,9 @@ function QuoteForm({ service, firstPackage }: { service: ServiceDetail; firstPac
       refusal={refusal}
       bar={
         at < STEPS - 1 ? (
-          <Button full size="lg" label="Next" disabled={words < BRIEF.min || onBreak.away} onPress={() => setAt(at + 1)} style={styles.fill} />
+          <Button full label="Next" disabled={words < BRIEF.min || onBreak.away} onPress={() => setAt(at + 1)} style={styles.fill} />
         ) : (
-          <Button full size="lg" variant="accent" label={user ? "Send my request" : "Log in to send"} loading={sending} disabled={words < BRIEF.min || Boolean(badBudget)} onPress={() => void send()} style={styles.fill} />
+          <Button full variant="accent" label={user ? "Send my request" : "Log in to send"} loading={sending} disabled={words < BRIEF.min || Boolean(badBudget)} onPress={() => void send()} style={styles.fill} />
         )
       }
     >
@@ -145,7 +145,7 @@ function QuoteForm({ service, firstPackage }: { service: ServiceDetail; firstPac
             helperText={words < BRIEF.min ? `At least ${BRIEF.min} characters` : undefined}
             containerStyle={field}
           />
-          <FormPart title="Show them" optional hint="A photo gets you a far more accurate price.">
+          <FormPart title="Photos" optional hint="A photo gets you a more accurate price.">
             <FilePicks files={files} onChange={setFiles} limit={MAX_FILES} documents />
           </FormPart>
         </>
@@ -175,7 +175,7 @@ function QuoteForm({ service, firstPackage }: { service: ServiceDetail; firstPac
             containerStyle={field}
           />
           {packages.length ? (
-            <FormPart title="Close to one of these?" optional hint="It gives them a price to start from.">
+            <FormPart title="Package" optional hint="It gives them a price to start from.">
               <View style={styles.chips}>
                 {packages.map((pack) => (
                   <Chip key={pack.id} label={pack.name} selected={packageId === pack.id} onPress={() => setPackageId(packageId === pack.id ? null : pack.id)} />

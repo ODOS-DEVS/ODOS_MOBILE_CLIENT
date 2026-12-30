@@ -1,4 +1,4 @@
-import { Button, ListRow, ToggleRow, Txt, type IconName } from "@/components/ui";
+import { Button, ListRow, RowGroup, ToggleRow, type IconName } from "@/components/ui";
 import { SellerScreen, SellerScroll } from "@/components/vendor/SellerScreen";
 import { SellerSection } from "@/components/vendor/SellerSection";
 import { useAuth } from "@/context/AuthContext";
@@ -6,7 +6,6 @@ import { useToast } from "@/context/ToastContext";
 import { switchWorkspaceMode } from "@/utils/workspaceNavigation";
 import { router, type Href } from "expo-router";
 import React, { useState } from "react";
-import { StyleSheet, View } from "react-native";
 
 type Alert = "orders" | "inventory" | "reviews" | "payouts";
 
@@ -24,7 +23,7 @@ export default function VendorSettingsScreen() {
   const { showSuccessToast, showErrorToast } = useToast();
   // What the switch shows while its save is on the way.
   const [pending, setPending] = useState<Partial<Record<Alert, boolean>>>({});
-  if (!user) return <SellerScreen />;
+  if (!user) return <SellerScreen title="Settings" />;
 
   const saved: Record<Alert, boolean> = {
     orders: user.vendor_notify_orders ?? user.vendor_order_notifications,
@@ -53,41 +52,39 @@ export default function VendorSettingsScreen() {
   };
 
   return (
-    <SellerScreen>
+    <SellerScreen title="Settings">
       <SellerScroll>
-        <Txt variant="title">Settings</Txt>
-        <SellerSection title="Tell me about" gap={4}>
-          <View style={styles.flush}>
+        <SellerSection title="Tell me about">
+          <RowGroup>
             {ALERTS.map(({ key, icon, title, description }) => (
               <ToggleRow
                 key={key}
                 icon={icon}
                 title={title}
                 description={description}
+                divider
                 value={pending[key] ?? saved[key]}
                 disabled={Object.keys(pending).length > 0}
                 onChange={(value) => void save(key, value)}
               />
             ))}
             <ListRow icon="bell" title="Sounds and pop-ups on this phone" onPress={() => go("/(root)/screens/profileScreens/personalization/Notification")} />
-          </View>
+          </RowGroup>
         </SellerSection>
-        <SellerSection title="Your business" gap={4}>
-          <View style={styles.flush}>
-            <ListRow icon="store" title="Shop page" description="Name, photos, hours and contacts" onPress={() => go("/vendor/store")} />
-            <ListRow icon="file-text" title="Your application" onPress={() => go("/vendor/application-status")} />
-            <ListRow icon="user" title={user.full_name} description="Your own details and password, the same as when you shop" onPress={() => go("/(root)/screens/profileScreens/CustomerProfile")} />
+        <SellerSection title="Your business">
+          <RowGroup>
+            <ListRow icon="store" title="Shop page" description="Name, photos, hours and contacts" divider onPress={() => go("/vendor/store")} />
+            <ListRow icon="file-text" title="Your application" divider onPress={() => go("/vendor/application-status")} />
+            <ListRow icon="user" title={user.full_name} description="Your own details and password, the same as when you shop" divider onPress={() => go("/(root)/screens/profileScreens/CustomerProfile")} />
             <ListRow
               icon="headphones"
               title="Message ODOS"
               onPress={() => router.push({ pathname: "/screens/support/chat", params: { subject: "Seller operations support", fallback: "/vendor/settings" } } as never)}
             />
-          </View>
+          </RowGroup>
         </SellerSection>
-        <Button label="Go back to shopping" icon="shopping-bag" variant="outline" size="lg" full onPress={() => void switchWorkspaceMode("shop_and_sell")} />
+        <Button label="Go back to shopping" icon="shopping-bag" variant="outline" full onPress={() => void switchWorkspaceMode("shop_and_sell")} />
       </SellerScroll>
     </SellerScreen>
   );
 }
-
-const styles = StyleSheet.create({ flush: { marginHorizontal: -16 } });

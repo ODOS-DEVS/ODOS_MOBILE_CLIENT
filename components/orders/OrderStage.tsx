@@ -1,96 +1,97 @@
-import { Icon, Txt } from "@/components/ui";
-import { cloth } from "@/constants/theme";
-import { useResponsive } from "@/styles/responsive";
+import { Card, Txt } from "@/components/ui";
+import { LiveHeadline } from "@/components/tracking";
+import { useTheme } from "@/context/ThemeContext";
+import type { LiveView } from "@/utils/liveTracking";
 import type { Stage } from "@/utils/orderArrival";
+import { onShortDay } from "@/utils/orderDates";
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import { OrderPath } from "./OrderPath";
 
-/** More doors than this are said, not drawn. */
-const MOST_DOORS = 5;
+const LABELS = {
+  deliver: ["Accepted", "Packing", "On its way", "Delivered"],
+  collect: ["Accepted", "Packing", "Ready", "Collected"],
+} as const;
 
-/** A rider's round: the doors they call at first, then this one. */
-function Doors({ before, ink, soft, fill }: { before: number; ink: string; soft: string; fill: string }) {
-  const doors = Math.min(before, MOST_DOORS);
+/** The four steps of an order, the ones behind it filled in, with the day each happened. */
+function Progress({ step, collecting, evidence }: { step: number; collecting: boolean; evidence: (string | null)[] }) {
+  const { colors } = useTheme();
+  const labels = LABELS[collecting ? "collect" : "deliver"];
+  // Between two steps, the one behind is the one reached. Below none, the shop has yet to answer.
+  const reached = Math.floor(step);
   return (
-    <View style={styles.doors} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <View style={[styles.rider, { backgroundColor: cloth.dot.fill }]} />
-      {Array.from({ length: doors + 1 }, (_, index) => {
-        const yours = index === doors;
-        return (
-          <React.Fragment key={index}>
-            <View style={[styles.street, { backgroundColor: soft }]} />
-            <View style={[yours ? styles.yours : styles.door, { backgroundColor: yours ? ink : soft }]}>
-              <Icon name="house" size={yours ? 22 : 14} color={yours ? fill : ink} strokeWidth={2.4} />
-            </View>
-          </React.Fragment>
-        );
-      })}
+    <View
+      accessible
+      accessibilityLabel={reached < 0 ? "Not accepted yet" : `Step ${reached + 1} of ${labels.length}: ${labels[reached]}`}
+      style={styles.steps}
+    >
+      {labels.map((label, index) => (
+        <View key={label} style={styles.step}>
+          <View style={[styles.bar, { backgroundColor: index <= reached ? colors.accent : colors.line }]} />
+          <Txt variant="caption" weight={index === reached ? "bold" : "medium"} color={index <= reached ? "foreground" : "muted"}>
+            {label}
+          </Txt>
+          {evidence[index] ? (
+            <Txt variant="caption" color="muted">
+              {onShortDay(evidence[index])}
+            </Txt>
+          ) : null}
+        </View>
+      ))}
     </View>
   );
 }
 
-/** The top of an order when there is no map to show: where it is and when, in one field of colour. */
+/** The top of an order: where it is, when it comes, what is next, and how far along it has got. */
 export function OrderStage({
   stage,
-  when,
-  detail,
-  stops,
+  live,
   collecting,
   evidence,
-  top,
-  bottom,
-  height,
+  children,
 }: {
   stage: Stage;
-  /** The live time when a rider sent one, or the day that was promised. */
-  when: string | null;
-  detail: string | null;
-  stops: number | null;
+  /** What a rider on the move adds, which is ahead of the order's own words. */
+  live: LiveView | null;
   collecting: boolean;
   evidence: (string | null)[];
-  /** Room for what floats over the panel and what comes up over its foot. */
-  top: number;
-  bottom: number;
-  height: number;
+  /** The handover code, when there is one. */
+  children?: React.ReactNode;
 }) {
-  const { horizontalPadding } = useResponsive();
-  const { fill, ink, soft } = cloth[stage.cloth];
-  const color = { color: ink };
+  const when = stage.now ? null : stage.when;
+  const detail = live ? live.note : stage.detail;
   return (
-    <View style={[styles.panel, { backgroundColor: fill, minHeight: height, paddingTop: top + 12, paddingBottom: bottom + 24 }]}>
-      <View style={[styles.words, { paddingHorizontal: horizontalPadding }]}>
-        <Txt variant="hero" accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.3} style={color}>
-          {stage.headline}
-        </Txt>
-        {when ? (
-          <Txt variant="heading" accessibilityRole="text" tabular style={color}>
-            {when}
-          </Txt>
-        ) : null}
+    <Card outline style={styles.card}>
+      <View style={styles.words}>
+        {live ? (
+          <LiveHeadline view={{ ...live, detail: live.detail ?? when }} />
+        ) : (
+          <>
+            <Txt variant="heading" accessibilityLiveRegion="polite">
+              {stage.headline}
+            </Txt>
+            {when ? (
+              <Txt variant="label" color="accentInk" tabular>
+                {when}
+              </Txt>
+            ) : null}
+          </>
+        )}
         {detail ? (
-          <Txt weight="medium" style={color}>
+          <Txt variant="label" weight="regular" color="muted">
             {detail}
           </Txt>
         ) : null}
       </View>
-      {stops !== null ? (
-        <View style={{ paddingHorizontal: horizontalPadding }}>
-          <Doors before={stops} ink={ink} soft={soft} fill={fill} />
-        </View>
-      ) : stage.step !== null ? (
-        <OrderPath step={stage.step} on={stage.cloth} collecting={collecting} evidence={evidence} />
-      ) : null}
-    </View>
+      {stage.step === null ? null : <Progress step={stage.step} collecting={collecting} evidence={evidence} />}
+      {children}
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  panel: { justifyContent: "space-between", gap: 28, overflow: "hidden" },
-  words: { gap: 6 },
-  doors: { flexDirection: "row", alignItems: "center" },
-  rider: { width: 30, height: 30, borderRadius: 15, borderWidth: 4, borderColor: "#ffffff" },
-  street: { flex: 1, height: 10 },
-  door: { width: 30, height: 30, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  yours: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  card: { gap: 14 },
+  words: { gap: 3 },
+  steps: { flexDirection: "row", gap: 4 },
+  step: { flex: 1, minWidth: 0 },
+  bar: { height: 4, borderRadius: 2, marginBottom: 6 },
 });

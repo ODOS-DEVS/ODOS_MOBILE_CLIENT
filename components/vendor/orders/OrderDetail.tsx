@@ -1,5 +1,4 @@
 import { BottomBar, Button, confirm, IconButton, ListRow, Media, Notice, RowGroup, ScreenHeader, Txt } from "@/components/ui";
-import { Reveal } from "@/components/brand/Reveal";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
@@ -117,7 +116,7 @@ export function OrderDetail({
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScreenHeader
         title={`Order ${order.orderNumber}`}
-        actions={<IconButton icon="receipt-text" variant="soft" label="Packing slip" onPress={() => setSheet("slip")} />}
+        actions={<IconButton icon="receipt-text" label="Packing slip" onPress={() => setSheet("slip")} />}
       />
       <ScrollView
         style={styles.screen}
@@ -140,9 +139,7 @@ export function OrderDetail({
             <View style={styles.head}>
               {asked ? <CancellationRequests orders={[order]} /> : null}
               {live ? null : (
-                <Reveal>
-                  <OrderStage order={order} />
-                </Reveal>
+                <OrderStage order={order} />
               )}
               {order.rescheduleNote ? <Notice tone="warning" title="The customer asked for another time" message={order.rescheduleNote} /> : null}
               {order.deliveryProblem ? <Notice tone="danger" title="Delivery problem" message={order.deliveryProblem} /> : null}
@@ -161,8 +158,12 @@ export function OrderDetail({
                       {collecting ? "Ordered by" : "Takes it in for"} {order.customerName}
                     </Txt>
                   ) : null}
-                  {collecting ? null : <Txt>{address || "No address on file"}</Txt>}
-                  <Txt variant="label" color="muted">
+                  {collecting ? null : (
+                    <Txt variant="label" weight="regular">
+                      {address || "No address on file"}
+                    </Txt>
+                  )}
+                  <Txt variant="small" color="muted">
                     {deliveryText(order)}
                   </Txt>
                 </View>
@@ -170,7 +171,6 @@ export function OrderDetail({
                   <IconButton
                     icon="phone"
                     variant="soft"
-                    size={52}
                     label={`Call ${order.customerName ?? "the customer"} on ${phone}`}
                     onPress={() => openLink(phoneHref(phone), `This phone can’t make calls. The number is ${phone}.`)}
                   />
@@ -179,7 +179,6 @@ export function OrderDetail({
                   <IconButton
                     icon="navigation"
                     variant="soft"
-                    size={52}
                     label="Directions to the customer"
                     onPress={() =>
                       openLink(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`, "We couldn’t open a map on this phone.")
@@ -192,13 +191,14 @@ export function OrderDetail({
 
             {open && sends && !live && !asked && order.status !== "pending" ? (
               <Panel title="Getting it there">
-                <RowGroup soft>
+                <RowGroup>
                   {canRequestRider ? (
                     <ListRow
                       icon="bike"
                       title={job === "request" ? "Asking riders" : "Give it to an ODOS rider"}
                       description="They collect it from you, and the delivery fee pays them"
                       disabled={busy}
+                      divider
                       onPress={() => void requestRider()}
                     />
                   ) : null}
@@ -208,6 +208,7 @@ export function OrderDetail({
                       title={order.departureNotifiedAt ? "Tell the customer again" : "Tell the customer you’re coming"}
                       description={order.departureNotifiedAt ? `Told on ${shortDayTime(order.departureNotifiedAt)}` : "Sends them a message now"}
                       disabled={busy}
+                      divider
                       onPress={() => void run("notify", () => actions.notifyDeparture(order))}
                     />
                   ) : null}
@@ -230,8 +231,8 @@ export function OrderDetail({
 
             <OrderMoney order={order} />
 
-            <RowGroup soft style={styles.last}>
-              <ListRow icon="history" title="Order history" onPress={() => setSheet("history")} />
+            <RowGroup style={styles.last}>
+              <ListRow icon="history" title="Order history" divider={canCancelVendorOrder(order) && !asked} onPress={() => setSheet("history")} />
               {canCancelVendorOrder(order) && !asked ? (
                 <ListRow destructive icon="package-x" title="Cancel order" disabled={busy} onPress={() => setSheet("cancel")} />
               ) : null}
@@ -286,8 +287,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   head: { gap: 12, paddingTop: 8 },
   person: { flexDirection: "row", alignItems: "center", gap: 10 },
-  who: { flex: 1, minWidth: 0 },
-  last: { marginTop: 32 },
+  who: { flex: 1, minWidth: 0, gap: 2 },
+  last: { marginTop: 26 },
   photo: { width: "100%", aspectRatio: 4 / 3, borderRadius: radius.lg },
   main: { flex: 1, paddingHorizontal: 12 },
 });

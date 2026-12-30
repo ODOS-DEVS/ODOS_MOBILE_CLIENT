@@ -1,4 +1,4 @@
-import { Button, formatMoney, IconButton, Media, Notice, Press, Txt } from "@/components/ui";
+import { Button, Card, formatMoney, IconButton, Media, Notice, Press, Txt } from "@/components/ui";
 import type { OrderItem } from "@/types/order";
 import { packageIsGoingBack, packageTotal, STATUS_LABEL, type PackageView } from "@/utils/orderView";
 import React from "react";
@@ -38,9 +38,9 @@ export function PackageCard({
       : STATUS_LABEL[pkg.status];
   const store = (
     <>
-      <Media name={pkg.storeName} width={44} style={styles.logo} />
+      <Media name={pkg.storeName} width={28} style={styles.logo} />
       <View style={styles.names}>
-        <Txt variant="subheading" numberOfLines={2}>
+        <Txt variant="label" weight="bold" numberOfLines={2}>
           {pkg.storeName}
         </Txt>
         {several ? (
@@ -53,7 +53,7 @@ export function PackageCard({
   );
 
   return (
-    <View style={styles.wrap}>
+    <Card outline style={styles.card}>
       <View style={styles.top}>
         {onOpenStore ? (
           <Press onPress={onOpenStore} accessibilityRole="link" accessibilityLabel={`Open ${pkg.storeName}${several ? `, ${state}` : ""}`} style={styles.store}>
@@ -62,7 +62,7 @@ export function PackageCard({
         ) : (
           <View style={styles.store}>{store}</View>
         )}
-        {onMessage ? <IconButton icon="message-circle" variant="soft" label={`Message ${pkg.storeName}`} onPress={onMessage} /> : null}
+        {onMessage ? <IconButton icon="message-circle" variant="soft" size={38} iconSize={18} label={`Message ${pkg.storeName}`} onPress={onMessage} /> : null}
       </View>
 
       {several && pkg.status === "delayed" ? (
@@ -84,14 +84,14 @@ export function PackageCard({
           ]}
         />
       ) : null}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 16 },
+  card: { gap: 14, paddingTop: 8 },
   top: { flexDirection: "row", alignItems: "center", gap: 12 },
-  store: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
-  logo: { width: 44, height: 44, borderRadius: 22 },
+  store: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 },
+  logo: { width: 28, height: 28, borderRadius: 14 },
   names: { flexShrink: 1 },
 });

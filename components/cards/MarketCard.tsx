@@ -8,7 +8,7 @@ import { router } from "expo-router";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
-const vendors = (count: number) => (count === 0 ? "No vendors yet" : `${count} ${count === 1 ? "vendor" : "vendors"}`);
+const shops = (count: number) => (count === 0 ? "No shops yet" : `${count} ${count === 1 ? "shop" : "shops"}`);
 
 /** A physical market: its picture, its name, and how many sell there. */
 export default function MarketCard({ market, width }: { market: CountedMarket; width: number }) {
@@ -16,7 +16,7 @@ export default function MarketCard({ market, width }: { market: CountedMarket; w
   return (
     <Press
       sink={0.98}
-      accessibilityLabel={`${market.title}, ${vendors(market.storeCount)}`}
+      accessibilityLabel={`${market.title}, ${shops(market.storeCount)}`}
       accessibilityHint="Opens the market"
       onPress={() => router.push({ pathname: "/(root)/screens/markets/[slug]", params: { slug: market.slug, title: market.title } })}
       style={[styles.card, { width, borderColor: colors.line }]}
@@ -27,7 +27,7 @@ export default function MarketCard({ market, width }: { market: CountedMarket; w
           {market.title}
         </Txt>
         <Txt variant="small" color="muted" numberOfLines={1}>
-          {vendors(market.storeCount)}
+          {shops(market.storeCount)}
         </Txt>
       </View>
     </Press>

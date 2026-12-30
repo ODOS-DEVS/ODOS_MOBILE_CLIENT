@@ -1,4 +1,5 @@
 import { formatMoney, haptic, Icon, Media, Press, Txt, type IconName } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { changeSince, plural, share, WEEKDAYS } from "@/utils/sellerFigures";
 import { VENDOR_ORDER_STATUS_LABELS } from "@/utils/vendorOrderFulfillment";
@@ -19,7 +20,7 @@ export function Answer({ question, answer, children }: { question: string; answe
   return (
     <View style={styles.answer}>
       <View style={styles.asked}>
-        <Txt variant="label" color="muted">
+        <Txt variant="small" color="muted">
           {question}
         </Txt>
         <Txt variant="heading">{answer}</Txt>
@@ -54,7 +55,7 @@ export function WeekColumns({ days }: { days: { weekday: number; sales: number; 
               <View
                 style={[
                   styles.weekFill,
-                  { height: day.sales > 0 && most > 0 ? Math.max(4, (day.sales / most) * 104) : 2, backgroundColor: day.sales > 0 ? colors.chart1 : colors.chartGrid, opacity: index === shown || !day.sales ? 1 : 0.42 },
+                  { height: day.sales > 0 && most > 0 ? Math.max(4, (day.sales / most) * 80) : 2, backgroundColor: day.sales > 0 ? colors.chart1 : colors.chartGrid, opacity: index === shown || !day.sales ? 1 : 0.42 },
                 ]}
               />
             </View>
@@ -71,7 +72,7 @@ export function WeekColumns({ days }: { days: { weekday: number; sales: number; 
   );
 }
 
-/** One headline figure. Two sit side by side, divided by space and not by boxes. */
+/** One figure, and how it moved since the period before. */
 export function Figure({
   label,
   value,
@@ -126,10 +127,6 @@ export function Figure({
       {body}
     </View>
   );
-}
-
-export function FigureGrid({ children }: { children: React.ReactNode }) {
-  return <View style={styles.grid}>{children}</View>;
 }
 
 /** Where orders stand. Words carry the status; the bar only shows how much of the whole each one is. */
@@ -220,20 +217,19 @@ export const orders = (count: number) => plural(count, "order");
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0, gap: 5 },
-  answer: { gap: 18 },
-  asked: { gap: 4 },
+  answer: { gap: 14 },
+  asked: { gap: 2 },
   weekWrap: { gap: 10 },
   week: { flexDirection: "row", gap: 4 },
   weekday: { flex: 1, alignItems: "center", gap: 6, minHeight: 48 },
-  weekBar: { height: 104, alignSelf: "stretch", alignItems: "center", justifyContent: "flex-end" },
+  weekBar: { height: 80, alignSelf: "stretch", alignItems: "center", justifyContent: "flex-end" },
   weekFill: { width: "100%", maxWidth: 28, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
-  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 22 },
-  figure: { flexGrow: 1, flexBasis: "44%", minWidth: 130, gap: 2 },
+  figure: { gap: 2 },
   change: { flexDirection: "row", alignItems: "center", gap: 4 },
   bars: { gap: 14 },
   bar: { gap: 6 },
   barWords: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   track: { height: 6, borderTopRightRadius: 3, borderBottomRightRadius: 3 },
   product: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
-  photo: { width: 48, height: 48, borderRadius: 10 },
+  photo: { width: 48, height: 48, borderRadius: radius.md },
 });

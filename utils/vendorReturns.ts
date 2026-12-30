@@ -7,9 +7,9 @@ export const vendorReturnIsOpen = (status: string) => !RESOLVED.has(status);
 const LOOK: Record<string, { label: string; tone: BadgeTone }> = {
   requested: { label: "Requested", tone: "warning" },
   under_review: { label: "Under review", tone: "warning" },
-  approved: { label: "Approved", tone: "accent" },
-  awaiting_return: { label: "Awaiting return", tone: "accent" },
-  received: { label: "Received", tone: "accent" },
+  approved: { label: "Approved", tone: "neutral" },
+  awaiting_return: { label: "Awaiting return", tone: "neutral" },
+  received: { label: "Received", tone: "neutral" },
   refunded: { label: "Refunded", tone: "success" },
   exchanged: { label: "Exchanged", tone: "success" },
   rejected: { label: "Declined", tone: "danger" },

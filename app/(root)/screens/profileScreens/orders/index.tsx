@@ -49,9 +49,9 @@ export default function OrdersScreen() {
   } else if (!orders.length && (isLoadingOrders || !user)) {
     body = (
       <View style={[styles.loading, { paddingHorizontal: horizontalPadding }]} accessible accessibilityLabel="Loading your orders">
-        <Skeleton height={36} />
-        <Skeleton height={236} />
-        <Skeleton height={236} />
+        <Skeleton height={130} />
+        <Skeleton height={130} />
+        <Skeleton height={130} />
       </View>
     );
   } else if (!orders.length && ordersError) {
@@ -68,7 +68,6 @@ export default function OrdersScreen() {
         refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void refresh()} tintColor={colors.muted} />}
         ListHeaderComponent={
           <View style={styles.head}>
-            <Txt variant="title">Your orders</Txt>
             {ordersError ? (
               <Notice
                 tone="warning"
@@ -81,7 +80,7 @@ export default function OrdersScreen() {
             ))}
             {live.length && live.length < orders.length ? (
               <Txt variant="heading" style={styles.before}>
-                Before
+                Past orders
               </Txt>
             ) : null}
             {bothKinds ? (
@@ -109,7 +108,7 @@ export default function OrdersScreen() {
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <ScreenHeader onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" as Href })} />
+      <ScreenHeader title="Orders" onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" as Href })} />
       {body}
     </View>
   );
@@ -119,7 +118,7 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   loading: { gap: 14, paddingTop: 8 },
   head: { gap: 14, paddingTop: 4, paddingBottom: 8 },
-  before: { marginTop: 18 },
+  before: { marginTop: 12 },
   chips: { flexGrow: 0 },
   retry: { alignSelf: "flex-start", marginTop: 8 },
 });

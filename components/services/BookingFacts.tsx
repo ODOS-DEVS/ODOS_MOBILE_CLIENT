@@ -1,5 +1,5 @@
 import { FormPart } from "@/components/services/FormPart";
-import { Card, formatMoney, Icon, ListRow, Media, RowGroup, Txt, type IconName } from "@/components/ui";
+import { formatMoney, Icon, ListRow, Media, RowGroup, Txt, type IconName } from "@/components/ui";
 import { Line } from "@/components/vendor/orders/Panel";
 import { useTheme } from "@/context/ThemeContext";
 import type { Booking, Party } from "@/types/service";
@@ -40,26 +40,24 @@ export function BookingFacts({ booking, viewer }: { booking: Booking; viewer: Pa
     ...(booking.customerNote ? [{ icon: "message-square" as const, text: booking.customerNote, more: viewer === "customer" ? "What you told them" : "What they told you" }] : []),
   ];
   return (
-    <FormPart title="The job">
-      <View style={styles.facts}>
+    <FormPart title="Details">
+      <RowGroup>
         {person ? (
           <View style={styles.fact}>
-            <Media source={person.avatarUrl} name={person.fullName} width={48} style={styles.face} />
+            <Media source={person.avatarUrl} name={person.fullName} width={40} style={styles.face} />
             <View style={styles.words}>
-              <Txt weight="semibold">{person.fullName}</Txt>
+              <Txt variant="label">{person.fullName}</Txt>
               <Txt variant="small" color="muted">
                 {person.roleTitle ? `${person.roleTitle}, doing this job` : "Doing this job"}
               </Txt>
             </View>
           </View>
         ) : null}
-        {facts.map((fact) => (
-          <View key={fact.icon} style={styles.fact}>
-            <View style={[styles.icon, { backgroundColor: colors.surfaceMuted }]}>
-              <Icon name={fact.icon} size={20} strokeWidth={2.1} color={colors.foreground} />
-            </View>
+        {facts.map((fact, index) => (
+          <View key={fact.icon} style={[styles.fact, index || person ? { borderTopWidth: 1, borderTopColor: colors.line } : null]}>
+            <Icon name={fact.icon} size={18} color={colors.muted} />
             <View style={styles.words}>
-              <Txt weight="semibold" selectable>
+              <Txt variant="label" selectable>
                 {fact.text}
               </Txt>
               {fact.more ? (
@@ -70,7 +68,7 @@ export function BookingFacts({ booking, viewer }: { booking: Booking; viewer: Pa
             </View>
           </View>
         ))}
-      </View>
+      </RowGroup>
     </FormPart>
   );
 }
@@ -80,7 +78,7 @@ export function BookingMoney({ booking, viewer }: { booking: Booking; viewer: Pa
   const ended = ["cancelled", "declined", "expired"].includes(booking.status);
   return (
     <FormPart title={viewer === "customer" ? "Price" : "Money"}>
-      <Card style={styles.lines}>
+      <RowGroup style={styles.lines}>
         <Line label="Service" value={formatMoney(booking.baseAmount)} />
         {booking.addons.map((line) => (
           <Line key={line.title} label={line.quantity > 1 ? `${line.title}, ${line.quantity}` : line.title} value={formatMoney(line.lineTotal)} />
@@ -93,7 +91,7 @@ export function BookingMoney({ booking, viewer }: { booking: Booking; viewer: Pa
             {live ? `${formatMoney(booking.amountPaid)} paid and held by ODOS.` : `${formatMoney(booking.amountPaid)} paid.`}
           </Txt>
         ) : null}
-      </Card>
+      </RowGroup>
     </FormPart>
   );
 }
@@ -112,8 +110,8 @@ export function BookingHistory({ booking, viewer }: { booking: Booking; viewer: 
   if (!booking.history.length) return null;
   const by = (role: string) => (role === viewer ? "by you" : role === "customer" ? "by the customer" : role === "provider" ? "by the provider" : role === "admin" ? "by ODOS" : null);
   return (
-    <RowGroup soft>
-      <ListRow icon={open ? "chevron-up" : "clock"} title={open ? "Hide what has happened" : "What has happened so far"} trailing={open ? <View /> : undefined} onPress={() => setOpen(!open)} />
+    <RowGroup>
+      <ListRow icon={open ? "chevron-up" : "clock"} title={open ? "Hide history" : "Booking history"} trailing={open ? <View /> : undefined} onPress={() => setOpen(!open)} />
       {open ? (
         <View style={styles.events}>
           {[...booking.history].reverse().map((event, index) => (
@@ -135,13 +133,11 @@ export function BookingHistory({ booking, viewer }: { booking: Booking; viewer: 
 }
 
 const styles = StyleSheet.create({
-  facts: { gap: 16 },
-  fact: { flexDirection: "row", alignItems: "center", gap: 14 },
-  icon: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
-  face: { width: 48, height: 48, borderRadius: 24 },
+  fact: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 11 },
+  face: { width: 40, height: 40, borderRadius: 20 },
   words: { flex: 1, minWidth: 0, gap: 1 },
-  lines: { gap: 10 },
-  events: { gap: 16, paddingHorizontal: 20, paddingTop: 6, paddingBottom: 20 },
-  event: { flexDirection: "row", gap: 14 },
-  dot: { width: 9, height: 9, borderRadius: 5, marginTop: 6 },
+  lines: { gap: 8, padding: 14 },
+  events: { gap: 14, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },
+  event: { flexDirection: "row", gap: 12 },
+  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
 });

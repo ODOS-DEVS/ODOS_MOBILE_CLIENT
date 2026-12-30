@@ -1,7 +1,6 @@
 import { Button, Icon, Txt } from "@/components/ui";
-import { ClothPanel } from "@/components/vendor/ClothPanel";
+import { StateCard } from "@/components/vendor/SellerSection";
 import { PhotoSourceSheet } from "@/components/vendor/PhotoSourceSheet";
-import type { ClothName } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { uploadBusinessCertificate } from "@/services/storeService";
@@ -43,35 +42,31 @@ export function StoreVerificationCard({ store, session }: { store: ManagedStoreP
     }
   };
 
-  const look: Record<typeof status, { tone: ClothName; title: string; text: string; button: string }> = {
+  const look: Record<typeof status, { title: string; text: string; button: string }> = {
     verified: {
-      tone: "leaf",
       title: "You’re verified",
       text: `Shoppers see the badge on your shop.${store.verifiedAt ? ` Confirmed ${longDay(store.verifiedAt)}.` : ""} You keep it while we read a newer certificate.`,
       button: "Replace the certificate",
     },
     pending: {
-      tone: "maize",
       title: "We’re reading your certificate",
       text: "There is nothing else to do. We’ll email you either way.",
       button: "Replace the certificate",
     },
     unverified: {
-      tone: "sky",
       title: "Get the badge shoppers trust",
       text: "Send a photo or PDF of your business certificate and we’ll check it.",
       button: "Upload certificate",
     },
   };
-  const { tone, title, text, button } = look[status];
+  const { title, text, button } = look[status];
 
   return (
     <View style={styles.wrap}>
-      <ClothPanel tone={tone} title={title} body={text} />
+      <StateCard title={title} body={text} />
       <Button
         label={button}
         icon="upload"
-        size="lg"
         variant={status === "unverified" ? "accent" : "outline"}
         loading={uploading}
         onPress={() => setPicking(true)}
@@ -81,7 +76,7 @@ export function StoreVerificationCard({ store, session }: { store: ManagedStoreP
           <Txt variant="subheading">Until you’re verified</Txt>
           {LIMITS.map((limit) => (
             <View key={limit} style={styles.limit}>
-              <Icon name="minus" size={18} color={colors.muted} style={styles.mark} />
+              <Icon name="minus" size={16} color={colors.muted} style={styles.mark} />
               <Txt variant="label" weight="regular" style={styles.words}>
                 {limit}
               </Txt>

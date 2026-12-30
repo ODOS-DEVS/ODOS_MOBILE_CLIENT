@@ -38,7 +38,7 @@ export function Withdrawals({ withdrawals }: { withdrawals: Withdrawal[] }) {
           <View key={request.id} style={styles.row}>
             <Mark icon="banknote" />
             <View style={styles.words}>
-              <Txt weight="semibold" tabular>
+              <Txt variant="label" tabular>
                 {formatMoney(request.amount)}
               </Txt>
               <Txt variant="small" color="muted" tabular>
@@ -127,8 +127,8 @@ export function WalletHistory({ entries }: { entries: WalletEntry[] }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 12 },
-  mark: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
+  row: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 10 },
+  mark: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   words: { flex: 1, minWidth: 0, gap: 2 },
   sums: { alignItems: "flex-end", flexShrink: 0, maxWidth: "45%" },
   empty: { paddingTop: 8 },

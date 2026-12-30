@@ -1,9 +1,8 @@
 import { FilterBar } from "@/components/catalog/FilterBar";
-import { PageBar, PageIntro } from "@/components/catalog/PageIntro";
 import { ProductList } from "@/components/catalog/ProductList";
 import SearchField from "@/components/search/SearchField";
-import { Chip, ChipRow } from "@/components/ui";
-import { clothFor } from "@/constants/theme";
+import { Chip, ChipRow, Media, ScreenHeader, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useStore } from "@/hooks/useCommerce";
 import { useInfiniteCatalogProducts } from "@/hooks/useInfiniteCatalogProducts";
@@ -18,7 +17,7 @@ import { StyleSheet, View } from "react-native";
 
 const NO_STORES: ReadonlySet<string> = new Set();
 
-/** One shop's products to search and narrow: all of them, or one shelf. */
+/** One shop's products to search and narrow: all of them, or one of its sections. */
 export default function StoreProductsScreen() {
   const params = useLocalSearchParams<{ id: string; title?: string; sectionId?: string; categorySlug?: string }>();
   const { colors } = useTheme();
@@ -46,8 +45,7 @@ export default function StoreProductsScreen() {
   );
   const more = !onShelf && pages.hasMore;
   const waiting = onShelf ? sectionsLoading : pages.isLoading || (pages.isCollecting && !products.length);
-  const storeName = store?.title ?? params.title ?? "This store";
-  const cloth = clothFor(store?.id ?? params.id);
+  const storeName = store?.title ?? params.title ?? "This shop";
   const narrowed = Boolean(words) || activeCount(filters) > 0;
 
   const categories = useMemo(() => {
@@ -58,7 +56,7 @@ export default function StoreProductsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <PageBar cloth={cloth} />
+      <ScreenHeader title={section?.title ?? storeName} subtitle={waiting ? undefined : countWords(products.length, more)} />
       <ProductList
         hideSeller
         viewOnly={store?.isOnVacation}
@@ -97,17 +95,10 @@ export default function StoreProductsScreen() {
                   message: `See what else ${storeName} sells.`,
                   action: { label: "All products", onPress: () => setSectionId(undefined) },
                 }
-              : { icon: "package", title: "No products yet", message: "This store hasn’t listed any products yet." }
+              : { icon: "package", title: "No products yet", message: "This shop hasn’t listed any products yet." }
         }
         header={
           <>
-            <PageIntro
-              title={section?.title ?? storeName}
-              message={section?.description ?? (waiting ? "Looking…" : countWords(products.length, more))}
-              inset={pad}
-              cloth={cloth}
-              photo={section?.coverUrl}
-            />
             <View style={[styles.search, { paddingHorizontal: pad }]}>
               <SearchField embedded value={query} onChangeText={setQuery} placeholder={`Search ${section?.title ?? storeName}`} />
             </View>
@@ -118,6 +109,16 @@ export default function StoreProductsScreen() {
                   <Chip key={item.id} label={item.title} selected={item === section} onPress={() => setSectionId(item.id)} />
                 ))}
               </ChipRow>
+            ) : null}
+            {section?.coverUrl || section?.description ? (
+              <View style={[styles.section, { paddingHorizontal: pad }]}>
+                {section.coverUrl ? <Media source={section.coverUrl} name={section.title} style={styles.cover} /> : null}
+                {section.description ? (
+                  <Txt variant="small" color="muted">
+                    {section.description}
+                  </Txt>
+                ) : null}
+              </View>
             ) : null}
             <FilterBar
               filters={filters}
@@ -135,6 +136,8 @@ export default function StoreProductsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  search: { marginBottom: 12 },
+  search: { marginTop: 4, marginBottom: 10 },
   shelves: { marginBottom: 10 },
+  section: { gap: 8, marginBottom: 12 },
+  cover: { aspectRatio: 3, borderRadius: radius.lg, borderCurve: "continuous" },
 });

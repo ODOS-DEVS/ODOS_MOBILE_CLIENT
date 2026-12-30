@@ -1,9 +1,8 @@
 import { FilterBar } from "@/components/catalog/FilterBar";
-import { PageBar, PageIntro } from "@/components/catalog/PageIntro";
 import { ProductList } from "@/components/catalog/ProductList";
-import { cloth } from "@/constants/theme";
+import { ScreenHeader, Txt } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
-import { showWords, useFilteredProducts, useFilterStores } from "@/hooks/useProductFilters";
+import { countWords, showWords, useFilteredProducts, useFilterStores } from "@/hooks/useProductFilters";
 import { useForYouRecommendations } from "@/hooks/useRecommendations";
 import { useResponsive } from "@/styles/responsive";
 import { activeCount, type ProductFilters } from "@/utils/productFilters";
@@ -29,7 +28,7 @@ export default function RecommendationScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <PageBar cloth={cloth.indigo} />
+      <ScreenHeader title={feed.title} subtitle={isLoading || !feed.products.length ? undefined : countWords(products.length)} />
       <ProductList
         products={products}
         isLoading={isLoading}
@@ -55,7 +54,11 @@ export default function RecommendationScreen() {
         }
         header={
           <>
-            <PageIntro title={feed.title} message={feed.subtitle} inset={pad} cloth={cloth.indigo} />
+            {feed.subtitle ? (
+              <Txt variant="small" color="muted" style={{ paddingHorizontal: pad, marginBottom: 10 }}>
+                {feed.subtitle}
+              </Txt>
+            ) : null}
             {feed.products.length ? (
               <FilterBar filters={filters} onChange={setFilters} inset={pad} options={{ stores }} resultLabel={showWords(products.length)} />
             ) : null}

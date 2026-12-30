@@ -30,7 +30,7 @@ export function ReviewedProduct({
     <View style={styles.row}>
       <Media source={imageUrl} name={title} style={styles.photo} />
       <View style={styles.words}>
-        <Txt weight="semibold" numberOfLines={2}>
+        <Txt variant="label" numberOfLines={2}>
           {title}
         </Txt>
         {lines.filter(Boolean).map((line) => (
@@ -48,8 +48,8 @@ export function ReviewedProduct({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: 14, paddingVertical: 12 },
-  photo: { width: 76, height: 76, borderRadius: radius.md },
+  row: { flexDirection: "row", gap: 12, paddingVertical: 8 },
+  photo: { width: 56, height: 56, borderRadius: radius.md },
   words: { flex: 1, minWidth: 0, gap: 3 },
   badge: { flexDirection: "row", marginTop: 4 },
 });

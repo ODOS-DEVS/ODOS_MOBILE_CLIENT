@@ -1,7 +1,6 @@
 import { FilterBar } from "@/components/catalog/FilterBar";
-import { PageBar, PageIntro } from "@/components/catalog/PageIntro";
 import { ProductList } from "@/components/catalog/ProductList";
-import { cloth } from "@/constants/theme";
+import { ScreenHeader, Txt } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import { useDealProducts } from "@/hooks/useDealProducts";
 import { countWords, showWords, useFilteredProducts, useFilterStores } from "@/hooks/useProductFilters";
@@ -29,7 +28,7 @@ export default function PromoDealsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <PageBar cloth={cloth.maize} />
+      <ScreenHeader title={params.title || "Price cuts"} subtitle={waiting ? undefined : countWords(products.length, pages.hasMore)} />
       <ProductList
         {...pages}
         products={products}
@@ -50,17 +49,16 @@ export default function PromoDealsScreen() {
             : {
                 icon: "badge-percent",
                 title: "Nothing reduced right now",
-                message: "Stores change their prices all the time. Check back soon.",
+                message: "Shops change their prices all the time. Check back soon.",
               }
         }
         header={
           <>
-            <PageIntro
-              title={params.title || "Price cuts"}
-              message={params.subtitle || (waiting ? "Looking…" : countWords(products.length, pages.hasMore))}
-              inset={pad}
-              cloth={cloth.maize}
-            />
+            {params.subtitle ? (
+              <Txt variant="small" color="muted" style={{ paddingHorizontal: pad, marginBottom: 10 }}>
+                {params.subtitle}
+              </Txt>
+            ) : null}
             <FilterBar
               filters={filters}
               onChange={setFilters}

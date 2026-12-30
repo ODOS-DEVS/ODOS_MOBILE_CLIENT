@@ -1,14 +1,12 @@
-import { Icon, Press, Txt } from "@/components/ui";
+import { Badge, Icon, Press, Txt, type BadgeTone } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
-const HOLE = 22;
-
-/** A paper voucher: what it gives above the tear, how it is doing below. */
+/** A voucher in two parts: what it gives, then its code and how it is doing. */
 export function VoucherTicket({
-  look,
+  spent = false,
   reward,
   title,
   code,
@@ -16,56 +14,47 @@ export function VoucherTicket({
   facts,
   onPress,
 }: {
-  /** The cloth it is cut from. Without one it is spent paper. */
-  look?: { fill: string; ink: string };
+  /** It gives nothing any more: ended, used up, paused or turned down. */
+  spent?: boolean;
   reward: string;
   title: string;
   code: string;
-  state?: string;
+  state?: { label: string; tone: BadgeTone };
   facts: string;
   onPress?: () => void;
 }) {
   const { colors } = useTheme();
-  const fill = look?.fill ?? colors.surfaceMuted;
-  const color = look?.ink ?? colors.foreground;
   const body = (
     <>
       <View style={styles.top}>
         <View style={styles.line}>
-          <Txt variant="label" selectable={!onPress} style={[styles.fill, { color }]} numberOfLines={1}>
-            {code}
+          <Txt variant="subheading" color={spent ? "muted" : "accentInk"} style={styles.reward}>
+            {reward}
           </Txt>
-          {state ? (
-            <Txt variant="label" weight="bold" style={{ color }}>
-              {state}
-            </Txt>
-          ) : null}
+          {state ? <Badge {...state} /> : null}
+          {onPress ? <Icon name="ellipsis" size={18} color={colors.muted} /> : null}
         </View>
-        <Txt variant="title" accessibilityRole="none" style={{ color }}>
-          {reward}
-        </Txt>
         {title && title !== reward ? (
-          <Txt numberOfLines={2} style={{ color }}>
+          <Txt variant="small" numberOfLines={2}>
             {title}
           </Txt>
         ) : null}
       </View>
-      <View style={styles.tear}>
-        <View style={[styles.hole, styles.left, { backgroundColor: colors.background }]} />
-        <View style={[styles.dashes, { borderColor: color }]} />
-        <View style={[styles.hole, styles.right, { backgroundColor: colors.background }]} />
-      </View>
-      <View style={[styles.line, styles.stub]}>
-        <Txt variant="small" tabular style={[styles.fill, { color }]}>
-          {facts}
+      <View style={[styles.stub, { borderColor: colors.line }]}>
+        <Txt variant="label" weight="bold" selectable={!onPress}>
+          {code}
         </Txt>
-        {onPress ? <Icon name="ellipsis" size={20} color={color} /> : null}
+        {facts ? (
+          <Txt variant="small" color="muted" tabular>
+            {facts}
+          </Txt>
+        ) : null}
       </View>
     </>
   );
-  const box = [styles.ticket, { backgroundColor: fill }];
+  const box = [styles.ticket, { borderColor: colors.line }];
   return onPress ? (
-    <Press onPress={onPress} sink={0.98} accessibilityLabel={[reward, code, state, facts].filter(Boolean).join(". ")} accessibilityHint="Opens what you can do with it" style={box}>
+    <Press onPress={onPress} sink={0.98} accessibilityLabel={[reward, code, state?.label, facts].filter(Boolean).join(". ")} accessibilityHint="Opens what you can do with it" style={box}>
       {body}
     </Press>
   ) : (
@@ -76,14 +65,9 @@ export function VoucherTicket({
 }
 
 const styles = StyleSheet.create({
-  ticket: { borderRadius: radius.lg, borderCurve: "continuous", overflow: "hidden" },
-  fill: { flex: 1, minWidth: 0 },
-  top: { padding: 20, paddingBottom: 12, gap: 4 },
-  line: { flexDirection: "row", alignItems: "center", gap: 12 },
-  tear: { height: HOLE, justifyContent: "center" },
-  dashes: { borderTopWidth: 2, borderStyle: "dashed", marginHorizontal: HOLE, opacity: 0.35 },
-  hole: { position: "absolute", width: HOLE, height: HOLE, borderRadius: HOLE / 2 },
-  left: { left: -HOLE / 2 },
-  right: { right: -HOLE / 2 },
-  stub: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 16 },
+  ticket: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 14 },
+  top: { gap: 2, paddingVertical: 12 },
+  line: { flexDirection: "row", alignItems: "center", gap: 10 },
+  reward: { flex: 1, minWidth: 0 },
+  stub: { borderTopWidth: 1, borderStyle: "dashed", paddingVertical: 10, gap: 1 },
 });

@@ -1,9 +1,8 @@
-import { Badge, Button, EmptyState, ErrorState, formatMoney, ListRow, Notice, RowSkeleton, Sheet, Txt } from "@/components/ui";
-import { ClothPanel } from "@/components/vendor/ClothPanel";
+import { Badge, Button, EmptyState, ErrorState, formatMoney, formatPrice, ListRow, Notice, RowGroup, RowSkeleton, Sheet, Txt } from "@/components/ui";
 import { SearchBox } from "@/components/vendor/orders/SearchBox";
 import { SellerScreen, useSellerBottom } from "@/components/vendor/SellerScreen";
-import { FigureLine, SellerSection } from "@/components/vendor/SellerSection";
-import { clothFor } from "@/constants/theme";
+import { FigureGroup, FigureLine, SellerSection } from "@/components/vendor/SellerSection";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useSellerPages } from "@/hooks/useSellerPages";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
@@ -37,7 +36,7 @@ export default function VendorCustomersScreen() {
   const { items, error } = customers;
 
   return (
-    <SellerScreen requires="products">
+    <SellerScreen title="Customers" requires="products">
       {error && !items.length ? (
         <ErrorState error={error} onRetry={() => void customers.refresh()} />
       ) : (
@@ -52,7 +51,6 @@ export default function VendorCustomersScreen() {
           onEndReached={() => void customers.loadMore()}
           ListHeaderComponent={
             <View style={[styles.head, { paddingHorizontal: horizontalPadding }]}>
-              <Txt variant="title">Customers</Txt>
               {items.length || text ? <SearchBox value={text} onChange={setText} label="Search customers" placeholder="Name or phone number" /> : null}
             </View>
           }
@@ -67,9 +65,7 @@ export default function VendorCustomersScreen() {
             ) : query ? (
               <EmptyState icon="search" title="No customers match" message="Try part of the name, or the last few digits of the phone number." />
             ) : (
-              <View style={{ paddingHorizontal: horizontalPadding }}>
-                <ClothPanel tone="sky" title="Your first customer is on the way" body="Everyone who orders from you shows up here, with what they bought and how to reach them." />
-              </View>
+              <EmptyState icon="users" title="No customers yet" message="Everyone who orders from you shows up here, with what they bought and how to reach them." />
             )
           }
           ListFooterComponent={
@@ -91,7 +87,7 @@ export default function VendorCustomersScreen() {
                 description={`${plural(item.orderCount, "order")}${item.lastOrderAt ? `, last on ${shortDay(item.lastOrderAt)}` : ""}`}
                 leading={<Face name={item.customerName} />}
                 trailing={
-                  <Txt weight="semibold" tabular>
+                  <Txt variant="label" weight="bold" tabular>
                     {formatMoney(item.totalSpent)}
                   </Txt>
                 }
@@ -110,11 +106,11 @@ export default function VendorCustomersScreen() {
 }
 
 function Face({ name }: { name: string }) {
-  const { fill, ink } = clothFor(name);
+  const { colors } = useTheme();
   const letters = name.split(/\s+/).map((word) => word[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
   return (
-    <View style={[styles.face, { backgroundColor: fill }]}>
-      <Txt variant="label" weight="bold" maxFontSizeMultiplier={1.2} style={{ color: ink }}>
+    <View style={[styles.face, { backgroundColor: colors.surfaceMuted }]}>
+      <Txt variant="label" weight="bold" maxFontSizeMultiplier={1.2}>
         {letters}
       </Txt>
     </View>
@@ -134,11 +130,12 @@ function Customer({ customer, onLeave }: { customer: VendorCustomer; onLeave: ()
   const place = address ? [address.addressStreet, address.addressCity, address.addressRegion].filter(Boolean).join(", ") : "";
   return (
     <View style={styles.sheet}>
-      <ClothPanel
-        tone="maize"
-        eyebrow="Spent with you"
-        number={formatMoney(customer.totalSpent)}
-        body={`${plural(customer.orderCount, "order")}, about ${formatMoney(customer.orderCount ? customer.totalSpent / customer.orderCount : 0)} each`}
+      <FigureGroup
+        figures={[
+          { label: "Spent with you", value: formatPrice(customer.totalSpent) },
+          { label: "Orders", value: String(customer.orderCount) },
+          { label: "Usual order", value: formatPrice(customer.orderCount ? customer.totalSpent / customer.orderCount : 0) },
+        ]}
       />
       {phone ? (
         <View style={styles.reach}>
@@ -153,13 +150,13 @@ function Customer({ customer, onLeave }: { customer: VendorCustomer; onLeave: ()
         <FigureLine label="Last order" value={customer.lastOrderAt ? longDay(customer.lastOrderAt) : "None"} last={!place} />
         {place ? <FigureLine label="Last delivered to" value={place} last /> : null}
       </View>
-      <SellerSection title="Recent orders" gap={4}>
+      <SellerSection title="Recent orders">
         {orders.error && !orders.data ? (
           <ErrorState error={orders.error} onRetry={() => void orders.refresh()} />
         ) : !orders.data ? (
           <RowSkeleton />
         ) : orders.data.length ? (
-          <View style={styles.wide}>
+          <RowGroup>
             {orders.data.map((order, index, all) => (
               <ListRow
                 key={order.id}
@@ -173,7 +170,7 @@ function Customer({ customer, onLeave }: { customer: VendorCustomer; onLeave: ()
                 }}
               />
             ))}
-          </View>
+          </RowGroup>
         ) : (
           <Txt color="muted">No recent orders under this name.</Txt>
         )}
@@ -183,11 +180,10 @@ function Customer({ customer, onLeave }: { customer: VendorCustomer; onLeave: ()
 }
 
 const styles = StyleSheet.create({
-  head: { gap: 14, paddingTop: 8, paddingBottom: 8 },
-  face: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  head: { paddingTop: 4, paddingBottom: 6 },
+  face: { width: 40, height: 40, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
   reach: { flexDirection: "row", gap: 10 },
   grow: { flex: 1 },
   foot: { gap: 10, paddingVertical: 16 },
   sheet: { gap: 20 },
-  wide: { marginHorizontal: -16 },
 });

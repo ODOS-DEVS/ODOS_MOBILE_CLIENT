@@ -49,7 +49,7 @@ export function PaymentReturn({ kind: assumed }: { kind?: PendingPaymentKind }) 
         message="We couldn't find a payment reference. If you were charged, check your orders."
         actions={
           <>
-            <Button full size="lg" label="View your orders" onPress={openOrders} />
+            <Button full size="lg" variant="accent" label="View your orders" onPress={openOrders} />
             <Button full size="lg" variant="outline" label="Keep shopping" onPress={openHome} />
           </>
         }
@@ -62,7 +62,7 @@ export function PaymentReturn({ kind: assumed }: { kind?: PendingPaymentKind }) 
         tone="warning"
         title="Log in to see your payment"
         message="Your payment is safe. Log in with the account you paid from and we'll check it."
-        actions={<Button full size="lg" label="Log in" onPress={() => openSignInFromApp(router)} />}
+        actions={<Button full size="lg" variant="accent" label="Log in" onPress={() => openSignInFromApp(router)} />}
       />
     );
   }

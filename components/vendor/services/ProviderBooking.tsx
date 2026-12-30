@@ -1,10 +1,10 @@
 import { bookingAddress, BookingFacts, BookingHistory, BookingMoney, bookingWhen } from "@/components/services/BookingFacts";
-import { bookingSteps } from "@/components/services/BookingProgress";
+import { BookingProgress, bookingSteps } from "@/components/services/BookingProgress";
 import { DisputePanel, useDispute } from "@/components/services/DisputePanel";
 import { openDirections, QuickActions, type QuickAction } from "@/components/services/QuickActions";
-import { bookingCloth, StatePanel } from "@/components/services/StatePanel";
 import { BottomBar, Button, ErrorState, formatMoney, ListRow, Notice, RowGroup, Txt } from "@/components/ui";
 import { SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
+import { StateCard } from "@/components/vendor/SellerSection";
 import { AssignSheet, RefuseSheet } from "@/components/vendor/services/BookingSheets";
 import { useBookingMoves } from "@/components/vendor/services/useBookingMoves";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
@@ -128,17 +128,16 @@ function Job({ booking, setBooking, refresh, refreshing }: { booking: Booking; s
   return (
     <View style={styles.fill}>
       <SellerScroll onRefresh={() => void refreshAll()} isRefreshing={refreshing}>
-        <StatePanel
-          tone={bookingCloth(booking, "provider", hold)}
-          over={["cancelled", "declined", "expired"].includes(booking.status) ? undefined : bookingWhen(booking).text}
+        <StateCard
+          note={["cancelled", "declined", "expired"].includes(booking.status) ? undefined : bookingWhen(booking).text}
           title={headline(booking, hold)}
           body={booking.isSelfBooking ? "You can’t accept your own booking. This one was made from the account that owns the service." : standing(booking, hold, now)}
-          steps={steps}
-          stopped={booking.status === "disputed"}
-        />
+        >
+          {steps ? <BookingProgress {...steps} stopped={booking.status === "disputed"} /> : null}
+        </StateCard>
         <View style={styles.words}>
           <Txt variant="heading">{booking.serviceTitle ?? "Booking"}</Txt>
-          <Txt color="muted" selectable>
+          <Txt variant="small" color="muted" selectable>
             {[booking.customerName ? `for ${booking.customerName}` : null, booking.bookingNumber].filter(Boolean).join(", ")}
           </Txt>
         </View>
@@ -151,7 +150,7 @@ function Job({ booking, setBooking, refresh, refreshing }: { booking: Booking; s
         <BookingHistory booking={booking} viewer="provider" />
 
         {refusal ? (
-          <RowGroup soft>
+          <RowGroup>
             <ListRow icon="x" title={refusal === "declined" ? "Decline this booking" : "Cancel this booking"} destructive onPress={() => setRefusing({ to: refusal, open: true })} />
           </RowGroup>
         ) : null}
@@ -197,5 +196,5 @@ function Job({ booking, setBooking, refresh, refreshing }: { booking: Booking; s
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  words: { gap: 3 },
+  words: { gap: 2 },
 });

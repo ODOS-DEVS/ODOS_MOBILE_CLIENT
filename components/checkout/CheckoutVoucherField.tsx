@@ -60,14 +60,9 @@ export function CheckoutVoucherField({ voucher }: { voucher: CheckoutVoucher }) 
       ) : null}
       {offers.length > 0 ? (
         <ChipRow inset={0}>
-            {offers.slice(0, SHOWN).map((offer) => (
-              <Chip
-                key={offer.voucherId}
-                icon="ticket"
-                label={`${offer.code}, save ${formatPrice(offer.discountAmount)}`}
-                onPress={() => apply(offer.code)}
-              />
-            ))}
+          {offers.slice(0, SHOWN).map((offer) => (
+            <Chip key={offer.voucherId} icon="ticket" label={`${offer.code}, save ${formatPrice(offer.discountAmount)}`} onPress={() => apply(offer.code)} />
+          ))}
         </ChipRow>
       ) : null}
     </View>

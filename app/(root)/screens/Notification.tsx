@@ -74,6 +74,8 @@ export default function NotificationScreen() {
   return (
     <View style={page}>
       <ScreenHeader
+        title="Notifications"
+        subtitle={waiting || !feed.items.length ? undefined : unread ? `${unread} new` : "All read"}
         actions={<IconButton icon="settings" label="Notification settings" onPress={() => router.push(SETTINGS)} />}
       />
       <SectionList
@@ -89,22 +91,17 @@ export default function NotificationScreen() {
           if (hasMoreActivity && !isLoadingMore) void loadMoreActivity();
         }}
         ListHeaderComponent={
-          <View style={[styles.head, { paddingHorizontal: horizontalPadding }]}>
-            <Txt variant="title" accessibilityLiveRegion="polite">
-              {waiting ? "Notifications" : unread ? `${unread} new` : feed.items.length ? "All caught up" : "Notifications"}
-            </Txt>
-            {feed.items.length ? (
-              <View style={styles.tools}>
-                <Chip label="All" selected={show === "all"} onPress={() => setShow("all")} />
-                <Chip label="Unread" selected={show === "unread"} onPress={() => setShow("unread")} />
-                <View style={styles.grow} />
-                {unread ? <Button label="Mark all read" size="sm" variant="ghost" loading={marking} onPress={() => void markAll()} style={styles.mark} /> : null}
-              </View>
-            ) : null}
-          </View>
+          feed.items.length ? (
+            <View style={[styles.tools, { paddingHorizontal: horizontalPadding }]}>
+              <Chip label="All" selected={show === "all"} onPress={() => setShow("all")} />
+              <Chip label="Unread" selected={show === "unread"} onPress={() => setShow("unread")} />
+              <View style={styles.grow} />
+              {unread ? <Button label="Mark all read" size="sm" variant="ghost" loading={marking} onPress={() => void markAll()} style={styles.mark} /> : null}
+            </View>
+          ) : undefined
         }
         renderSectionHeader={({ section }) => (
-          <Txt variant="heading" style={[styles.day, { paddingHorizontal: horizontalPadding }]}>
+          <Txt variant="subheading" accessibilityRole="header" style={[styles.day, { paddingHorizontal: horizontalPadding }]}>
             {section.title}
           </Txt>
         )}
@@ -139,9 +136,8 @@ export default function NotificationScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  head: { paddingTop: 4, gap: 12 },
-  tools: { flexDirection: "row", alignItems: "center", gap: 8 },
+  tools: { paddingTop: 4, flexDirection: "row", alignItems: "center", gap: 8 },
   mark: { paddingHorizontal: 0 },
   grow: { flex: 1 },
-  day: { paddingTop: 22, paddingBottom: 6 },
+  day: { paddingTop: 20, paddingBottom: 4 },
 });

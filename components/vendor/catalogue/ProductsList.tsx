@@ -1,5 +1,4 @@
 import { BottomBar, Button, Chip, ChipRow, EmptyState, ErrorState, haptic, IconButton, Notice, Press, Sheet, Txt } from "@/components/ui";
-import { ClothButton, ClothPanel } from "@/components/vendor/ClothPanel";
 import { ProductActions } from "@/components/vendor/catalogue/ProductActions";
 import { CountStepper } from "@/components/vendor/catalogue/CountStepper";
 import { ProductRow } from "@/components/vendor/catalogue/ProductRow";
@@ -99,11 +98,12 @@ export function ProductsList({ initialFilter = "all" }: { initialFilter?: Produc
   if (!products.length && !complete) return error ? <ErrorState error={error} onRetry={() => void refresh()} /> : <SellerSkeleton />;
   if (!products.length) {
     return (
-      <View style={{ paddingHorizontal: horizontalPadding, paddingTop: 12 }}>
-        <ClothPanel tone="maize" title="Put your first product on sale" body="Take a photo, set a price and say how many you have. ODOS checks each product before shoppers see it.">
-          <ClothButton tone="maize" icon="camera" label="Add a product" onPress={add} />
-        </ClothPanel>
-      </View>
+      <EmptyState
+        icon="package"
+        title="No products yet"
+        message="Take a photo, set a price and say how many you have. ODOS checks each product before shoppers see it."
+        action={{ label: "Add a product", icon: "camera", variant: "accent", onPress: add }}
+      />
     );
   }
 
@@ -122,7 +122,7 @@ export function ProductsList({ initialFilter = "all" }: { initialFilter?: Produc
           <View style={styles.head}>
             <View style={[styles.tools, { paddingHorizontal: horizontalPadding }]}>
               <SearchBox value={query} onChange={setQuery} label="Search products" placeholder="Search by name or category" style={styles.fill} />
-              <IconButton icon="arrow-up-down" variant="soft" size={52} label={`Sort: ${PRODUCT_SORTS.find((entry) => entry.value === sort)!.label}`} onPress={() => setSorting(true)} />
+              <IconButton icon="arrow-up-down" variant="soft" size={46} label={`Sort: ${PRODUCT_SORTS.find((entry) => entry.value === sort)!.label}`} onPress={() => setSorting(true)} />
             </View>
             <ChipRow inset={horizontalPadding}>
               {PRODUCT_FILTERS.filter(({ value }) => value === "all" || counts[value] > 0 || value === filter).map(({ value, label }) => (
@@ -243,7 +243,7 @@ export function ProductsList({ initialFilter = "all" }: { initialFilter?: Produc
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  head: { gap: 14, paddingTop: 8 },
+  head: { gap: 10, paddingTop: 4, paddingBottom: 4 },
   tools: { flexDirection: "row", alignItems: "center", gap: 10 },
   foot: { paddingVertical: 20 },
   selected: { flexDirection: "row", alignItems: "center", gap: 8 },

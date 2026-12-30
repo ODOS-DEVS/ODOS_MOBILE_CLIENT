@@ -1,4 +1,4 @@
-import { Badge, formatMoney, haptic, Icon, Media, Press, Txt } from "@/components/ui";
+import { Badge, formatMoney, haptic, Icon, Media, Press, Rule, Txt } from "@/components/ui";
 import { Pop } from "@/components/brand/Reveal";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
@@ -42,11 +42,11 @@ function Item({ line, ticked, onToggle }: { line: VendorOrderLine; ticked?: bool
   const options = lineOptions(line);
   const body = (
     <>
-      <Media source={resolveApiMediaUrl(line.imageUrl)} name={line.title} width={76} style={[styles.photo, ticked ? styles.dim : null]} />
+      <Media source={resolveApiMediaUrl(line.imageUrl)} name={line.title} width={60} style={[styles.photo, ticked ? styles.dim : null]} />
       <View style={[styles.words, ticked ? styles.dim : null]}>
         {/* Never cut short: this is the packing list. */}
-        <Txt weight="semibold">
-          <Txt weight="bold" color={line.quantity > 1 ? "accentInk" : "foreground"} tabular>
+        <Txt variant="label">
+          <Txt variant="label" weight="bold" color={line.quantity > 1 ? "accentInk" : "foreground"} tabular>
             {line.quantity} ×{" "}
           </Txt>
           {line.title}
@@ -69,10 +69,10 @@ function Item({ line, ticked, onToggle }: { line: VendorOrderLine; ticked?: bool
       style={styles.item}
     >
       {body}
-      <View style={[styles.tick, ticked ? { backgroundColor: colors.success } : { borderWidth: 2, borderColor: colors.muted }]}>
+      <View style={[styles.tick, ticked ? { backgroundColor: colors.accent } : { borderWidth: 1.5, borderColor: colors.muted }]}>
         {ticked ? (
           <Pop>
-            <Icon name="check" size={18} strokeWidth={3} color={colors.background} />
+            <Icon name="check" size={16} strokeWidth={3} color={colors.accentForeground} />
           </Pop>
         ) : null}
       </View>
@@ -82,6 +82,7 @@ function Item({ line, ticked, onToggle }: { line: VendorOrderLine; ticked?: bool
 
 /** What the shop is paid, and how that was worked out. */
 export function OrderMoney({ order }: { order: VendorOrder }) {
+  const { colors } = useTheme();
   const subtotal = order.items.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
   const cancelled = order.status === "cancelled";
   const receives = cancelled ? 0 : shopReceives(order);
@@ -96,16 +97,8 @@ export function OrderMoney({ order }: { order: VendorOrder }) {
         : "Yours after delivery";
 
   return (
-    <Panel title="You receive">
-      <View>
-        <Txt variant="display" tabular numberOfLines={1} adjustsFontSizeToFit>
-          {formatMoney(receives ?? order.totalAmount)}
-        </Txt>
-        <Txt variant="label" weight="regular" color="muted">
-          {when}
-        </Txt>
-      </View>
-      <View style={styles.sums}>
+    <Panel title="Your money" side={when}>
+      <View style={[styles.sums, { borderColor: colors.line }]}>
         <Line label="Items" value={formatMoney(subtotal)} />
         {isCollect(order) ? null : (
           <Line label={byOdos ? "Delivery fee, goes to the ODOS rider" : "Delivery fee, yours to keep"} value={formatMoney(order.deliveryFee)} tone={byOdos ? "muted" : "foreground"} />
@@ -113,16 +106,18 @@ export function OrderMoney({ order }: { order: VendorOrder }) {
         {order.commissionAmount !== null ? <Line label="ODOS commission" value={formatMoney(order.commissionAmount ? -order.commissionAmount : 0)} /> : null}
         {share > 0 ? <Line label="Delivery you offered, paid to the ODOS rider" value={formatMoney(-share)} /> : null}
         <Line label="The customer paid with" value={order.paymentLabel ?? "Not recorded"} />
+        <Rule />
+        <Line strong label="You receive" value={formatMoney(receives ?? order.totalAmount)} />
       </View>
     </Panel>
   );
 }
 
 const styles = StyleSheet.create({
-  item: { flexDirection: "row", gap: 14, alignItems: "center" },
-  photo: { width: 76, height: 76, borderRadius: radius.md },
+  item: { flexDirection: "row", gap: 12, alignItems: "center" },
+  photo: { width: 60, height: 60, borderRadius: radius.md },
   words: { flex: 1, minWidth: 0, gap: 4 },
   dim: { opacity: 0.45 },
-  tick: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  sums: { gap: 10 },
+  tick: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  sums: { gap: 10, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 14 },
 });

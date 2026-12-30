@@ -61,7 +61,7 @@ export function ReportForm({ target, targetId, onDone }: Subject & { onDone: () 
         numberOfLines={3}
       />
       {failed ? <Notice tone="danger" message={failed} /> : null}
-      <Button label="Send report" size="lg" full onPress={send} loading={sending} disabled={!reason} />
+      <Button label="Send report" full onPress={send} loading={sending} disabled={!reason} />
     </>
   );
 }

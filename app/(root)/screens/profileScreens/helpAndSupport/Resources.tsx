@@ -3,7 +3,7 @@ import { topicIcon } from "@/components/help/resources/look";
 import { ResourceRow, ResourceRowsLoading } from "@/components/help/resources/ResourceRow";
 import { SuggestionForm } from "@/components/help/resources/SuggestionForm";
 import SearchField from "@/components/search/SearchField";
-import { Button, Chip, ChipRow, EmptyState, ListRow, Notice, RowGroup, ScreenHeader, SectionHeader, ShowMoreButton, Txt } from "@/components/ui";
+import { Button, Chip, ChipRow, EmptyState, ListRow, Notice, RowGroup, ScreenHeader, SectionHeader, ShowMoreButton } from "@/components/ui";
 import { RESOURCE_GUIDES, STARTER_GUIDES } from "@/constants/resourceGuides";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -37,7 +37,7 @@ export default function ResourcesScreen() {
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <ScreenHeader onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" as Href })} />
+      <ScreenHeader title="Guides" onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" as Href })} />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
@@ -52,8 +52,7 @@ export default function ResourcesScreen() {
           />
         }
       >
-        <View style={[styles.head, { paddingHorizontal: horizontalPadding }]}>
-          <Txt variant="title">Learn your way around</Txt>
+        <View style={{ paddingHorizontal: horizontalPadding }}>
           <SearchField embedded placeholder="Search guides and answers" onPress={() => browse("focus=1")} />
         </View>
         {published ? (
@@ -66,7 +65,7 @@ export default function ResourcesScreen() {
 
         <View style={[styles.sections, { paddingHorizontal: horizontalPadding }]}>
           {user ? (
-            <RowGroup soft>
+            <RowGroup>
               <ListRow icon="bookmark" title="Saved and history" onPress={() => router.push("/(root)/screens/resources/saved" as Href)} />
             </RowGroup>
           ) : null}
@@ -133,7 +132,7 @@ function Published({ library, interest }: { library: Library; interest: Interest
       {topics.length ? (
         <View>
           <SectionHeader title="Browse by topic" />
-          <RowGroup soft>
+          <RowGroup>
             {topics.map(({ category, total }, index) => (
               <ListRow
                 key={category.id}
@@ -142,7 +141,7 @@ function Published({ library, interest }: { library: Library; interest: Interest
                 description={category.description ?? undefined}
                 value={String(total)}
                 divider={index < topics.length - 1}
-                accessibilityLabel={`${category.title}, ${total} ${total === 1 ? "resource" : "resources"}`}
+                accessibilityLabel={`${category.title}, ${total} ${total === 1 ? "guide" : "guides"}`}
                 onPress={() => browse(`category=${encodeURIComponent(category.slug)}${audience}`)}
               />
             ))}
@@ -158,14 +157,13 @@ function Published({ library, interest }: { library: Library; interest: Interest
               key={resource.id}
               resource={resource}
               date={publishedLabel(resource.publishedAt ?? resource.updatedAt)}
-             
             />
           ))}
         </View>
       ) : null}
 
       <View>
-        <SectionHeader title="All resources" style={styles.header} />
+        <SectionHeader title="All guides" style={styles.header} />
         {kinds.length > 1 ? (
           <View style={styles.kinds}>
             <Chip label="All formats" selected={!kind} onPress={() => setKind(null)} />
@@ -200,7 +198,7 @@ function OnThisPhone({ lead }: { lead: boolean }) {
         style={styles.header}
       />
       {read > 0 && next ? (
-        <Button full label={`Carry on: ${next.title}`} onPress={() => openGuide(next.slug)} style={styles.next} />
+        <Button full variant="outline" label={`Continue: ${next.title}`} onPress={() => openGuide(next.slug)} style={styles.next} />
       ) : null}
       {shown.map((guide) => (
         <GuideRow key={guide.slug} guide={guide} isRead={isRead(guide.slug)} hasVideo={slugsWithVideo.has(guide.slug)} />
@@ -212,9 +210,8 @@ function OnThisPhone({ lead }: { lead: boolean }) {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  head: { gap: 16, paddingTop: 4 },
-  interests: { marginTop: 14 },
-  sections: { gap: 36, paddingTop: 22 },
+  interests: { marginTop: 10 },
+  sections: { gap: 26, paddingTop: 16 },
   header: { marginBottom: 4 },
   kinds: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingVertical: 10 },
   start: { alignSelf: "flex-start" },

@@ -27,12 +27,13 @@ import {
   IconButton,
   ListRow,
   Notice,
+  RowGroup,
   ScreenHeader,
   Skeleton,
   Txt,
   type ListRowProps,
 } from "@/components/ui";
-import { cloth, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
@@ -63,14 +64,11 @@ import { latestReturnFor, returnBlockedBecause } from "@/utils/returns";
 import { buildReviewComposerRoute } from "@/utils/reviewNavigation";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import { Linking, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
-import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import { Linking, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const ORDERS = "/(root)/screens/profileScreens/orders" as Href;
 const back = () => goBackOr(router, { fallback: ORDERS });
-/** How far the details come up over the panel. */
-const LIP = radius.sheet;
 
 export default function OrderDetailScreen() {
   const params = useLocalSearchParams<{ orderId: string }>();
@@ -85,7 +83,7 @@ export default function OrderDetailScreen() {
 
   return (
     <View style={page}>
-      <ScreenHeader title="Order" onBack={back} />
+      <ScreenHeader title="Your order" onBack={back} />
       {!user && !isHydrating ? (
         <SignInState icon="package" title="Log in to see this order" message="Your orders and their deliveries are in your account." />
       ) : orderErrorKind === "not_found" ? (
@@ -99,9 +97,9 @@ export default function OrderDetailScreen() {
         <ErrorState title="We couldn't load this order" message="Check your connection and try again." onRetry={() => void refreshOrder()} retrying={isRefreshing} />
       ) : (
         <View style={[styles.loading, { paddingHorizontal: horizontalPadding }]} accessibilityLabel="Loading your order" accessible>
-          <Skeleton height={340} />
-          <Skeleton height={140} />
-          <Skeleton height={96} />
+          <Skeleton height={136} />
+          <Skeleton height={190} />
+          <Skeleton height={110} />
         </View>
       )}
     </View>
@@ -212,16 +210,6 @@ function OrderPage({ order, ...controls }: PageProps) {
     if (shopMap) void Linking.openURL(shopMap).catch(() => showErrorToast("We couldn't open a map on this phone."));
   };
 
-  const scrolled = useSharedValue(0);
-  const onScroll = useAnimatedScrollHandler((event) => {
-    scrolled.value = event.contentOffset.y;
-  });
-  const top = insets.top + 60;
-  const stageHeight = Math.round(Math.min(460, height * (map ? 0.5 : 0.46)));
-  // The panel moves at half the speed of the details, so they slide up over it.
-  const sinking = useAnimatedStyle(() => ({ transform: [{ translateY: Math.max(0, scrolled.value) * 0.5 }] }));
-  const bar = useAnimatedStyle(() => ({ opacity: interpolate(scrolled.value, [stageHeight * 0.45, stageHeight * 0.7], [0, 1], "clamp") }));
-
   const rows: (ListRowProps & { key: string })[] = [];
   const row = (when: boolean, next: ListRowProps) => when && rows.push({ key: next.title, ...next });
   row(running && ridden !== undefined, { icon: "package-check", title: "I already have it", onPress: () => void act.receive(mayArrive.length === coming.length ? undefined : ridden) });
@@ -234,7 +222,7 @@ function OrderPage({ order, ...controls }: PageProps) {
     onPress: () => setSheet("receiver"),
   });
   row(mayMovePin && Boolean(order.has_map_pin), { icon: "map-pin", title: "Move the map pin", onPress: () => setSheet("location") });
-  row(history.length > 0, { icon: "history", title: "What happened when", onPress: () => setSheet("history") });
+  row(history.length > 0, { icon: "history", title: "Order history", onPress: () => setSheet("history") });
   // Nothing was received for an unpaid order, so there is nothing to give a receipt for.
   row(orderIsPaid(order) || Boolean(order.paid_at), {
     icon: "receipt-text",
@@ -281,146 +269,118 @@ function OrderPage({ order, ...controls }: PageProps) {
     );
   };
 
-  const headline = <LiveHeadline view={live.view} />;
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      {/* Shows when the page is pulled down past its top. */}
-      <View style={[styles.behind, { height: stageHeight, backgroundColor: map ? colors.surfaceMuted : cloth[stage.cloth].fill }]} />
-      <Animated.ScrollView
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void refreshOrder()} progressViewOffset={top} tintColor={map ? colors.muted : cloth[stage.cloth].ink} />}
+      <ScreenHeader title="Your order" subtitle={`${order.order_number}, placed ${onDay(order.placed_at)}`} onBack={back} />
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, paddingBottom: (main ? 0 : insets.bottom) + 28 }]}
+        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void refreshOrder()} tintColor={colors.muted} />}
       >
-        <Animated.View style={sinking}>
-          {map ? (
-            <LiveMap height={stageHeight} {...map} coverTop={top} coverBottom={LIP} caption={headline} />
-          ) : (
-            <OrderStage
-              stage={stage}
-              when={(followed && live.view.detail) || (stage.cloth === "dot" ? null : stage.when)}
-              detail={followed ? live.view.note : stage.detail}
-              stops={followed ? live.view.stops : null}
-              collecting={collecting}
-              evidence={lead || visit[0] ? stepEvidence(lead ?? visit[0], history, { packageCount: packages.length, collecting }) : []}
-              top={top}
-              bottom={LIP}
-              height={stageHeight}
-            />
-          )}
-        </Animated.View>
+        {orderErrorKind ? (
+          <Notice
+            tone="warning"
+            message={orderErrorKind === "not_found" ? "This order is no longer in your account." : "We can't reach ODOS right now. This is the last we heard about your order."}
+          />
+        ) : null}
 
-        <View style={[styles.sheet, { backgroundColor: colors.background, paddingHorizontal: horizontalPadding, paddingBottom: (main ? 0 : insets.bottom) + 32 }]}>
-          <View style={[styles.grabber, { backgroundColor: colors.line }]} />
+        {visits.length > 1 ? (
+          <ChipRow inset={horizontalPadding} style={[styles.visits, { marginHorizontal: -horizontalPadding }]}>
+            {visits.map((v, index) => (
+              <Chip key={v[0].id} label={v.length > 1 ? `${v[0].storeName} and ${v.length - 1} more` : v[0].storeName} selected={index === at} onPress={() => setChosen(v[0].id)} />
+            ))}
+          </ChipRow>
+        ) : null}
 
-          {visits.length > 1 ? (
-            <ChipRow inset={horizontalPadding} style={[styles.visits, { marginHorizontal: -horizontalPadding }]}>
-              {visits.map((v, index) => (
-                <Chip key={v[0].id} label={v.length > 1 ? `${v[0].storeName} and ${v.length - 1} more` : v[0].storeName} selected={index === at} onPress={() => setChosen(v[0].id)} />
-              ))}
-            </ChipRow>
-          ) : null}
-
-          {orderErrorKind ? (
-            <Notice
-              tone="warning"
-              message={orderErrorKind === "not_found" ? "This order is no longer in your account." : "We can't reach ODOS right now. This is the last we heard about your order."}
-            />
-          ) : null}
-
-          {map ? headline : null}
-
+        <OrderStage
+          stage={stage}
+          live={followed ? live.view : null}
+          collecting={collecting}
+          evidence={lead || visit[0] ? stepEvidence(lead ?? visit[0], history, { packageCount: packages.length, collecting }) : []}
+        >
           {code && !spent ? (
             <VisitCodePanel
               state={code}
               collecting={collecting}
               several={visit.length > 1}
-              now={stage.cloth === "dot"}
+              now={Boolean(stage.now)}
               renewing={act.busy === "code"}
               onRenew={(packageId) => void act.renewCode(packageId)}
             />
           ) : null}
+        </OrderStage>
 
-          {followed && (live.person.name || live.person.phone) ? <RiderRow {...live.person} /> : null}
-          {map && live.view.note ? (
+        {map || (followed && (live.person.name || live.person.phone)) ? (
+          <Card outline style={styles.ride}>
+            {map ? <LiveMap height={Math.round(Math.min(280, height * 0.32))} {...map} caption={<LiveHeadline view={live.view} />} /> : null}
+            {live.person.name || live.person.phone ? <RiderRow {...live.person} style={styles.rider} /> : null}
+          </Card>
+        ) : null}
+
+        {collecting && running ? (
+          <Card outline style={styles.place}>
+            <View style={styles.grow}>
+              <Txt variant="subheading">{shopNames(visit)}</Txt>
+              <Txt variant="label" weight="regular" color="muted" selectable>
+                {shopPlace}
+              </Txt>
+            </View>
+            {!shopMap || main?.go === directions ? null : <IconButton icon="navigation" variant="soft" label="Get directions to the shop" onPress={directions} />}
+          </Card>
+        ) : null}
+
+        {mayPin && order.has_map_pin === false ? (
+          <View style={[styles.pin, { backgroundColor: colors.accentSoft }]}>
+            <Txt variant="subheading">Help your rider find you</Txt>
             <Txt variant="label" weight="regular">
-              {live.view.note}
+              Put your address on the map and the rider gets directions to your door.
             </Txt>
-          ) : null}
+            <Button size="sm" icon="map-pin" label="Add your location" loading={act.busy === "place"} onPress={() => setSheet("location")} style={styles.start} />
+          </View>
+        ) : null}
 
-          {collecting && running ? (
-            <Card style={styles.place}>
-              <View style={styles.grow}>
-                <Txt variant="subheading">{shopNames(visit)}</Txt>
-                <Txt variant="label" weight="regular" color="muted" selectable>
-                  {shopPlace}
-                </Txt>
-              </View>
-              {!shopMap || main?.go === directions ? null : <IconButton icon="navigation" variant="overlay" label="Get directions to the shop" onPress={directions} />}
-            </Card>
-          ) : null}
+        {asked ? (
+          <Notice title="You asked for another time" message={`${asked.rescheduleNote ? `${asked.rescheduleNote.replace(/\.$/, "")}. ` : ""}The shop will be in touch.`} />
+        ) : null}
 
-          {mayPin && order.has_map_pin === false ? (
-            <Card style={styles.pin}>
-              <Txt variant="subheading">Help your rider find you</Txt>
-              <Txt variant="label" weight="regular" color="muted">
-                Put your address on the map and the rider gets directions to your door.
-              </Txt>
-              <Button size="sm" icon="map-pin" label="Add your location" loading={act.busy === "place"} onPress={() => setSheet("location")} style={styles.start} />
-            </Card>
-          ) : null}
+        {/* The API takes a rating once the whole order has arrived, not a package at a time. */}
+        {delivered ? <DeliveryRating rating={order.delivery_rating} busy={act.busy === "rate"} onRate={(rating) => void act.rate(rating)} /> : null}
 
-          {asked ? (
-            <Notice title="You asked for another time" message={`${asked.rescheduleNote ? `${asked.rescheduleNote.replace(/\.$/, "")}. ` : ""}The shop will be in touch.`} />
-          ) : null}
+        <OrderRefunds order={order} />
 
-          {/* The API takes a rating once the whole order has arrived, not a package at a time. */}
-          {delivered ? <DeliveryRating rating={order.delivery_rating} busy={act.busy === "rate"} onRate={(rating) => void act.rate(rating)} /> : null}
-
-          <OrderRefunds order={order} />
-
-          <View style={styles.visit}>
-            {visits.length > 1 || visit.length > 1 ? (
-              <Txt variant="heading">
-                {visit.length === 1
-                  ? `Visit ${at + 1} of ${visits.length}`
-                  : visit.every((pkg) => pkg.status === "delivered")
-                    ? "Arrived together"
-                    : "Arriving together"}
-              </Txt>
-            ) : null}
+        {visits.length > 1 || visit.length > 1 ? (
+          <View style={styles.together}>
+            <Txt variant="heading">
+              {visit.length === 1
+                ? `Visit ${at + 1} of ${visits.length}`
+                : visit.every((pkg) => pkg.status === "delivered")
+                  ? "Arrived together"
+                  : "Arriving together"}
+            </Txt>
             {visit.length > 1 && running ? (
               <Txt variant="label" weight="regular" color="muted">
                 One rider collects from {shopNames(visit)}, then comes to you.
               </Txt>
             ) : null}
-            {visit.map(renderPackage)}
           </View>
+        ) : null}
+        {visit.map(renderPackage)}
 
-          <Card style={styles.rows}>
-            {rows.map(({ key, ...rest }, index) => (
-              <ListRow key={key} {...rest} divider={index < rows.length - 1} />
-            ))}
-          </Card>
-          {!ability.can && ability.reason ? (
-            <Txt variant="small" color="muted">
-              {ability.reason}
-            </Txt>
-          ) : null}
+        <OrderReference order={order} />
 
-          <OrderReference order={order} />
-          <Txt variant="small" color="muted" selectable>
-            Order {order.order_number}, placed {onDay(order.placed_at)}
+        <RowGroup>
+          {rows.map(({ key, ...rest }, index) => (
+            <ListRow key={key} {...rest} divider={index < rows.length - 1} />
+          ))}
+        </RowGroup>
+        {!ability.can && ability.reason ? (
+          <Txt variant="small" color="muted">
+            {ability.reason}
           </Txt>
-        </View>
-      </Animated.ScrollView>
-
-      <Animated.View pointerEvents="none" style={[styles.bar, { height: top, paddingTop: insets.top, backgroundColor: colors.background }, bar]}>
-        <Txt variant="subheading" numberOfLines={1} align="center">
-          {map ? live.view.headline : stage.headline}
+        ) : null}
+        <Txt variant="small" color="muted" selectable>
+          Order {order.order_number}
         </Txt>
-      </Animated.View>
-      <IconButton icon="arrow-left" label="Back" variant="overlay" onPress={back} style={[styles.back, { top: insets.top + 8 }]} />
+      </ScrollView>
 
       {main ? (
         <BottomBar>
@@ -475,18 +435,14 @@ function OrderPage({ order, ...controls }: PageProps) {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  loading: { gap: 16, paddingTop: 12 },
-  behind: { position: "absolute", left: 0, right: 0, top: 0 },
-  scroll: { flexGrow: 1 },
-  sheet: { flexGrow: 1, marginTop: -LIP, borderTopLeftRadius: LIP, borderTopRightRadius: LIP, borderCurve: "continuous", paddingTop: 10, gap: 24 },
-  grabber: { alignSelf: "center", width: 44, height: 5, borderRadius: 3, marginBottom: -4 },
+  loading: { gap: 14, paddingTop: 8 },
+  content: { gap: 14, paddingTop: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
   visits: { flexGrow: 0 },
-  visit: { gap: 18 },
+  ride: { padding: 0, overflow: "hidden" },
+  rider: { padding: 12 },
   place: { flexDirection: "row", alignItems: "center", gap: 12 },
-  pin: { gap: 6 },
+  pin: { gap: 4, borderRadius: radius.lg, borderCurve: "continuous", padding: 14 },
   start: { alignSelf: "flex-start", marginTop: 6 },
-  rows: { padding: 0, overflow: "hidden" },
-  bar: { position: "absolute", left: 0, right: 0, top: 0, justifyContent: "center", paddingHorizontal: 72 },
-  back: { position: "absolute", left: 16 },
+  together: { gap: 2, marginTop: 8 },
   grow: { flex: 1 },
 });

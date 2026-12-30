@@ -1,7 +1,7 @@
 import { SignInState } from "@/components/orders/SignInState";
 import { BookingRow, NextBooking } from "@/components/services/BookingRow";
 import { loadQuotes, QUOTES_KEY } from "@/components/services/QuoteScreen";
-import { EmptyState, ErrorState, ListRow, RowGroup, RowSkeleton, ScreenHeader, Segmented, Skeleton, Txt } from "@/components/ui";
+import { EmptyState, ErrorState, ListRow, RowGroup, RowSkeleton, ScreenHeader, Segmented, Skeleton } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -35,16 +35,16 @@ export default function MyBookingsScreen() {
     };
   }, [data]);
   const tab = chosen ?? (open.length || !past.length ? "open" : "past");
-  // The first one upcoming is the poster, so the rows start after it.
+  // The first one upcoming has the card, so the rows start after it.
   const rows = tab === "open" ? open.slice(1) : past;
   const quotes = useSellerQuery(QUOTES_KEY.customer, loadQuotes("customer"));
   const toAnswer = (quotes.data ?? []).filter((quote) => isQuotationOpen(quote.status) && quote.canAccept).length;
   const quotesRow = (
-    <RowGroup soft>
+    <RowGroup>
       <ListRow
         icon="message-square"
-        title="Your quotes"
-        badge={toAnswer ? { label: `${toAnswer} to answer`, tone: "warning" } : undefined}
+        title="Quotes"
+        badge={toAnswer ? { label: `${toAnswer} to answer`, tone: "accent" } : undefined}
         onPress={() => router.push("/(root)/screens/services/quotes" as never)}
       />
     </RowGroup>
@@ -53,15 +53,15 @@ export default function MyBookingsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader />
+      <ScreenHeader title="Bookings" />
       {!user && !isHydrating ? (
         <SignInState icon="calendar-check" title="Log in to see your bookings" message="Every service you book on ODOS is kept in your account." />
       ) : error && !data ? (
         <ErrorState error={error} title="We couldn’t load your bookings" retrying={isRefreshing} onRetry={() => void refresh()} />
       ) : isLoading || !data ? (
         <View accessibilityLabel="Loading bookings" style={styles.loading}>
-          <Skeleton height={36} width="55%" />
-          <Skeleton height={190} round={radius.xl} />
+          <Skeleton height={44} round={radius.md} />
+          <Skeleton height={130} round={radius.lg} />
           <RowSkeleton />
           <RowSkeleton />
         </View>
@@ -71,7 +71,7 @@ export default function MyBookingsScreen() {
             icon="wrench"
             title="No service bookings yet"
             message="When you book a professional on ODOS, it shows up here with its payment status."
-            action={{ label: "Find someone", onPress: browse }}
+            action={{ label: "Browse services", onPress: browse }}
           />
           <View style={{ paddingHorizontal: horizontalPadding }}>{quotesRow}</View>
         </>
@@ -83,7 +83,6 @@ export default function MyBookingsScreen() {
           contentContainerStyle={[styles.list, { paddingHorizontal: horizontalPadding, paddingBottom: bottom + 40 }]}
           ListHeaderComponent={
             <View style={styles.head}>
-              <Txt variant="title">Your bookings</Txt>
               <Segmented
                 options={[
                   { value: "open", label: "Upcoming", count: open.length || undefined },
@@ -99,7 +98,7 @@ export default function MyBookingsScreen() {
           ListFooterComponent={<View style={styles.foot}>{quotesRow}</View>}
           ListEmptyComponent={
             tab === "open" && open.length ? undefined : tab === "open" ? (
-              <EmptyState compact icon="calendar" title="Nothing coming up" message="Your finished bookings are under Past." action={{ label: "Find someone", variant: "outline", onPress: browse }} />
+              <EmptyState compact icon="calendar" title="Nothing coming up" message="Your finished bookings are under Past." action={{ label: "Browse services", variant: "outline", onPress: browse }} />
             ) : (
               <EmptyState compact icon="calendar" title="No past bookings" message="Finished and cancelled bookings are kept here." />
             )
@@ -112,8 +111,8 @@ export default function MyBookingsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  loading: { padding: 20, gap: 18 },
+  loading: { padding: 20, gap: 14 },
   list: { width: "100%", maxWidth: 720, alignSelf: "center" },
-  head: { gap: 18, paddingTop: 4, paddingBottom: 10 },
+  head: { gap: 14, paddingBottom: 8 },
   foot: { paddingTop: 20 },
 });

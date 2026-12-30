@@ -1,6 +1,7 @@
-import { Badge, Button, EmptyState, ErrorState, ListRow, Media, Notice, Press, RowGroup, Txt } from "@/components/ui";
+import { Badge, Button, EmptyState, ErrorState, Icon, ListRow, Media, Notice, Press, RowGroup, Txt } from "@/components/ui";
 import { SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
 import { radius } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { useVendorSession } from "@/hooks/useVendorSession";
@@ -29,7 +30,7 @@ export function ServicesHome() {
 
   const rows = listings.data;
   return (
-    <SellerScroll onRefresh={() => void refresh()} isRefreshing={standing.isRefreshing || listings.isRefreshing} gap={28}>
+    <SellerScroll onRefresh={() => void refresh()} isRefreshing={standing.isRefreshing || listings.isRefreshing}>
       <StandingNotice state={standing.data} />
       {!rows ? (
         listings.error ? (
@@ -40,7 +41,7 @@ export function ServicesHome() {
       ) : rows.length ? (
         <View style={styles.list}>
           {rows.map((service) => (
-            <ListingCard key={service.id} service={service} />
+            <ListingLine key={service.id} service={service} />
           ))}
         </View>
       ) : (
@@ -52,8 +53,8 @@ export function ServicesHome() {
           action={{ label: "Add your first service", onPress: () => go("/vendor/services/new") }}
         />
       )}
-      <RowGroup soft>
-        <ListRow icon="images" title="Past work" description="Finished jobs customers look at before they book" onPress={() => go("/vendor/projects")} />
+      <RowGroup>
+        <ListRow icon="images" title="Past work" description="Finished jobs customers look at before they book" divider onPress={() => go("/vendor/projects")} />
         <ListRow icon="users" title="Your team" description="Who can be sent to a job" onPress={() => go("/vendor/team")} />
       </RowGroup>
     </SellerScroll>
@@ -139,8 +140,9 @@ export function StandingNotice({ state }: { state: ProviderState }) {
   );
 }
 
-/** A listing as shoppers meet it: its photo first, with where it stands on top. */
-function ListingCard({ service }: { service: ServiceSummary }) {
+/** One listing: its photo, its price, how it is doing and where it stands. */
+function ListingLine({ service }: { service: ServiceSummary }) {
+  const { colors } = useTheme();
   const status = listingStatus(service.status);
   const doing = [
     service.bookingCount > 0 ? `${service.bookingCount} ${service.bookingCount === 1 ? "job" : "jobs"} done` : null,
@@ -149,36 +151,35 @@ function ListingCard({ service }: { service: ServiceSummary }) {
     .filter(Boolean)
     .join(", ");
   return (
-    <Press sink={0.98} onPress={() => go(`/vendor/services/${service.id}`)} accessibilityLabel={[service.title, status.label, ownPrice(service), doing].filter(Boolean).join(", ")} style={styles.card}>
-      <Media source={service.imageUrl} name={service.title} style={styles.photo}>
+    <Press sink={0.98} onPress={() => go(`/vendor/services/${service.id}`)} accessibilityLabel={[service.title, status.label, ownPrice(service), doing].filter(Boolean).join(", ")} style={styles.row}>
+      <Media source={service.imageUrl} name={service.title} width={68} style={styles.photo} />
+      <View style={styles.words}>
+        <Txt variant="label" numberOfLines={2}>
+          {service.title}
+        </Txt>
+        <Txt variant="label" weight="bold" tabular>
+          {ownPrice(service)}
+        </Txt>
+        {doing ? (
+          <Txt variant="small" color="muted">
+            {doing}
+          </Txt>
+        ) : null}
         <View style={styles.badges}>
           <Badge label={status.label} tone={status.tone} />
           {service.imageUrl ? null : <Badge icon="camera" label="Add a photo" tone="warning" />}
         </View>
-      </Media>
-      <View style={styles.line}>
-        <Txt variant="subheading" numberOfLines={2} style={styles.words}>
-          {service.title}
-        </Txt>
-        <Txt weight="extrabold" tabular>
-          {ownPrice(service)}
-        </Txt>
       </View>
-      {doing ? (
-        <Txt variant="small" color="muted">
-          {doing}
-        </Txt>
-      ) : null}
+      <Icon name="chevron-right" size={18} color={colors.muted} />
     </Press>
   );
 }
 
 const styles = StyleSheet.create({
   start: { alignSelf: "flex-start" },
-  list: { gap: 26 },
-  card: { gap: 2 },
-  photo: { aspectRatio: 16 / 10, borderRadius: radius.xl, borderCurve: "continuous", marginBottom: 10 },
-  badges: { position: "absolute", left: 12, top: 12, flexDirection: "row", gap: 6 },
-  line: { flexDirection: "row", alignItems: "flex-start", gap: 14 },
-  words: { flex: 1, minWidth: 0 },
+  list: { gap: 2 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 9 },
+  photo: { width: 68, height: 68, borderRadius: radius.md },
+  words: { flex: 1, minWidth: 0, gap: 2 },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 3 },
 });

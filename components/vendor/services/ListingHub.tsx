@@ -1,9 +1,9 @@
-import { StatePanel } from "@/components/services/StatePanel";
 import { BottomBar, Button, confirm, ErrorState, formatMoney, haptic, ListRow, Media, RowGroup, Txt, type IconName } from "@/components/ui";
 import { SellerScreen, SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
+import { StateCard } from "@/components/vendor/SellerSection";
 import { StandingNotice } from "@/components/vendor/services/ServicesHome";
 import { useListing, useListingMenu, useListingPhotos, useListingWeek } from "@/components/vendor/services/useListing";
-import { radius, type ClothName } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useToast } from "@/context/ToastContext";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { useVendorSession } from "@/hooks/useVendorSession";
@@ -16,22 +16,22 @@ import { router } from "expo-router";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-/** Whether shoppers can book this, in the same panel a booking uses for its state. */
-function standingOf(status: ServiceStatus, todo: string[]): { tone: ClothName | null; title: string; body: string } {
+/** Whether shoppers can book this, and what is left to do. */
+function standingOf(status: ServiceStatus, todo: string[]): { title: string; body: string } {
   const left = todo.length ? `Still to do: ${todo.join(", ")}.` : "";
   switch (status) {
     case "active":
-      return { tone: todo.length ? "maize" : "leaf", title: "Taking bookings", body: left || "Shoppers can find and book this." };
+      return { title: "Taking bookings", body: left || "Shoppers can find and book this." };
     case "pending_review":
-      return { tone: "sky", title: "With ODOS", body: "We’re looking at this listing. You can still change it while you wait." };
+      return { title: "With ODOS", body: "We’re looking at this listing. You can still change it while you wait." };
     case "rejected":
-      return { tone: "rose", title: "Needs a change", body: "Change what ODOS asked for and send it again." };
+      return { title: "Needs a change", body: "Change what ODOS asked for and send it again." };
     case "paused":
-      return { tone: null, title: "Paused", body: "Shoppers can’t see it. Bookings you already have carry on." };
+      return { title: "Paused", body: "Shoppers can’t see it. Bookings you already have carry on." };
     case "archived":
-      return { tone: null, title: "Archived", body: "It’s off your storefront and kept here in case you want it again." };
+      return { title: "Archived", body: "It’s off your storefront and kept here in case you want it again." };
     default:
-      return { tone: "maize", title: todo.length ? `${todo.length} ${todo.length === 1 ? "thing" : "things"} left` : "Ready to send", body: left || "Send it to ODOS and it goes live once it’s checked." };
+      return { title: todo.length ? `${todo.length} ${todo.length === 1 ? "thing" : "things"} left` : "Ready to send", body: left || "Send it to ODOS and it goes live once it’s checked." };
   }
 }
 
@@ -145,24 +145,24 @@ export function ListingHub({ serviceId }: { serviceId: string }) {
         </BottomBar>
       }
     >
-      <SellerScroll onRefresh={() => void refresh()} isRefreshing={listing.isRefreshing} gap={22}>
+      <SellerScroll onRefresh={() => void refresh()} isRefreshing={listing.isRefreshing} gap={18}>
         <Media source={photos.data?.[0]?.imageUrl ?? service.imageUrl} name={service.title} style={styles.photo} />
         <View style={styles.words}>
-          <Txt variant="title">{service.title}</Txt>
-          <Txt color="muted" tabular>
+          <Txt variant="heading">{service.title}</Txt>
+          <Txt variant="label" weight="regular" color="muted" tabular>
             {`${service.pricingModel === "package" && cheapest !== null ? `From ${formatMoney(cheapest)}` : ownPrice(service)}, ${quoted ? "priced per job" : service.bookingType === "instant" ? "booked instantly" : "booked by request"}`}
           </Txt>
         </View>
-        <StatePanel {...standingOf(service.status, todo)} />
+        <StateCard {...standingOf(service.status, todo)} />
         {blocked && standing.data ? <StandingNotice state={standing.data} /> : null}
-        <RowGroup soft>
-          {parts.map((part) => (
-            <ListRow key={part.part} icon={part.icon} title={part.title} description={part.description} badge={part.todo ? { label: "To do", tone: "warning" } : undefined} onPress={() => go(part.part)} />
+        <RowGroup>
+          {parts.map((part, index) => (
+            <ListRow key={part.part} divider={index < parts.length - 1} icon={part.icon} title={part.title} description={part.description} badge={part.todo ? { label: "To do", tone: "warning" } : undefined} onPress={() => go(part.part)} />
           ))}
         </RowGroup>
-        <RowGroup soft>
+        <RowGroup>
           {service.status === "active" ? (
-            <ListRow icon="eye" title="See it as shoppers do" onPress={() => router.push({ pathname: "/(root)/screens/services/[serviceId]", params: { serviceId: service.id } })} />
+            <ListRow icon="eye" title="See it as shoppers do" divider onPress={() => router.push({ pathname: "/(root)/screens/services/[serviceId]", params: { serviceId: service.id } })} />
           ) : null}
           {service.status !== "archived" ? <ListRow icon="archive" title="Archive this service" destructive onPress={() => void archive()} /> : null}
         </RowGroup>
@@ -173,6 +173,6 @@ export function ListingHub({ serviceId }: { serviceId: string }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  photo: { aspectRatio: 16 / 9, borderRadius: radius.xl, borderCurve: "continuous" },
+  photo: { aspectRatio: 2, borderRadius: radius.lg, borderCurve: "continuous" },
   words: { gap: 2 },
 });

@@ -76,5 +76,5 @@ export function BirthDateField({ value, onChange }: { value: Date | null; onChan
 
 const styles = StyleSheet.create({
   wrap: { gap: 6, marginBottom: 16 },
-  box: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 50, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 14 },
+  box: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, borderWidth: 2, borderRadius: radius.md, paddingHorizontal: 14 },
 });

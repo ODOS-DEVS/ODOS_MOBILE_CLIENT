@@ -1,11 +1,10 @@
-import { Reveal } from "@/components/brand/Reveal";
-import { Button, CardSkeleton, Chip, ErrorState, formatMoney, Segmented, ShowMoreButton, Skeleton, Txt } from "@/components/ui";
-import { ClothPanel } from "@/components/vendor/ClothPanel";
+import { Button, CardSkeleton, Chip, ErrorState, formatMoney, formatPrice, Segmented, ShowMoreButton, Skeleton, Txt } from "@/components/ui";
 import { PromoResults } from "@/components/vendor/insights/PromoResults";
-import { Answer, Bar, Dimmed, Figure, FigureGrid, OrderPipeline, orders, SoldProduct, WeekColumns } from "@/components/vendor/insights/InsightParts";
+import { Answer, Bar, Dimmed, Figure, OrderPipeline, orders, SoldProduct, WeekColumns } from "@/components/vendor/insights/InsightParts";
 import { TrendChart } from "@/components/vendor/insights/TrendChart";
 import { SellerScreen, SellerScroll } from "@/components/vendor/SellerScreen";
-import { FigureLine } from "@/components/vendor/SellerSection";
+import { FigureGroup, FigureLine } from "@/components/vendor/SellerSection";
+import { radius } from "@/constants/theme";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { getSellerInsights, getSellerSales } from "@/services/sellerInsightsService";
@@ -13,7 +12,7 @@ import { fetchVendorProductPerformance } from "@/services/sellerStockService";
 import { fetchVendorPromoOverview } from "@/services/vendorService";
 import { useStoreStore } from "@/stores/storeStore";
 import type { VendorAnalyticsPeriod } from "@/types/vendor";
-import { longDay, minutesInWords, periodDays, PERIODS, plural, WEEKDAYS } from "@/utils/sellerFigures";
+import { minutesInWords, periodDays, PERIODS, plural, WEEKDAYS } from "@/utils/sellerFigures";
 import { shortDay } from "@/utils/shortDate";
 import { router } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
@@ -38,7 +37,7 @@ function compared(now: number, before: number, words: string) {
 
 export default function VendorAnalyticsScreen() {
   return (
-    <SellerScreen>
+    <SellerScreen title="Analytics">
       <Analytics />
     </SellerScreen>
   );
@@ -83,44 +82,43 @@ function Analytics() {
   const best = i?.weekdays.reduce<(typeof i.weekdays)[number] | null>((top, day) => (day.sales > (top?.sales ?? 0) ? day : top), null);
   const cities = [...(i?.cities ?? [])].sort((x, y) => y.orders - x.orders);
   const top = rows[0];
+  const change = i ? compared(i.sales, i.previousSales, words) : null;
 
   return (
-    <SellerScroll onRefresh={refresh} isRefreshing={sales.isRefreshing} gap={44}>
+    <SellerScroll onRefresh={refresh} isRefreshing={sales.isRefreshing} gap={30}>
       <View style={styles.top}>
-        <Txt variant="title">How it’s going</Txt>
         <Segmented options={PERIODS} value={period} onChange={setPeriod} />
         {sales.error && !a ? (
           <ErrorState error={sales.error} onRetry={refresh} />
         ) : !a ? (
-          <Skeleton height={150} round={28} />
+          <Skeleton height={112} round={radius.lg} />
         ) : (
-          <Reveal>
-            <Dimmed stale={sales.isStale || insights.isStale}>
-              <ClothPanel
-                tone="maize"
-                eyebrow={`You sold, in ${words}`}
-                number={formatMoney(a.periodSales)}
-                body={[a.periodOrders ? `From ${orders(a.periodOrders)}.` : "No orders yet.", i ? compared(i.sales, i.previousSales, words) : null].filter(Boolean).join(" ")}
-              />
-            </Dimmed>
-          </Reveal>
+          <Dimmed stale={sales.isStale || insights.isStale} gap={10}>
+            <FigureGroup
+              figures={[
+                { label: "Sales", value: formatPrice(a.periodSales) },
+                { label: "Orders", value: a.periodOrders.toLocaleString("en-GH") },
+                ...(i ? [{ label: "Items sold", value: i.unitsSold.toLocaleString("en-GH") }] : []),
+              ]}
+            />
+            {change ? (
+              <Txt variant="small" color="muted">
+                {change}
+              </Txt>
+            ) : null}
+          </Dimmed>
         )}
       </View>
 
       {a ? (
-        <Dimmed stale={sales.isStale} gap={18}>
+        <Dimmed stale={sales.isStale} gap={14}>
           <View style={styles.chips}>
             <Chip label="Money" selected={metric === "sales"} onPress={() => setMetric("sales")} />
             <Chip label="Orders" selected={metric === "orders"} onPress={() => setMetric("orders")} />
           </View>
           <TrendChart key={`${period}${metric}`} points={a.points} metric={metric} />
           <Txt variant="small" color="muted">{`${orders(a.todayOrders)} today, ${a.weekOrders} this week.`}</Txt>
-          {i ? (
-            <FigureGrid>
-              {i.averageOrder != null ? <Figure label="A usual order" value={formatMoney(i.averageOrder)} current={i.averageOrder} previous={i.previousAverageOrder} /> : null}
-              <Figure label="Items sold" value={i.unitsSold.toLocaleString("en-GH")} />
-            </FigureGrid>
-          ) : null}
+          {i?.averageOrder != null ? <Figure label="A usual order" value={formatMoney(i.averageOrder)} current={i.averageOrder} previous={i.previousAverageOrder} /> : null}
         </Dimmed>
       ) : null}
 
@@ -137,7 +135,7 @@ function Analytics() {
                   <Chip key={entry.value} label={entry.label} selected={sort === entry.value} onPress={() => setSort(entry.value)} />
                 ))}
               </View>
-              <Dimmed stale={performance.isStale} gap={18}>
+              <Dimmed stale={performance.isStale} gap={14}>
                 {(all ? rows : rows.slice(0, SHOWN)).map((row) => (
                   <SoldProduct
                     key={row.productId}
@@ -164,7 +162,7 @@ function Analytics() {
       {insights.error && !i ? (
         <ErrorState error={insights.error} onRetry={() => void insights.refresh()} />
       ) : i ? (
-        <Dimmed stale={insights.isStale} gap={44}>
+        <Dimmed stale={insights.isStale} gap={30}>
           {best ? (
             <Answer question="When do people buy?" answer={`${WEEKDAYS[best.weekday]} is your best day`}>
               <WeekColumns key={period} days={i.weekdays} />
@@ -224,7 +222,7 @@ function Analytics() {
 }
 
 const styles = StyleSheet.create({
-  top: { gap: 16 },
+  top: { gap: 14 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   bars: { gap: 14 },
   start: { alignSelf: "flex-start" },

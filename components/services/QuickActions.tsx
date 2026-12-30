@@ -15,7 +15,7 @@ export function QuickActions({ actions }: { actions: QuickAction[] }) {
   const { colors } = useTheme();
   if (!actions.length) return null;
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, { borderColor: colors.line }]}>
       {actions.map((action) => (
         <Press
           key={action.label}
@@ -26,10 +26,10 @@ export function QuickActions({ actions }: { actions: QuickAction[] }) {
           }}
           accessibilityLabel={action.label}
           accessibilityHint={action.hint}
-          style={[styles.tile, { backgroundColor: colors.surfaceMuted }]}
+          style={styles.tile}
         >
-          <Icon name={action.icon} size={22} strokeWidth={2.2} color={colors.foreground} />
-          <Txt variant="small" weight="semibold" align="center" numberOfLines={2} maxFontSizeMultiplier={1.3}>
+          <Icon name={action.icon} size={20} color={colors.foreground} />
+          <Txt variant="caption" align="center" numberOfLines={2} maxFontSizeMultiplier={1.3}>
             {action.label}
           </Txt>
         </Press>
@@ -39,6 +39,6 @@ export function QuickActions({ actions }: { actions: QuickAction[] }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: 10 },
-  tile: { flex: 1, minHeight: 82, alignItems: "center", justifyContent: "center", gap: 7, borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 6, paddingVertical: 12 },
+  row: { flexDirection: "row", borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", paddingVertical: 6 },
+  tile: { flex: 1, minHeight: 60, alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: 4, paddingVertical: 6 },
 });

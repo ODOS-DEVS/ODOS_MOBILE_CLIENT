@@ -1,6 +1,5 @@
 import { Button, EmptyState, Icon, IconButton, Press, RowSkeleton, Segmented, Txt, type IconName } from "@/components/ui";
 import { SellerScreen, useSellerBottom } from "@/components/vendor/SellerScreen";
-import { cloth, type ClothName } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useActivityFeed, type ActivityItem } from "@/hooks/useActivityFeed";
 import { useResponsive } from "@/styles/responsive";
@@ -10,15 +9,15 @@ import React, { useCallback, useEffect, useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 
 /** The first that fits: what the notice is about, as a picture. */
-const LOOKS: [words: RegExp, icon: IconName, tone: ClothName][] = [
-  [/withdraw|payout|payment|wallet|commission|refund/, "banknote", "leaf"],
-  [/stock|inventory/, "boxes", "rose"],
-  [/review/, "star", "maize"],
-  [/voucher|campaign|flash/, "ticket", "rose"],
-  [/order|deliver|return/, "shopping-bag", "sky"],
-  [/product/, "package", "sky"],
+const LOOKS: [words: RegExp, icon: IconName][] = [
+  [/withdraw|payout|payment|wallet|commission|refund/, "banknote"],
+  [/stock|inventory/, "boxes"],
+  [/review/, "star"],
+  [/voucher|campaign|flash/, "ticket"],
+  [/order|deliver|return/, "shopping-bag"],
+  [/product/, "package"],
 ];
-const lookOf = (kind: string) => LOOKS.find(([words]) => words.test(kind)) ?? ([/./, "bell", "maize"] as const);
+const iconOf = (kind: string): IconName => LOOKS.find(([words]) => words.test(kind))?.[1] ?? "bell";
 
 /** "Today", "Yesterday" or "Earlier": where a notice sits in the list. */
 function dayOf(iso: string) {
@@ -63,7 +62,7 @@ export default function VendorNotificationsScreen() {
   };
 
   return (
-    <SellerScreen actions={<IconButton icon="settings" variant="soft" label="Choose what ODOS tells you" onPress={() => router.push("/vendor/settings" as never)} />}>
+    <SellerScreen title="Notifications" actions={<IconButton icon="settings" label="Choose what ODOS tells you" onPress={() => router.push("/vendor/settings" as never)} />}>
       <FlatList
         data={rows}
         keyExtractor={(item) => item.id}
@@ -75,7 +74,6 @@ export default function VendorNotificationsScreen() {
         }}
         ListHeaderComponent={
             <View style={[styles.head, { paddingHorizontal: horizontalPadding }]}>
-              <Txt variant="title">Notifications</Txt>
               {mine.length ? (
               <Segmented
                 options={[
@@ -112,7 +110,6 @@ export default function VendorNotificationsScreen() {
           ) : undefined
         }
         renderItem={({ item, index }) => {
-          const [, icon, tone] = lookOf(item.kind);
           const day = dayOf(item.occurredAt);
           const first = index === 0 || dayOf(rows[index - 1].occurredAt) !== day;
           return (
@@ -123,15 +120,15 @@ export default function VendorNotificationsScreen() {
                 </Txt>
               ) : null}
               <Press onPress={() => open(item)} sink={0.99} accessibilityLabel={`${item.isRead ? "" : "Unread. "}${item.title}. ${item.body}. ${item.relativeTime}`} style={styles.row}>
-                <View style={[styles.picture, { backgroundColor: item.isRead ? colors.surfaceMuted : cloth[tone].fill }]}>
-                  <Icon name={icon} size={20} color={item.isRead ? colors.muted : cloth[tone].ink} />
+                <View style={[styles.picture, { backgroundColor: item.isRead ? colors.surfaceMuted : colors.accentSoft }]}>
+                  <Icon name={iconOf(item.kind)} size={18} color={item.isRead ? colors.muted : colors.accentInk} />
                 </View>
                 <View style={styles.words}>
-                  <Txt weight={item.isRead ? "medium" : "bold"}>{item.title}</Txt>
-                  <Txt variant="label" weight="regular" color={item.isRead ? "muted" : "foreground"}>
+                  <Txt variant="label" weight={item.isRead ? "medium" : "bold"}>{item.title}</Txt>
+                  <Txt variant="small" color={item.isRead ? "muted" : "foreground"}>
                     {item.body}
                   </Txt>
-                  <Txt variant="small" color="muted">
+                  <Txt variant="caption" color="muted">
                     {item.relativeTime}
                   </Txt>
                 </View>
@@ -146,11 +143,11 @@ export default function VendorNotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
-  head: { gap: 12, paddingTop: 8, paddingBottom: 6 },
+  head: { gap: 8, paddingTop: 4 },
   day: { marginTop: 14, marginBottom: 4 },
-  picture: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" },
+  picture: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   mark: { alignSelf: "flex-end", marginRight: -12 },
-  row: { flexDirection: "row", gap: 14, paddingVertical: 12 },
-  words: { flex: 1, minWidth: 0, gap: 3 },
-  dot: { width: 10, height: 10, borderRadius: 5, marginTop: 6 },
+  row: { flexDirection: "row", gap: 12, paddingVertical: 10 },
+  words: { flex: 1, minWidth: 0, gap: 2 },
+  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
 });

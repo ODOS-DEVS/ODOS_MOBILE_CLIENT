@@ -1,5 +1,4 @@
 import { CampaignCard } from "@/components/campaign/CampaignCard";
-import { PageIntro } from "@/components/catalog/PageIntro";
 import { EmptyState, ErrorState, ScreenHeader, Skeleton } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
@@ -25,7 +24,7 @@ export default function CampaignsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader />
+      <ScreenHeader title="Campaigns" subtitle={campaigns.length ? `${campaigns.length} running now` : undefined} />
       <FlatList
         key={columns}
         data={campaigns}
@@ -37,12 +36,11 @@ export default function CampaignsScreen() {
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => <CampaignCard campaign={item} width={card} sourceScreen="campaigns" />}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void pull()} tintColor={colors.muted} />}
-        ListHeaderComponent={<PageIntro title="On now" message="Shopping events across ODOS." inset={0} />}
         ListEmptyComponent={
           isLoading ? (
             <View accessibilityLabel="Loading campaigns" style={styles.waiting}>
-              <Skeleton width={card} height={card * 0.95} round={radius.xl} />
-              <Skeleton width={card} height={card * 0.95} round={radius.xl} />
+              <Skeleton width={card} height={card * 0.7} round={radius.lg} />
+              <Skeleton width={card} height={card * 0.7} round={radius.lg} />
             </View>
           ) : problem ? (
             <ErrorState error={problem} onRetry={() => void refresh()} />
@@ -60,12 +58,12 @@ export default function CampaignsScreen() {
   );
 }
 
-const GAP = 16;
+const GAP = 14;
 const Space = () => <View style={styles.space} />;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  list: { paddingBottom: 96 },
-  space: { height: 16 },
-  waiting: { gap: 16 },
+  list: { paddingTop: 4, paddingBottom: 96 },
+  space: { height: GAP },
+  waiting: { gap: GAP },
 });

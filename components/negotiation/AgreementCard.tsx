@@ -1,6 +1,5 @@
-import { Pop } from "@/components/brand/Reveal";
-import { BottomBar, Button, formatMoney, formatPrice, Txt } from "@/components/ui";
-import { cloth, radius } from "@/constants/theme";
+import { BottomBar, Button, formatMoney, formatPrice, Icon, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useCart } from "@/context/CartContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
@@ -10,7 +9,7 @@ import { timeLeft } from "@/utils/negotiationWords";
 import { openProductDetail } from "@/utils/productNavigation";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 /** Counts down from the server's own number, so a phone with the wrong time can't show a dead deal as live. */
 function useSecondsLeft(from: number) {
@@ -40,24 +39,29 @@ export function AgreementCard({ negotiation, viewer }: { negotiation: Negotiatio
 
   const { agreedUnitPrice: price, quantity } = agreement;
   const alive = live || used;
-  const ink = { color: alive ? cloth.leaf.ink : colors.foreground };
+  const foot = live
+    ? viewer === "customer"
+      ? `Only you can use this price, for the next ${timeLeft(left)}`
+      : `The buyer has ${timeLeft(left)} left to check out`
+    : used && agreement.orderNumber
+      ? `Order ${agreement.orderNumber}`
+      : null;
   return (
-    <Pop delay={320} style={[styles.panel, { backgroundColor: alive ? cloth.leaf.fill : colors.surfaceMuted }, live ? styles.crooked : null]}>
-      <Txt variant="subheading" style={ink}>
-        {used ? "Bought at your price" : live ? "It's a deal" : "This deal ran out"}
-      </Txt>
-      <Txt variant="hero" accessibilityRole="text" tabular adjustsFontSizeToFit numberOfLines={1} style={ink}>
-        {formatPrice(price)}
-      </Txt>
-      <Txt variant="label" align="center" tabular style={ink}>
-        {quantity > 1 ? `each. ${formatMoney(roundMoney(price * quantity))} for ${quantity}` : "for one"}, instead of {formatPrice(agreement.listedUnitPrice)}
-      </Txt>
-      {live || (used && agreement.orderNumber) ? (
-        <Txt variant="small" align="center" style={[ink, styles.foot]}>
-          {used ? `Order ${agreement.orderNumber}` : viewer === "customer" ? `Only you can use it, for the next ${timeLeft(left)}` : `The buyer has ${timeLeft(left)} left to check out`}
+    <View style={[styles.card, alive ? { backgroundColor: colors.accentSoft, borderColor: colors.accentSoft } : { borderColor: colors.line }]}>
+      <View style={styles.line}>
+        <Icon name={alive ? "circle-check" : "clock"} size={18} color={alive ? colors.accentInk : colors.muted} />
+        <Txt variant="label" style={styles.fill}>
+          {used ? "Bought at the agreed price" : live ? "Price agreed" : "The agreed price has expired"}
         </Txt>
-      ) : null}
-    </Pop>
+        <Txt variant="heading" accessibilityRole="text" tabular>
+          {formatPrice(price)}
+        </Txt>
+      </View>
+      <Txt variant="small" color="muted" tabular>
+        {quantity > 1 ? `Each. ${formatMoney(roundMoney(price * quantity))} for ${quantity}` : "For one"}, instead of {formatPrice(agreement.listedUnitPrice)}
+      </Txt>
+      {foot ? <Txt variant="small">{foot}</Txt> : null}
+    </View>
   );
 }
 
@@ -81,7 +85,7 @@ export function AgreementBar({ negotiation }: { negotiation: Negotiation }) {
   if (!live) {
     return (
       <BottomBar>
-        <Button size="lg" label="Make another offer" onPress={() => openProductDetail({ id: product.id, title: product.title, imageUrl: product.imageUrl })} style={styles.main} />
+        <Button label="Make another offer" onPress={() => openProductDetail({ id: product.id, title: product.title, imageUrl: product.imageUrl })} style={styles.main} />
       </BottomBar>
     );
   }
@@ -105,17 +109,16 @@ export function AgreementBar({ negotiation }: { negotiation: Negotiation }) {
   };
   return (
     <BottomBar>
-      <Button size="lg" variant="outline" label="Add to cart" onPress={add} style={styles.side} />
-      <Button size="lg" variant="accent" label="Buy now" accessibilityLabel={`Buy now for ${formatMoney(roundMoney(price * quantity))}`} onPress={buyNow} style={styles.main} />
+      <Button variant="outline" label="Add to cart" onPress={add} style={styles.side} />
+      <Button variant="accent" label="Buy now" accessibilityLabel={`Buy now for ${formatMoney(roundMoney(price * quantity))}`} onPress={buyNow} style={styles.main} />
     </BottomBar>
   );
 }
 
 const styles = StyleSheet.create({
-  panel: { alignItems: "center", borderRadius: radius.xl, borderCurve: "continuous", paddingHorizontal: 22, paddingVertical: 24, gap: 4 },
-  // Slapped down on the table, a little askew.
-  crooked: { transform: [{ rotate: "-2deg" }] },
-  foot: { marginTop: 8, opacity: 0.85 },
+  card: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 14, gap: 4 },
+  line: { flexDirection: "row", alignItems: "center", gap: 8 },
+  fill: { flex: 1 },
   main: { flex: 1 },
   side: { flex: 1, paddingHorizontal: 10 },
 });

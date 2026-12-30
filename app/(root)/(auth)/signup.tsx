@@ -132,7 +132,6 @@ export default function SignUpScreen() {
     return (
       <AuthScreenLayout
         key="password"
-        place="bargain"
         title="Pick a password"
         subtitle="Last step. Make it one only you know."
         onBack={toWho}
@@ -190,7 +189,6 @@ export default function SignUpScreen() {
 
   return (
     <AuthScreenLayout
-      place="bargain"
       title="Create your account"
       subtitle="Two short steps and you can shop."
       corner={

@@ -83,11 +83,11 @@ export default function VendorSectionsScreen() {
   const at = more ? (rows ?? []).findIndex((entry) => entry.id === more.id) : -1;
 
   return (
-    <SellerScreen title="Storefront" requires="products" actions={<IconButton icon="plus" variant="soft" label="New section" onPress={() => setAdding(true)} />}>
+    <SellerScreen title="Storefront" requires="products" actions={<IconButton icon="plus" label="New section" onPress={() => setAdding(true)} />}>
       {sections.error && !rows ? (
         <ErrorState error={sections.error} onRetry={() => void sections.refresh()} />
       ) : (
-        <SellerScroll onRefresh={() => void sections.refresh()} isRefreshing={sections.isRefreshing} gap={24}>
+        <SellerScroll onRefresh={() => void sections.refresh()} isRefreshing={sections.isRefreshing}>
           {!rows ? (
             <View>
               <RowSkeleton />
@@ -96,14 +96,14 @@ export default function VendorSectionsScreen() {
             </View>
           ) : rows.length ? (
             <>
-              <Txt color="muted">Rows on your store page, in this order.</Txt>
+              <Txt variant="small" color="muted">Rows on your store page, in this order.</Txt>
               <View>
                 {rows.map((section) => (
                   <Animated.View key={section.id} layout={calm ? undefined : LinearTransition.duration(220)} style={styles.row}>
                     <Press onPress={() => router.push(`/vendor/sections/${section.id}` as never)} sink={0.99} accessibilityLabel={`${section.title}, ${plural(section.productCount, "product")}${section.isActive ? "" : ", hidden"}. Edit`} style={styles.main}>
                       <Media source={section.coverImageUrl} name={section.title} style={styles.cover} />
                       <View style={styles.words}>
-                        <Txt variant="subheading" numberOfLines={2}>
+                        <Txt variant="label" numberOfLines={2}>
                           {section.title}
                         </Txt>
                         <Txt variant="small" color={section.productCount ? "muted" : "warning"}>
@@ -167,9 +167,9 @@ export default function VendorSectionsScreen() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", paddingVertical: 8 },
-  main: { flex: 1, flexDirection: "row", alignItems: "center", gap: 14, minHeight: 56 },
-  cover: { width: 76, height: 76, borderRadius: radius.lg },
+  row: { flexDirection: "row", alignItems: "center", paddingVertical: 6 },
+  main: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56 },
+  cover: { width: 60, height: 60, borderRadius: radius.md },
   words: { flex: 1, minWidth: 0, gap: 2 },
   badge: { flexDirection: "row", marginTop: 2 },
   ideas: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

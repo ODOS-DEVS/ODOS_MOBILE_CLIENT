@@ -60,10 +60,10 @@ export function OrderHistorySheet({ order, open, onClose }: { order: VendorOrder
 }
 
 const styles = StyleSheet.create({
-  step: { flexDirection: "row", gap: 14, minHeight: 48 },
-  rail: { alignItems: "center", width: 24 },
-  dot: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  line: { flex: 1, width: 4 },
+  step: { flexDirection: "row", gap: 14, minHeight: 44 },
+  rail: { alignItems: "center", width: 22 },
+  dot: { width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },
+  line: { flex: 1, width: 2 },
   words: { flex: 1 },
   time: { marginTop: 2 },
 });

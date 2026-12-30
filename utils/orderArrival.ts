@@ -1,4 +1,3 @@
-import type { ClothName } from "@/constants/theme";
 import type { Order } from "@/types/order";
 import { deliveryStep } from "@/utils/deliveryStatus";
 import { clockTime, riderCanBeFollowed } from "@/utils/liveTracking";
@@ -134,7 +133,6 @@ export function visitCode(visit: readonly PackageView[]): VisitCode | null {
 }
 
 export type Stage = {
-  cloth: ClothName;
   /** Where it is. */
   headline: string;
   /** When it comes, or when it came. */
@@ -142,18 +140,19 @@ export type Stage = {
   detail: string | null;
   /** How far along the four steps, or null when the order isn't on that road. */
   step: number | null;
+  /** It is being handed over: the shopper has to be there and needs the code. */
+  now?: boolean;
 };
 
-/** What the top of an order says and in which colour: where it is and when, in one glance. */
+/** What the top of an order says: where it is and when, in one glance. */
 export function stageOf(order: Order, visit: readonly PackageView[], now = Date.now()): Stage {
   const state = orderStateCopy(order);
   const collecting = isCollect(order);
   if (isOrderDelivered(order)) {
-    return { cloth: "leaf", headline: state.label, when: onDayAt(order.delivered_at) || null, detail: null, step: 3 };
+    return { headline: state.label, when: onDayAt(order.delivered_at) || null, detail: null, step: 3 };
   }
   if (!isOrderLive(order) || order.cancellation_status === "requested" || !orderIsPaid(order)) {
-    const cloth = state.tone === "warning" ? "rose" : state.tone === "pending" ? "sky" : "night";
-    return { cloth, headline: state.label, when: null, detail: state.detail, step: null };
+    return { headline: state.label, when: null, detail: state.detail, step: null };
   }
 
   const live = visit.filter((pkg) => pkg.status !== "cancelled");
@@ -169,7 +168,6 @@ export function stageOf(order: Order, visit: readonly PackageView[], now = Date.
   if (live.length > 0 && status !== "delivered" && live.every((pkg) => pkg.status === "delivered" || packageIsGoingBack(pkg))) {
     const back = lead === "returned" || lead === null;
     return {
-      cloth: "rose",
       headline: back ? "Back at the shop" : "Going back to the shop",
       when: null,
       detail: back
@@ -183,7 +181,6 @@ export function stageOf(order: Order, visit: readonly PackageView[], now = Date.
     case "delayed": {
       const problem = live.find((pkg) => pkg.status === "delayed")?.problem?.replace(/_/g, " ").replace(/\.$/, "");
       return {
-        cloth: "rose",
         headline: "Held up",
         when: null,
         detail: `${problem ? `${problem[0].toUpperCase()}${problem.slice(1)}. ` : ""}We're on it, and the shop has been told.`,
@@ -191,29 +188,27 @@ export function stageOf(order: Order, visit: readonly PackageView[], now = Date.
       };
     }
     case "rescheduled":
-      return { cloth: "maize", headline: "Waiting for a new time", when: null, detail: "The shop will be in touch about when it goes out again.", step: 1 };
+      return { headline: "Waiting for a new time", when: null, detail: "The shop will be in touch about when it goes out again.", step: 1 };
     case "ready_to_collect":
-      return { cloth: "dot", headline: "Ready to collect", when: null, detail: "It's packed and waiting for you at the shop.", step: 2 };
+      return { headline: "Ready to collect", when: null, detail: "It's packed and waiting for you at the shop.", step: 2, now: true };
     case "delivered":
-      return { cloth: "leaf", headline: collecting ? "Collected" : "This part has arrived", when: null, detail: null, step: 3 };
+      return { headline: collecting ? "Collected" : "This part has arrived", when: null, detail: null, step: 3 };
     case "cancelled":
-      return { cloth: "night", headline: "This part was cancelled", when: null, detail: null, step: null };
+      return { headline: "This part was cancelled", when: null, detail: null, step: null };
     default:
   }
 
   if (lead && riderCanBeFollowed(lead, "shopper")) {
     const here = ["arrived_at_customer", "delivery_verification"].includes(lead);
-    const missed = lead === "customer_unavailable";
-    const out = here || missed || ["picked_up", "en_route_to_customer"].includes(lead);
-    return { cloth: here ? "dot" : missed ? "rose" : "indigo", headline: deliveryStep(lead, "shopper"), when, detail: null, step: here ? 2.7 : out ? 2.2 : 1.5 };
+    const out = here || lead === "customer_unavailable" || ["picked_up", "en_route_to_customer"].includes(lead);
+    return { headline: deliveryStep(lead, "shopper"), when, detail: null, step: here ? 2.7 : out ? 2.2 : 1.5, now: here };
   }
   if (status === "out_for_delivery") {
-    return { cloth: "indigo", headline: "On its way to you", when, detail: null, step: 2 };
+    return { headline: "On its way to you", when, detail: null, step: 2 };
   }
   if (status === "preparing") {
     const finding = lead === "pending_assignment" || lead === "offered";
     return {
-      cloth: "maize",
       headline: finding ? "Finding your rider" : live.length > 1 ? "The shops are packing" : "Being packed",
       when,
       detail: finding ? "We'll show who's bringing it as soon as a rider takes it." : null,
@@ -221,7 +216,7 @@ export function stageOf(order: Order, visit: readonly PackageView[], now = Date.
     };
   }
   if (status === "confirmed") {
-    return { cloth: "sky", headline: `The ${shops} accepted`, when, detail: "Packing comes next.", step: 0 };
+    return { headline: `The ${shops} accepted`, when, detail: "Packing comes next.", step: 0 };
   }
-  return { cloth: "sky", headline: `Waiting for the ${shops}`, when, detail: `Your payment is in. The ${shops} will accept your order soon.`, step: -0.5 };
+  return { headline: `Waiting for the ${shops}`, when, detail: `Your payment is in. The ${shops} will accept your order soon.`, step: -0.5 };
 }

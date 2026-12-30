@@ -2,7 +2,7 @@ import { Conversation, ConversationFrame, ConversationHeader } from "@/component
 import { SignInState } from "@/components/orders/SignInState";
 import { Button, Icon, ScreenHeader, Txt, type IconName } from "@/components/ui";
 import { ODOS_PHONE_DISPLAY, ODOS_PHONE_URL, ODOS_WHATSAPP_URL } from "@/constants/contact";
-import { cloth, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useChat } from "@/context/ChatContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -46,15 +46,15 @@ export default function SupportChatScreen() {
         onBack={back}
         face={{ name: "ODOS Support", detail: thread?.subject || undefined }}
         leading={
-          <View style={[styles.face, { backgroundColor: cloth.dot.fill }]}>
-            <Icon name="headset" size={20} strokeWidth={2.2} color={cloth.dot.ink} />
+          <View style={[styles.face, { backgroundColor: colors.accentSoft }]}>
+            <Icon name="headset" size={18} color={colors.accentInk} />
           </View>
         }
       />
       {thread && messages.length ? <Status thread={thread} /> : null}
       <Conversation
         conversation={conversation}
-        placeholder="Message ODOS Support"
+        placeholder="Write a message"
         empty={{ title: "How can we help?", message: "Say what happened, with the order number if there is one. The team answers here." }}
         footnote={<Urgent />}
       />
@@ -62,9 +62,9 @@ export default function SupportChatScreen() {
   );
 }
 
-function statusOf(thread: ChatThread): { icon: IconName; words: string; tone: "success" | "accent" | "muted" } {
-  if (thread.supportStatus === "resolved") return { icon: "circle-check", words: "Marked resolved. Write again to reopen it", tone: "success" };
-  if (thread.assignedAdminName) return { icon: "badge-check", words: `${thread.assignedAdminName} is on this`, tone: "accent" };
+function statusOf(thread: ChatThread): { icon: IconName; words: string; tone: "accentInk" | "muted" } {
+  if (thread.supportStatus === "resolved") return { icon: "circle-check", words: "Marked resolved. Write again to reopen it", tone: "accentInk" };
+  if (thread.assignedAdminName) return { icon: "badge-check", words: `${thread.assignedAdminName} is on this`, tone: "accentInk" };
   return { icon: "clock", words: "Waiting for the ODOS team", tone: "muted" };
 }
 
@@ -91,7 +91,7 @@ function Status({ thread }: { thread: ChatThread }) {
   };
 
   return (
-    <View style={[styles.status, { backgroundColor: colors.surfaceMuted }]} accessibilityLiveRegion="polite">
+    <View style={[styles.status, { borderColor: colors.line }]} accessibilityLiveRegion="polite">
       <Icon name={icon} size={16} color={colors[tone]} />
       <Txt variant="small" weight="medium" color={tone} style={styles.words}>
         {words}
@@ -123,8 +123,8 @@ function Urgent() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  face: { width: 40, height: 40, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
-  status: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, marginHorizontal: 16, paddingLeft: 14, paddingRight: 4, borderRadius: radius.md },
+  face: { width: 36, height: 36, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
+  status: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, marginHorizontal: 16, paddingLeft: 12, paddingRight: 4, borderWidth: 1, borderRadius: radius.lg },
   words: { flex: 1 },
   urgent: { paddingHorizontal: 24, paddingVertical: 12 },
   link: { textDecorationLine: "underline" },

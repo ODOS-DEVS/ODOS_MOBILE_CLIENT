@@ -39,11 +39,11 @@ export function CheckoutPlace({
 
   return (
     <View style={styles.block}>
-      <Txt variant="heading">{collecting ? "Who will collect it?" : "Where should it come?"}</Txt>
+      <Txt variant="heading">{collecting ? "Who will collect it?" : "Delivery address"}</Txt>
       {addresses.length > 0 ? (
         <PickRow
-          lead={<Icon name={collecting ? "user" : "map-pin"} size={24} color={colors.foreground} />}
-          title={saved ? (collecting ? saved.fullName : saved.label || saved.fullName) : collecting ? "Someone else" : "Somewhere else"}
+          lead={<Icon name={collecting ? "user" : "map-pin"} size={20} color={colors.foreground} />}
+          title={saved ? (collecting ? saved.fullName : saved.label || saved.fullName) : collecting ? "Someone else" : "Another address"}
           detail={saved ? (collecting ? saved.phone : `${where}\n${saved.fullName}, ${saved.phone}`) : "Just for this order"}
           hint="Shows your other addresses"
           onPress={() => setIsChoosing(true)}
@@ -108,7 +108,7 @@ export function CheckoutPlace({
         />
       ) : null}
 
-      <Sheet open={isChoosing} onClose={() => setIsChoosing(false)} title={collecting ? "Who will collect it?" : "Where should it come?"} footer={<Button full variant="ghost" label="Manage my addresses" onPress={manage} />}>
+      <Sheet open={isChoosing} onClose={() => setIsChoosing(false)} title={collecting ? "Who will collect it?" : "Delivery address"} footer={<Button full variant="ghost" label="Manage my addresses" onPress={manage} />}>
         <View accessibilityRole="radiogroup" accessibilityLabel="Address" style={styles.choices}>
           {addresses.map((address) => (
             <ChoiceRow
@@ -124,7 +124,7 @@ export function CheckoutPlace({
             />
           ))}
           <ChoiceRow
-            title={collecting ? "Someone else" : "Somewhere else"}
+            title={collecting ? "Someone else" : "Another address"}
             detail="Just for this order"
             selected={!saved}
             onPress={() => {
@@ -139,8 +139,8 @@ export function CheckoutPlace({
 }
 
 const styles = StyleSheet.create({
-  block: { gap: 14 },
-  choices: { gap: 10 },
+  block: { gap: 12 },
+  choices: { gap: 8 },
   flush: { paddingHorizontal: 0 },
   small: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   last: { marginBottom: 0 },

@@ -34,7 +34,7 @@ function Returns() {
   const rows = queue === "open" ? open : query.data.filter((item) => !vendorReturnIsOpen(item.status));
 
   return (
-    <SellerScroll gap={16} isRefreshing={query.isRefreshing} onRefresh={() => void query.refresh()}>
+    <SellerScroll gap={14} isRefreshing={query.isRefreshing} onRefresh={() => void query.refresh()}>
       <Segmented
         value={queue}
         onChange={setQueue}
@@ -72,14 +72,14 @@ function ReturnRow({ item }: { item: VendorReturn }) {
       sink={0.99}
       onPress={() => router.push({ pathname: "/vendor/returns/[returnId]", params: { returnId: item.id } })}
       accessibilityLabel={`${item.productTitle}, ${look.label}, ${item.reason}, order ${item.orderNumber}`}
-      style={[styles.row, { backgroundColor: colors.surfaceMuted }]}
+      style={[styles.row, { borderColor: colors.line }]}
     >
-      <Media source={resolveApiMediaUrl(item.productImageUrl)} name={item.productTitle} width={84} style={styles.photo} />
+      <Media source={resolveApiMediaUrl(item.productImageUrl)} name={item.productTitle} width={64} style={styles.photo} />
       <View style={styles.words}>
-        <Txt weight="semibold" numberOfLines={2}>
+        <Txt variant="label" numberOfLines={2}>
           {item.productTitle}
         </Txt>
-        <Txt variant="label" weight="regular" numberOfLines={2}>
+        <Txt variant="small" numberOfLines={2}>
           {item.reason}
         </Txt>
         <Txt variant="small" color="muted" tabular>
@@ -93,7 +93,7 @@ function ReturnRow({ item }: { item: VendorReturn }) {
 
 const styles = StyleSheet.create({
   rows: { gap: 10 },
-  row: { flexDirection: "row", gap: 14, padding: 14, borderRadius: radius.lg, borderCurve: "continuous" },
-  photo: { width: 84, height: 84, borderRadius: radius.md },
+  row: { flexDirection: "row", gap: 12, borderWidth: 1, padding: 12, borderRadius: radius.lg, borderCurve: "continuous" },
+  photo: { width: 64, height: 64, borderRadius: radius.md },
   words: { flex: 1, minWidth: 0, gap: 3, alignItems: "flex-start" },
 });

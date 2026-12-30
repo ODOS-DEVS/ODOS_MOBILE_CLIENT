@@ -36,7 +36,7 @@ export default function StoreHoursEditor({ value, onChange }: { value: BusinessH
         return (
           <View key={day}>
             <View style={styles.row}>
-              <Txt variant="subheading" accessibilityRole="none" style={styles.day}>
+              <Txt variant="label" style={styles.day}>
                 {name}
               </Txt>
               <Txt variant="small" color="muted">
@@ -61,7 +61,7 @@ export default function StoreHoursEditor({ value, onChange }: { value: BusinessH
                     key={edge}
                     onPress={() => setPicking({ day, edge })}
                     accessibilityLabel={`${name} ${edge === "open" ? "opening" : "closing"} time, ${formatTimeLabel(hours[edge]) || "not set"}`}
-                    style={[styles.time, { borderColor: hours[edge] ? colors.surfaceMuted : colors.danger, backgroundColor: colors.surfaceMuted }]}
+                    style={[styles.time, { borderColor: hours[edge] ? colors.line : colors.danger }]}
                   >
                     <Txt variant="small" color="muted">
                       {edge === "open" ? "From" : "To"}
@@ -124,10 +124,10 @@ export default function StoreHoursEditor({ value, onChange }: { value: BusinessH
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52 },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48 },
   day: { flex: 1 },
   times: { flexDirection: "row", gap: 10, paddingBottom: 12 },
-  time: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 48, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 12 },
+  time: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 12 },
   timeValue: { flex: 1 },
   copy: { marginTop: 8, alignSelf: "flex-start" },
   option: { flexDirection: "row", alignItems: "center", height: ROW, paddingHorizontal: 20 },

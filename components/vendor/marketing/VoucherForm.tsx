@@ -3,9 +3,8 @@ import { BigChoice } from "@/components/vendor/application/parts";
 import { CedisField } from "@/components/vendor/CedisField";
 import { DateField } from "@/components/vendor/DateField";
 import { VoucherTicket } from "@/components/vendor/marketing/VoucherTicket";
-import { StepDots } from "@/components/vendor/StepDots";
+import { StepBar } from "@/components/vendor/SellerSection";
 import { SaveButton, SellerScreen, SellerScroll } from "@/components/vendor/SellerScreen";
-import { clothFor } from "@/constants/theme";
 import { useToast } from "@/context/ToastContext";
 import { useStepBack } from "@/hooks/useStepBack";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
@@ -99,10 +98,9 @@ export function VoucherForm({ session, voucher }: { session: VendorSessionContex
         </BottomBar>
       }
     >
-      <SellerScroll key={step} gap={22}>
-        <StepDots at={step} of={2} />
+      <SellerScroll key={step} gap={18}>
+        <StepBar done={step + 1} of={2} label={`Step ${step + 1} of 2`} />
         <VoucherTicket
-          look={clothFor(voucher?.id ?? "new", voucher ? undefined : 0)}
           reward={reward ?? "Money off"}
           title={draft.title}
           code={draft.code || "YOUR CODE"}
@@ -114,7 +112,7 @@ export function VoucherForm({ session, voucher }: { session: VendorSessionContex
 
         {step === 0 ? (
           <>
-            <Txt variant="title">How much off?</Txt>
+            <Txt variant="heading">How much off?</Txt>
             <Segmented
               options={[
                 { value: "percent", label: "Percent" },
@@ -148,7 +146,7 @@ export function VoucherForm({ session, voucher }: { session: VendorSessionContex
           </>
         ) : (
           <>
-            <Txt variant="title">Who gets it?</Txt>
+            <Txt variant="heading">Who gets it?</Txt>
             <View style={styles.choices} accessibilityRole="radiogroup">
               {VOUCHER_WHO.map((who) => (
                 <BigChoice key={who.value} title={who.label} description={who.help} selected={draft.availability === who.value} onPress={() => change({ availability: who.value })} />

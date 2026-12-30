@@ -7,7 +7,7 @@ import { problemText } from "@/utils/problemText";
 import React from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 
-const DAY_WIDTH = 68;
+const DAY_WIDTH = 56;
 
 export function DayStrip({ days, value, onChange, inset }: { days: string[]; value: string | null; onChange: (day: string) => void; inset: number }) {
   const { colors } = useTheme();
@@ -38,10 +38,10 @@ export function DayStrip({ days, value, onChange, inset }: { days: string[]; val
             accessibilityLabel={date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
             style={[styles.day, { backgroundColor: picked ? colors.foreground : colors.surfaceMuted }]}
           >
-            <Txt variant="small" weight="semibold" color={picked ? "background" : "muted"} maxFontSizeMultiplier={1.2}>
+            <Txt variant="caption" color={picked ? "background" : "muted"} maxFontSizeMultiplier={1.2}>
               {dayLabel(item) === "Today" ? "Today" : date.toLocaleDateString("en-GB", { weekday: "short" })}
             </Txt>
-            <Txt variant="heading" accessibilityRole="none" weight="extrabold" color={picked ? "background" : "foreground"} tabular maxFontSizeMultiplier={1.2}>
+            <Txt variant="subheading" accessibilityRole="none" color={picked ? "background" : "foreground"} tabular maxFontSizeMultiplier={1.2}>
               {date.getDate()}
             </Txt>
             <Txt variant="caption" color={picked ? "background" : "muted"} maxFontSizeMultiplier={1.2}>
@@ -85,7 +85,7 @@ export function TimeGrid({
   if (error) {
     return (
       <View style={styles.answer}>
-        <Txt variant="label" weight="regular" color="danger">
+        <Txt variant="small" color="danger">
           {problemText(error, "We couldn’t load times for that day.")}
         </Txt>
         <Chip icon="refresh-cw" label="Try again" onPress={onRetry} />
@@ -96,18 +96,18 @@ export function TimeGrid({
     return (
       <View accessibilityLabel="Checking availability" accessibilityLiveRegion="polite" style={styles.chips}>
         {[0, 1, 2, 3, 4, 5].map((index) => (
-          <Skeleton key={index} height={56} round={radius.md} style={styles.time} />
+          <Skeleton key={index} height={44} round={radius.md} style={styles.time} />
         ))}
       </View>
     );
   }
   if (!times.length) {
     return (
-      <View style={[styles.full, { backgroundColor: colors.surfaceMuted }]}>
-        <Txt weight="semibold" accessibilityLiveRegion="polite" style={styles.grow}>
+      <View style={[styles.full, { borderColor: colors.line }]}>
+        <Txt variant="label" accessibilityLiveRegion="polite" style={styles.grow}>
           {`Nothing free on ${dayLabel(day).replace(/^To/, "to")}.`.replace("on to", "to")}
         </Txt>
-        {onNextDay ? <Button size="sm" label="Try the next day" onPress={onNextDay} /> : null}
+        {onNextDay ? <Button size="sm" variant="outline" label="Try the next day" onPress={onNextDay} /> : null}
       </View>
     );
   }
@@ -139,7 +139,7 @@ export function TimeGrid({
                 accessibilityLabel={timeLabel(slot.startAt)}
                 style={[styles.time, { backgroundColor: slot.startAt === value ? colors.foreground : colors.surfaceMuted }]}
               >
-                <Txt weight="bold" tabular color={slot.startAt === value ? "background" : "foreground"} maxFontSizeMultiplier={1.4}>
+                <Txt variant="label" tabular color={slot.startAt === value ? "background" : "foreground"} maxFontSizeMultiplier={1.4}>
                   {timeLabel(slot.startAt)}
                 </Txt>
               </Press>
@@ -152,13 +152,13 @@ export function TimeGrid({
 }
 
 const styles = StyleSheet.create({
-  day: { width: DAY_WIDTH, minHeight: 94, borderRadius: radius.lg, borderCurve: "continuous", gap: 1, alignItems: "center", justifyContent: "center", paddingVertical: 6 },
+  day: { width: DAY_WIDTH, minHeight: 70, borderRadius: radius.md, borderCurve: "continuous", alignItems: "center", justifyContent: "center", paddingVertical: 6 },
   answer: { gap: 10, alignItems: "flex-start" },
-  groups: { gap: 22 },
-  group: { gap: 10 },
+  groups: { gap: 16 },
+  group: { gap: 8 },
   // Three to a row, whatever the width.
-  time: { flexGrow: 1, flexBasis: "30%", maxWidth: "32%", minHeight: 56, borderRadius: radius.md, borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
-  full: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, borderRadius: radius.lg, padding: 16 },
+  time: { flexGrow: 1, flexBasis: "30%", maxWidth: "32%", minHeight: 44, borderRadius: radius.md, borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
+  full: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: radius.lg, padding: 14 },
   grow: { flexGrow: 1, flexShrink: 1 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

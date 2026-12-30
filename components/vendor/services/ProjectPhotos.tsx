@@ -66,7 +66,7 @@ export function ProjectPhotos({ project, onChange }: { project: ProviderProject;
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photos}>
                 {photos.map((photo, index) => (
                   <View key={photo.id}>
-                    <Media source={photo.url} name={project.title} alt={`${shelf.title}, photo ${index + 1}`} width={132} style={[styles.photo, { backgroundColor: colors.surfaceMuted }]} />
+                    <Media source={photo.url} name={project.title} alt={`${shelf.title}, photo ${index + 1}`} width={108} style={[styles.photo, { backgroundColor: colors.surfaceMuted }]} />
                     <IconButton icon="trash-2" iconSize={16} size={40} variant="overlay" label={`Remove ${shelf.title.toLowerCase()} photo ${index + 1}`} onPress={() => void remove(photo.id)} style={styles.remove} />
                   </View>
                 ))}
@@ -96,7 +96,7 @@ export function ProjectPhotos({ project, onChange }: { project: ProviderProject;
 const styles = StyleSheet.create({
   shelf: { gap: 10 },
   photos: { gap: 10 },
-  photo: { width: 132, height: 132, borderRadius: radius.lg },
+  photo: { width: 108, height: 108, borderRadius: radius.lg },
   remove: { position: "absolute", top: 6, right: 6 },
   start: { alignSelf: "flex-start" },
 });

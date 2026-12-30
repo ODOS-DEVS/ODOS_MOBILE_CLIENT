@@ -29,7 +29,7 @@ export function TopUpResult({ reference, token }: { reference: string; token: st
   }, [outcome, reference, refreshProfileData]);
 
   const wallet = (primary: boolean) => (
-    <Button full size="lg" variant={primary ? "primary" : "outline"} label="Back to your wallet" onPress={openWallet} />
+    <Button full size="lg" variant={primary ? "accent" : "outline"} label="Back to your wallet" onPress={openWallet} />
   );
 
   if (!answer && !error) {
@@ -43,7 +43,7 @@ export function TopUpResult({ reference, token }: { reference: string; token: st
         message="If you were charged, it will appear in your wallet shortly."
         actions={
           <>
-            <Button full size="lg" label="Check again" loading={isChecking} onPress={() => void again()} />
+            <Button full size="lg" variant="accent" label="Check again" loading={isChecking} onPress={() => void again()} />
             {wallet(false)}
           </>
         }
@@ -69,7 +69,7 @@ export function TopUpResult({ reference, token }: { reference: string; token: st
         message="Approve the prompt on your phone. You can leave this page; the money is still added when it comes through."
         actions={
           <>
-            <Button full size="lg" label="Check now" loading={isChecking} onPress={() => void again()} />
+            <Button full size="lg" variant="accent" label="Check now" loading={isChecking} onPress={() => void again()} />
             {wallet(false)}
           </>
         }

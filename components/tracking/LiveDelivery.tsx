@@ -55,12 +55,12 @@ export function LiveHeadline({ view }: { view: LiveView }) {
     <View style={styles.headline}>
       <Animated.View style={{ opacity: shown, transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }}>
         {/* Only the step is announced. The arrival time changes every few seconds and would talk over everything. */}
-        <Txt variant="heading" weight="extrabold" accessibilityLiveRegion="polite" style={styles.step}>
+        <Txt variant="heading" accessibilityLiveRegion="polite">
           {view.headline}
         </Txt>
       </Animated.View>
       {view.detail ? (
-        <Txt variant="subheading" color={view.stale ? "warning" : "accentInk"} tabular>
+        <Txt variant="label" color={view.stale ? "warning" : "accentInk"} tabular>
           {view.detail}
         </Txt>
       ) : null}
@@ -166,5 +166,4 @@ export function LiveDelivery({
 const styles = StyleSheet.create({
   body: { paddingTop: 16, paddingBottom: 20, gap: 16 },
   headline: { gap: 2 },
-  step: { fontSize: 26, lineHeight: 31, letterSpacing: -0.9 },
 });

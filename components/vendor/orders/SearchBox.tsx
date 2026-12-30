@@ -1,5 +1,6 @@
 import { Icon, IconButton } from "@/components/ui";
 import Fonts from "@/constants/Fonts";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import React from "react";
 import { StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
@@ -44,7 +45,7 @@ export function SearchBox({
 }
 
 const styles = StyleSheet.create({
-  box: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, borderRadius: 18, borderCurve: "continuous", paddingHorizontal: 16 },
+  box: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46, borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 14 },
   // Under 16 the browser zooms into the field.
   input: { flex: 1, minWidth: 0, paddingVertical: 10, paddingHorizontal: 0, fontFamily: Fonts.regular, fontSize: 16 },
   clear: { marginRight: -10 },

@@ -1,9 +1,10 @@
 import { Media, Txt } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
-import React from "react";
-import { Animated, FlatList, Pressable, StyleSheet, useWindowDimensions, View, type ImageSourcePropType } from "react-native";
+import React, { useEffect, useRef } from "react";
+import { Animated, FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ImageSourcePropType } from "react-native";
 
 const MAX_BARS = 8;
+const THUMB = 52;
 
 /** Square on a phone, so the price, the name and the choices share the first screen. */
 export const galleryHeight = (width: number, height: number) => Math.round(Math.min(width, height * 0.46));
@@ -32,6 +33,16 @@ export default function ProductGallery({
   const { width, height: screen } = useWindowDimensions();
   const height = galleryHeight(width, screen);
   const sources = images as ImageSourcePropType[];
+  const list = useRef<FlatList<ImageSourcePropType>>(null);
+  const at = useRef(activeIndex);
+
+  // A photo picked from the small ones below, or full screen, is the one shown here.
+  useEffect(() => {
+    if (at.current === activeIndex) return;
+    at.current = activeIndex;
+    list.current?.scrollToIndex({ index: activeIndex, animated: true });
+  }, [activeIndex]);
+
   const drift = {
     transform: [
       { translateY: scrollY.interpolate({ inputRange: [-height, 0, height], outputRange: [-height / 2, 0, height * 0.3] }) },
@@ -46,6 +57,7 @@ export default function ProductGallery({
           <Media name={title} style={{ width, height }} />
         ) : (
           <FlatList
+            ref={list}
             data={sources}
             horizontal
             pagingEnabled
@@ -54,6 +66,7 @@ export default function ProductGallery({
             getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
             onMomentumScrollEnd={(event) => {
               const next = Math.round(event.nativeEvent.contentOffset.x / width);
+              at.current = next;
               if (next !== activeIndex) onActiveIndexChange(next);
             }}
             renderItem={({ item, index }) => (
@@ -89,8 +102,32 @@ export default function ProductGallery({
   );
 }
 
+/** Every photo, small, to jump straight to one. */
+export function ProductThumbs({ images, activeIndex, onPick, inset }: { images: unknown[]; activeIndex: number; onPick: (index: number) => void; inset: number }) {
+  const { colors } = useTheme();
+  if (images.length < 2) return null;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -inset }} contentContainerStyle={{ gap: 8, paddingHorizontal: inset }}>
+      {(images as ImageSourcePropType[]).map((image, index) => (
+        <Pressable
+          key={index}
+          onPress={() => onPick(index)}
+          accessibilityRole="button"
+          accessibilityLabel={`Photo ${index + 1} of ${images.length}`}
+          accessibilityState={{ selected: index === activeIndex }}
+          style={[styles.thumb, { borderColor: index === activeIndex ? colors.accent : "transparent" }]}
+        >
+          <Media source={image} name="" width={THUMB} style={styles.small} />
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+}
+
 const styles = StyleSheet.create({
   pager: { position: "absolute", bottom: 12, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 8 },
+  thumb: { borderWidth: 2, borderRadius: 11, padding: 2 },
+  small: { width: THUMB, height: THUMB, borderRadius: 7 },
   mark: { height: 6, borderRadius: 3 },
   on: { width: 22 },
   off: { width: 6, opacity: 0.6 },

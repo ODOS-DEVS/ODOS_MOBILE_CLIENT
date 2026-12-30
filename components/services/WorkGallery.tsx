@@ -32,8 +32,8 @@ export function WorkGallery({ items, providerName, inset, seen }: { items: Galle
     <View style={styles.wrap}>
       <View style={{ paddingHorizontal: inset }}>
         <SectionHeader
-          title="Their work"
-          description={jobs ? `${jobs} finished ${jobs === 1 ? "job" : "jobs"} by ${providerName}. Open one to see the whole story.` : `Photos from ${providerName}.`}
+          title="Past work"
+          description={jobs ? `${jobs} finished ${jobs === 1 ? "job" : "jobs"} by ${providerName}` : undefined}
           style={styles.head}
         />
       </View>
@@ -55,14 +55,14 @@ export function WorkGallery({ items, providerName, inset, seen }: { items: Galle
       {first && lead?.project ? (
         <View style={[styles.lead, { paddingHorizontal: inset }]}>
           <BeforeAfter before={first.before} after={first.after} name={lead.title} intro={seen} />
-          <Txt weight="semibold">{lead.title}</Txt>
+          <Txt variant="label">{lead.title}</Txt>
           {lead.project.summary ? (
-            <Txt variant="label" weight="regular" color="muted">
+            <Txt variant="small" color="muted">
               {lead.project.summary}
             </Txt>
           ) : null}
           <Facts project={lead.project} />
-          <Button label="See the whole job" variant="outline" onPress={() => setOpen(lead)} style={styles.see} />
+          <Button size="sm" label="See the whole job" variant="outline" onPress={() => setOpen(lead)} style={styles.see} />
         </View>
       ) : null}
       {shown.length ? (
@@ -82,11 +82,11 @@ export function WorkGallery({ items, providerName, inset, seen }: { items: Galle
                 </Media>
                 {item.project ? (
                   <View style={styles.words}>
-                    <Txt variant="label" numberOfLines={2}>
+                    <Txt variant="small" weight="medium" numberOfLines={2}>
                       {item.title}
                     </Txt>
                     {meta ? (
-                      <Txt variant="small" color="muted" numberOfLines={1}>
+                      <Txt variant="caption" color="muted" numberOfLines={1}>
                         {meta}
                       </Txt>
                     ) : null}
@@ -174,14 +174,14 @@ function JobViewer({ item, onClose, onNext }: { item: GalleryItem; onClose: () =
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 16 },
+  wrap: { gap: 12 },
   head: { marginBottom: 0 },
   lead: { gap: 8 },
   see: { alignSelf: "flex-start", marginTop: 6 },
-  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 18 },
+  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 14 },
   half: { width: "48.5%" },
   wide: { width: "100%" },
-  photo: { borderRadius: radius.xl, borderCurve: "continuous" },
+  photo: { borderRadius: radius.lg, borderCurve: "continuous" },
   badge: { position: "absolute", left: 8, bottom: 8 },
   words: { marginTop: 8 },
   facts: { flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 4 },

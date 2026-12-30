@@ -1,21 +1,21 @@
 import { Icon, Media, Press, Txt, type IconName } from "@/components/ui";
-import { cloth, radius, type ClothName } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { ActivityItem } from "@/hooks/useActivityFeed";
 import { noticeTone, type NoticeTone } from "@/utils/notificationRoutes";
 import React, { memo } from "react";
 import { StyleSheet, View } from "react-native";
 
-const LOOK: Record<NoticeTone, { icon: IconName; on: ClothName }> = {
-  order: { icon: "package", on: "sky" },
-  money: { icon: "wallet", on: "leaf" },
-  message: { icon: "message-circle", on: "indigo" },
-  promo: { icon: "tag", on: "maize" },
-  stock: { icon: "package-x", on: "rose" },
-  account: { icon: "bell", on: "night" },
+const ICON: Record<NoticeTone, IconName> = {
+  order: "package",
+  money: "wallet",
+  message: "message-circle",
+  promo: "tag",
+  stock: "package-x",
+  account: "bell",
 };
 
-/** One notice. In colour until it is read. Tapping reads it, and opens what it is about when there is somewhere to go. */
+/** One notice. In orange until it is read. Tapping reads it, and opens what it is about when there is somewhere to go. */
 export const NoticeRow = memo(function NoticeRow({
   item,
   inset,
@@ -26,7 +26,7 @@ export const NoticeRow = memo(function NoticeRow({
   onOpen: (item: ActivityItem) => void;
 }) {
   const { colors } = useTheme();
-  const { icon, on } = LOOK[noticeTone(item.kind)];
+  const icon = ICON[noticeTone(item.kind)];
   const fresh = !item.isRead;
   return (
     <Press
@@ -38,10 +38,10 @@ export const NoticeRow = memo(function NoticeRow({
     >
       <View>
         {item.imageUrl ? (
-          <Media source={{ uri: item.imageUrl }} name={item.title} width={56} style={[styles.tile, fresh ? null : styles.faded]} />
+          <Media source={{ uri: item.imageUrl }} name={item.title} width={44} style={[styles.tile, fresh ? null : styles.faded]} />
         ) : (
-          <View style={[styles.tile, styles.centre, { backgroundColor: fresh ? cloth[on].fill : colors.surfaceMuted }]}>
-            <Icon name={icon} size={24} color={fresh ? cloth[on].ink : colors.muted} />
+          <View style={[styles.tile, styles.centre, { backgroundColor: fresh ? colors.accentSoft : colors.surfaceMuted }]}>
+            <Icon name={icon} size={20} color={fresh ? colors.accentInk : colors.muted} />
           </View>
         )}
         {fresh ? <View style={[styles.dot, { backgroundColor: colors.accent, borderColor: colors.background }]} /> : null}
@@ -64,11 +64,11 @@ export const NoticeRow = memo(function NoticeRow({
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: 14, paddingVertical: 10 },
-  tile: { width: 56, height: 56, borderRadius: radius.md, borderCurve: "continuous" },
+  row: { flexDirection: "row", gap: 12, paddingVertical: 10 },
+  tile: { width: 44, height: 44, borderRadius: radius.md, borderCurve: "continuous" },
   centre: { alignItems: "center", justifyContent: "center" },
   faded: { opacity: 0.6 },
-  dot: { position: "absolute", right: -5, top: -5, width: 18, height: 18, borderRadius: 9, borderWidth: 3 },
+  dot: { position: "absolute", right: -3, top: -3, width: 13, height: 13, borderRadius: 7, borderWidth: 2 },
   words: { flex: 1, minWidth: 0, gap: 2 },
   top: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   title: { flex: 1, lineHeight: 20, letterSpacing: -0.2 },

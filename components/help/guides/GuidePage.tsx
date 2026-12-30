@@ -61,7 +61,7 @@ export function GuidePage({ guide, onBack }: { guide: Guide; onBack: () => void 
         }}
       >
         <View style={styles.head}>
-          <Txt variant="title">{guide.title}</Txt>
+          <Txt variant="heading">{guide.title}</Txt>
           <Txt color="muted">{guide.intro}</Txt>
           <Txt variant="small" color="muted">
             {guide.minutes} min read
@@ -75,9 +75,9 @@ export function GuidePage({ guide, onBack }: { guide: Guide; onBack: () => void 
         <Steps>
           {guide.steps.map((step, index) => (
             <View key={step.title} style={styles.step}>
-              <Txt variant="subheading">{step.title}</Txt>
+              <Txt variant="label">{step.title}</Txt>
               {step.body.map((line) => (
-                <Txt key={line}>{line}</Txt>
+                <Txt key={line} color="muted">{line}</Txt>
               ))}
               {step.note ? <Notice tone={TONE[step.note.tone]} title={step.note.title} message={step.note.body} /> : null}
               {selectStepVideos(videos, index).map((video) => (
@@ -93,6 +93,7 @@ export function GuidePage({ guide, onBack }: { guide: Guide; onBack: () => void 
         {guide.notes?.map((note) => <Notice key={note.title} tone={TONE[note.tone]} title={note.title} message={note.body} />)}
 
         <Button
+          size="sm"
           variant="outline"
           icon={read ? ("circle-check" as IconName) : undefined}
           label={read ? "Mark as unread" : "Mark as read"}
@@ -118,9 +119,9 @@ export function GuidePage({ guide, onBack }: { guide: Guide; onBack: () => void 
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  content: { gap: 24, paddingTop: 12 },
-  head: { gap: 10 },
-  step: { gap: 10 },
+  content: { gap: 20, paddingTop: 6 },
+  head: { gap: 4 },
+  step: { gap: 6 },
   start: { alignSelf: "flex-start" },
   related: { marginBottom: 2 },
 });

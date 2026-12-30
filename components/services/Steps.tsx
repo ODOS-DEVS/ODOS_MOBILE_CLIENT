@@ -5,10 +5,9 @@ import { StyleSheet, View } from "react-native";
 
 export type StepWords = { title: string; body?: string };
 
-/** Things that happen one after another. On a field of cloth, give its `ink` and its fill as `paper`. */
-export function Steps({ steps, ink, paper }: { steps: StepWords[]; ink?: string; paper?: string }) {
+/** Things that happen one after another. */
+export function Steps({ steps }: { steps: StepWords[] }) {
   const { colors } = useTheme();
-  const words = ink ? { color: ink } : null;
   return (
     <View accessibilityRole="list">
       {steps.map((step, index) => {
@@ -16,19 +15,19 @@ export function Steps({ steps, ink, paper }: { steps: StepWords[]; ink?: string;
         return (
           <View key={step.title} style={styles.step} accessible accessibilityLabel={`Step ${index + 1}. ${step.title}. ${step.body ?? ""}`}>
             <View style={styles.rail}>
-              <View style={[styles.number, { backgroundColor: ink ?? colors.foreground }]}>
-                <Txt variant="small" weight="bold" tabular maxFontSizeMultiplier={1.2} style={{ color: paper ?? colors.background }}>
+              <View style={[styles.number, { backgroundColor: colors.surfaceMuted }]}>
+                <Txt variant="caption" weight="semibold" tabular maxFontSizeMultiplier={1.2}>
                   {index + 1}
                 </Txt>
               </View>
-              {last ? null : <View style={[styles.thread, { backgroundColor: ink ?? colors.line, opacity: ink ? 0.35 : 1 }]} />}
+              {last ? null : <View style={[styles.thread, { backgroundColor: colors.line }]} />}
             </View>
             <View style={[styles.words, last ? null : styles.gap]}>
-              <Txt weight="bold" style={words}>
+              <Txt variant="label">
                 {step.title}
               </Txt>
               {step.body ? (
-                <Txt variant="label" weight="regular" color="muted" style={words}>
+                <Txt variant="small" color="muted">
                   {step.body}
                 </Txt>
               ) : null}
@@ -41,10 +40,10 @@ export function Steps({ steps, ink, paper }: { steps: StepWords[]; ink?: string;
 }
 
 const styles = StyleSheet.create({
-  step: { flexDirection: "row", gap: 14 },
+  step: { flexDirection: "row", gap: 12 },
   rail: { alignItems: "center" },
-  number: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  thread: { width: 3, borderRadius: 2, flexGrow: 1, marginVertical: 6 },
+  number: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  thread: { width: 1, flexGrow: 1, marginVertical: 4 },
   words: { flex: 1, paddingTop: 2, gap: 2 },
-  gap: { paddingBottom: 22 },
+  gap: { paddingBottom: 14 },
 });

@@ -4,13 +4,14 @@ import ProductImageGalleryModal from "@/components/media/ProductImageGalleryModa
 import MakeOfferSheet, { openNegotiation } from "@/components/negotiation/MakeOfferSheet";
 import { BuyBar } from "@/components/product/BuyBar";
 import { PriceAlert } from "@/components/product/PriceAlert";
-import ProductGallery, { galleryHeight } from "@/components/product/ProductGallery";
-import { PRODUCT_HEADER, ProductHeader } from "@/components/product/ProductHeader";
+import { ProductGrid } from "@/components/home/ProductForms";
+import ProductGallery, { galleryHeight, ProductThumbs } from "@/components/product/ProductGallery";
+import { PRODUCT_HEADER, PRODUCT_TABS, ProductHeader, type ProductPart } from "@/components/product/ProductHeader";
 import { ProductOfferCard } from "@/components/product/ProductOfferCard";
 import { ColourOptions, SizeOptions } from "@/components/product/ProductOptions";
 import { ProductRail } from "@/components/product/ProductRail";
 import { ProductReviews } from "@/components/product/ProductReviews";
-import { DeliveryFrom, ProductSeller } from "@/components/product/ProductSeller";
+import { ProductPromises, ProductSeller } from "@/components/product/ProductSeller";
 import { ProductDescription, ProductSpecs } from "@/components/product/ProductWords";
 import { useBottomChrome } from "@/components/product/useBottomChrome";
 import { useProductOffer } from "@/components/product/useProductOffer";
@@ -23,10 +24,12 @@ import {
   formatMoney,
   haptic,
   Notice,
+  Press,
   Price,
   QuantityStepper,
   Rating,
   ScreenHeader,
+  SectionHeader,
   Skeleton,
   Txt,
 } from "@/components/ui";
@@ -35,7 +38,7 @@ import { useCart } from "@/context/CartContext";
 import { useProfile } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
-import { useCatalogProduct, type CatalogProductItem } from "@/hooks/useCatalog";
+import { useCatalogProduct, useCatalogProducts, type CatalogProductItem } from "@/hooks/useCatalog";
 import { useStore } from "@/hooks/useCommerce";
 import { useDeliveryPriceFrom } from "@/hooks/useDeliveryQuote";
 import { useForYouRecommendations, useSimilarProducts } from "@/hooks/useRecommendations";
@@ -52,7 +55,7 @@ import { shareProduct } from "@/utils/shareCatalog";
 import { cleanOptions, initialOption, missingChoice } from "@/utils/variantChoice";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, StyleSheet, useWindowDimensions, View, type ScrollViewInstance, type ViewInstance } from "react-native";
+import { Animated, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type ScrollViewInstance, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type Params = {
@@ -67,6 +70,12 @@ type Params = {
 };
 
 const LOW_STOCK = 5;
+const PARTS: ProductPart[] = [
+  { key: "overview", label: "Overview" },
+  { key: "details", label: "Details" },
+  { key: "reviews", label: "Reviews" },
+  { key: "similar", label: "Similar" },
+];
 const positive = (value?: string) => (Number(value) > 0 ? Number(value) : undefined);
 
 export default function ProductScreen() {
@@ -148,12 +157,16 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
   const { selectedAddress } = useProfile();
   const { store, problem: storeProblem } = useStore({ storeId: product.storeId });
   const similar = useSimilarProducts({ productId: product.id, limit: 8 });
+  const fromShop = useCatalogProducts({ storeId: product.storeId, limit: 10, enabled: Boolean(product.storeId) });
   const forYou = useForYouRecommendations({ limit: 12 });
 
   const { throwToCart } = useDotFlight();
   const addRef = useRef<ViewInstance>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const optionsAt = useRef(0);
+  /** How far down each part of the page starts. */
+  const partsAt = useRef<Record<string, number>>({ overview: 0 });
+  const [part, setPart] = useState<string | null>(null);
   const scrollY = useAnimatedValue(0);
   const [photo, setPhoto] = useState(0);
   const [isGalleryOpen, setIsGalleryOpen] = useState(false);
@@ -239,7 +252,26 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
   const showOptions = () => {
     haptic.warning();
     setShowMissing(true);
-    scroll.current?.scrollTo({ y: Math.max(0, optionsAt.current - insets.top - PRODUCT_HEADER - 16), animated: true });
+    scroll.current?.scrollTo({ y: Math.max(0, optionsAt.current - insets.top - PRODUCT_HEADER - PRODUCT_TABS - 16), animated: true });
+  };
+
+  // The height of what covers the top of the page once it has scrolled.
+  const covered = insets.top + PRODUCT_HEADER + PRODUCT_TABS;
+  const solidAt = photoHeight - insets.top - PRODUCT_HEADER - 24;
+  useEffect(() => {
+    const id = scrollY.addListener(({ value }) => {
+      const passed = PARTS.filter(({ key }) => value + covered + 40 >= (partsAt.current[key] ?? Infinity));
+      setPart(value >= solidAt ? (passed[passed.length - 1]?.key ?? "overview") : null);
+    });
+    return () => scrollY.removeListener(id);
+  }, [covered, scrollY, solidAt]);
+  const parts = PARTS.filter(({ key }) => key !== "similar" || similar.products.length > 0);
+  const goToPart = (key: string) => {
+    haptic.tap();
+    scroll.current?.scrollTo({ y: Math.max(0, (partsAt.current[key] ?? 0) - covered - 24), animated: true });
+  };
+  const inPanel = (key: string) => (event: LayoutChangeEvent) => {
+    partsAt.current[key] = event.nativeEvent.layout.y + photoHeight;
   };
 
   const add = () => {
@@ -283,6 +315,7 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
   };
 
   const wide = { width: "100%", maxWidth: 720, alignSelf: "center", paddingHorizontal: horizontalPadding } as const;
+  const shopMore = fromShop.products.filter((item) => item.id !== product.id && item.stock !== 0);
   const others = forYou.products.filter((item) => item.id !== product.id && !similar.products.some((near) => near.id === item.id)).slice(0, 8);
 
   return (
@@ -290,9 +323,12 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
       <ProductHeader
         title={title}
         scrollY={scrollY}
-        solidAt={photoHeight - insets.top - PRODUCT_HEADER - 24}
+        solidAt={solidAt}
         wishlistProduct={{ ...product, title, reviews: product.reviews }}
         onShare={() => void shareProduct({ id: product.id, title, price, storeName: store?.title }).catch(() => undefined)}
+        parts={parts}
+        part={part}
+        onPart={goToPart}
       />
       <Animated.ScrollView
         ref={scroll}
@@ -312,17 +348,28 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
           />
 
           <View style={[wide, styles.panel, { backgroundColor: colors.background }]}>
+            <ProductThumbs images={images} activeIndex={photo} onPick={setPhoto} inset={horizontalPadding} />
             <View style={styles.intro}>
               <View style={styles.priceRow}>
                 <Price value={price} compareAt={product.oldPrice} size="lg" style={styles.price} />
-                {percent > 0 ? <Badge label={`−${percent}%`} tone="accent" /> : null}
+                {percent > 0 ? <Badge label={`−${percent}%`} tone="accent" style={styles.off} /> : null}
+                {onSale ? <FlashSaleCountdown endsAt={product.flashSaleEndsAt} /> : null}
               </View>
-              <Txt variant="subheading" weight="medium" accessibilityRole="header">
+              <Txt variant="heading" weight="medium">
                 {title}
               </Txt>
-              {onSale ? <FlashSaleCountdown endsAt={product.flashSaleEndsAt} /> : null}
-              {product.rating && reviewCount > 0 ? <Rating value={product.rating} count={reviewCount} /> : null}
-              <DeliveryFrom amount={onBreak ? null : deliveryFrom} />
+              <View style={styles.facts}>
+                {product.rating && reviewCount > 0 ? (
+                  <Press onPress={() => goToPart("reviews")} accessibilityLabel={`Rated ${product.rating} from ${reviewCount} reviews`} accessibilityHint="Goes to the reviews" hitSlop={10}>
+                    <Rating value={product.rating} count={reviewCount} />
+                  </Press>
+                ) : null}
+                {isLoading ? null : (
+                  <Txt variant="small" color={soldOut ? "danger" : stock <= LOW_STOCK ? "warning" : "muted"} accessibilityLiveRegion="polite">
+                    {soldOut ? "Sold out" : stock <= LOW_STOCK ? `Only ${stock} left` : "In stock"}
+                  </Txt>
+                )}
+              </View>
             </View>
 
             {onBreak ? (
@@ -350,41 +397,56 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
                     <ColourOptions options={colours} value={color} onChange={setColor} missing={showMissing && !color} />
                   ) : null}
                   {sizes.length > 0 ? <SizeOptions options={sizes} value={size} onChange={setSize} missing={showMissing && !size} /> : null}
-                  <View style={styles.quantity}>
-                    <QuantityStepper value={count} max={most} disabled={soldOut} onChange={setQuantity} />
-                    <Txt
-                      variant="label"
-                      weight={soldOut || stock <= LOW_STOCK ? "medium" : "regular"}
-                      color={soldOut ? "danger" : stock <= LOW_STOCK ? "warning" : "muted"}
-                      accessibilityLiveRegion="polite"
-                      style={styles.stock}
-                    >
-                      {soldOut
-                        ? "Currently sold out"
-                        : stock <= LOW_STOCK
-                          ? `Only ${stock} left in stock`
-                          : agreed && count >= agreed.quantity
-                            ? `Your agreed price covers ${agreed.quantity}`
-                            : "In stock"}
-                    </Txt>
-                  </View>
+                  {soldOut ? null : (
+                    <View style={styles.quantity}>
+                      <Txt variant="label" weight="bold" style={styles.grow}>
+                        Quantity
+                      </Txt>
+                      {agreed && count >= agreed.quantity ? (
+                        <Txt variant="small" color="muted" style={styles.covered}>
+                          Your agreed price covers {agreed.quantity}
+                        </Txt>
+                      ) : null}
+                      <QuantityStepper size="sm" value={count} max={most} onChange={setQuantity} />
+                    </View>
+                  )}
                 </View>
 
                 {product.isNegotiable && !soldOut ? <ProductOfferCard offer={offer} note={product.negotiationNote} onMake={makeOffer} /> : null}
-
-                <ProductDescription text={product.description} />
-                <ProductSpecs specs={cleanOptions(product.specifications)} />
-                <PriceAlert productId={product.id} price={price} />
+                <ProductPromises amount={deliveryFrom} badge={store?.deliveryBadge} place={selectedAddress?.city} paused={onBreak} />
                 <ProductSeller product={product} store={store} />
-                <ProductReviews productId={product.id} title={title} rating={product.rating} count={reviewCount} />
+
+                <View onLayout={inPanel("details")} style={styles.part}>
+                  <SectionHeader title="Details" style={styles.flush} />
+                  <ProductDescription text={product.description} />
+                  <ProductSpecs specs={cleanOptions(product.specifications)} />
+                  <PriceAlert productId={product.id} price={price} />
+                </View>
+                <View onLayout={inPanel("reviews")}>
+                  <ProductReviews productId={product.id} title={title} rating={product.rating} count={reviewCount} />
+                </View>
                 <ReportLink target="product" targetId={product.id} />
               </>
             )}
           </View>
         </View>
 
-        <ProductRail title="Similar products" products={similar.products} isLoading={similar.isLoading} sourceScreen="product_detail_similar" inset={horizontalPadding} />
-        <ProductRail title="Picked for you" products={others} isLoading={false} sourceScreen="product_detail_for_you" inset={horizontalPadding} />
+        <ProductRail title={store ? `More from ${store.title}` : "More from this shop"} products={shopMore} isLoading={false} sourceScreen="product_detail_shop" inset={horizontalPadding} />
+        <View
+          onLayout={(event) => {
+            partsAt.current.similar = event.nativeEvent.layout.y;
+          }}
+        >
+          <ProductRail title="Similar products" products={similar.products} isLoading={similar.isLoading} sourceScreen="product_detail_similar" inset={horizontalPadding} />
+        </View>
+        {others.length ? (
+          <View>
+            <View style={{ paddingHorizontal: horizontalPadding }}>
+              <SectionHeader title="You may also like" />
+            </View>
+            <ProductGrid products={others} inset={horizontalPadding} width={width} sourceScreen="product_detail_for_you" />
+          </View>
+        ) : null}
       </Animated.ScrollView>
 
       <BuyBar
@@ -429,9 +491,14 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 32, gap: 28 },
   panel: { paddingTop: 14, gap: 22 },
   intro: { gap: 6 },
-  priceRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  priceRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 4 },
   price: { flexShrink: 1 },
   options: { gap: 18 },
   quantity: { flexDirection: "row", alignItems: "center", gap: 14 },
-  stock: { flex: 1 },
+  off: { alignSelf: "center" },
+  facts: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 },
+  grow: { flexGrow: 1 },
+  covered: { flexShrink: 1 },
+  part: { gap: 12 },
+  flush: { marginBottom: 0 },
 });

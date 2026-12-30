@@ -1,4 +1,4 @@
-import { Button, Card, EmptyState, ErrorState, Icon, Media, Press, ScreenHeader, SectionHeader, Skeleton, Txt, useReducedMotion, type IconName } from "@/components/ui";
+import { Button, EmptyState, ErrorState, Icon, Media, Press, RowGroup, ScreenHeader, SectionHeader, Skeleton, Txt, useReducedMotion, type IconName } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
@@ -29,7 +29,7 @@ export function ResourcePage({ slug, onBack }: { slug: string; onBack: () => voi
   const { colors } = useTheme();
   const { horizontalPadding } = useResponsive();
   const resource = useResource(slug);
-  const all = { label: "All resources", onPress: () => router.replace(HUB) };
+  const all = { label: "All guides", onPress: () => router.replace(HUB) };
 
   let body: React.ReactNode;
   if (resource.data) {
@@ -56,7 +56,7 @@ export function ResourcePage({ slug, onBack }: { slug: string; onBack: () => voi
     body = (
       <View style={[styles.loading, { paddingHorizontal: horizontalPadding }]} accessible accessibilityLabel="Loading">
         <Skeleton width="30%" height={16} />
-        <Skeleton width="90%" height={34} />
+        <Skeleton width="90%" height={24} />
         <Skeleton height={60} />
         <Skeleton height={220} />
       </View>
@@ -65,7 +65,7 @@ export function ResourcePage({ slug, onBack }: { slug: string; onBack: () => voi
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <ScreenHeader title={resource.data ? KIND_COPY[resource.data.kind].label : "Resources"} onBack={onBack} />
+      <ScreenHeader title={resource.data ? KIND_COPY[resource.data.kind].label : "Guides"} onBack={onBack} />
       {body}
     </View>
   );
@@ -108,7 +108,7 @@ function Article({ resource, controls }: { resource: ResourceDetail; controls: R
   const audiences = audienceChips(resource.audiences);
 
   const save = () => {
-    if (requireAuth({ title: "Sign in to save resources", message: "Saved videos and guides follow you to any device." })) void controls.toggleSaved();
+    if (requireAuth({ title: "Sign in to save guides", message: "Saved videos and guides follow you to any device." })) void controls.toggleSaved();
   };
   const share = () => {
     const url = `${WEBSITE_URL}${resourceHref(resource.slug)}`;
@@ -134,7 +134,7 @@ function Article({ resource, controls }: { resource: ResourceDetail; controls: R
       {isVideo ? <ResourcePlayer resource={resource} onWatched={controls.recordPlay} /> : null}
 
       <View style={styles.head}>
-        <Txt variant="title">{resource.title}</Txt>
+        <Txt variant="heading">{resource.title}</Txt>
         {resource.summary ? <Txt color="muted">{resource.summary}</Txt> : null}
         <View style={styles.facts}>
           {resource.category ? <Fact icon="folder" label={resource.category.title} /> : null}
@@ -161,8 +161,8 @@ function Article({ resource, controls }: { resource: ResourceDetail; controls: R
       {cover ? <Media source={cover} name={resource.title} style={styles.cover} /> : null}
 
       {toc.length >= 2 ? (
-        <Card style={styles.toc}>
-          <Txt variant="subheading">On this page</Txt>
+        <RowGroup style={styles.toc}>
+          <Txt variant="label">On this page</Txt>
           {toc.map((entry) => (
             <Press
               key={entry.id}
@@ -171,12 +171,12 @@ function Article({ resource, controls }: { resource: ResourceDetail; controls: R
               onPress={() => scroller.current?.scrollTo({ y: bodyTop.current + (places.get(entry.block) ?? 0) - 12, animated: !reduced })}
               style={styles.tocRow}
             >
-              <Txt variant="label" weight="regular" color="muted">
+              <Txt variant="small" color="muted">
                 {entry.text}
               </Txt>
             </Press>
           ))}
-        </Card>
+        </RowGroup>
       ) : null}
 
       {/* A spotlight is about one place in ODOS, so the way there comes first. */}
@@ -213,13 +213,13 @@ function Article({ resource, controls }: { resource: ResourceDetail; controls: R
 const styles = StyleSheet.create({
   page: { flex: 1 },
   loading: { gap: 14, paddingTop: 16 },
-  content: { gap: 24, paddingTop: 12 },
-  head: { gap: 12 },
+  content: { gap: 20, paddingTop: 6 },
+  head: { gap: 8 },
   facts: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 6 },
   fact: { flexDirection: "row", alignItems: "center", gap: 6 },
   buttons: { flexDirection: "row", gap: 10, paddingTop: 2 },
   cover: { width: "100%", aspectRatio: 16 / 9, borderRadius: radius.lg },
-  toc: { gap: 2 },
+  toc: { padding: 14, paddingBottom: 4 },
   tocRow: { minHeight: 40, justifyContent: "center" },
   related: { marginBottom: 2 },
 });

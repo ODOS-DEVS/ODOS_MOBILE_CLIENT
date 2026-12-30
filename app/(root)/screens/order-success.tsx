@@ -26,7 +26,7 @@ export default function OrderSuccessScreen() {
       message="It's in your orders list. This page just couldn't fetch it."
       actions={
         <>
-          <Button full size="lg" label="View your orders" onPress={openOrders} />
+          <Button full size="lg" variant="accent" label="View your orders" onPress={openOrders} />
           <Button full size="lg" variant="outline" label="Try again" loading={isRefreshing} onPress={() => void refreshOrder()} />
         </>
       }

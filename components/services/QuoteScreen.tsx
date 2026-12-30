@@ -35,7 +35,7 @@ export function QuoteScreen({ quotationId, viewer }: { quotationId: string; view
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader title={viewer === "customer" ? "Your quote" : (quotation?.customerName ?? "Quote request")} subtitle={quotation?.reference} />
+      <ScreenHeader title={viewer === "customer" ? "Quote" : (quotation?.customerName ?? "Quote request")} subtitle={quotation?.reference} />
       {quotation ? (
         <Quote key={quotation.id} quotation={quotation} viewer={viewer} replace={replace} refresh={query.refresh} refreshing={query.isRefreshing} />
       ) : query.error && !query.data ? (
@@ -155,8 +155,10 @@ function Quote({
         contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding }]}
       >
         <View style={styles.head}>
-          <Txt variant="title">{service?.title ?? "Request for a price"}</Txt>
-          <Txt color="muted">{[quotationLabel(quotation.status, viewer), left ? `${left} left to answer` : null].filter(Boolean).join(", ")}</Txt>
+          <Txt variant="subheading" accessibilityRole="header">
+            {service?.title ?? "Request for a price"}
+          </Txt>
+          <Txt variant="small" color="muted">{[quotationLabel(quotation.status, viewer), left ? `${left} left to answer` : null].filter(Boolean).join(", ")}</Txt>
         </View>
 
         <QuoteThread quotation={quotation} viewer={viewer} open={open} onRemoveFile={open ? (file) => void removeFile(file) : undefined} />
@@ -174,13 +176,12 @@ function Quote({
         {quotation.bookingId ? (
           <Button
             full
-            size="lg"
             label="Open the booking"
             onPress={() => router.push(`${viewer === "customer" ? "/(root)/screens/services/booking" : "/vendor/bookings"}/${quotation.bookingId}` as never)}
           />
         ) : null}
 
-        <RowGroup soft>
+        <RowGroup>
           {service ? (
             <ListRow icon="wrench" title="See the service" onPress={() => router.push({ pathname: "/(root)/screens/services/[serviceId]", params: { serviceId: quotation.serviceId } })} />
           ) : null}
@@ -196,7 +197,7 @@ function Quote({
               }
             />
           ) : null}
-          {open && !canAccept ? <ListRow icon="x" title={viewer === "customer" ? "Not interested any more" : "Turn down this request"} destructive disabled={busy === "decline"} onPress={() => void decline()} /> : null}
+          {open && !canAccept ? <ListRow icon="x" title={viewer === "customer" ? "Cancel this request" : "Turn down this request"} destructive disabled={busy === "decline"} onPress={() => void decline()} /> : null}
         </RowGroup>
       </ScrollView>
 
@@ -206,16 +207,16 @@ function Quote({
             note={
               canAccept ? (
                 <View style={styles.answers}>
-                  <Button variant="outline" label="No thanks" loading={busy === "decline"} onPress={() => void decline()} style={styles.screen} />
-                  <Button variant="outline" label="Offer another price" onPress={() => setSheet("offer")} style={styles.wider} />
+                  <Button variant="outline" label="Decline" loading={busy === "decline"} onPress={() => void decline()} style={styles.screen} />
+                  <Button variant="outline" label="Counter offer" onPress={() => setSheet("offer")} style={styles.wider} />
                 </View>
               ) : undefined
             }
           >
             {canAccept ? (
-              <Button full size="lg" variant="accent" label={`Accept ${formatMoney(quotation.quotedAmount ?? 0)}`} onPress={() => setSheet("accept")} style={styles.screen} />
+              <Button full variant="accent" label={`Accept ${formatMoney(quotation.quotedAmount ?? 0)}`} onPress={() => setSheet("accept")} style={styles.screen} />
             ) : (
-              <Button full size="lg" variant={priced ? "outline" : "accent"} label={priced ? "Change your offer" : "Send a price"} onPress={() => setSheet("offer")} style={styles.screen} />
+              <Button full variant={priced ? "outline" : "accent"} label={priced ? "Change your offer" : "Send a price"} onPress={() => setSheet("offer")} style={styles.screen} />
             )}
           </BottomBar>
         </View>
@@ -230,10 +231,10 @@ function Quote({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  loading: { padding: 20, gap: 18 },
-  content: { width: "100%", maxWidth: 720, alignSelf: "center", paddingTop: 8, paddingBottom: 40, gap: 22 },
-  head: { gap: 4 },
+  loading: { padding: 20, gap: 14 },
+  content: { width: "100%", maxWidth: 720, alignSelf: "center", paddingTop: 4, paddingBottom: 28, gap: 18 },
+  head: { gap: 2 },
   start: { alignSelf: "flex-start" },
   answers: { flexDirection: "row", gap: 10 },
-  wider: { flex: 1.6 },
+  wider: { flex: 1.4 },
 });

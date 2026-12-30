@@ -105,10 +105,10 @@ export function MenuPage({ serviceId }: { serviceId: string }) {
 function MenuRow({ name, price, note, lines = [], off, onEdit, onRemove }: { name: string; price: number; note: string; lines?: string[]; off: boolean; onEdit: () => void; onRemove: () => void }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.row, { backgroundColor: colors.surfaceMuted }]}>
+    <View style={[styles.row, { borderColor: colors.line }]}>
       <Press sink={0.99} onPress={onEdit} accessibilityLabel={[name, formatMoney(price), note, off ? "Not offered" : null].filter(Boolean).join(", ")} accessibilityHint="Opens it to change" style={styles.words}>
-        <Txt weight="semibold">{name}</Txt>
-        <Txt variant="heading" accessibilityRole="none" weight="extrabold" tabular>
+        <Txt variant="label">{name}</Txt>
+        <Txt variant="subheading" tabular>
           {formatMoney(price)}
         </Txt>
         {note ? (
@@ -134,7 +134,7 @@ function MenuRow({ name, price, note, lines = [], off, onEdit, onRemove }: { nam
 
 const styles = StyleSheet.create({
   start: { alignSelf: "flex-start" },
-  row: { flexDirection: "row", alignItems: "flex-start", borderRadius: radius.lg, borderCurve: "continuous", padding: 16, paddingRight: 6, marginBottom: 10 },
+  row: { flexDirection: "row", alignItems: "flex-start", borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 12, paddingRight: 4, marginBottom: 10 },
   words: { flex: 1, minWidth: 0, gap: 2 },
   line: { flexDirection: "row", alignItems: "center", gap: 6 },
 });

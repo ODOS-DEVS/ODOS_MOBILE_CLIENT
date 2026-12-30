@@ -49,8 +49,8 @@ export default function SearchScreen({ asTab = false }: { asTab?: boolean }) {
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View style={[styles.bar, { paddingRight: pad, paddingLeft: asTab ? pad : 12 }]}>
-        {asTab ? null : <IconButton icon="arrow-left" variant="soft" label="Back" onPress={() => goBackOr(router, { fallback: "/(root)/(tabs)" })} />}
+      <View style={[styles.bar, { paddingRight: pad, paddingLeft: asTab ? pad : 8 }]}>
+        {asTab ? null : <IconButton icon="arrow-left" label="Back" onPress={() => goBackOr(router, { fallback: "/(root)/(tabs)" })} />}
         <View style={styles.box}>
           <SearchField
             embedded
@@ -65,8 +65,8 @@ export default function SearchScreen({ asTab = false }: { asTab?: boolean }) {
           <IconButton
             icon={speech.isListening ? "stop" : "mic"}
             variant={speech.isListening ? "accent" : "soft"}
-            size={56}
-            iconSize={22}
+            size={46}
+            style={styles.mic}
             label={speech.isListening ? "Stop listening" : "Search by voice"}
             onPress={listen}
           />
@@ -90,6 +90,7 @@ export default function SearchScreen({ asTab = false }: { asTab?: boolean }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  bar: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 6, paddingBottom: 8 },
+  bar: { flexDirection: "row", alignItems: "center", gap: 4, paddingTop: 4, paddingBottom: 8 },
+  mic: { borderRadius: 12 },
   box: { flex: 1 },
 });

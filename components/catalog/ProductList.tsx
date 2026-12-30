@@ -6,7 +6,7 @@ import type { CatalogProductItem } from "@/hooks/useCatalog";
 import { PRODUCT_CARD_GAP_X, PRODUCT_CARD_GAP_Y, useResponsive } from "@/styles/responsive";
 import { openProductDetail } from "@/utils/productNavigation";
 import React, { useCallback } from "react";
-import { ActivityIndicator, Animated, RefreshControl, StyleSheet, View, type FlatListProps } from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View, type FlatListProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export type ProductListProps = {
@@ -35,7 +35,7 @@ export type ProductListProps = {
   footer?: React.ReactElement | null;
   hideSeller?: boolean;
   viewOnly?: boolean;
-} & Pick<FlatListProps<CatalogProductItem>, "keyboardShouldPersistTaps" | "keyboardDismissMode" | "onScroll" | "scrollEventThrottle">;
+} & Pick<FlatListProps<CatalogProductItem>, "keyboardShouldPersistTaps" | "keyboardDismissMode">;
 
 /** A grid of products that only draws what is near the screen, with its loading, empty and failed states. */
 export function ProductList({
@@ -89,7 +89,7 @@ export function ProductList({
   );
 
   return (
-    <Animated.FlatList
+    <FlatList
       key={columns}
       data={waiting || problem ? NONE : products}
       keyExtractor={(item) => item.id}

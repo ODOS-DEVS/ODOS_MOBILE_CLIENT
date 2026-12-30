@@ -80,9 +80,6 @@ export function ProfileForm({ user }: { user: AuthUser }) {
     <>
       <KeyboardAwareScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 40 }]}>
         <ProfilePhoto user={user} />
-        <Txt variant="title" style={styles.title}>
-          Your details
-        </Txt>
         <TextField
           label="First name"
           value={draft.firstName}
@@ -173,7 +170,6 @@ function PhoneField({ user }: { user: AuthUser }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { paddingTop: 4, width: "100%", maxWidth: 640, alignSelf: "center" },
-  title: { marginBottom: 18 },
   gender: { gap: 8, marginBottom: 16 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

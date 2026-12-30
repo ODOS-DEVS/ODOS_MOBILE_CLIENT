@@ -51,13 +51,13 @@ function coverage(modes?: ServiceLocationMode[] | null) {
 }
 
 const BOOKING: Record<ServiceBookingType, string> = {
-  instant: "Instant booking",
-  request: "Request to book",
+  instant: "Instant",
+  request: "By request",
   consultation: "Talk first",
   quote: "Get a quote",
 };
 
-/** One service in any list: the work, who does it, whether they come to you, and what it costs. */
+/** One service in any list: the work, who does it, how it is rated, what it costs, then how it is booked. */
 export default function ServiceCard({
   service,
   width,
@@ -88,49 +88,31 @@ export default function ServiceCard({
       style={[width ? { width } : null, style]}
     >
       <Media source={service.imageUrl} name={service.title} width={width} style={styles.photo} />
+      <Txt variant="small" weight="medium" numberOfLines={2} style={styles.title}>
+        {service.title}
+      </Txt>
       {service.providerName ? (
-        <View style={styles.provider}>
-          <Txt variant="small" color="muted" numberOfLines={1} style={styles.shrink}>
+        <View style={[styles.line, styles.meta]}>
+          <Txt variant="caption" color="muted" numberOfLines={1} style={styles.shrink}>
             {service.providerName}
           </Txt>
           {service.providerVerification === "verified" ? <Icon name="badge-check" size={14} color={colors.muted} /> : null}
         </View>
       ) : null}
-      <Txt variant="label" numberOfLines={2} style={service.providerName ? styles.title : styles.titleFirst}>
-        {service.title}
+      {service.rating != null && service.reviewCount > 0 ? <Rating value={service.rating} count={service.reviewCount} style={styles.meta} /> : null}
+      <Txt weight="bold" tabular style={styles.price}>
+        {price.before ? <Txt variant="caption" color="muted">{`${price.before} `}</Txt> : null}
+        {price.amount}
+        {price.after ? <Txt variant="caption" color="muted">{` ${price.after}`}</Txt> : null}
       </Txt>
-      <View style={styles.facts}>
-        {service.rating != null && service.reviewCount > 0 ? (
-          <Rating value={service.rating} count={service.reviewCount} />
-        ) : (
-          <Txt variant="small" color="muted">
-            New on ODOS
+      {where || showBooking ? (
+        <View style={[styles.line, styles.meta]}>
+          {showBooking && instant ? <Icon name="zap" size={12} color={colors.accentInk} filled /> : null}
+          <Txt variant="caption" color="muted" style={styles.shrink}>
+            {showBooking ? BOOKING[service.bookingType] + (where ? `, ${where.toLowerCase()}` : "") : where}
           </Txt>
-        )}
-        {where ? (
-          <View style={styles.fact}>
-            <Icon name="map-pin" size={13} color={colors.muted} />
-            <Txt variant="small" color="muted">
-              {where}
-            </Txt>
-          </View>
-        ) : null}
-      </View>
-      <View style={styles.bottom}>
-        <Txt weight="bold" tabular>
-          {price.before ? <Txt variant="small" color="muted">{`${price.before} `}</Txt> : null}
-          {price.amount}
-          {price.after ? <Txt variant="small" color="muted">{` ${price.after}`}</Txt> : null}
-        </Txt>
-        {showBooking ? (
-          <View style={styles.fact}>
-            {instant ? <Icon name="zap" size={13} color={colors.accentInk} filled /> : null}
-            <Txt variant="small" weight={instant ? "medium" : "regular"} color={instant ? "foreground" : "muted"}>
-              {BOOKING[service.bookingType]}
-            </Txt>
-          </View>
-        ) : null}
-      </View>
+        </View>
+      ) : null}
     </Press>
   );
 }
@@ -141,11 +123,9 @@ export function ServiceCardSkeleton({ width }: { width?: number }) {
 
 const styles = StyleSheet.create({
   photo: { aspectRatio: 4 / 3, borderRadius: radius.lg, borderCurve: "continuous" },
-  provider: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 10 },
+  title: { marginTop: 8 },
+  line: { flexDirection: "row", alignItems: "center", gap: 4 },
+  meta: { marginTop: 3 },
   shrink: { flexShrink: 1 },
-  title: { marginTop: 1, lineHeight: 19 },
-  titleFirst: { marginTop: 10, lineHeight: 21 },
-  facts: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 2, marginTop: 6 },
-  fact: { flexDirection: "row", alignItems: "center", gap: 4 },
-  bottom: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", columnGap: 12, marginTop: 8 },
+  price: { marginTop: 4 },
 });

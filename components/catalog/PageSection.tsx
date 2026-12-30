@@ -28,4 +28,4 @@ export function PageSection({
   );
 }
 
-const styles = StyleSheet.create({ section: { marginBottom: 40 } });
+const styles = StyleSheet.create({ section: { marginBottom: 26 } });

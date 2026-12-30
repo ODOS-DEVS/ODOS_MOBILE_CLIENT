@@ -108,7 +108,7 @@ export function WithdrawSheet({
         <Chip label="All of it" selected={value === withdrawable} onPress={() => choose(cedisWire(withdrawable))} />
       </View>
       {payout ? (
-        <View style={[styles.arrives, { backgroundColor: colors.surfaceMuted }]}>
+        <View style={[styles.arrives, { borderColor: colors.line }]}>
           <View style={styles.line}>
             <Txt variant="label" weight="regular" color="muted">
               You receive
@@ -133,9 +133,9 @@ export function WithdrawSheet({
 
 const styles = StyleSheet.create({
   amount: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
-  input: { minWidth: 60, maxWidth: "78%", flexShrink: 1, padding: 0, fontFamily: Fonts.extrabold, fontSize: 48, letterSpacing: -2, textAlign: "center" },
+  input: { minWidth: 60, maxWidth: "78%", flexShrink: 1, padding: 0, fontFamily: Fonts.extrabold, fontSize: 30, letterSpacing: -1, textAlign: "center" },
   chips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 },
-  arrives: { borderRadius: radius.lg, padding: 18, gap: 6 },
+  arrives: { borderWidth: 1, borderRadius: radius.lg, padding: 14, gap: 4 },
   line: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 12 },
   note: { alignSelf: "center" },
   flush: { marginBottom: 0 },

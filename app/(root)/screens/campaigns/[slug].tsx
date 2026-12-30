@@ -1,9 +1,8 @@
-import { CampaignFact, productsWord, useCampaignInk } from "@/components/campaign/CampaignCard";
-import { PageBar, PageIntro, type Cloth } from "@/components/catalog/PageIntro";
+import { productsWord } from "@/components/campaign/CampaignCard";
 import { FilterBar } from "@/components/catalog/FilterBar";
 import { ProductList } from "@/components/catalog/ProductList";
 import SearchField from "@/components/search/SearchField";
-import { Media, Txt } from "@/components/ui";
+import { Icon, Media, ScreenHeader, Txt, type IconName } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useMerchandisingCampaignDetail, type MerchandisingCampaignItem } from "@/hooks/useMerchandisingCampaigns";
@@ -22,37 +21,39 @@ const longDay = (value: string) => new Date(value).toLocaleDateString("en-GB", {
 /** Over when its date has passed and the server counts nothing left. */
 const isOver = ({ endsAt, secondsRemaining }: MerchandisingCampaignItem) => Boolean(endsAt && secondsRemaining <= 0 && Date.parse(endsAt) < Date.now());
 
-function CampaignTop({ campaign, colour, vendors, inset, width }: { campaign: MerchandisingCampaignItem; colour: Cloth; vendors: number; inset: number; width: number }) {
+function Fact({ icon, children }: { icon: IconName; children: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.fact}>
+      <Icon name={icon} size={14} color={colors.muted} />
+      <Txt variant="small" tabular>
+        {children}
+      </Txt>
+    </View>
+  );
+}
+
+/** The campaign's photo, what it is about, how long it has left and how much is in it. */
+function CampaignTop({ campaign, vendors, inset, width }: { campaign: MerchandisingCampaignItem; vendors: number; inset: number; width: number }) {
   const over = isOver(campaign);
   const timing = campaignTiming(campaign);
   const art = campaign.bannerImageUrl ?? campaign.thumbnailImageUrl;
-  const { ink } = colour;
-  const words = over ? "This event has finished. Products below are back at their usual prices." : campaign.description;
+  const words = over ? "This campaign has finished. The products below are back at their usual prices." : campaign.description;
   return (
-    <PageIntro title={campaign.title} message={campaign.subtitle} inset={inset} cloth={colour}>
+    <View style={[styles.top, { paddingHorizontal: inset }]}>
+      {art ? <Media source={art} name={campaign.title} width={width} style={styles.art} /> : null}
+      {campaign.subtitle ? <Txt variant="subheading">{campaign.subtitle}</Txt> : null}
       {words ? (
-        <Txt variant="label" weight="medium" style={{ color: ink }}>
+        <Txt variant="label" weight="regular" color="muted">
           {words}
         </Txt>
       ) : null}
       <View style={styles.facts}>
-        {!over && timing ? (
-          <CampaignFact icon="clock" ink={ink}>
-            {timing.label}
-          </CampaignFact>
-        ) : null}
-        {campaign.endsAt && (over || !timing?.label.startsWith("Until")) ? (
-          <CampaignFact icon="calendar-range" ink={ink}>{`${over ? "Ended" : "Until"} ${longDay(campaign.endsAt)}`}</CampaignFact>
-        ) : null}
-        {campaign.productCount ? (
-          <CampaignFact icon="package" ink={ink}>
-            {productsWord(campaign.productCount)}
-          </CampaignFact>
-        ) : null}
-        {vendors > 1 ? <CampaignFact icon="store" ink={ink}>{`${vendors} stores`}</CampaignFact> : null}
+        {!over && timing ? <Fact icon="clock">{timing.label}</Fact> : null}
+        {campaign.endsAt && (over || !timing?.label.startsWith("Until")) ? <Fact icon="calendar-range">{`${over ? "Ended" : "Until"} ${longDay(campaign.endsAt)}`}</Fact> : null}
+        {vendors > 1 ? <Fact icon="store">{`${vendors} shops`}</Fact> : null}
       </View>
-      {art ? <Media source={art} name={campaign.title} width={width} style={styles.art} /> : null}
-    </PageIntro>
+    </View>
   );
 }
 
@@ -72,11 +73,10 @@ export default function CampaignScreen() {
   const kept = useFilteredProducts(pages.products, filters, freeStores);
   const products = useMemo(() => (words ? kept.filter((product) => product.title.toLowerCase().includes(words)) : kept), [kept, words]);
   const narrowed = Boolean(words) || activeCount(filters) > 0;
-  const colour = useCampaignInk(campaign ?? { slug });
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <PageBar cloth={colour} />
+      <ScreenHeader title={campaign?.title ?? title} subtitle={campaign?.productCount ? productsWord(campaign.productCount) : undefined} />
       <ProductList
         {...pages}
         products={products}
@@ -86,7 +86,7 @@ export default function CampaignScreen() {
         onRefresh={() => void pages.refresh()}
         isLoadingMore={pages.isLoadingMore || pages.isCollecting}
         sourceScreen="campaign"
-        endLabel={!pages.hasMore && products.length > 6 ? "That is everything in this event" : undefined}
+        endLabel={!pages.hasMore && products.length > 6 ? "That is everything in this campaign" : undefined}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         empty={
@@ -113,7 +113,7 @@ export default function CampaignScreen() {
         header={
           campaign ? (
             <>
-              <CampaignTop campaign={campaign} colour={colour} vendors={pages.hasMore ? 0 : vendors.size} inset={pad} width={width - pad * 2} />
+              <CampaignTop campaign={campaign} vendors={pages.hasMore ? 0 : vendors.size} inset={pad} width={width - pad * 2} />
               {pages.products.length > 4 ? (
                 <>
                   <View style={[styles.search, { paddingHorizontal: pad }]}>
@@ -129,8 +129,6 @@ export default function CampaignScreen() {
                 </>
               ) : null}
             </>
-          ) : title ? (
-            <PageIntro title={title} inset={pad} cloth={colour} />
           ) : null
         }
       />
@@ -140,7 +138,9 @@ export default function CampaignScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  art: { aspectRatio: 16 / 10, borderRadius: radius.xl, borderCurve: "continuous", marginTop: 6 },
-  facts: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 6 },
-  search: { marginBottom: 12 },
+  top: { gap: 6, paddingTop: 4, paddingBottom: 16 },
+  art: { aspectRatio: 2, borderRadius: radius.lg, borderCurve: "continuous", marginBottom: 6 },
+  facts: { flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 4, marginTop: 2 },
+  fact: { flexDirection: "row", alignItems: "center", gap: 5 },
+  search: { marginBottom: 10 },
 });

@@ -14,12 +14,12 @@ export function CtaPanel({ cta, heading = "Ready to try it?" }: { cta: ResolvedC
   const href = open ? cta.href : cta.action.href;
   if (!canOpenLink(href)) return null;
   return (
-    <View style={[styles.panel, { backgroundColor: colors.surfaceMuted }]}>
+    <View style={[styles.panel, { borderColor: colors.line }]}>
       <Txt variant="subheading">{open ? heading : cta.label}</Txt>
       {open ? null : (
         <View style={styles.reason}>
           <Icon name="lock" size={16} color={colors.muted} />
-          <Txt variant="label" weight="regular" color="muted" style={styles.fill}>
+          <Txt variant="small" color="muted" style={styles.fill}>
             {cta.reason}
           </Txt>
         </View>
@@ -43,7 +43,7 @@ export function FeedbackPanel({
     <View style={[styles.feedback, { borderTopColor: colors.line }]}>
       <View style={styles.question}>
         <Txt variant="subheading">Was this helpful?</Txt>
-        <Txt variant="label" weight="regular" color="muted" accessibilityLiveRegion="polite">
+        <Txt variant="small" color="muted" accessibilityLiveRegion="polite">
           {answer === "helpful"
             ? "Thanks. Glad it helped."
             : answer === "not_helpful"
@@ -57,6 +57,7 @@ export function FeedbackPanel({
           return (
             <Button
               key={String(helpful)}
+              size="sm"
               variant={chosen ? "primary" : "outline"}
               icon={helpful ? "thumbs-up" : "thumbs-down"}
               label={helpful ? "Yes" : "No"}
@@ -72,11 +73,11 @@ export function FeedbackPanel({
 }
 
 const styles = StyleSheet.create({
-  panel: { gap: 10, padding: 18, borderRadius: radius.lg },
+  panel: { gap: 8, padding: 14, borderWidth: 1, borderRadius: radius.lg },
   reason: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
   fill: { flex: 1 },
   button: { alignSelf: "flex-start", marginTop: 2 },
-  feedback: { gap: 14, paddingTop: 22, borderTopWidth: 1 },
+  feedback: { gap: 10, paddingTop: 18, borderTopWidth: 1 },
   question: { gap: 2 },
   answers: { flexDirection: "row", gap: 10 },
 });

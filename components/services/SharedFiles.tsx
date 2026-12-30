@@ -31,7 +31,7 @@ export function SharedFiles({ files, viewer, onRemove }: { files: SharedFile[]; 
             accessibilityLabel={`${file.caption ?? file.fileName ?? (file.fileKind === "image" ? "Photo" : "Document")}, from ${owner(file, viewer).toLowerCase()}`}
           >
             {file.fileKind === "image" ? (
-              <Media source={file.fileUrl} name={file.fileName ?? "Photo"} width={92} style={styles.photo} />
+              <Media source={file.fileUrl} name={file.fileName ?? "Photo"} width={76} style={styles.photo} />
             ) : (
               <View style={[styles.photo, styles.document, { backgroundColor: colors.surfaceMuted }]}>
                 <Icon name="file-text" size={22} color={colors.muted} />
@@ -56,8 +56,8 @@ export function SharedFiles({ files, viewer, onRemove }: { files: SharedFile[]; 
 
 const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  item: { width: 92, gap: 3 },
-  photo: { width: 92, height: 92, borderRadius: radius.md },
+  item: { width: 76, gap: 3 },
+  photo: { width: 76, height: 76, borderRadius: radius.md },
   document: { alignItems: "center", justifyContent: "center", gap: 4, padding: 6 },
   remove: { position: "absolute", top: 4, right: 4 },
 });

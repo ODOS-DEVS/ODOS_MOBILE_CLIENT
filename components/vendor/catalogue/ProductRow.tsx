@@ -27,17 +27,17 @@ export const ProductRow = memo(function ProductRow({ product, sold, selecting, s
   const low = isLowStockProduct(product);
   const stock = out ? "None left" : `${product.stock} left`;
   const photo = (
-    <Media source={product.imageUrl} name={product.name} width={88} style={[styles.photo, product.status === "active" ? null : styles.off]}>
+    <Media source={product.imageUrl} name={product.name} width={68} style={[styles.photo, product.status === "active" ? null : styles.off]}>
       {selecting ? (
         <View style={[styles.tick, { backgroundColor: selected ? colors.accent : colors.background }]}>
-          {selected ? <Icon name="check" size={16} strokeWidth={3} color={colors.accentForeground} /> : null}
+          {selected ? <Icon name="check" size={14} strokeWidth={3} color={colors.accentForeground} /> : null}
         </View>
       ) : null}
     </Media>
   );
   const about = (
     <>
-      <Txt weight="semibold" numberOfLines={2}>
+      <Txt variant="label" numberOfLines={2}>
         {product.name}
       </Txt>
       {/* Live is how it should be. Only the rest is worth a word. */}
@@ -106,7 +106,7 @@ function Pill({ label, tone = "surfaceMuted", disabled, onPress, children }: { l
         haptic.tap();
         onPress();
       }}
-      hitSlop={{ top: 5, bottom: 5 }}
+      hitSlop={{ top: 6, bottom: 6 }}
       accessibilityLabel={label}
       style={look}
     >
@@ -116,13 +116,13 @@ function Pill({ label, tone = "surfaceMuted", disabled, onPress, children }: { l
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 10 },
-  photo: { width: 88, height: 88, borderRadius: radius.lg },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 9 },
+  photo: { width: 68, height: 68, borderRadius: radius.md },
   off: { opacity: 0.55 },
-  tick: { position: "absolute", top: 6, left: 6, width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  words: { flex: 1, minWidth: 0, gap: 4 },
-  about: { gap: 4, alignItems: "flex-start" },
+  tick: { position: "absolute", top: 4, left: 4, width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  words: { flex: 1, minWidth: 0, gap: 5 },
+  about: { gap: 2, alignItems: "flex-start" },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 2 },
-  pill: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 38, paddingHorizontal: 13, borderRadius: radius.full },
+  pill: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 32, paddingHorizontal: 10, borderRadius: radius.md },
   more: { alignSelf: "flex-start", marginRight: -10, marginLeft: -14 },
 });

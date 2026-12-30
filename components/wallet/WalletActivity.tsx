@@ -15,7 +15,7 @@ export function WalletActivity({ transactions }: { transactions: WalletTransacti
   const [shown, setShown] = useState(PAGE);
   return (
     <View>
-      <SectionHeader title="In and out" />
+      <SectionHeader title="History" />
       {transactions.length === 0 ? (
         <EmptyState compact icon="receipt" title="Nothing yet" message="Money you add, spend or get back shows here." />
       ) : (
@@ -26,7 +26,7 @@ export function WalletActivity({ transactions }: { transactions: WalletTransacti
             return (
               <View key={entry.id} style={styles.row}>
                 <View style={[styles.mark, { backgroundColor: credit ? colors.successSoft : colors.surfaceMuted }]}>
-                  <Icon name={credit ? "arrow-down-left" : "arrow-up-right"} size={20} strokeWidth={2.4} color={credit ? colors.success : colors.foreground} />
+                  <Icon name={credit ? "arrow-down-left" : "arrow-up-right"} size={18} color={credit ? colors.success : colors.foreground} />
                 </View>
                 <View style={styles.words}>
                   <Txt variant="label">{entry.title}</Txt>
@@ -35,6 +35,7 @@ export function WalletActivity({ transactions }: { transactions: WalletTransacti
                   </Txt>
                 </View>
                 <Txt
+                  variant="label"
                   weight="bold"
                   tabular
                   color={credit ? "success" : "foreground"}
@@ -54,8 +55,8 @@ export function WalletActivity({ transactions }: { transactions: WalletTransacti
 }
 
 const styles = StyleSheet.create({
-  rows: { gap: 18 },
-  row: { flexDirection: "row", alignItems: "center", gap: 14 },
-  mark: { width: 48, height: 48, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  rows: { gap: 14 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12 },
+  mark: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
   words: { flex: 1, minWidth: 0, gap: 1 },
 });

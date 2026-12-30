@@ -28,13 +28,13 @@ export function VisitCodePanel({
     return (
       <View style={[styles.locked, { backgroundColor: colors.dangerSoft }]}>
         <View style={styles.title}>
-          <Icon name="lock" size={20} color={colors.danger} />
+          <Icon name="lock" size={18} color={colors.danger} />
           <Txt variant="subheading">Your code is locked</Txt>
         </View>
         <Txt variant="label" weight="regular">
           The wrong code was typed too many times. Get a new one and say it when you have your things.
         </Txt>
-        <Button label="Get a new code" loading={renewing} onPress={() => onRenew(state.packageId)} />
+        <Button size="sm" label="Get a new code" loading={renewing} onPress={() => onRenew(state.packageId)} />
       </View>
     );
   }
@@ -54,6 +54,6 @@ export function VisitCodePanel({
 }
 
 const styles = StyleSheet.create({
-  locked: { borderRadius: radius.xl, borderCurve: "continuous", padding: 18, gap: 12 },
+  locked: { borderRadius: radius.md, borderCurve: "continuous", padding: 12, gap: 10 },
   title: { flexDirection: "row", alignItems: "center", gap: 8 },
 });

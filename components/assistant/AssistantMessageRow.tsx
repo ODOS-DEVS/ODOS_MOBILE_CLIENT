@@ -66,7 +66,7 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({ message, 
               discount={product.discount ?? undefined}
               rating={product.rating ?? undefined}
               storeId={product.store_id ?? undefined}
-              cardWidth={148}
+              cardWidth={140}
               horizontalSpacing={0}
               sourceScreen="assistant"
               trackingEvent="product_click"
@@ -127,7 +127,7 @@ function StorePill({ store }: { store: AssistantStore }) {
     <Press
       onPress={() => router.push({ pathname: "/(root)/screens/stores/[id]", params: { id: store.id } })}
       accessibilityLabel={`Visit ${store.title}`}
-      style={[styles.store, { backgroundColor: colors.surfaceMuted }]}
+      style={[styles.store, { borderColor: colors.line }]}
     >
       <Media source={store.image_url} name={store.title} width={28} style={styles.logo} />
       <Txt variant="label" numberOfLines={1} style={styles.shrink}>
@@ -137,7 +137,7 @@ function StorePill({ store }: { store: AssistantStore }) {
   );
 }
 
-/** Hopping about while the shops are being looked through. */
+/** Moves while the shops are being looked through. */
 function Searching() {
   return (
     <View style={[styles.row, styles.searching]} accessibilityLiveRegion="polite">
@@ -151,9 +151,9 @@ function Searching() {
 
 const styles = StyleSheet.create({
   turn: { gap: 8, marginBottom: 16 },
-  bubble: { maxWidth: "88%", borderRadius: 22, borderCurve: "continuous", paddingHorizontal: 16, paddingVertical: 10 },
-  mine: { alignSelf: "flex-end", borderBottomRightRadius: 6 },
-  theirs: { alignSelf: "flex-start", borderBottomLeftRadius: 6 },
+  bubble: { maxWidth: "88%", borderRadius: 16, borderCurve: "continuous", paddingHorizontal: 13, paddingVertical: 9 },
+  mine: { alignSelf: "flex-end", borderBottomRightRadius: 5 },
+  theirs: { alignSelf: "flex-start", borderBottomLeftRadius: 5 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   searching: { gap: 12, paddingTop: 6 },
   end: { justifyContent: "flex-end" },
@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
   bleed: { marginHorizontal: -16 },
   shelf: { gap: 12, paddingHorizontal: 16 },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  store: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, maxWidth: "100%", paddingLeft: 8, paddingRight: 16, borderRadius: radius.full },
+  store: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, maxWidth: "100%", borderWidth: 1, paddingLeft: 8, paddingRight: 14, borderRadius: radius.full },
   logo: { width: 28, height: 28, borderRadius: radius.full },
   tools: { gap: 0, marginTop: -4, marginLeft: -10 },
 });

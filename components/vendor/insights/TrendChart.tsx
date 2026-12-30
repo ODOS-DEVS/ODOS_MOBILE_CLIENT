@@ -5,7 +5,7 @@ import { plural, shortNumber } from "@/utils/sellerFigures";
 import React, { useMemo, useState } from "react";
 import { StyleSheet, View, type GestureResponderEvent } from "react-native";
 
-const HEIGHT = 168;
+const HEIGHT = 132;
 const dayName = (iso: string, long = false) =>
   new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString("en-GB", long ? { weekday: "long", day: "numeric", month: "long" } : { day: "numeric", month: "short" });
 

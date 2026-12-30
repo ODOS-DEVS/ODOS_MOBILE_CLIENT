@@ -1,9 +1,9 @@
-import { Reveal } from "@/components/brand/Reveal";
-import { LevelPath } from "@/components/loyalty/LevelPath";
+import { LevelPath, levelName } from "@/components/loyalty/LevelPath";
 import { SignInState } from "@/components/orders/SignInState";
 import {
   BottomBar,
   Button,
+  Card,
   Chip,
   confirm,
   duration,
@@ -88,20 +88,22 @@ export default function RewardsScreen() {
       >
         {account ? (
           <>
-            <LevelPath tier={account.tier_level} percent={account.tier_progress_percent} />
-            <Reveal order={1}>
-              <Txt variant="display" tabular>
-                {points(account.total_points)}{" "}
-                <Txt variant="heading" accessibilityRole="none">
-                  points
+            <Card outline style={styles.card}>
+              <View>
+                <Txt variant="label" weight="regular" color="muted">
+                  {levelName(account.tier_level)} level
                 </Txt>
-              </Txt>
-              <Txt color="muted">
-                {enough
-                  ? `Worth ${formatMoney(account.points_value_ghs)} in your wallet`
-                  : `At ${POINTS_PER_CEDI} you can turn them into money`}
-              </Txt>
-            </Reveal>
+                <Txt variant="display" accessibilityRole="text" tabular>
+                  {points(account.total_points)} points
+                </Txt>
+                <Txt variant="label" weight="regular">
+                  {enough
+                    ? `Worth ${formatMoney(account.points_value_ghs)} in your wallet`
+                    : `At ${POINTS_PER_CEDI} you can turn them into money`}
+                </Txt>
+              </View>
+              <LevelPath tier={account.tier_level} percent={account.tier_progress_percent} />
+            </Card>
 
             <View>
               <SectionHeader title="What you get" />
@@ -109,10 +111,10 @@ export default function RewardsScreen() {
                 {perksOf(account).map((perk) => (
                   <View key={perk.line} style={styles.row}>
                     <View style={[styles.mark, { backgroundColor: colors.surfaceMuted }]}>
-                      <Icon name={perk.icon} size={22} strokeWidth={2.2} color={colors.foreground} />
+                      <Icon name={perk.icon} size={18} color={colors.foreground} />
                     </View>
                     <View style={styles.grow}>
-                      <Txt weight="bold">{perk.title}</Txt>
+                      <Txt variant="label">{perk.title}</Txt>
                       <Txt variant="small" color="muted">
                         {perk.line}
                       </Txt>
@@ -127,7 +129,7 @@ export default function RewardsScreen() {
 
             {transactions.length ? (
               <View>
-                <SectionHeader title="Points so far" />
+                <SectionHeader title="Points history" />
                 <View style={styles.perks}>
                   {transactions.map((entry) => (
                     <View key={entry.id} style={styles.row}>
@@ -137,7 +139,7 @@ export default function RewardsScreen() {
                           {onDayAt(entry.created_at)}
                         </Txt>
                       </View>
-                      <Txt weight="bold" tabular color={entry.points >= 0 ? "success" : "muted"}>
+                      <Txt variant="label" weight="bold" tabular color={entry.points >= 0 ? "success" : "muted"}>
                         {entry.points >= 0 ? "+" : "−"}
                         {points(Math.abs(entry.points))}
                       </Txt>
@@ -149,8 +151,7 @@ export default function RewardsScreen() {
           </>
         ) : loading || isHydrating ? (
           <View accessibilityLabel="Loading your rewards" style={styles.perks}>
-            <Skeleton height={300} round={radius.xl} />
-            <Skeleton width="60%" height={44} />
+            <Skeleton height={176} />
             <RowSkeleton />
             <RowSkeleton />
           </View>
@@ -257,12 +258,13 @@ function CashInSheet({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { gap: 30, paddingTop: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
-  perks: { gap: 18 },
-  row: { flexDirection: "row", alignItems: "center", gap: 14 },
-  mark: { width: 50, height: 50, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  content: { gap: 26, paddingTop: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
+  card: { gap: 16 },
+  perks: { gap: 14 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12 },
+  mark: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
   grow: { flex: 1, minWidth: 0 },
-  spent: { marginTop: 18 },
+  spent: { marginTop: 14 },
   field: { marginBottom: 0 },
   amounts: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

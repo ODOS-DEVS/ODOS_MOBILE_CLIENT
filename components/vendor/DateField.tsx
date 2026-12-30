@@ -109,6 +109,6 @@ export function DateField({
 const styles = StyleSheet.create({
   wrap: { gap: 6, marginBottom: 16 },
   label: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  box: { flexDirection: "row", alignItems: "center", minHeight: 50, borderWidth: 1, borderRadius: radius.md, paddingLeft: 14 },
+  box: { flexDirection: "row", alignItems: "center", minHeight: 56, borderWidth: 2, borderCurve: "continuous", borderRadius: radius.md, paddingLeft: 16 },
   value: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48 },
 });

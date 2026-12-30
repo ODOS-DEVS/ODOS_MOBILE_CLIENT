@@ -1,6 +1,6 @@
 import type { DeliverTo } from "@/components/checkout/useDeliverTo";
 import { Button, haptic, Icon, Sheet, Txt } from "@/components/ui";
-import { cloth, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { isInGhana, type DeliveryPin } from "@/utils/delivery";
 import { DEFAULT_MAP_REGION, ensureLocationPermission, geocodeStoreAddress, reverseGeocodeStoreLocation } from "@/utils/location";
@@ -18,7 +18,7 @@ type Looking = "here" | "address";
 /** Marks the exact door: by standing there, by finding the address, or by tapping the map where there is one. */
 export function PinSheet({ open, onClose, pin, to, onPin }: { open: boolean; onClose: () => void; pin: DeliveryPin | null; to: DeliverTo; onPin: (pin: DeliveryPin) => void }) {
   return (
-    <Sheet open={open} onClose={onClose} title="Where is the door?" description="The price depends on how far it is, and the rider comes to this spot.">
+    <Sheet open={open} onClose={onClose} title="Mark your place" description="The price depends on how far it is, and the rider comes to this spot.">
       {/* Started afresh each time, so a spot that was not confirmed is forgotten. */}
       {open ? <PinPicker start={pin} to={to} onDone={(next) => { onPin(next); onClose(); }} /> : null}
     </Sheet>
@@ -121,9 +121,9 @@ function PinPicker({ start, to, onDone }: { start: DeliveryPin | null; to: Deliv
           </Mapbox.MapView>
         </View>
       ) : null}
-      <View accessibilityLiveRegion="polite" style={[styles.spot, { backgroundColor: pin ? cloth.sky.fill : colors.surfaceMuted }]}>
-        <Icon name="map-pin" size={24} color={pin ? cloth.sky.ink : colors.muted} filled={Boolean(pin)} />
-        <Txt variant="label" color={pin ? undefined : "muted"} style={[styles.words, pin ? { color: cloth.sky.ink } : null]}>
+      <View accessibilityLiveRegion="polite" style={[styles.spot, { backgroundColor: pin ? colors.accentSoft : colors.surfaceMuted }]}>
+        <Icon name="map-pin" size={20} color={pin ? colors.accentInk : colors.muted} filled={Boolean(pin)} />
+        <Txt variant="label" color={pin ? "foreground" : "muted"} style={styles.words}>
           {words ?? (Mapbox ? "Tap the map where the door is" : "Nothing marked yet")}
         </Txt>
       </View>
@@ -139,15 +139,15 @@ function PinPicker({ start, to, onDone }: { start: DeliveryPin | null; to: Deliv
         ) : null}
         {refused ? <Button full variant="ghost" label="Open settings" onPress={() => void Linking.openSettings()} /> : null}
       </View>
-      <Button full size="lg" label="This is the place" disabled={!pin} onPress={() => pin && onDone(pin)} />
+      <Button full size="lg" variant="accent" label="This is the place" disabled={!pin} onPress={() => pin && onDone(pin)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { gap: 14 },
-  map: { height: 280, borderRadius: radius.xl, overflow: "hidden" },
-  spot: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: radius.lg, borderCurve: "continuous", padding: 16 },
+  map: { height: 280, borderRadius: radius.lg, overflow: "hidden" },
+  spot: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: radius.md, borderCurve: "continuous", padding: 12 },
   words: { flex: 1 },
   ways: { gap: 8 },
 });

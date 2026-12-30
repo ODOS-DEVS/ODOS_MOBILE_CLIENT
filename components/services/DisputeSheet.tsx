@@ -63,7 +63,7 @@ export function DisputeSheet({
       open={open}
       onClose={onClose}
       title="What went wrong?"
-      footer={<Button full size="lg" label="Send to ODOS" loading={busy} disabled={!reason || words < MIN_ACCOUNT} onPress={() => void send()} />}
+      footer={<Button full label="Send to ODOS" loading={busy} disabled={!reason || words < MIN_ACCOUNT} onPress={() => void send()} />}
     >
       <Txt color="muted">
         {amountHeld > 0

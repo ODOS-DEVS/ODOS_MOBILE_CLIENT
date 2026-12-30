@@ -31,7 +31,6 @@ function Delivery() {
 
   return (
     <SellerScroll
-      gap={36}
       isRefreshing={settings.isRefreshing || riders.isRefreshing}
       onRefresh={() => {
         void settings.refresh();

@@ -1,7 +1,7 @@
 import { SignInState } from "@/components/orders/SignInState";
 import KeyboardAwareScreen from "@/components/layout/KeyboardAwareScreen";
 import { useOptionalTabBarContentInset } from "@/components/navigation/TabBarMetricsContext";
-import { Button, EmptyState, RowSkeleton, ScreenHeader, Skeleton, Txt } from "@/components/ui";
+import { Button, EmptyState, RowSkeleton, ScreenHeader, Txt } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import { useRequireVendor } from "@/hooks/useRequireVendor";
 import { useStoreStore } from "@/stores/storeStore";
@@ -105,8 +105,7 @@ function NotOffered({ requires }: { requires: BusinessOffering }) {
 export function SellerSkeleton({ rows = 6 }: { rows?: number }) {
   const { horizontalPadding } = useResponsive();
   return (
-    <View style={{ paddingHorizontal: horizontalPadding, paddingTop: 12, gap: 18 }}>
-      <Skeleton height={28} width="55%" />
+    <View style={{ paddingHorizontal: horizontalPadding, paddingTop: 12, gap: 8 }}>
       {Array.from({ length: rows }, (_, row) => (
         <RowSkeleton key={row} />
       ))}
@@ -119,7 +118,7 @@ export function SellerScroll({
   children,
   onRefresh,
   isRefreshing = false,
-  gap = 28,
+  gap = 26,
   style,
 }: {
   children: React.ReactNode;
@@ -157,7 +156,7 @@ export function SaveButton({ label, saving, onPress, disabled }: { label: string
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  tabHead: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 64, paddingBottom: 8 },
+  tabHead: { flexDirection: "row", alignItems: "center", gap: 0, minHeight: 56, paddingBottom: 6 },
   tabName: { flex: 1, minWidth: 0 },
   center: { flex: 1, justifyContent: "center", paddingHorizontal: 24 },
   column: { width: "100%", maxWidth: 720, alignSelf: "center" },

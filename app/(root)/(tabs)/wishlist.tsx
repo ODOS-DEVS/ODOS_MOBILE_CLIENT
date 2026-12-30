@@ -2,9 +2,9 @@ import StoreCard from "@/components/cards/StoreCard";
 import { PageSection } from "@/components/catalog/PageSection";
 import { Shelf } from "@/components/home/HomeSection";
 import { useTabBarContentInsetFromContext } from "@/components/navigation/TabBarMetricsContext";
-import { Button, confirm, EmptyState, ErrorState, haptic, IconButton, RowSkeleton, ScreenHeader, Txt } from "@/components/ui";
+import { Button, confirm, EmptyState, ErrorState, haptic, Icon, IconButton, RowSkeleton, ScreenHeader, Txt } from "@/components/ui";
 import { mustChoose, SavedItem } from "@/components/wishlist/SavedItem";
-import { cloth, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -102,41 +102,46 @@ export default function SavedItemsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader actions={count ? <IconButton icon="trash-2" variant="soft" label="Remove every saved item" onPress={() => void clearAll()} /> : undefined} />
+      <ScreenHeader
+        title="Saved items"
+        subtitle={count ? itemsWord(count) : undefined}
+        actions={count ? <IconButton icon="trash-2" label="Remove every saved item" onPress={() => void clearAll()} /> : undefined}
+      />
       <FlatList
         data={inOrder}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingBottom: bottom + 40 }}
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => (
-          <View style={{ paddingHorizontal: pad }}>
+          <View style={[styles.item, { paddingHorizontal: pad }]}>
             <SavedItem item={item} live={live.get(item.id)} onAdd={(product) => void add([product])} onRemove={(gone) => void remove(gone)} />
           </View>
         )}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void pull()} tintColor={colors.muted} />}
         ListHeaderComponent={
-          <View style={[styles.top, { paddingHorizontal: pad }]}>
-            <Txt variant="title">Saved</Txt>
-            {count ? (
-              <>
-                <Txt color="muted">{user ? itemsWord(count) : `${itemsWord(count)} on this phone only. Log in to keep them everywhere.`}</Txt>
-                {cheaper.length ? (
-                  <View style={[styles.cheaper, { backgroundColor: cloth.leaf.fill }]}>
-                    <Txt variant="heading" style={{ color: cloth.leaf.ink }}>
-                      {cheaper.length === 1 ? "One got cheaper" : `${cheaper.length} got cheaper`}
-                    </Txt>
-                    <Txt variant="label" weight="medium" style={{ color: cloth.leaf.ink }}>
-                      {cheaper.length === 1 ? `${cheaper[0].title} costs less than when you saved it.` : "They cost less than when you saved them, and come first below."}
-                    </Txt>
-                  </View>
-                ) : null}
-                <View style={styles.actions}>
-                  {ready.length > 1 ? <Button label={`Add ${ready.length} to cart`} icon="shopping-bag" variant="accent" onPress={() => void add(ready)} /> : null}
-                  {user ? null : <Button label="Log in" variant="outline" onPress={() => openSignInFromApp(router)} />}
+          count ? (
+            <View style={[styles.top, { paddingHorizontal: pad }]}>
+              {user ? null : (
+                <Txt variant="small" color="muted">
+                  Saved on this phone only. Log in to keep them everywhere.
+                </Txt>
+              )}
+              {cheaper.length ? (
+                <View style={[styles.cheaper, { backgroundColor: colors.accentSoft }]}>
+                  <Icon name="tag" size={18} color={colors.accentInk} />
+                  <Txt variant="label" style={styles.grow}>
+                    {cheaper.length === 1 ? "1 item got cheaper since you saved it" : `${cheaper.length} items got cheaper since you saved them`}
+                  </Txt>
                 </View>
-              </>
-            ) : null}
-          </View>
+              ) : null}
+              {ready.length > 1 || !user ? (
+                <View style={styles.actions}>
+                  {ready.length > 1 ? <Button label={`Add ${ready.length} to cart`} icon="shopping-bag" variant="accent" style={styles.grow} onPress={() => void add(ready)} /> : null}
+                  {user ? null : <Button label="Log in" variant="outline" style={styles.grow} onPress={() => openSignInFromApp(router)} />}
+                </View>
+              ) : null}
+            </View>
+          ) : undefined
         }
         ListEmptyComponent={
           isSyncingWishlist ? (
@@ -160,10 +165,10 @@ export default function SavedItemsScreen() {
         ListFooterComponent={
           stores.length ? (
             <View style={styles.stores}>
-              <PageSection title="Your shops" inset={pad} actionLabel="See all" onAction={() => router.push("/(root)/screens/saved-stores")}>
-                <Shelf inset={pad} gap={14}>
+              <PageSection title="Saved shops" inset={pad} onAction={() => router.push("/(root)/screens/saved-stores")}>
+                <Shelf inset={pad}>
                   {stores.slice(0, 8).map((store) => (
-                    <StoreCard key={store.id} store={store} width={200} />
+                    <StoreCard key={store.id} store={store} width={236} />
                   ))}
                 </Shelf>
               </PageSection>
@@ -177,8 +182,10 @@ export default function SavedItemsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  top: { gap: 6, paddingTop: 4, paddingBottom: 8 },
-  actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 10 },
-  cheaper: { gap: 4, borderRadius: radius.xl, borderCurve: "continuous", marginTop: 14, padding: 20 },
-  stores: { marginTop: 40 },
+  grow: { flex: 1 },
+  top: { gap: 10, paddingTop: 4, paddingBottom: 12 },
+  item: { marginBottom: 12 },
+  actions: { flexDirection: "row", gap: 10 },
+  cheaper: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 14, paddingVertical: 12 },
+  stores: { marginTop: 14 },
 });

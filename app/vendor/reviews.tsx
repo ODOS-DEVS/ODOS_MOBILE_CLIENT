@@ -1,7 +1,6 @@
 import { Badge, Button, EmptyState, Icon, ErrorState, Media, Notice, Press, Rating, RowSkeleton, Segmented, Sheet, ShowMoreButton, TextField, Txt } from "@/components/ui";
-import { ClothPanel } from "@/components/vendor/ClothPanel";
 import { SellerScreen, useSellerBottom } from "@/components/vendor/SellerScreen";
-import { cloth, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useSellerPages } from "@/hooks/useSellerPages";
@@ -46,7 +45,7 @@ export default function VendorReviewsScreen() {
   };
 
   return (
-    <SellerScreen>
+    <SellerScreen title="Reviews">
       {error && !items.length ? (
         <ErrorState error={error} onRetry={refresh} />
       ) : (
@@ -59,15 +58,20 @@ export default function VendorReviewsScreen() {
           onEndReached={() => void loadMore()}
           ListHeaderComponent={
             <View style={styles.head}>
-              <Txt variant="title">Reviews</Txt>
               {totals.data?.avgRating ? (
-                <ClothPanel tone="maize" number={totals.data.avgRating.toFixed(1)} body={`Out of 5, from ${plural(totals.data.reviewCount, "review")}`}>
-                  <View style={styles.stars} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <Icon key={star} name="star" size={26} filled={star <= Math.round(totals.data?.avgRating ?? 0)} color={cloth.maize.ink} />
-                    ))}
+                <View accessible accessibilityLabel={`${totals.data.avgRating.toFixed(1)} out of 5, from ${plural(totals.data.reviewCount, "review")}`} style={[styles.score, { borderColor: colors.line }]}>
+                  <Txt variant="title" accessibilityRole="none" tabular>
+                    {totals.data.avgRating.toFixed(1)}
+                  </Txt>
+                  <View style={styles.fill}>
+                    <View style={styles.stars}>
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Icon key={star} name="star" size={16} filled={star <= Math.round(totals.data?.avgRating ?? 0)} color={colors.accent} />
+                      ))}
+                    </View>
+                    <Txt variant="small" color="muted">{`From ${plural(totals.data.reviewCount, "review")}`}</Txt>
                   </View>
-                </ClothPanel>
+                </View>
               ) : null}
               {items.length ? (
                 <Segmented
@@ -128,7 +132,7 @@ function Review({ review, onReply }: { review: VendorReview; onReply: () => void
   const { colors } = useTheme();
   const who = review.customerName ?? "A shopper";
   return (
-    <View style={styles.review}>
+    <View style={[styles.review, { borderColor: colors.line }]}>
       <View style={styles.product}>
         <Media source={review.productImageUrl} name={review.productTitle} style={styles.photo} />
         <View style={styles.fill}>
@@ -146,11 +150,13 @@ function Review({ review, onReply }: { review: VendorReview; onReply: () => void
           <Badge label="Hidden from shoppers" tone="warning" />
         </View>
       ) : null}
-      {review.comment ? <Txt variant="subheading" weight="medium">{review.comment}</Txt> : null}
+      {review.comment ? <Txt>{review.comment}</Txt> : null}
       {review.vendorReply ? (
         <View style={[styles.reply, { backgroundColor: colors.surfaceMuted }]}>
           <Txt variant="small" color="muted">{`Your reply${review.vendorRepliedAt ? `, ${longDay(review.vendorRepliedAt)}` : ""}`}</Txt>
-          <Txt>{review.vendorReply}</Txt>
+          <Txt variant="label" weight="regular">
+            {review.vendorReply}
+          </Txt>
         </View>
       ) : null}
       <Button
@@ -222,14 +228,15 @@ function ReplySheet({ review, onClose, onSaved }: { review: VendorReview | null;
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   head: { gap: 14, paddingTop: 8, paddingBottom: 4 },
-  stars: { flexDirection: "row", gap: 4, marginTop: 6 },
+  score: { flexDirection: "row", alignItems: "center", gap: 14, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 14 },
+  stars: { flexDirection: "row", gap: 2 },
   starts: { gap: 8 },
-  opener: { minHeight: 48, justifyContent: "center", borderRadius: radius.md, paddingHorizontal: 16, paddingVertical: 12 },
-  review: { gap: 12, paddingVertical: 18 },
+  opener: { minHeight: 44, justifyContent: "center", borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 10 },
+  review: { gap: 10, paddingVertical: 16, borderBottomWidth: 1 },
   product: { flexDirection: "row", alignItems: "center", gap: 12 },
-  photo: { width: 60, height: 60, borderRadius: radius.md },
+  photo: { width: 48, height: 48, borderRadius: radius.md },
   facts: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 4 },
-  reply: { borderRadius: radius.md, borderTopLeftRadius: 4, marginLeft: 24, padding: 14, gap: 2 },
+  reply: { borderRadius: radius.md, padding: 12, gap: 2 },
   start: { alignSelf: "flex-start" },
   flush: { marginLeft: -12 },
   foot: { gap: 10, paddingVertical: 16 },

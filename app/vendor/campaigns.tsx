@@ -1,10 +1,10 @@
-import { ErrorState, Icon, Media, Notice, Press, Skeleton, Txt } from "@/components/ui";
-import { ClothPanel } from "@/components/vendor/ClothPanel";
+import { Badge, EmptyState, ErrorState, Icon, Media, Notice, Press, Skeleton, Txt } from "@/components/ui";
 import { ReviewedProduct } from "@/components/vendor/marketing/ReviewedProduct";
 import { VerifyFirst } from "@/components/vendor/marketing/VerifyFirst";
 import { SellerScreen, SellerScroll } from "@/components/vendor/SellerScreen";
 import { SellerSection } from "@/components/vendor/SellerSection";
-import { clothFor, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { getOpenCampaigns, type Campaign } from "@/services/sellerMarketingService";
@@ -23,26 +23,25 @@ export default function VendorCampaignsScreen() {
   const refresh = () => Promise.all([open.refresh(), entries.refresh()]);
 
   return (
-    <SellerScreen requires="products">
+    <SellerScreen title="Campaigns" requires="products">
       {open.error && !open.data ? (
         <ErrorState error={open.error} onRetry={() => void refresh()} />
       ) : (
-        <SellerScroll onRefresh={() => void refresh()} isRefreshing={open.isRefreshing} gap={18}>
-          <Txt variant="title">Campaigns</Txt>
+        <SellerScroll onRefresh={() => void refresh()} isRefreshing={open.isRefreshing}>
           <VerifyFirst />
           {!open.data ? (
-            <Skeleton height={320} round={radius.xl} />
+            <Skeleton height={230} round={radius.lg} />
           ) : open.data.length ? (
-            open.data.map((campaign, index) => (
-              <Poster key={campaign.id} campaign={campaign} index={index} sent={entries.data?.filter((entry) => entry.campaignId === campaign.id).length ?? 0} />
+            open.data.map((campaign) => (
+              <OpenCampaign key={campaign.id} campaign={campaign} sent={entries.data?.filter((entry) => entry.campaignId === campaign.id).length ?? 0} />
             ))
           ) : (
-            <ClothPanel tone="sky" title="Nothing open right now" body="When ODOS runs a season or a sale, we’ll tell you and you can put your products in it here." />
+            <EmptyState compact icon="megaphone" title="Nothing open right now" message="When ODOS runs a season or a sale, we’ll tell you and you can put your products in it here." />
           )}
           {entries.error && !entries.data ? (
             <Notice tone="warning" message="We couldn’t load the products you’ve already entered. Pull down to try again." />
           ) : entries.data?.length ? (
-            <SellerSection title="What you’ve sent" gap={2} style={styles.sent}>
+            <SellerSection title="What you’ve sent" gap={4}>
               {entries.data.map((entry) => (
                 <ReviewedProduct
                   key={entry.id}
@@ -64,49 +63,43 @@ export default function VendorCampaignsScreen() {
   );
 }
 
-/** An invitation big enough to want to be in. */
-function Poster({ campaign, index, sent }: { campaign: Campaign; index: number; sent: number }) {
-  const { fill, ink } = clothFor(campaign.id, index);
+/** A campaign taking entries, and what it asks for. */
+function OpenCampaign({ campaign, sent }: { campaign: Campaign; sent: number }) {
+  const { colors } = useTheme();
   const terms = [
     campaign.minDiscount ? `At least ${campaign.minDiscount}% off.` : null,
     campaign.closesAt ? `Closes ${longDay(campaign.closesAt)}.` : null,
-    sent ? `You’ve sent ${plural(sent, "product")}.` : null,
   ].filter(Boolean);
+  const said = sent ? `You’ve sent ${plural(sent, "product")}` : null;
   return (
     <Press
       onPress={() => router.push(`/vendor/campaign-submit/${encodeURIComponent(campaign.slug)}` as never)}
       sink={0.985}
-      accessibilityLabel={`${campaign.title}. ${terms.join(" ")} Choose products to enter`}
-      style={[styles.poster, { backgroundColor: fill }]}
+      accessibilityLabel={[`${campaign.title}.`, ...terms, said, "Choose products to enter"].filter(Boolean).join(" ")}
+      style={[styles.card, { borderColor: colors.line }]}
     >
       {campaign.imageUrl ? <Media source={campaign.imageUrl} name={campaign.title} style={styles.photo} /> : null}
-      <View style={[styles.sign, { backgroundColor: fill }, campaign.imageUrl ? styles.over : styles.alone]}>
+      <View style={styles.row}>
         <View style={styles.words}>
-          <Txt variant="title" accessibilityRole="none" style={{ color: ink }}>
-            {campaign.title}
-          </Txt>
-          {campaign.subtitle ? <Txt style={{ color: ink }}>{campaign.subtitle}</Txt> : null}
-          {terms.length ? (
-            <Txt variant="label" style={{ color: ink }}>
-              {terms.join(" ")}
+          <Txt variant="subheading">{campaign.title}</Txt>
+          {campaign.subtitle ? (
+            <Txt variant="small" color="muted">
+              {campaign.subtitle}
             </Txt>
           ) : null}
+          {terms.length ? <Txt variant="small">{terms.join(" ")}</Txt> : null}
+          {said ? <Badge label={said} style={styles.sent} /> : null}
         </View>
-        <View style={[styles.go, { backgroundColor: ink }]}>
-          <Icon name="arrow-right" size={22} strokeWidth={2.6} color={fill} />
-        </View>
+        <Icon name="chevron-right" size={18} color={colors.muted} />
       </View>
     </Press>
   );
 }
 
 const styles = StyleSheet.create({
-  poster: { borderRadius: radius.xl, borderCurve: "continuous", overflow: "hidden" },
-  photo: { width: "100%", aspectRatio: 1.5 },
-  sign: { flexDirection: "row", alignItems: "flex-end", gap: 12, padding: 22 },
-  over: { marginTop: -radius.xl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
-  alone: { paddingTop: 40 },
-  words: { flex: 1, gap: 6 },
-  go: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
-  sent: { marginTop: 14 },
+  card: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", overflow: "hidden" },
+  photo: { width: "100%", aspectRatio: 2.4 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
+  words: { flex: 1, minWidth: 0, gap: 3 },
+  sent: { marginTop: 4 },
 });

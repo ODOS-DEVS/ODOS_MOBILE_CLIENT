@@ -43,10 +43,10 @@ export function ServiceReviews({ serviceId, rating, count }: { serviceId: string
   if (!count) return null;
   return (
     <View>
-      <SectionHeader title="What customers say" style={styles.head} />
+      <SectionHeader title="Reviews" style={styles.head} />
       {rating !== null ? (
         <View style={styles.average}>
-          <Txt variant="title" accessibilityRole="text" tabular>
+          <Txt variant="heading" accessibilityRole="text" tabular>
             {rating.toFixed(1)}
           </Txt>
           <View>
@@ -58,10 +58,10 @@ export function ServiceReviews({ serviceId, rating, count }: { serviceId: string
         </View>
       ) : null}
       {(reviews ?? []).map((review) => (
-        <View key={review.id} style={[styles.review, { backgroundColor: colors.surfaceMuted }]}>
+        <View key={review.id} style={[styles.review, { borderColor: colors.line }]}>
           <View style={styles.top}>
             <View style={styles.who}>
-              <Txt variant="label" weight="semibold">
+              <Txt variant="label">
                 {review.reviewerName}
               </Txt>
               <View style={styles.rated}>
@@ -74,12 +74,12 @@ export function ServiceReviews({ serviceId, rating, count }: { serviceId: string
             <SafetyMenu target="service_review" targetId={review.id} name={review.reviewerName} knownAs="reviewer" onBlockChange={() => void load(0)} />
           </View>
           {review.comment ? (
-            <Txt variant="label" weight="regular" selectable>
+            <Txt variant="small" selectable>
               {review.comment}
             </Txt>
           ) : null}
           {review.providerResponse ? (
-            <View style={[styles.reply, { backgroundColor: colors.background }]}>
+            <View style={[styles.reply, { backgroundColor: colors.surfaceMuted }]}>
               <Txt variant="small" weight="semibold">
                 Reply from the provider
               </Txt>
@@ -93,7 +93,7 @@ export function ServiceReviews({ serviceId, rating, count }: { serviceId: string
       {!reviews && !failed ? <Skeleton height={90} /> : null}
       {failed ? (
         <View style={styles.more}>
-          <Txt variant="label" weight="regular" color="muted">
+          <Txt variant="small" color="muted">
             {reviews ? "More reviews couldn’t be loaded." : "Reviews couldn’t be loaded just now. The rating above is still their average."}
           </Txt>
           <Button size="sm" variant="outline" label="Try again" loading={busy} onPress={() => void load(reviews?.length ?? 0)} />
@@ -107,12 +107,12 @@ export function ServiceReviews({ serviceId, rating, count }: { serviceId: string
 
 const styles = StyleSheet.create({
   head: { marginBottom: 8 },
-  average: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 14 },
-  review: { borderRadius: radius.lg, borderCurve: "continuous", padding: 16, marginBottom: 10, gap: 8 },
+  average: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 },
+  review: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 14, marginBottom: 10, gap: 6 },
   top: { flexDirection: "row", alignItems: "center", gap: 8 },
   who: { flex: 1, gap: 3 },
   rated: { flexDirection: "row", alignItems: "center", gap: 8 },
-  reply: { borderRadius: radius.md, borderCurve: "continuous", padding: 12, gap: 2 },
+  reply: { borderRadius: radius.md, borderCurve: "continuous", padding: 10, gap: 2 },
   more: { gap: 10, alignItems: "flex-start" },
   next: { alignSelf: "flex-start" },
 });

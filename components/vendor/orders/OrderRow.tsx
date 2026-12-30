@@ -21,7 +21,7 @@ import {
 import React, { memo } from "react";
 import { StyleSheet, View } from "react-native";
 
-const LINES_SHOWN = 3;
+const LINES_SHOWN = 2;
 
 export type OrderRowProps = {
   order: VendorOrder;
@@ -42,7 +42,7 @@ function wayOut(order: VendorOrder) {
   return day ? `For ${day}` : null;
 }
 
-/** One order as a ticket: what goes in the bag, who for, and the next step without opening it. */
+/** One order: what goes in the bag, who for, and the next step without opening it. */
 export const OrderRow = memo(function OrderRow({ order, busy, selecting = false, selected = false, onOpen, onToggle, onAdvance }: OrderRowProps) {
   const { colors } = useTheme();
   const open = vendorOrderIsOpen(order.status);
@@ -100,69 +100,65 @@ export const OrderRow = memo(function OrderRow({ order, busy, selecting = false,
   }
 
   return (
-    <View style={[styles.ticket, { backgroundColor: selected ? colors.accentSoft : colors.surfaceMuted }]}>
+    <View style={[styles.ticket, { borderColor: selected ? colors.accent : colors.line }]}>
       <Press sink={0.99} {...press} style={styles.main}>
-        <View style={styles.top}>
-          <View style={styles.words}>
-            <Txt variant="subheading" numberOfLines={1}>
+        {photo(56)}
+        <View style={styles.words}>
+          <View style={styles.top}>
+            <Txt variant="subheading" numberOfLines={1} style={styles.name}>
               {order.customerName ?? "Customer"}
             </Txt>
-            <Txt variant="small" color={late ? "danger" : "muted"} weight={late ? "bold" : "medium"} tabular>
-              {by ? `Pack by ${by}, ` : ""}
-              {by ? waitLabel(order).toLowerCase() : waitLabel(order)}
-            </Txt>
-          </View>
-          {selecting ? (
-            <View style={[styles.tick, { backgroundColor: selected ? colors.accent : colors.background }]}>
-              {selected ? <Icon name="check" size={18} strokeWidth={3} color={colors.accentForeground} /> : null}
-            </View>
-          ) : (
-            <Txt weight="bold" tabular>
-              {payout === null ? "" : formatMoney(payout)}
-            </Txt>
-          )}
-        </View>
-        <View style={styles.bag}>
-          {photo(68)}
-          <View style={styles.words}>
-            {lines.map((line) => {
-              const options = lineOptions(line);
-              return (
-                <Txt key={line.id} variant="label" weight="medium" numberOfLines={lines.length > 1 ? 1 : 2}>
-                  <Txt variant="label" weight="bold" tabular>
-                    {line.quantity} ×{" "}
-                  </Txt>
-                  {line.title}
-                  {options ? `, ${options}` : ""}
-                </Txt>
-              );
-            })}
-            {more > 0 ? (
-              <Txt variant="small" color="muted">
-                and {more} more
+            {selecting ? (
+              <View style={[styles.tick, selected ? { backgroundColor: colors.accent } : { borderWidth: 1.5, borderColor: colors.muted }]}>
+                {selected ? <Icon name="check" size={14} strokeWidth={3} color={colors.accentForeground} /> : null}
+              </View>
+            ) : (
+              <Txt variant="label" weight="bold" tabular>
+                {payout === null ? "" : formatMoney(payout)}
               </Txt>
-            ) : null}
+            )}
           </View>
+          {lines.map((line) => {
+            const options = lineOptions(line);
+            return (
+              <Txt key={line.id} variant="small" numberOfLines={lines.length > 1 ? 1 : 2}>
+                <Txt variant="small" weight="bold" tabular>
+                  {line.quantity} ×{" "}
+                </Txt>
+                {line.title}
+                {options ? `, ${options}` : ""}
+              </Txt>
+            );
+          })}
+          {more > 0 ? (
+            <Txt variant="small" color="muted">
+              and {more} more
+            </Txt>
+          ) : null}
         </View>
       </Press>
       <View style={styles.foot}>
         <View style={styles.facts}>
+          <Txt variant="small" color={late ? "danger" : "muted"} tabular>
+            {by ? `Pack by ${by}, ` : ""}
+            {by ? waitLabel(order).toLowerCase() : waitLabel(order)}
+          </Txt>
           {asked ? <Badge label="Wants to cancel" tone="warning" icon="circle-alert" /> : null}
           {followed && order.delivery ? <Badge label={deliveryStep(order.delivery.status, "seller")} tone="accent" icon="bike" /> : null}
           {vendorOrderStatusLabel(order) === "Rescheduled" ? <Badge label="Rescheduled" tone={vendorOrderStatusTone(order)} /> : null}
           {way && !followed && !asked ? (
-            <Txt variant="small" weight="semibold">
+            <Txt variant="small" color="muted">
               {way}
             </Txt>
           ) : null}
         </View>
         {next && !asked && !selecting ? (
           <Button
+            size="sm"
             label={next.label}
             loading={busy}
             onPress={() => onAdvance(order)}
             accessibilityLabel={`${next.label}, order ${order.orderNumber}`}
-            style={styles.step}
           />
         ) : null}
       </View>
@@ -171,15 +167,14 @@ export const OrderRow = memo(function OrderRow({ order, busy, selecting = false,
 });
 
 const styles = StyleSheet.create({
-  ticket: { borderRadius: radius.xl, borderCurve: "continuous", padding: 16, gap: 14, marginBottom: 12 },
-  main: { gap: 14 },
-  top: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  bag: { flexDirection: "row", alignItems: "center", gap: 14 },
+  ticket: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 12, gap: 10 },
+  main: { flexDirection: "row", gap: 12 },
+  top: { flexDirection: "row", alignItems: "center", gap: 10 },
+  name: { flex: 1, minWidth: 0 },
   words: { flex: 1, minWidth: 0, gap: 2 },
-  tick: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  tick: { width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },
   foot: { flexDirection: "row", alignItems: "center", gap: 10 },
-  facts: { flex: 1, minWidth: 0, gap: 6 },
-  step: { paddingHorizontal: 20 },
-  past: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 72, paddingVertical: 10 },
+  facts: { flex: 1, minWidth: 0, gap: 4 },
+  past: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingVertical: 6 },
   end: { alignItems: "flex-end" },
 });

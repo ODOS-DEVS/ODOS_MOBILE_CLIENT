@@ -76,7 +76,7 @@ export default function OtpCodeInput({
               {
                 backgroundColor: digit || next ? colors.surface : colors.surfaceMuted,
                 borderColor: invalid ? colors.danger : next || digit ? colors.foreground : "transparent",
-                borderWidth: 2,
+                borderWidth: 1.5,
               },
               editable ? null : styles.off,
             ]}
@@ -115,10 +115,10 @@ export default function OtpCodeInput({
 const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 8 },
   rowCompact: { gap: 6, marginBottom: 8 },
-  box: { flex: 1, maxWidth: 60, minHeight: 64, borderRadius: radius.md, borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
+  box: { flex: 1, maxWidth: 60, minHeight: 54, borderRadius: radius.md, borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
   boxCompact: { maxWidth: 44, minHeight: 48 },
   off: { opacity: 0.6 },
-  digit: { fontFamily: Fonts.extrabold, fontSize: 26, lineHeight: 30 },
+  digit: { fontFamily: Fonts.extrabold, fontSize: 22, lineHeight: 28 },
   digitCompact: { fontFamily: Fonts.semibold, fontSize: 18, lineHeight: 24 },
   input: { color: "transparent", backgroundColor: "transparent", fontSize: 16, outlineStyle: "solid", outlineWidth: 0 },
 });

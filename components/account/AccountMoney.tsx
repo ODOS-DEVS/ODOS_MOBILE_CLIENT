@@ -1,5 +1,5 @@
+import { levelName } from "@/components/loyalty/LevelPath";
 import { formatMoney, Icon, Press, Txt, type IconName } from "@/components/ui";
-import { levelOf } from "@/components/wallet/WalletPocket";
 import { radius } from "@/constants/theme";
 import { useProfile } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -41,7 +41,7 @@ export function AccountMoney() {
       <View style={[styles.rule, { backgroundColor: colors.line }]} />
       <Half
         icon="award"
-        label={account ? `${levelOf(account.tier_level).name} rewards` : "Rewards"}
+        label={account ? `${levelName(account.tier_level)} rewards` : "Rewards"}
         value={account ? `${account.total_points.toLocaleString("en-GH")} points` : "Open"}
         href="/(root)/screens/loyalty"
       />

@@ -84,9 +84,10 @@ export function ShopRidersPanel({ riders, error, onReload }: Props) {
       ) : null}
 
       {riders && riders.riders.length > 0 ? (
-        <RowGroup soft>
-          {riders.riders.map((rider) => (
+        <RowGroup>
+          {riders.riders.map((rider, index) => (
             <RiderLine
+              divider={index < riders.riders.length - 1}
               key={rider.courierId}
               rider={rider}
               busy={busy === rider.courierId}
@@ -111,9 +112,9 @@ export function ShopRidersPanel({ riders, error, onReload }: Props) {
               These riders become yours once they sign up in the ODOS Rider app with this number.
             </Txt>
           </View>
-          <RowGroup soft>
-            {riders.invites.map((invite) => (
-              <InviteLine key={invite.id} invite={invite} busy={busy === invite.id} onRevoke={() => void revoke(invite)} />
+          <RowGroup>
+            {riders.invites.map((invite, index) => (
+              <InviteLine divider={index < riders.invites.length - 1} key={invite.id} invite={invite} busy={busy === invite.id} onRevoke={() => void revoke(invite)} />
             ))}
           </RowGroup>
         </View>
@@ -128,11 +129,13 @@ export function ShopRidersPanel({ riders, error, onReload }: Props) {
 function RiderLine({
   rider,
   busy,
+  divider,
   onCall,
   onRemove,
 }: {
   rider: ShopRider;
   busy: boolean;
+  divider: boolean;
   onCall: () => void;
   onRemove: () => void;
 }) {
@@ -140,13 +143,13 @@ function RiderLine({
   const vehicle = [vehicleLabel(rider.vehicleType) ?? "Vehicle not set", rider.plateNumber].filter(Boolean).join(", ");
   const done = `${rider.totalDeliveries} ${rider.totalDeliveries === 1 ? "delivery" : "deliveries"}`;
   return (
-    <View style={[styles.row, busy ? styles.busy : null]}>
-      <View style={[styles.face, { backgroundColor: colors.background }]}>
+    <View style={[styles.row, divider ? { borderBottomWidth: 1, borderColor: colors.line } : null, busy ? styles.busy : null]}>
+      <View style={[styles.face, { backgroundColor: colors.surfaceMuted }]}>
         <VehicleIcon type={rider.vehicleType} size={22} color={colors.foreground} />
-        {rider.online ? <View style={[styles.dot, { backgroundColor: colors.success, borderColor: colors.background }]} /> : null}
+        {rider.online ? <View style={[styles.dot, { backgroundColor: colors.accent, borderColor: colors.background }]} /> : null}
       </View>
       <View style={styles.words}>
-        <Txt weight="semibold">{rider.fullName}</Txt>
+        <Txt variant="label">{rider.fullName}</Txt>
         <Txt variant="small" color="muted">
           {vehicle}
         </Txt>
@@ -168,11 +171,12 @@ function RiderLine({
   );
 }
 
-function InviteLine({ invite, busy, onRevoke }: { invite: RiderInvite; busy: boolean; onRevoke: () => void }) {
+function InviteLine({ invite, busy, divider, onRevoke }: { invite: RiderInvite; busy: boolean; divider: boolean; onRevoke: () => void }) {
+  const { colors } = useTheme();
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, divider ? { borderBottomWidth: 1, borderColor: colors.line } : null]}>
       <View style={styles.words}>
-        <Txt weight="semibold">{invite.fullName}</Txt>
+        <Txt variant="label">{invite.fullName}</Txt>
         <Txt variant="small" color="muted" tabular>
           {invite.phoneNumber}
         </Txt>
@@ -186,7 +190,7 @@ const styles = StyleSheet.create({
   invites: { gap: 10 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 60, paddingLeft: 14, paddingRight: 4, paddingVertical: 10 },
   busy: { opacity: 0.5 },
-  face: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  dot: { position: "absolute", right: 0, bottom: 0, width: 13, height: 13, borderRadius: 7, borderWidth: 2 },
+  face: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  dot: { position: "absolute", right: 0, bottom: 0, width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
   words: { flex: 1, minWidth: 0, gap: 1, alignItems: "flex-start" },
 });

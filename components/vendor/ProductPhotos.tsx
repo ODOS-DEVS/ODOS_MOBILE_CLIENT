@@ -1,6 +1,6 @@
 import { haptic, Icon, ListRow, Media, Press, Sheet, Txt, type IconName } from "@/components/ui";
 import { PhotoSourceSheet } from "@/components/vendor/PhotoSourceSheet";
-import { cloth, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { PRODUCT_PHOTOS_MAX, type ProductPhoto } from "@/utils/productForm";
@@ -51,7 +51,7 @@ export function ProductPhotos({
     <View style={styles.wrap}>
       {photos.length === 0 ? (
         <View style={styles.start}>
-          <Source icon="camera" label="Take a photo" loud onPress={() => void pick(() => takePhoto())} />
+          <Source icon="camera" label="Take a photo" onPress={() => void pick(() => takePhoto())} />
           <Source icon="images" label="Choose photos" onPress={() => void pick(() => choosePhotos(room))} />
         </View>
       ) : (
@@ -122,9 +122,8 @@ export function ProductPhotos({
   );
 }
 
-function Source({ icon, label, loud = false, onPress }: { icon: IconName; label: string; loud?: boolean; onPress: () => void }) {
+function Source({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const { colors } = useTheme();
-  const ink = loud ? cloth.maize.ink : colors.foreground;
   return (
     <Press
       onPress={() => {
@@ -132,10 +131,10 @@ function Source({ icon, label, loud = false, onPress }: { icon: IconName; label:
         onPress();
       }}
       accessibilityLabel={label}
-      style={[styles.source, { backgroundColor: loud ? cloth.maize.fill : colors.surfaceMuted }]}
+      style={[styles.source, { borderColor: colors.line }]}
     >
-      <Icon name={icon} size={34} color={ink} />
-      <Txt variant="subheading" style={{ color: ink }}>
+      <Icon name={icon} size={24} color={colors.accentInk} />
+      <Txt variant="label" align="center">
         {label}
       </Txt>
     </Press>
@@ -148,8 +147,8 @@ const styles = StyleSheet.create({
   tile: { width: SIZE, height: SIZE, borderRadius: radius.lg, overflow: "hidden" },
   first: { width: SIZE * 1.2 },
   start: { flexDirection: "row", gap: 10 },
-  source: { flex: 1, minHeight: 176, borderRadius: radius.xl, borderCurve: "continuous", padding: 18, justifyContent: "space-between" },
+  source: { flex: 1, minHeight: 96, borderWidth: 1, borderStyle: "dashed", borderRadius: radius.lg, borderCurve: "continuous", padding: 12, gap: 8, alignItems: "center", justifyContent: "center" },
   add: { alignItems: "center", justifyContent: "center", gap: 6 },
-  cover: { position: "absolute", left: 10, bottom: 10, borderRadius: radius.full, paddingHorizontal: 11, paddingVertical: 5 },
+  cover: { position: "absolute", left: 6, bottom: 6, borderRadius: radius.sm, paddingHorizontal: 7, paddingVertical: 3 },
   menu: { marginHorizontal: -16, marginTop: -8 },
 });

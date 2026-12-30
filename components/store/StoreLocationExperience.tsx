@@ -1,8 +1,9 @@
 import { openStore } from "@/components/cards/StoreCard";
-import { Button, Icon, IconButton, Media, Press, Txt } from "@/components/ui";
-import { clothFor, radius } from "@/constants/theme";
+import { Button, Icon, IconButton, ListRow, Media, RowGroup, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { StoreItem } from "@/hooks/useCommerce";
+import { useResponsive } from "@/styles/responsive";
 import { buildMapsSearchUrl, formatStoreAddress } from "@/utils/location";
 import { getMapbox, ODOS_DARK_MAP_STYLE_URL, ODOS_MAP_STYLE_URL, toMapboxPosition } from "@/utils/mapboxConfig";
 import type { Camera } from "@rnmapbox/maps";
@@ -18,11 +19,10 @@ export const canDrawMap = () => Platform.OS !== "web" && getMapbox() !== null;
 
 function Pin({ store, chosen }: { store: StoreItem; chosen: boolean }) {
   const { colors } = useTheme();
-  const { fill } = clothFor(store.id);
   const size = chosen ? 56 : 40;
   return (
     <View style={styles.pin}>
-      <View style={[styles.pinHead, { backgroundColor: fill, borderColor: chosen ? colors.accent : colors.surface, borderRadius: size }]}>
+      <View style={[styles.pinHead, { backgroundColor: colors.surface, borderColor: chosen ? colors.accent : colors.surface, borderRadius: size }]}>
         <Media source={store.image} name={store.title} width={size} style={{ width: size, height: size, borderRadius: size / 2 }} />
       </View>
       {chosen ? <View style={[styles.pinDot, { backgroundColor: colors.accent }]} /> : null}
@@ -79,7 +79,7 @@ export function StoresMap({ stores, chosenId, onPick }: { stores: StoreItem[]; c
         icon="locate-fixed"
         variant="overlay"
         size={48}
-        label="Back to the store"
+        label="Back to the shop"
         onPress={() => camera.current?.setCamera({ centerCoordinate: chosen.at, zoomLevel: NEAR, animationDuration: 500 })}
         style={styles.recentre}
       />
@@ -90,32 +90,38 @@ export function StoresMap({ stores, chosenId, onPick }: { stores: StoreItem[]; c
 /** Where a shop is: the map when the phone can draw one, the address, and the way there. */
 export default function StoreLocationExperience({ store }: { store: StoreItem }) {
   const { bottom } = useSafeAreaInsets();
-  const { fill, ink } = clothFor(store.id);
+  const { colors } = useTheme();
+  const { horizontalPadding: pad } = useResponsive();
   const mapped = canDrawMap() && Boolean(toMapboxPosition(store.latitude, store.longitude));
   // Shops often write the town into the address themselves.
   const written = store.address?.toLowerCase() ?? "";
   const address = formatStoreAddress([store.address, ...[store.city, store.region].filter((part) => part && !written.includes(part.toLowerCase()))]);
   const directions = buildMapsSearchUrl(address, store.latitude, store.longitude);
-  const words = { color: ink };
 
   return (
     <View style={styles.fill}>
       {mapped ? <StoresMap stores={[store]} /> : null}
-      <View style={[styles.panel, mapped ? styles.panelOnMap : styles.fill, { backgroundColor: fill, paddingBottom: bottom + 24 }]}>
-        <Press sink={0.99} onPress={() => openStore(store)} accessibilityLabel={store.title} accessibilityHint="Opens the store" style={styles.name}>
-          <Txt variant={mapped ? "title" : "hero"} style={[styles.shrink, words]}>
-            {store.title}
-          </Txt>
-          {store.verified ? <Icon name="badge-check" size={22} color={ink} /> : null}
-        </Press>
-        <Txt variant="subheading" accessibilityRole="none" selectable={Boolean(address)} style={[mapped ? null : styles.shrink, words]}>
-          {address || "This store hasn’t shared its address. Message them to ask where they are."}
-        </Txt>
+      <View style={[styles.panel, mapped ? styles.onMap : null, { backgroundColor: colors.background, paddingHorizontal: pad, paddingBottom: bottom + 16 }]}>
         {mapped ? null : <Media source={store.imageBanner ?? store.image} name={store.title} style={styles.front} />}
+        <RowGroup>
+          <ListRow
+            leading={<Media source={store.logoImage ?? store.image} name={store.title} width={40} style={styles.logo} />}
+            title={store.title}
+            description={store.verified ? "Checked by ODOS" : store.category}
+            onPress={() => openStore(store)}
+            divider
+          />
+          <View style={styles.address}>
+            <Icon name="map-pin" size={20} color={colors.muted} />
+            <Txt selectable={Boolean(address)} style={styles.grow}>
+              {address || "This shop hasn’t shared its address. Message them to ask where they are."}
+            </Txt>
+          </View>
+        </RowGroup>
         <View style={styles.actions}>
-          {directions ? <Button size="lg" label="Get directions" icon="navigation" style={styles.grow} onPress={() => void Linking.openURL(directions)} /> : null}
+          {directions ? <Button label="Get directions" icon="navigation" style={styles.grow} onPress={() => void Linking.openURL(directions)} /> : null}
           {store.phone ? (
-            <Button size="lg" label="Call" icon="phone" variant="outline" style={directions ? null : styles.grow} onPress={() => void Linking.openURL(`tel:${store.phone}`)} />
+            <Button label="Call" icon="phone" variant="outline" style={directions ? null : styles.grow} onPress={() => void Linking.openURL(`tel:${store.phone}`)} />
           ) : null}
         </View>
       </View>
@@ -125,13 +131,13 @@ export default function StoreLocationExperience({ store }: { store: StoreItem })
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  front: { flex: 1, minHeight: 160, borderRadius: radius.xl, borderCurve: "continuous", marginTop: 8 },
+  front: { aspectRatio: 2.4, borderRadius: radius.lg, borderCurve: "continuous" },
   recentre: { position: "absolute", right: 16, top: 16 },
-  panel: { gap: 12, margin: 12, borderRadius: radius.sheet, borderCurve: "continuous", padding: 24 },
-  panelOnMap: { margin: 0, marginTop: -radius.sheet, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  name: { flexDirection: "row", alignItems: "center", gap: 8 },
-  shrink: { flexShrink: 1 },
-  actions: { flexDirection: "row", gap: 10, marginTop: 8 },
+  panel: { gap: 14, paddingTop: 4 },
+  onMap: { marginTop: -radius.sheet, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderCurve: "continuous", paddingTop: 16 },
+  logo: { width: 40, height: 40, borderRadius: 20 },
+  address: { flexDirection: "row", gap: 14, paddingHorizontal: 16, paddingVertical: 14 },
+  actions: { flexDirection: "row", gap: 10 },
   grow: { flex: 1 },
   pin: { alignItems: "center", gap: 3 },
   pinHead: { borderWidth: 3 },

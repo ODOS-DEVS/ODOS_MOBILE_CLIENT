@@ -1,5 +1,4 @@
-import { BottomBar, Button, ErrorState, Icon, Media, Press, Txt } from "@/components/ui";
-import { ClothButton, ClothPanel } from "@/components/vendor/ClothPanel";
+import { BottomBar, Button, EmptyState, ErrorState, Icon, Media, Press, Txt } from "@/components/ui";
 import { SellerScreen, SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
 import { SellerSection } from "@/components/vendor/SellerSection";
 import { MemberSheet } from "@/components/vendor/services/MemberSheet";
@@ -26,6 +25,8 @@ export default function VendorTeamScreen() {
   const left = data?.filter((member) => !member.isActive) ?? [];
   return (
     <SellerScreen
+      title="Your team"
+      subtitle={here.length ? `${plural(here.length, "person", "people")} you can send to a booking` : undefined}
       requires="services"
       footer={
         data?.length ? (
@@ -38,18 +39,16 @@ export default function VendorTeamScreen() {
       {!data ? (
         error ? <ErrorState error={error} title="We couldn’t load your team" retrying={isRefreshing} onRetry={() => void refresh()} /> : <SellerSkeleton rows={4} />
       ) : (
-        <SellerScroll onRefresh={() => void refresh()} isRefreshing={isRefreshing} gap={18}>
-          <Txt variant="title">Your team</Txt>
+        <SellerScroll onRefresh={() => void refresh()} isRefreshing={isRefreshing} gap={26}>
           {data.length ? (
             <>
-              <Txt color="muted">{`${plural(here.length, "person", "people")} you can send to a booking.`}</Txt>
               <View style={styles.people}>
                 {here.map((member) => (
                   <Person key={member.id} member={member} onPress={() => edit(member)} />
                 ))}
               </View>
               {left.length ? (
-                <SellerSection title="No longer working here" style={styles.past}>
+                <SellerSection title="No longer working here" gap={10}>
                   {left.map((member) => (
                     <Person key={member.id} member={member} onPress={() => edit(member)} />
                   ))}
@@ -57,9 +56,12 @@ export default function VendorTeamScreen() {
               ) : null}
             </>
           ) : (
-            <ClothPanel tone="rose" title="It’s just you so far" body="Add the people who work with you. Then choose who goes to each booking, and show them on your page if you like.">
-              <ClothButton tone="rose" icon="user-plus" label="Add someone" onPress={() => edit(null)} />
-            </ClothPanel>
+            <EmptyState
+              icon="users"
+              title="It’s just you so far"
+              message="Add the people who work with you. Then choose who goes to each booking, and show them on your page if you like."
+              action={{ label: "Add someone", icon: "user-plus", variant: "accent", onPress: () => edit(null) }}
+            />
           )}
         </SellerScroll>
       )}
@@ -79,12 +81,12 @@ function Person({ member, onPress }: { member: TeamMember; onPress: () => void }
       sink={0.985}
       accessibilityLabel={[member.fullName, member.roleTitle, member.specialties.join(", "), said].filter(Boolean).join(". ")}
       accessibilityHint="Opens their details"
-      style={[styles.person, { backgroundColor: colors.surfaceMuted }]}
+      style={[styles.person, { borderColor: colors.line }]}
     >
-      <Media source={member.avatarUrl} name={member.fullName} width={60} style={styles.face} />
+      <Media source={member.avatarUrl} name={member.fullName} width={48} style={styles.face} />
       <View style={styles.words}>
         <Txt variant="subheading">{member.fullName}</Txt>
-        {member.roleTitle ? <Txt variant="label">{member.roleTitle}</Txt> : null}
+        {member.roleTitle ? <Txt variant="small">{member.roleTitle}</Txt> : null}
         {member.specialties.length ? (
           <Txt variant="small" color="muted">
             {member.specialties.join(", ")}
@@ -104,9 +106,8 @@ function Person({ member, onPress }: { member: TeamMember; onPress: () => void }
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   people: { gap: 10 },
-  past: { marginTop: 14 },
-  person: { flexDirection: "row", alignItems: "flex-start", gap: 14, borderRadius: radius.lg, borderCurve: "continuous", padding: 16 },
-  face: { width: 60, height: 60, borderRadius: 30 },
+  person: { flexDirection: "row", alignItems: "flex-start", gap: 12, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 12 },
+  face: { width: 48, height: 48, borderRadius: 24 },
   words: { flex: 1, minWidth: 0, gap: 2 },
   seen: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
 });

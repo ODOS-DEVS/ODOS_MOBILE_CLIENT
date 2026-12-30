@@ -41,10 +41,10 @@ export default function PoliciesScreen() {
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
       <ScreenHeader
+        title={chosen ? chosen.document.title : "Policies"}
         onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" as Href })}
       />
       <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 32 }]}>
-        <Txt variant="title">{chosen ? chosen.document.title : "The rules"}</Txt>
         {chosen ? <Policy document={chosen.document} url={chosen.url} /> : <Contents />}
         <Questions />
       </ScrollView>
@@ -56,7 +56,7 @@ function Contents() {
   const { requireAuth } = useRequireAuth();
   return (
     <>
-      <RowGroup soft>
+      <RowGroup>
         {DOCUMENTS.map(({ document, icon }, index) => (
           <ListRow
             key={document.slug}
@@ -70,7 +70,7 @@ function Contents() {
       </RowGroup>
       <View style={styles.group}>
         <SectionHeader title="Your data" description="Everything the privacy policy describes can be changed or removed from inside the app." />
-        <RowGroup soft>
+        <RowGroup>
           {DATA_CONTROLS.map((control, index) => (
             <ListRow
               key={control.href}
@@ -98,7 +98,9 @@ function Policy({ document, url }: { document: LegalDocument; url?: string }) {
       <Txt color="muted">{document.lede}</Txt>
       {document.sections.map((section) => (
         <View key={section.heading} style={styles.section}>
-          <Txt variant="heading">{section.heading}</Txt>
+          <Txt variant="subheading" accessibilityRole="header">
+            {section.heading}
+          </Txt>
           {section.blocks.map((block, index) =>
             block.kind === "text" ? (
               <Txt key={index}>{block.body}</Txt>
@@ -135,7 +137,7 @@ function Questions() {
   const { showErrorToast } = useToast();
   return (
     <View style={styles.questions}>
-      <Txt variant="label" weight="regular" color="muted">
+      <Txt variant="small" color="muted">
         Questions about these policies, your data or deleting your account? Write to us.
       </Txt>
       <Button
@@ -152,11 +154,11 @@ function Questions() {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  content: { gap: 24, paddingTop: 4 },
+  content: { gap: 22, paddingTop: 4 },
   group: { gap: 0 },
   note: { marginTop: 14 },
-  section: { gap: 10 },
-  list: { gap: 10 },
+  section: { gap: 8 },
+  list: { gap: 8 },
   point: { flexDirection: "row", gap: 12 },
   dot: { width: 5, height: 5, borderRadius: 3, marginTop: 9 },
   fill: { flex: 1 },

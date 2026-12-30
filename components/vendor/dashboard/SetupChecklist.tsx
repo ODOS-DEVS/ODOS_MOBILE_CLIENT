@@ -1,12 +1,10 @@
-import { Icon, Press, Txt } from "@/components/ui";
-import { ClothButton, ClothPanel } from "@/components/vendor/ClothPanel";
-import { cloth } from "@/constants/theme";
+import { Button, ListRow, IconButton, RowGroup } from "@/components/ui";
+import { SellerSection, StateCard, StepBar } from "@/components/vendor/SellerSection";
 import type { SetupStep } from "@/utils/sellerSetup";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-const { ink } = cloth.sky;
 const go = (step: SetupStep) => router.push(step.href as never);
 
 /** One thing to set up at a time. The rest can be opened, and what is finished is only a count. */
@@ -16,45 +14,29 @@ export function SetupChecklist({ steps, onHide }: { steps: SetupStep[]; onHide: 
   const done = steps.filter((step) => step.done).length;
   if (!next) return null;
   return (
-    <ClothPanel tone="sky" eyebrow={`Get your store ready, ${done} of ${steps.length} done`} title={next.title} body={next.detail}>
-      <Press onPress={onHide} accessibilityLabel="Hide this list" style={styles.hide}>
-        <Icon name="x" size={20} color={ink} />
-      </Press>
-      <View style={styles.track} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {steps.map((step, index) => (
-          <View key={step.id} style={[styles.part, { backgroundColor: ink, opacity: index < done ? 1 : 0.18 }]} />
-        ))}
+    <SellerSection title="Get your store ready">
+      <View>
+        <StateCard note={`${done} of ${steps.length} done`} title={next.title} body={next.detail}>
+          <StepBar done={done} of={steps.length} label={`${done} of ${steps.length} steps done`} />
+          <View style={styles.row}>
+            <Button size="sm" variant="accent" label="Do this now" onPress={() => go(next)} />
+            {rest.length && !all ? <Button size="sm" variant="ghost" label={`${rest.length} more`} accessibilityLabel={`Show ${rest.length} more steps`} onPress={() => setAll(true)} /> : null}
+          </View>
+        </StateCard>
+        <IconButton icon="x" label="Hide this list" iconSize={18} onPress={onHide} style={styles.hide} />
       </View>
-      <View style={styles.row}>
-        <ClothButton tone="sky" label="Do this now" onPress={() => go(next)} />
-        {rest.length && !all ? (
-          <Press onPress={() => setAll(true)} accessibilityLabel={`Show ${rest.length} more steps`} style={styles.more}>
-            <Txt variant="label" style={{ color: ink }}>
-              {rest.length} more
-            </Txt>
-          </Press>
-        ) : null}
-      </View>
-      {all
-        ? rest.map((step) => (
-            <Press key={step.id} sink={0.99} onPress={() => go(step)} accessibilityLabel={step.title} style={styles.step}>
-              <Txt variant="label" style={[styles.words, { color: ink }]}>
-                {step.title}
-              </Txt>
-              <Icon name="chevron-right" size={18} color={ink} />
-            </Press>
-          ))
-        : null}
-    </ClothPanel>
+      {all ? (
+        <RowGroup>
+          {rest.map((step, index) => (
+            <ListRow key={step.id} title={step.title} divider={index < rest.length - 1} onPress={() => go(step)} />
+          ))}
+        </RowGroup>
+      ) : null}
+    </SellerSection>
   );
 }
 
 const styles = StyleSheet.create({
-  hide: { position: "absolute", top: 6, right: 6, width: 48, height: 48, alignItems: "center", justifyContent: "center" },
-  track: { flexDirection: "row", gap: 5, marginTop: 10 },
-  part: { flex: 1, height: 6, borderRadius: 3 },
+  hide: { position: "absolute", top: 0, right: 0 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  more: { minHeight: 48, justifyContent: "center", paddingHorizontal: 14, marginTop: 12 },
-  step: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
-  words: { flex: 1 },
 });

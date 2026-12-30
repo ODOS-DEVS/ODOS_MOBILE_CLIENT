@@ -87,7 +87,6 @@ export default function CreatePasswordScreen() {
   if (state === "expired") {
     return (
       <AuthScreenLayout
-        place="door"
         title="This reset has run out"
         subtitle="Codes only last a few minutes. Send yourself a new one to carry on."
         onBack={startAgain}
@@ -98,7 +97,6 @@ export default function CreatePasswordScreen() {
 
   return (
     <AuthScreenLayout
-      place="door"
       title="Set a new password"
       subtitle="Code accepted. Choose a password you haven’t used on ODOS before."
       onBack={startAgain}

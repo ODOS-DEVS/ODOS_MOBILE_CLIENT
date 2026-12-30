@@ -26,8 +26,8 @@ export function DeliveryRating({ rating, busy, onRate }: { rating: number | null
     );
   }
   return (
-    <Card style={styles.ask}>
-      <Txt variant="heading" align="center">
+    <Card outline style={styles.ask}>
+      <Txt variant="subheading" align="center">
         How was the delivery?
       </Txt>
       <View style={styles.stars}>
@@ -44,7 +44,7 @@ export function DeliveryRating({ rating, busy, onRate }: { rating: number | null
             }}
             style={styles.star}
           >
-            {star(value, 36)}
+            {star(value, 30)}
           </Press>
         ))}
       </View>
@@ -55,7 +55,7 @@ export function DeliveryRating({ rating, busy, onRate }: { rating: number | null
 const styles = StyleSheet.create({
   given: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   few: { flexDirection: "row", gap: 2 },
-  ask: { gap: 8 },
+  ask: { gap: 4 },
   stars: { flexDirection: "row", justifyContent: "center" },
-  star: { flex: 1, maxWidth: 58, height: 48, alignItems: "center", justifyContent: "center" },
+  star: { flex: 1, maxWidth: 54, height: 44, alignItems: "center", justifyContent: "center" },
 });

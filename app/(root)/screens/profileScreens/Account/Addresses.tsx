@@ -1,7 +1,7 @@
 import { AddressCard } from "@/components/account/AddressCard";
 import { AddressSheet } from "@/components/account/AddressSheet";
 import { SignInState } from "@/components/orders/SignInState";
-import { BottomBar, Button, confirm, duration, EmptyState, ErrorState, ListRow, RowGroup, ScreenHeader, Sheet, Skeleton, Txt } from "@/components/ui";
+import { BottomBar, Button, confirm, duration, EmptyState, ErrorState, ListRow, RowGroup, ScreenHeader, Sheet, Skeleton } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useProfile, type Address } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -87,7 +87,7 @@ export default function AddressesScreen() {
   const add = () => setEditing("new");
   return (
     <View style={page}>
-      <ScreenHeader />
+      <ScreenHeader title={title} />
       <ScrollView
         style={styles.page}
         showsVerticalScrollIndicator={false}
@@ -95,11 +95,10 @@ export default function AddressesScreen() {
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={refresh} tintColor={colors.muted} colors={[colors.accent]} />}
       >
         <View style={styles.column}>
-          <Txt variant="title">{choosing ? "Where should it go?" : "Your places"}</Txt>
           {isHydrating || isLoadingProfileData ? (
             <View accessibilityLabel="Loading your addresses" style={styles.column}>
-              <Skeleton height={176} round={28} />
-              <Skeleton height={176} round={28} />
+              <Skeleton height={120} />
+              <Skeleton height={120} />
             </View>
           ) : addresses.length ? (
             addresses.map((address) => (
@@ -133,8 +132,8 @@ export default function AddressesScreen() {
         </BottomBar>
       ) : null}
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title={more?.label ?? "Address"} description={more ? [more.street, more.city].filter(Boolean).join(", ") : undefined}>
-        <RowGroup soft>
-          <ListRow divider icon="pencil" title="Change it" trailing={false} onPress={after(setEditing)} />
+        <RowGroup>
+          <ListRow divider icon="pencil" title="Edit" trailing={false} onPress={after(setEditing)} />
           {more?.isDefault ? null : (
             <ListRow
               divider

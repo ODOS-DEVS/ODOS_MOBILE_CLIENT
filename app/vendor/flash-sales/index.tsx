@@ -1,10 +1,8 @@
-import { Reveal } from "@/components/brand/Reveal";
-import { BottomBar, Button, ErrorState, formatPrice, RowSkeleton, Txt } from "@/components/ui";
-import { ClothButton, ClothPanel } from "@/components/vendor/ClothPanel";
+import { BottomBar, Button, ErrorState, formatPrice, RowSkeleton } from "@/components/ui";
 import { ReviewedProduct } from "@/components/vendor/marketing/ReviewedProduct";
 import { VerifyFirst } from "@/components/vendor/marketing/VerifyFirst";
 import { SellerScreen, SellerScroll } from "@/components/vendor/SellerScreen";
-import { SellerSection } from "@/components/vendor/SellerSection";
+import { SellerSection, StateCard } from "@/components/vendor/SellerSection";
 import { useUpcomingFlashSaleEvents } from "@/hooks/useFlashSaleEvents";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { useVendorSession } from "@/hooks/useVendorSession";
@@ -23,6 +21,7 @@ export default function VendorFlashSalesScreen() {
   const some = Boolean(list.data?.length);
   return (
     <SellerScreen
+      title="Flash sales"
       requires="products"
       footer={
         some ? (
@@ -35,20 +34,16 @@ export default function VendorFlashSalesScreen() {
       {list.error && !list.data ? (
         <ErrorState error={list.error} onRetry={() => void list.refresh()} />
       ) : (
-        <SellerScroll onRefresh={() => void list.refresh()} isRefreshing={list.isRefreshing} gap={18}>
-          <Txt variant="title">Flash sales</Txt>
+        <SellerScroll onRefresh={() => void list.refresh()} isRefreshing={list.isRefreshing}>
           <VerifyFirst />
           {next || (list.data && !some) ? (
-            <Reveal>
-              <ClothPanel
-                tone="indigo"
-                eyebrow={next?.startsAt ? `Next one starts ${longDay(next.startsAt)}` : undefined}
-                title={next?.title ?? "Sell a lot, fast"}
-                body="Offer a product at a lower price for a few hours. ODOS checks it, then shows it to everyone."
-              >
-                {some ? null : <ClothButton tone="indigo" label="Put a product forward" onPress={nominate} />}
-              </ClothPanel>
-            </Reveal>
+            <StateCard
+              note={next?.startsAt ? `Next one starts ${longDay(next.startsAt)}` : undefined}
+              title={next?.title ?? "Sell a lot, fast"}
+              body="Offer a product at a lower price for a few hours. ODOS checks it, then shows it to everyone."
+            >
+              {some ? null : <Button variant="accent" label="Put a product forward" onPress={nominate} style={styles.start} />}
+            </StateCard>
           ) : null}
           {!list.data ? (
             <View>
@@ -82,4 +77,4 @@ export default function VendorFlashSalesScreen() {
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+const styles = StyleSheet.create({ fill: { flex: 1 }, start: { alignSelf: "flex-start" } });

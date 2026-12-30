@@ -9,8 +9,7 @@ import { ServiceRail } from "@/components/services/ServiceRail";
 import { ServiceReviews } from "@/components/services/ServiceReviews";
 import { Steps, type StepWords } from "@/components/services/Steps";
 import { WorkGallery } from "@/components/services/WorkGallery";
-import { Badge, BottomBar, Button, EmptyState, ErrorState, formatMoney, Icon, ScreenHeader, SectionHeader, Skeleton, Txt } from "@/components/ui";
-import { cloth, radius } from "@/constants/theme";
+import { Badge, BottomBar, Button, EmptyState, ErrorState, formatMoney, RowGroup, ScreenHeader, SectionHeader, Skeleton, Txt } from "@/components/ui";
 import { useAnimatedValue } from "@/components/ui/motion";
 import { useTheme } from "@/context/ThemeContext";
 import { useProviderAway } from "@/hooks/useProviderAway";
@@ -26,6 +25,7 @@ import { buildGalleryItems } from "@/utils/workGallery";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useMemo, useState } from "react";
 import { Animated, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function ServiceScreen() {
   const { serviceId = "" } = useLocalSearchParams<{ serviceId: string }>();
@@ -56,9 +56,9 @@ export default function ServiceScreen() {
         <View accessibilityLabel="Loading service">
           <Skeleton height={height} />
           <View style={styles.loading}>
-            <Skeleton width="50%" height={20} />
-            <Skeleton width="85%" height={28} />
-            <Skeleton height={110} />
+            <Skeleton width="45%" height={28} />
+            <Skeleton width="85%" height={20} />
+            <Skeleton height={70} />
           </View>
         </View>
       )}
@@ -102,6 +102,7 @@ function ServicePage({ service }: { service: ServiceDetail }) {
   const { horizontalPadding } = useResponsive();
   const { height: screen } = useWindowDimensions();
   const { requireAuth } = useRequireAuth();
+  const { top } = useSafeAreaInsets();
   const hero = useHeroHeight();
   const scrollY = useAnimatedValue(0);
   const [packageId, setPackageId] = useState<string | null>(null);
@@ -143,7 +144,7 @@ function ServicePage({ service }: { service: ServiceDetail }) {
       <ServiceHeader
         title={service.title}
         scrollY={scrollY}
-        solidAt={hero - 40}
+        solidAt={hero - top - 76}
         onShare={() => void shareService({ id: service.id, title: service.title, provider: providerName }).catch(() => undefined)}
       />
       <Animated.ScrollView
@@ -161,23 +162,28 @@ function ServicePage({ service }: { service: ServiceDetail }) {
 
         <View style={[wide, styles.main]}>
           <View style={styles.intro}>
-            <Txt variant="title">{service.title}</Txt>
+            <Txt variant="title" accessibilityRole="none" tabular>
+              {price.before ? <Txt variant="small" color="muted">{`${price.before} `}</Txt> : null}
+              {price.amount}
+              {price.after ? <Txt variant="small" color="muted">{` ${price.after}`}</Txt> : null}
+            </Txt>
+            <Txt variant="subheading" weight="medium" accessibilityRole="header">
+              {service.title}
+            </Txt>
+            <ProofNumbers provider={provider} rating={service.rating} reviews={service.reviewCount} />
             <View style={styles.badges}>
-              {service.bookingType === "instant" && !quoted ? <Badge label="Book instantly" tone="warning" icon="zap" /> : <Badge label={quoted ? "Price for your job" : "By request"} />}
+              {service.bookingType === "instant" && !quoted ? <Badge label="Book instantly" tone="accent" icon="zap" /> : <Badge label={quoted ? "Price for your job" : "By request"} />}
               {service.durationMinutes ? <Badge label={formatDuration(service.durationMinutes)} icon="clock" /> : null}
             </View>
           </View>
 
-          <View style={styles.who}>
-            <ProviderCard service={service} />
-            <ProofNumbers provider={provider} rating={service.rating} reviews={service.reviewCount} />
-          </View>
+          <ProviderCard service={service} />
           {onBreak.away ? <ProviderAway name={providerName} message={onBreak.message} /> : null}
 
           {service.summary || service.description ? (
             <View style={styles.block}>
-              {service.summary ? <Txt weight="semibold">{service.summary}</Txt> : null}
-              {service.description && service.description !== service.summary ? <Txt selectable>{service.description}</Txt> : null}
+              {service.summary ? <Txt>{service.summary}</Txt> : null}
+              {service.description && service.description !== service.summary ? <Txt color="muted" selectable>{service.description}</Txt> : null}
             </View>
           ) : null}
 
@@ -196,63 +202,58 @@ function ServicePage({ service }: { service: ServiceDetail }) {
             <AtAGlance service={service} />
           </View>
 
-          <View style={[styles.promise, { backgroundColor: cloth.leaf.fill }]}>
-            <Icon name="shield-check" size={34} strokeWidth={2} color={cloth.leaf.ink} />
-            <Txt variant="title" style={{ color: cloth.leaf.ink }}>
-              {service.paymentTiming === "upfront" ? "Paid only when the job is done" : "Nothing to pay upfront"}
-            </Txt>
-            <View style={styles.steps}>
-              <Steps steps={stepsFor(service, providerName)} ink={cloth.leaf.ink} paper={cloth.leaf.fill} />
-            </View>
+          <View>
+            <SectionHeader title="How it works" description={service.paymentTiming === "upfront" ? "Paid only when the job is done" : "Nothing to pay upfront"} />
+            <Steps steps={stepsFor(service, providerName)} />
           </View>
 
           {extras.length ? (
             <View>
               <SectionHeader title="Extras you can add" />
-              <View style={styles.extras}>
-                {extras.map((addon) => (
-                  <View key={addon.id} style={styles.extra}>
+              <RowGroup>
+                {extras.map((addon, index) => (
+                  <View key={addon.id} style={[styles.extra, index ? { borderTopWidth: 1, borderTopColor: colors.line } : null]}>
                     <View style={styles.fill}>
-                      <Txt weight="semibold">{addon.name}</Txt>
+                      <Txt variant="label">{addon.name}</Txt>
                       {addon.description ? (
                         <Txt variant="small" color="muted">
                           {addon.description}
                         </Txt>
                       ) : null}
                     </View>
-                    <Txt weight="bold" tabular>
+                    <Txt variant="label" weight="bold" tabular>
                       {formatMoney(addon.price)}
                     </Txt>
                   </View>
                 ))}
-              </View>
+              </RowGroup>
             </View>
           ) : null}
 
           {service.requirementsNote ? (
             <View>
               <SectionHeader title="What they need from you" style={styles.tight} />
-              <Txt>{service.requirementsNote}</Txt>
+              <Txt color="muted">{service.requirementsNote}</Txt>
             </View>
           ) : null}
           {service.cancellationPolicy ? (
             <View>
               <SectionHeader title="If you cancel" style={styles.tight} />
-              <Txt>{service.cancellationPolicy}</Txt>
+              <Txt color="muted">{service.cancellationPolicy}</Txt>
             </View>
           ) : null}
 
           <MeetProvider service={service} />
           <ServiceReviews serviceId={service.id} rating={service.rating} count={service.reviewCount} />
           <View style={styles.block}>
-            <SectionHeader title="Not sure yet?" style={styles.flush} />
-            <Button full size="lg" label="Send a message" icon="message-circle" variant="outline" disabled={!provider} onPress={message} />
+            <SectionHeader title="Have a question?" style={styles.flush} />
+            <Button full label="Send a message" icon="message-circle" variant="outline" disabled={!provider} onPress={message} />
             {quoted ? null : <Button full label="Ask for a price for your job" variant="ghost" onPress={() => goTo("quote")} />}
           </View>
         </View>
 
         {others.length && provider ? (
-          <ServiceRail title={`More from ${provider.name}`} services={others} inset={horizontalPadding} onSeeAll={() => openProvider(provider.storeId)} />
+          <ServiceRail title="More from them" services={others} inset={horizontalPadding} onSeeAll={() => openProvider(provider.storeId)} />
         ) : null}
       </Animated.ScrollView>
 
@@ -262,15 +263,15 @@ function ServicePage({ service }: { service: ServiceDetail }) {
             <Txt variant="small" color="muted" numberOfLines={1}>
               {chosen ? chosen.name : (price.before ?? besidePrice)}
             </Txt>
-            <Txt variant="heading" accessibilityRole="none" weight="extrabold" tabular numberOfLines={2}>
+            <Txt variant="heading" accessibilityRole="none" tabular numberOfLines={2}>
               {chosen ? formatMoney(chosen.price) : price.amount}
               {!chosen && price.after ? <Txt variant="small" color="muted">{` ${price.after}`}</Txt> : null}
             </Txt>
           </View>
           {onBreak.away && !quoted ? (
-            <Button size="lg" variant="outline" label="Unavailable" disabled />
+            <Button variant="outline" label="Unavailable" disabled />
           ) : (
-            <Button size="lg" variant="accent" label={quoted ? "Ask for a price" : "Book"} onPress={() => goTo(quoted ? "quote" : "book")} style={styles.go} />
+            <Button variant="accent" label={quoted ? "Ask for a price" : "Book"} onPress={() => goTo(quoted ? "quote" : "book")} style={styles.go} />
           )}
         </BottomBar>
       </View>
@@ -282,19 +283,15 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   fill: { flex: 1, minWidth: 0 },
   loading: { padding: 20, gap: 14 },
-  content: { paddingBottom: 40 },
-  main: { gap: 34, paddingTop: 10 },
-  last: { paddingTop: 40, paddingBottom: 40 },
-  intro: { gap: 10 },
-  who: { gap: 18 },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  content: { paddingBottom: 28 },
+  main: { gap: 22, paddingTop: 14 },
+  last: { paddingTop: 26, paddingBottom: 26, gap: 26 },
+  intro: { gap: 6 },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2 },
   tight: { marginBottom: 6 },
   flush: { marginBottom: 0 },
-  block: { gap: 10 },
-  promise: { borderRadius: radius.xl, borderCurve: "continuous", padding: 24, gap: 12 },
-  steps: { marginTop: 12 },
-  extras: { gap: 16 },
-  extra: { flexDirection: "row", alignItems: "center", gap: 16 },
-  gallery: { marginTop: 40, width: "100%", maxWidth: 720, alignSelf: "center" },
+  block: { gap: 8 },
+  extra: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 14, paddingVertical: 12 },
+  gallery: { marginTop: 26, width: "100%", maxWidth: 720, alignSelf: "center" },
   go: { minWidth: 140 },
 });

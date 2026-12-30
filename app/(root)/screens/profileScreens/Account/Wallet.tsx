@@ -1,12 +1,10 @@
-import { Reveal } from "@/components/brand/Reveal";
 import { SignInState } from "@/components/orders/SignInState";
 import { PendingPaymentBanner } from "@/components/payment/PendingPaymentBanner";
-import { Button, ErrorState, ScreenHeader, Skeleton } from "@/components/ui";
+import { ErrorState, ScreenHeader, Skeleton } from "@/components/ui";
 import { SavedMethods } from "@/components/wallet/SavedMethods";
 import { TopUpSheet } from "@/components/wallet/TopUpSheet";
 import { WalletActivity } from "@/components/wallet/WalletActivity";
-import { WalletPocket } from "@/components/wallet/WalletPocket";
-import { radius } from "@/constants/theme";
+import { WalletBalance } from "@/components/wallet/WalletBalance";
 import { useAuth } from "@/context/AuthContext";
 import { useProfile } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -53,29 +51,21 @@ export default function WalletScreen() {
       <ScreenHeader title="Wallet" />
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}
+        contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 40 }]}
         refreshControl={<RefreshControl refreshing={isPulling} onRefresh={refresh} tintColor={colors.muted} />}
       >
-        <View style={[styles.top, { paddingHorizontal: horizontalPadding }]}>
+        <View style={styles.top}>
           <PendingPaymentBanner />
           {loading ? (
-            <Skeleton height={270} round={radius.xl} />
+            <Skeleton height={138} />
           ) : customerWallet ? (
-            <Reveal>
-              <WalletPocket>
-                <Button size="lg" variant="accent" icon="plus" label="Add money" onPress={() => setIsAdding(true)} style={styles.add} />
-              </WalletPocket>
-            </Reveal>
+            <WalletBalance balance={customerWallet.available_balance} onAdd={() => setIsAdding(true)} />
           ) : (
             <ErrorState title="We couldn't load your wallet" onRetry={refresh} retrying={isPulling} />
           )}
         </View>
-        {loading ? null : <SavedMethods inset={horizontalPadding} />}
-        {customerWallet && !loading ? (
-          <View style={{ paddingHorizontal: horizontalPadding }}>
-            <WalletActivity transactions={customerWallet.recent_transactions} />
-          </View>
-        ) : null}
+        {loading ? null : <SavedMethods />}
+        {customerWallet && !loading ? <WalletActivity transactions={customerWallet.recent_transactions} /> : null}
       </ScrollView>
       <TopUpSheet open={isAdding} onClose={() => setIsAdding(false)} methods={paymentMethods} />
     </View>
@@ -84,7 +74,6 @@ export default function WalletScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { gap: 32, paddingTop: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
-  top: { gap: 16 },
-  add: { marginTop: 18 },
+  content: { gap: 26, paddingTop: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
+  top: { gap: 14 },
 });

@@ -27,7 +27,7 @@ export function BlockedLine({
       accessibilityLiveRegion="polite"
       style={[styles.line, { backgroundColor: colors.surfaceMuted, paddingBottom: insets.bottom + 12 }, style]}
     >
-      <Txt variant="label" weight="regular" color="muted" style={styles.words}>
+      <Txt variant="small" color="muted" style={styles.words}>
         {failed ? failed : myBlockId ? `You blocked ${name}. Neither of you can send messages here.` : "Messages can’t be sent in this chat."}
       </Txt>
       {myBlockId ? (

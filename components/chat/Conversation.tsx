@@ -27,7 +27,7 @@ export function ConversationHeader({
   const insets = useSafeAreaInsets();
   const who = (
     <>
-      {leading ?? <Media source={face.photo} name={face.name} width={40} style={styles.face} />}
+      {leading ?? <Media source={face.photo} name={face.name} width={36} style={styles.face} />}
       <View style={styles.names}>
         <Txt variant="subheading" accessibilityRole="header" numberOfLines={1}>
           {face.name}
@@ -42,7 +42,7 @@ export function ConversationHeader({
   );
   return (
     <View style={[styles.header, { backgroundColor: colors.background, paddingTop: insets.top + 4 }]}>
-      <IconButton icon="arrow-left" label="Back" variant="soft" onPress={onBack} />
+      <IconButton icon="arrow-left" label="Back" onPress={onBack} />
       {face.onPress ? (
         <Press sink={0.99} onPress={face.onPress} accessibilityLabel={face.onPressLabel} style={styles.who}>
           {who}
@@ -71,10 +71,10 @@ export function ConversationFrame({ children }: { children: React.ReactNode }) {
 function Opening() {
   return (
     <View style={styles.opening} accessibilityLabel="Opening the conversation" accessibilityRole="progressbar">
-      <Skeleton width="58%" height={44} round={18} />
-      <Skeleton width="42%" height={44} round={18} style={styles.right} />
-      <Skeleton width="66%" height={66} round={18} />
-      <Skeleton width="50%" height={44} round={18} style={styles.right} />
+      <Skeleton width="58%" height={38} round={16} />
+      <Skeleton width="42%" height={38} round={16} style={styles.right} />
+      <Skeleton width="66%" height={66} round={16} />
+      <Skeleton width="50%" height={38} round={16} style={styles.right} />
     </View>
   );
 }
@@ -120,10 +120,10 @@ export function Conversation({
         <MessageList messages={messages} me={me} canReport={canReport} onDelete={remove} />
       ) : (
         <View style={[styles.middle, styles.empty]}>
-          <Txt variant="title" align="center">
+          <Txt variant="heading" align="center">
             {empty.title}
           </Txt>
-          <Txt color="muted" align="center" style={styles.emptyWords}>
+          <Txt variant="small" color="muted" align="center" style={styles.emptyWords}>
             {empty.message}
           </Txt>
         </View>
@@ -147,14 +147,14 @@ export function Conversation({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, paddingRight: 8, paddingBottom: 8 },
+  header: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 8, paddingRight: 8, paddingBottom: 6 },
   who: { flex: 1, minWidth: 0, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10 },
-  face: { width: 40, height: 40, borderRadius: radius.full },
+  face: { width: 36, height: 36, borderRadius: radius.full },
   names: { flex: 1, minWidth: 0 },
   opening: { flex: 1, padding: 16, gap: 14, justifyContent: "flex-end" },
   right: { alignSelf: "flex-end" },
   middle: { flex: 1, justifyContent: "center" },
-  empty: { alignItems: "center", gap: 6, paddingHorizontal: 32 },
-  emptyWords: { maxWidth: 320 },
+  empty: { alignItems: "center", gap: 4, paddingHorizontal: 32 },
+  emptyWords: { maxWidth: 300 },
   replies: { flexShrink: 0, marginBottom: 10 },
 });

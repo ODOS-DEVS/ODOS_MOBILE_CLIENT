@@ -3,8 +3,8 @@ import { CedisField } from "@/components/vendor/CedisField";
 import { useUnverifiedShop, VerifyFirst } from "@/components/vendor/marketing/VerifyFirst";
 import { SearchBox } from "@/components/vendor/orders/SearchBox";
 import { SaveButton, SellerScreen, SellerScroll, useSellerBottom } from "@/components/vendor/SellerScreen";
-import { StepDots } from "@/components/vendor/StepDots";
-import { cloth, radius } from "@/constants/theme";
+import { StepBar } from "@/components/vendor/SellerSection";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useCatalogue } from "@/hooks/useCatalogue";
@@ -77,8 +77,8 @@ export default function VendorFlashSaleNominateScreen() {
           contentContainerStyle={{ paddingHorizontal: horizontalPadding, paddingBottom: bottom, gap: 20 }}
           ListHeaderComponent={
             <View style={styles.head}>
-              <StepDots at={0} of={2} />
-              <Txt variant="title">Which product?</Txt>
+              <StepBar done={1} of={2} label="Step 1 of 2" />
+              <Txt variant="heading">Which product?</Txt>
               <VerifyFirst />
               <SearchBox value={query} onChange={setQuery} label="Search your products" placeholder="Search your products" />
             </View>
@@ -111,7 +111,6 @@ export default function VendorFlashSaleNominateScreen() {
   const tooHigh = Boolean(amount && amount >= product.price);
   const off = amount ? discountPercent(amount, product.price) : 0;
   const tooMany = (optionalCount(units) ?? 0) > product.stock;
-  const { fill, ink } = cloth.indigo;
 
   const send = async () => {
     if (!amount) return;
@@ -148,23 +147,23 @@ export default function VendorFlashSaleNominateScreen() {
       }
     >
       <SellerScroll gap={22}>
-        <StepDots at={1} of={2} />
+        <StepBar done={2} of={2} label="Step 2 of 2" />
         <VerifyFirst />
-        <View style={[styles.deal, { backgroundColor: fill }]}>
+        <View style={[styles.deal, { borderColor: colors.line }]}>
           <Media source={product.imageUrl} name={product.name} style={styles.photo} />
           <View style={styles.dealWords}>
-            <Txt variant="label" numberOfLines={2} style={{ color: ink }}>
+            <Txt variant="label" numberOfLines={2}>
               {product.name}
             </Txt>
-            <Txt variant="heading" accessibilityRole="none" tabular style={{ color: ink }}>
+            <Txt variant="heading" accessibilityRole="none" tabular color={off && !tooHigh ? "accentInk" : "foreground"}>
               {formatPrice(amount && !tooHigh ? amount : product.price)}
             </Txt>
-            <Txt variant="small" tabular style={{ color: ink }}>
+            <Txt variant="small" color="muted" tabular>
               {off && !tooHigh ? `${off}% off ${formatPrice(product.price)}` : "Your price now"}
             </Txt>
           </View>
         </View>
-        <Txt variant="title">How much off?</Txt>
+        <Txt variant="heading">How much off?</Txt>
         <View style={styles.chips}>
           {CUTS.map((percent) => (
             <Chip key={percent} label={`${percent}%`} selected={price === cut(product.price, percent)} onPress={() => setPrice(cut(product.price, percent))} />
@@ -174,7 +173,7 @@ export default function VendorFlashSaleNominateScreen() {
           <CedisField label="Or type the price" value={price} onChangeText={setPrice} errorMessage={tooHigh ? `Must be below ${formatMoney(product.price)}.` : undefined} />
           <View style={styles.event}>
             <Txt variant="label">Which sale?</Txt>
-            <Press onPress={() => setChoosingEvent(true)} sink={0.99} accessibilityLabel={`Which sale, ${event?.title ?? "any upcoming one"}`} style={[styles.choice, { backgroundColor: colors.surfaceMuted }]}>
+            <Press onPress={() => setChoosingEvent(true)} sink={0.99} accessibilityLabel={`Which sale, ${event?.title ?? "any upcoming one"}`} style={[styles.choice, { borderColor: colors.line }]}>
               <Txt style={styles.fill}>{event?.title ?? "Any upcoming one"}</Txt>
               <Icon name="chevron-down" size={18} color={colors.muted} />
             </Press>
@@ -230,13 +229,13 @@ const styles = StyleSheet.create({
   columns: { gap: 12 },
   tile: { width: "100%", aspectRatio: 1, borderRadius: radius.lg },
   name: { marginTop: 8 },
-  deal: { flexDirection: "row", alignItems: "center", gap: 16, borderRadius: radius.xl, borderCurve: "continuous", padding: 14 },
-  photo: { width: 104, height: 104, borderRadius: radius.lg },
-  dealWords: { flex: 1, gap: 4 },
+  deal: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 12 },
+  photo: { width: 72, height: 72, borderRadius: radius.md },
+  dealWords: { flex: 1, gap: 2 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   event: { gap: 6, marginBottom: 16 },
   pair: { flexDirection: "row", gap: 12 },
-  choice: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, borderRadius: radius.md, paddingHorizontal: 16, paddingVertical: 10 },
+  choice: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, borderWidth: 2, borderRadius: radius.md, borderCurve: "continuous", paddingHorizontal: 16, paddingVertical: 10 },
   start: { alignSelf: "flex-start", marginLeft: -8 },
   menu: { marginHorizontal: -16, marginTop: -8 },
 });

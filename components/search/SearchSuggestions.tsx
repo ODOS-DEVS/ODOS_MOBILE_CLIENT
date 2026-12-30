@@ -2,8 +2,8 @@ import { openResource } from "@/components/help/resources/ResourceRow";
 import { CategoryTile } from "@/components/home/HomeCategories";
 import { Shelf } from "@/components/home/HomeSection";
 import { ProductShelf } from "@/components/home/ProductForms";
-import { Button, Chip, ErrorState, formatPrice, Icon, Media, Press, RowSkeleton, SectionHeader, Txt, type IconName } from "@/components/ui";
-import { cloth, radius } from "@/constants/theme";
+import { Button, Chip, ErrorState, formatPrice, Icon, ListRow, Media, Press, RowGroup, RowSkeleton, SectionHeader, Txt, type IconName } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { searchHistory } from "@/hooks/deviceLists";
 import { useCatalogProducts, type CatalogProductItem } from "@/hooks/useCatalog";
@@ -56,7 +56,7 @@ function Row({
           <Icon name={icon} size={20} color={colors.foreground} />
         </View>
       ) : (
-        <Media source={image} name={initialsFrom(title)} width={52} style={[styles.photo, round ? styles.round : null]} />
+        <Media source={image} name={initialsFrom(title)} width={PHOTO} style={[styles.photo, round ? styles.round : null]} />
       )}
       <View style={styles.words}>
         <Matched title={title} typed={typed} />
@@ -78,24 +78,9 @@ const Heading = ({ children }: { children: string }) => (
 );
 
 /** Someone who cannot name the thing can still describe it. */
-function AskOdos() {
-  const { fill, ink } = cloth.sky;
-  return (
-    <Press sink={0.98} onPress={askOdos} accessibilityLabel="Ask ODOS" accessibilityHint="Opens the assistant" style={[styles.ask, { backgroundColor: fill }]}>
-      <View style={styles.words}>
-        <Txt variant="heading" accessibilityRole="none" style={{ color: ink }}>
-          Can’t name it?
-        </Txt>
-        <Txt variant="label" weight="medium" style={{ color: ink }}>
-          Describe it and ODOS will help you find it.
-        </Txt>
-      </View>
-      <View style={[styles.go, { backgroundColor: ink }]}>
-        <Icon name="sparkles" size={22} color={fill} />
-      </View>
-    </Press>
-  );
-}
+const AskRow = ({ divider }: { divider?: boolean }) => (
+  <ListRow icon="sparkles" title="Can’t name it? Ask ODOS" description="Describe it and we will help you find it." onPress={askOdos} divider={divider} />
+);
 
 /** Before anything is typed: this phone's last searches, then what people are buying and where to look. */
 export function SearchStart({ inset, onSearch }: { inset: number; onSearch: (words: string) => void }) {
@@ -118,7 +103,7 @@ export function SearchStart({ inset, onSearch }: { inset: number; onSearch: (wor
       {popular.products.length ? (
         <View>
           <View style={side}>
-            <SectionHeader title="People are buying" onAction={() => router.push("/(root)/screens/popular")} />
+            <SectionHeader title="Popular now" onAction={() => router.push("/(root)/screens/popular")} />
           </View>
           <ProductShelf products={popular.products} inset={inset} sourceScreen="search_popular" size={140} />
         </View>
@@ -135,9 +120,11 @@ export function SearchStart({ inset, onSearch }: { inset: number; onSearch: (wor
           </Shelf>
         </View>
       ) : null}
-      <View style={[side, styles.help]}>
-        <AskOdos />
-        <Button label="Saved searches and price alerts" icon="bell" variant="outline" full onPress={() => router.push("/(root)/screens/saved-searches")} />
+      <View style={side}>
+        <RowGroup>
+          <AskRow divider />
+          <ListRow icon="bell" title="Saved searches and price alerts" onPress={() => router.push("/(root)/screens/saved-searches")} />
+        </RowGroup>
       </View>
     </View>
   );
@@ -149,7 +136,7 @@ function ProductPick({ product, onPress }: { product: CatalogProductItem; onPres
     <Press onPress={onPress} accessibilityLabel={[product.title, price].filter(Boolean).join(", ")} accessibilityHint="Opens the product" style={styles.pick}>
       <Media source={product.image} name={product.title} width={PICK} style={styles.pickPhoto} />
       {price ? (
-        <Txt variant="label" weight="extrabold" tabular style={styles.pickPrice}>
+        <Txt variant="label" weight="bold" tabular style={styles.pickPrice}>
           {price}
         </Txt>
       ) : null}
@@ -213,7 +200,7 @@ export function SearchSuggestions({ typed, inset, onSearch }: { typed: string; i
       ) : null}
       {categories.length ? (
         <View style={side}>
-          <Heading>Aisles</Heading>
+          <Heading>Categories</Heading>
           {categories.map((item) => (
             <Row key={item.id} image={item.imageUrl} typed={typed} title={item.title} onPress={then(() => openCategory(item))} />
           ))}
@@ -221,7 +208,7 @@ export function SearchSuggestions({ typed, inset, onSearch }: { typed: string; i
       ) : null}
       {stores.length ? (
         <View style={side}>
-          <Heading>Stores</Heading>
+          <Heading>Shops</Heading>
           {stores.map((item) => (
             <Row
               key={item.id}
@@ -260,9 +247,13 @@ export function SearchSuggestions({ typed, inset, onSearch }: { typed: string; i
       ) : null}
       {any ? null : (
         <View style={[side, styles.none]}>
-          <Txt variant="title">Nothing for “{typed.trim()}”</Txt>
-          <Txt color="muted">Check the spelling, or try a broader word.</Txt>
-          <AskOdos />
+          <Txt variant="subheading">Nothing for “{typed.trim()}”</Txt>
+          <Txt variant="label" weight="regular" color="muted">
+            Check the spelling, or try a broader word.
+          </Txt>
+          <RowGroup style={styles.ask}>
+            <AskRow />
+          </RowGroup>
         </View>
       )}
     </View>
@@ -270,23 +261,22 @@ export function SearchSuggestions({ typed, inset, onSearch }: { typed: string; i
 }
 
 const PICK = 116;
+const PHOTO = 44;
 
 const styles = StyleSheet.create({
-  start: { gap: 36, paddingTop: 12 },
+  start: { gap: 26, paddingTop: 8 },
   tight: { marginBottom: 8 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  help: { gap: 12 },
-  ask: { flexDirection: "row", alignItems: "center", gap: 14, borderRadius: radius.xl, borderCurve: "continuous", padding: 20 },
-  go: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  ask: { marginTop: 14 },
   found: { gap: 22, paddingTop: 6 },
   heading: { marginBottom: 4 },
-  row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 66 },
-  photo: { width: 52, height: 52, borderRadius: radius.md, borderCurve: "continuous" },
-  round: { borderRadius: 26 },
+  row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 58 },
+  photo: { width: PHOTO, height: PHOTO, borderRadius: radius.md, borderCurve: "continuous" },
+  round: { borderRadius: PHOTO / 2 },
   icon: { alignItems: "center", justifyContent: "center" },
   words: { flex: 1, minWidth: 0, gap: 2 },
   pick: { width: PICK },
   pickPhoto: { width: PICK, height: PICK, borderRadius: radius.lg, borderCurve: "continuous" },
   pickPrice: { marginTop: 8 },
-  none: { gap: 10, paddingTop: 12 },
+  none: { gap: 4, paddingTop: 8 },
 });

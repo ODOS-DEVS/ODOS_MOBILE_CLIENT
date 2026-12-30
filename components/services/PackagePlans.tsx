@@ -39,8 +39,6 @@ export function PackagePlans({
       <View accessibilityRole="radiogroup" accessibilityLabel="Packages" style={styles.list}>
         {plans.map((plan) => {
           const picked = plan.id === chosen;
-          const ink = picked ? "background" : "foreground";
-          const quiet = { color: picked ? colors.mutedOnInverse : colors.muted };
           // A long list unfolds once its package is chosen.
           const lines = picked || plan.inclusions.length <= PEEK + 1 ? plan.inclusions : plan.inclusions.slice(0, PEEK);
           return (
@@ -54,46 +52,44 @@ export function PackagePlans({
               accessibilityRole="radio"
               accessibilityState={{ checked: picked }}
               accessibilityLabel={[plan.name, formatMoney(plan.price), plan.description, plan.inclusions.length ? `Includes ${plan.inclusions.join(", ")}` : null].filter(Boolean).join(". ")}
-              style={[styles.plan, { backgroundColor: picked ? colors.foreground : colors.surfaceMuted }]}
+              style={[styles.plan, { borderColor: picked ? colors.foreground : colors.line }]}
             >
               <View style={styles.top}>
                 <View style={styles.words}>
-                  <Txt weight="semibold" color={ink}>
-                    {plan.name}
-                  </Txt>
-                  <Txt variant="heading" accessibilityRole="none" weight="extrabold" color={ink} tabular>
+                  <Txt variant="label">{plan.name}</Txt>
+                  <Txt variant="subheading" accessibilityRole="none" tabular>
                     {formatMoney(plan.price)}
-                    {plan.minQuantity > 1 ? <Txt variant="small" style={quiet}>{` each, at least ${plan.minQuantity}`}</Txt> : null}
+                    {plan.minQuantity > 1 ? <Txt variant="small" color="muted">{` each, at least ${plan.minQuantity}`}</Txt> : null}
                   </Txt>
                 </View>
-                <View style={[styles.mark, { backgroundColor: picked ? colors.accent : colors.background }]}>
-                  {picked ? <Icon name="check" size={17} strokeWidth={3} color={colors.accentForeground} /> : null}
+                <View style={[styles.mark, picked ? { backgroundColor: colors.accent } : { borderWidth: 1.5, borderColor: colors.line }]}>
+                  {picked ? <Icon name="check" size={14} strokeWidth={3} color={colors.accentForeground} /> : null}
                 </View>
               </View>
-              {plan.id === fullest ? <Badge label="Most complete" tone="warning" /> : null}
+              {plan.id === fullest ? <Badge label="Most complete" /> : null}
               {plan.description ? (
-                <Txt variant="label" weight="regular" style={quiet}>
+                <Txt variant="small" color="muted">
                   {plan.description}
                 </Txt>
               ) : null}
               {plan.durationMinutes ? (
                 <View style={styles.item}>
-                  <Icon name="clock" size={16} color={quiet.color} />
-                  <Txt variant="label" weight="regular" style={quiet}>
+                  <Icon name="clock" size={14} color={colors.muted} />
+                  <Txt variant="small" color="muted">
                     {formatDuration(plan.durationMinutes)}
                   </Txt>
                 </View>
               ) : null}
               {lines.map((item) => (
                 <View key={item} style={styles.item}>
-                  <Icon name="check" size={16} strokeWidth={2.6} color={picked ? colors.accent : colors.success} style={styles.tick} />
-                  <Txt variant="label" weight="regular" color={ink} style={styles.words}>
+                  <Icon name="check" size={14} strokeWidth={2.4} color={colors.accentInk} style={styles.tick} />
+                  <Txt variant="small" style={styles.words}>
                     {item}
                   </Txt>
                 </View>
               ))}
               {lines.length < plan.inclusions.length ? (
-                <Txt variant="label" style={[quiet, styles.rest]}>
+                <Txt variant="small" color="muted" style={styles.rest}>
                   {`and ${plan.inclusions.length - lines.length} more`}
                 </Txt>
               ) : null}
@@ -103,7 +99,7 @@ export function PackagePlans({
       </View>
       {comparable && headed ? (
         <Press onPress={() => setComparing(true)} style={styles.compare}>
-          <Txt variant="label" weight="semibold">
+          <Txt variant="label">
             Compare what’s included
           </Txt>
           <Icon name="chevron-right" size={16} />
@@ -118,7 +114,7 @@ export function PackagePlans({
                 const has = plan.inclusions.includes(item);
                 return (
                   <View key={plan.id} accessible accessibilityLabel={`${plan.name}, ${has ? "included" : "not included"}`} style={styles.item}>
-                    <Icon name={has ? "check" : "minus"} size={15} color={has ? colors.success : colors.muted} />
+                    <Icon name={has ? "check" : "minus"} size={15} color={has ? colors.accentInk : colors.muted} />
                     <Txt variant="small" color={has ? "foreground" : "muted"}>
                       {plan.name}
                     </Txt>
@@ -134,15 +130,15 @@ export function PackagePlans({
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 12 },
-  plan: { borderRadius: radius.xl, borderCurve: "continuous", gap: 10, alignItems: "flex-start", padding: 20 },
+  list: { gap: 10 },
+  plan: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", gap: 6, alignItems: "flex-start", padding: 14 },
   top: { flexDirection: "row", gap: 12, alignSelf: "stretch" },
   words: { flex: 1, minWidth: 0 },
-  rest: { marginLeft: 24 },
-  mark: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  rest: { marginLeft: 22 },
+  mark: { width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },
   item: { flexDirection: "row", alignItems: "center", gap: 8 },
   tick: { alignSelf: "flex-start", marginTop: 2 },
-  compare: { flexDirection: "row", alignItems: "center", gap: 2, minHeight: 48, alignSelf: "flex-start", marginTop: 4 },
+  compare: { flexDirection: "row", alignItems: "center", gap: 2, minHeight: 44, alignSelf: "flex-start", marginTop: 4 },
   row: { gap: 6, paddingBottom: 14 },
   in: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 4 },
 });

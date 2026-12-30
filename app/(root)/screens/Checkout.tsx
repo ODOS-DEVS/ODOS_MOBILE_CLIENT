@@ -107,11 +107,11 @@ function CheckoutFrame({ children }: { children?: React.ReactNode }) {
       <ScreenHeader title="Checkout" />
       {children ?? (
         <View accessibilityLabel="Loading checkout" style={styles.loading}>
-          <Skeleton width="60%" height={27} />
-          <Skeleton height={80} />
-          <Skeleton width="60%" height={27} style={styles.next} />
-          <Skeleton height={72} />
-          <Skeleton height={72} />
+          <Skeleton width="45%" height={22} />
+          <Skeleton height={76} />
+          <Skeleton width="45%" height={22} style={styles.next} />
+          <Skeleton height={58} />
+          <Skeleton height={58} />
         </View>
       )}
     </View>
@@ -307,7 +307,7 @@ function CheckoutForm() {
           ) : (
             <Press sink={0.98} onPress={() => setIsListing(true)} accessibilityLabel="See everything in this order" style={styles.photos}>
               {lines.slice(0, PHOTOS).map((line) => (
-                <Media key={line.key} source={line.image} name={line.title} width={64} style={styles.photo} />
+                <Media key={line.key} source={line.image} name={line.title} width={56} style={styles.photo} />
               ))}
               {lines.length > PHOTOS ? (
                 <View style={[styles.photo, styles.more, { backgroundColor: colors.surfaceMuted }]}>
@@ -337,48 +337,48 @@ function CheckoutForm() {
 
       <BottomBar
         note={
-          <View style={styles.total}>
-            <View style={styles.promise}>
-              <Txt variant="label" color="muted">
-                {shipping === null ? "Before delivery" : "Total"}
-              </Txt>
-              <View style={styles.secure}>
-                <Icon name="lock" size={13} color={colors.muted} />
-                <Txt variant="caption" color={blocked || paying?.problem ? "warning" : "muted"} style={styles.shrink} accessibilityLiveRegion="polite">
-                  {blocked
-                    ? `${blocked.title}: ${(lineProblem(blocked) ?? blocked.toChoose ?? "").toLowerCase()}`
-                    : paying?.problem
-                      ? "Your wallet is short for this order"
-                      : delivery.failed
-                        ? "You can pay once delivery has a price"
-                        : fromWallet
-                          ? "From your ODOS wallet"
-                          : "Secure page"}
-                </Txt>
-              </View>
-            </View>
-            <Txt variant="title" accessibilityRole="text" tabular numberOfLines={1} adjustsFontSizeToFit style={styles.shrink}>
-              {formatMoney(total)}
+          <View style={styles.secure}>
+            <Icon name="lock" size={13} color={colors.muted} />
+            <Txt variant="caption" color={blocked || paying?.problem ? "warning" : "muted"} style={styles.shrink} accessibilityLiveRegion="polite">
+              {blocked
+                ? `${blocked.title}: ${(lineProblem(blocked) ?? blocked.toChoose ?? "").toLowerCase()}`
+                : paying?.problem
+                  ? "Your wallet is short for this order"
+                  : delivery.failed
+                    ? "You can pay once delivery has a price"
+                    : fromWallet
+                      ? "Paid from your ODOS wallet"
+                      : "You pay on a secure page"}
             </Txt>
           </View>
         }
       >
-        {blocked && !buyNow ? (
-          <Button label="Review cart" size="lg" onPress={review} style={styles.pay} />
-        ) : needsPin && delivery.isCurrent ? (
-          <Button label="Mark my place" icon="map-pin" variant="accent" size="lg" onPress={() => setIsPinning(true)} style={styles.pay} />
-        ) : (
-          <Button
-            label="Pay now"
-            accessibilityLabel={isPlacing ? (fromWallet ? "Placing order" : "Starting payment") : priced ? `Pay ${formatMoney(total)}` : undefined}
-            variant="accent"
-            size="lg"
-            loading={isPlacing || (!priced && !delivery.failed)}
-            disabled={!priced || !paying || Boolean(paying.problem) || Boolean(blocked)}
-            onPress={() => void pay()}
-            style={styles.pay}
-          />
-        )}
+        {/* A long total pushes the button to the next line: it is never cut. */}
+        <View style={styles.pay}>
+          <View style={styles.total}>
+            <Txt variant="small" color="muted">
+              {shipping === null ? "Before delivery" : "Total"}
+            </Txt>
+            <Txt variant="heading" weight="extrabold" accessibilityRole="text" tabular>
+              {formatMoney(total)}
+            </Txt>
+          </View>
+          {blocked && !buyNow ? (
+            <Button label="Review cart" onPress={review} style={styles.go} />
+          ) : needsPin && delivery.isCurrent ? (
+            <Button label="Mark my place" icon="map-pin" variant="accent" onPress={() => setIsPinning(true)} style={styles.go} />
+          ) : (
+            <Button
+              label="Pay now"
+              accessibilityLabel={isPlacing ? (fromWallet ? "Placing order" : "Starting payment") : priced ? `Pay ${formatMoney(total)}` : undefined}
+              variant="accent"
+              loading={isPlacing || (!priced && !delivery.failed)}
+              disabled={!priced || !paying || Boolean(paying.problem) || Boolean(blocked)}
+              onPress={() => void pay()}
+              style={styles.go}
+            />
+          )}
+        </View>
       </BottomBar>
 
       <PinSheet open={isPinning} onClose={() => setIsPinning(false)} pin={deliverTo.pin} to={deliverTo.to} onPin={deliverTo.setPin} />
@@ -401,19 +401,19 @@ function CheckoutForm() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  loading: { padding: 20, gap: 16 },
-  content: { gap: 36, paddingTop: 12, paddingBottom: 32, width: "100%", maxWidth: 720, alignSelf: "center" },
-  next: { marginTop: 20 },
+  loading: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
+  content: { gap: 26, paddingTop: 8, paddingBottom: 24, width: "100%", maxWidth: 720, alignSelf: "center" },
+  next: { marginTop: 14 },
   inline: { alignSelf: "flex-start", marginTop: 8 },
-  block: { gap: 18 },
+  block: { gap: 14 },
   lines: { gap: 14 },
   photos: { flexDirection: "row", gap: 8 },
-  photo: { width: 64, height: 64, borderRadius: radius.md },
+  photo: { width: 56, height: 56, borderRadius: radius.md },
   more: { alignItems: "center", justifyContent: "center" },
   stepper: { marginTop: 6 },
-  total: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 4 },
-  promise: { flex: 1, minWidth: 0 },
   secure: { flexDirection: "row", alignItems: "center", gap: 5 },
   shrink: { flexShrink: 1 },
-  pay: { flex: 1 },
+  pay: { flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 },
+  total: { flexGrow: 1, maxWidth: "100%" },
+  go: { flexGrow: 1, minWidth: 140, paddingHorizontal: 10 },
 });

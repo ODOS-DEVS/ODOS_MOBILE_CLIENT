@@ -11,7 +11,7 @@ export function Panel({ title, side, children, style }: { title: string; side?: 
           {title}
         </Txt>
         {side ? (
-          <Txt variant="label" color="muted" tabular accessibilityLiveRegion="polite">
+          <Txt variant="small" color="muted" tabular accessibilityLiveRegion="polite">
             {side}
           </Txt>
         ) : null}
@@ -50,7 +50,7 @@ export function Line({
 }
 
 const styles = StyleSheet.create({
-  panel: { paddingTop: 30, gap: 16 },
+  panel: { paddingTop: 26, gap: 12 },
   head: { flexDirection: "row", alignItems: "baseline", gap: 12 },
   line: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 16 },
   label: { flex: 1 },

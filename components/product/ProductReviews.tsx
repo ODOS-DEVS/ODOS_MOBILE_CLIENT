@@ -13,8 +13,7 @@ const SHOWN = 3;
 export function ProductReviews({ productId, title, rating, count }: { productId: string; title: string; rating?: number; count: number }) {
   const { reviews, isLoadingProductReviews, productReviewsError, refreshProductReviews } = useProductReviews(productId, SHOWN);
   // The stored count can outlive reviews that were removed or whose writer is blocked: no score without anything to read.
-  const nothingToRead = !isLoadingProductReviews && !productReviewsError && reviews.length === 0;
-  const total = nothingToRead ? 0 : Math.max(count, reviews.length);
+  const total = reviews.length === 0 ? 0 : Math.max(count, reviews.length);
   const seeAll = () => router.push({ pathname: "/(root)/screens/product-reviews/[productId]", params: { productId, title, rating: String(rating ?? ""), count: String(total) } });
 
   return (
@@ -22,11 +21,11 @@ export function ProductReviews({ productId, title, rating, count }: { productId:
       <SectionHeader title="Reviews" />
       {total > 0 && rating ? (
         <View style={styles.summary}>
-          <Txt variant="hero" accessibilityRole="text" tabular>
+          <Txt variant="display" accessibilityRole="text" tabular>
             {rating.toFixed(1)}
           </Txt>
           <View style={styles.words}>
-            <Stars value={rating} size={18} />
+            <Stars value={rating} size={16} />
             <Txt variant="small" color="muted">
               from {total} {total === 1 ? "review" : "reviews"}
             </Txt>
@@ -64,8 +63,8 @@ export function ProductReviews({ productId, title, rating, count }: { productId:
 
 const styles = StyleSheet.create({
   section: { gap: 16 },
-  list: { gap: 28, marginVertical: 6 },
-  summary: { flexDirection: "row", alignItems: "center", gap: 14 },
-  words: { gap: 3 },
+  list: { gap: 22 },
+  summary: { flexDirection: "row", alignItems: "center", gap: 12 },
+  words: { gap: 2 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

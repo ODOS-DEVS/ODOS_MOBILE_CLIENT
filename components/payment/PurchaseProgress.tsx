@@ -52,7 +52,7 @@ function StepRow({ step, waiting, last }: { step: PurchaseStep; waiting: boolean
         <View style={[styles.dot, { borderColor: colors.line, backgroundColor: colors.surface }]}>
           {waiting ? <ActivityIndicator size="small" color={colors.muted} style={styles.spin} /> : null}
           <Animated.View style={[styles.tick, { backgroundColor: colors.success, opacity: fill, transform: [{ scale: fill }] }]}>
-            <Icon name="check" size={14} color={colors.background} />
+            <Icon name="check" size={12} color={colors.background} />
           </Animated.View>
         </View>
         {last ? null : <View style={[styles.line, { backgroundColor: done ? colors.success : colors.line }]} />}
@@ -75,10 +75,10 @@ const styles = StyleSheet.create({
   list: { width: "100%" },
   row: { flexDirection: "row", gap: 12 },
   rail: { alignItems: "center" },
-  dot: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  spin: { position: "absolute", transform: [{ scale: 0.7 }] },
-  tick: { ...StyleSheet.absoluteFill, margin: -1, borderRadius: 13, alignItems: "center", justifyContent: "center" },
+  dot: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  spin: { position: "absolute", transform: [{ scale: 0.6 }] },
+  tick: { ...StyleSheet.absoluteFill, margin: -1, borderRadius: 11, alignItems: "center", justifyContent: "center" },
   line: { flex: 1, width: 2, minHeight: 14 },
-  words: { flex: 1, gap: 2, paddingTop: 2 },
-  gap: { paddingBottom: 18 },
+  words: { flex: 1, gap: 1, paddingTop: 1 },
+  gap: { paddingBottom: 14 },
 });

@@ -14,7 +14,7 @@ export function SellerMenu({ onChoose }: { onChoose?: () => void }) {
     <View style={styles.groups}>
       {sellerMenuFor(offerings).map((group) => (
         <View key={group.label} style={styles.group}>
-          <Txt variant="label" color="muted" accessibilityRole="header">
+          <Txt variant="subheading" accessibilityRole="header">
             {group.label}
           </Txt>
           <RowGroup>
@@ -47,8 +47,8 @@ export function SellerMenuButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <IconButton icon="list" variant="soft" label="Seller menu" onPress={() => setOpen(true)} />
-      <Sheet open={open} onClose={() => setOpen(false)} title="Seller Center">
+      <IconButton icon="list" label="Seller menu" onPress={() => setOpen(true)} />
+      <Sheet open={open} onClose={() => setOpen(false)} title="Seller menu">
         <SellerMenu onChoose={() => setOpen(false)} />
       </Sheet>
     </>

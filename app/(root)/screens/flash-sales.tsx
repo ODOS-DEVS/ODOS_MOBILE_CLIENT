@@ -1,16 +1,15 @@
 import { FilterBar } from "@/components/catalog/FilterBar";
-import { PageBar, PageIntro } from "@/components/catalog/PageIntro";
 import { PageSection } from "@/components/catalog/PageSection";
 import { ProductList } from "@/components/catalog/ProductList";
 import { FlashClock } from "@/components/deals/FlashSaleCountdown";
 import { ComingSales } from "@/components/deals/SaleEvents";
-import { Chip, ChipRow, Txt } from "@/components/ui";
-import { cloth, radius } from "@/constants/theme";
+import { Chip, ChipRow, Icon, ScreenHeader, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { CatalogProductItem } from "@/hooks/useCatalog";
 import { useFlashSaleEvents, useUpcomingFlashSaleEvents } from "@/hooks/useFlashSaleEvents";
 import { useInfiniteCatalogProducts } from "@/hooks/useInfiniteCatalogProducts";
-import { showWords, useFilteredProducts, useFilterStores } from "@/hooks/useProductFilters";
+import { countWords, showWords, useFilteredProducts, useFilterStores } from "@/hooks/useProductFilters";
 import { useResponsive } from "@/styles/responsive";
 import { activeCount, needsEverything, type ProductFilters } from "@/utils/productFilters";
 import { router, useLocalSearchParams } from "expo-router";
@@ -63,12 +62,14 @@ export default function FlashSalesScreen() {
   });
   const products = useFilteredProducts(pages.products, filters, freeStores);
 
+  const waiting = isLoading || (Boolean(event) && (pages.isLoading || (pages.isCollecting && !products.length)));
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <PageBar cloth={cloth.night} />
+      <ScreenHeader title={event?.title ?? "Flash sales"} subtitle={waiting || !event ? undefined : countWords(products.length, pages.hasMore)} />
       <ProductList
         products={event ? products : NONE}
-        isLoading={isLoading || (Boolean(event) && (pages.isLoading || (pages.isCollecting && !products.length)))}
+        isLoading={waiting}
         isChanging={pages.isChanging}
         problem={problem ?? pages.problem}
         onRetry={() => {
@@ -101,17 +102,20 @@ export default function FlashSalesScreen() {
                   message: "Take a filter off to see more.",
                   action: { label: "Clear all filters", onPress: () => setFilters({ sort: filters.sort }) },
                 }
-              : { icon: "package-search", title: "Nothing in this sale yet", message: "Stores are still adding products." }
+              : { icon: "package-search", title: "Nothing in this sale yet", message: "Shops are still adding products." }
         }
         header={
           <>
-            <PageIntro title={event?.title ?? "Flash sales"} message={event?.subtitle ?? undefined} inset={pad} cloth={cloth.night}>
-              {event ? (
-                <View style={styles.clock}>
-                  <FlashClock endsAt={event.endsAt} />
+            {event ? (
+              <View style={[styles.clock, { marginHorizontal: pad, backgroundColor: colors.accentSoft }]}>
+                <Icon name="zap" size={18} color={colors.accentInk} filled />
+                <View style={styles.words}>
+                  <Txt variant="label">Ends in</Txt>
+                  {event.subtitle ? <Txt variant="small">{event.subtitle}</Txt> : null}
                 </View>
-              ) : null}
-            </PageIntro>
+                <FlashClock endsAt={event.endsAt} />
+              </View>
+            ) : null}
             {events.length > 1 ? (
               <ChipRow inset={pad} style={styles.events}>
                 {events.map(({ id, slug, title }) => (
@@ -148,10 +152,11 @@ const NONE: CatalogProductItem[] = [];
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  events: { marginBottom: 16 },
-  coming: { marginTop: 32 },
-  clock: { marginTop: 10 },
-  units: { gap: 5, marginTop: 8 },
-  track: { height: 6, borderRadius: radius.full, overflow: "hidden" },
-  gone: { height: 6, borderRadius: radius.full },
+  events: { marginBottom: 10 },
+  coming: { marginTop: 26 },
+  clock: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: radius.lg, borderCurve: "continuous", marginTop: 4, marginBottom: 14, paddingHorizontal: 14, paddingVertical: 10 },
+  words: { flex: 1, minWidth: 0 },
+  units: { gap: 4, marginTop: 6 },
+  track: { height: 4, borderRadius: radius.full, overflow: "hidden" },
+  gone: { height: 4, borderRadius: radius.full },
 });

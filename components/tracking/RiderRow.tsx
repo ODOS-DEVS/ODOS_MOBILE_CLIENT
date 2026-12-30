@@ -64,9 +64,9 @@ export function RiderRow({
           label="Call"
           icon="phone"
           variant="outline"
+          size="sm"
           accessibilityLabel={`Call ${name ?? "the rider"} on ${phone}`}
           onPress={call}
-          style={styles.call}
         />
       ) : null}
     </View>
@@ -75,9 +75,8 @@ export function RiderRow({
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  badge: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  badge: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   words: { flex: 1, minWidth: 0 },
   facts: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10 },
   rating: { flexDirection: "row", alignItems: "center", gap: 3 },
-  call: { paddingHorizontal: 16 },
 });

@@ -1,8 +1,9 @@
 import { bookingWhen } from "@/components/services/BookingFacts";
+import { BookingProgress, bookingSteps } from "@/components/services/BookingProgress";
 import { DateTile } from "@/components/services/DateTile";
-import { bookingCloth, StatePanel } from "@/components/services/StatePanel";
-import { Button, formatMoney, Press, Txt } from "@/components/ui";
-import { cloth, radius } from "@/constants/theme";
+import { Button, formatMoney, Icon, Press, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
 import type { Booking } from "@/types/service";
 import { bookingStatusLabel, isBookingOpen } from "@/utils/serviceBookings";
 import { timeLeft } from "@/utils/timeLeft";
@@ -15,32 +16,40 @@ const spoken = (booking: Booking) =>
   [booking.serviceTitle ?? "Booking", booking.providerName, bookingWhen(booking).text, bookingStatusLabel(booking.status, "customer"), formatMoney(booking.totalAmount)].filter(Boolean).join(", ");
 const mustPay = (booking: Booking) => booking.status === "pending_payment" && !booking.isSelfBooking;
 
-/** The booking that matters most right now, as a poster. */
+/** The next booking: when it is, who with, how far along, and paying for it when that is what it waits on. */
 export function NextBooking({ booking }: { booking: Booking }) {
+  const { colors } = useTheme();
   const left = mustPay(booking) ? timeLeft(booking.paymentDeadlineAt) : null;
-  const tone = bookingCloth(booking, "customer");
+  const steps = bookingSteps(booking, null);
   return (
-    <Press sink={0.98} onPress={() => openBooking(booking)} accessibilityLabel={`${spoken(booking)}${left ? `, ${left} left to pay` : ""}`}>
-      <StatePanel
-        tone={tone}
-        over={bookingStatusLabel(booking.status, "customer")}
-        title={bookingWhen(booking).text}
-        body={[booking.serviceTitle, booking.providerName ? `with ${booking.providerName}` : null].filter(Boolean).join(" ")}
-      >
-        {mustPay(booking) ? (
-          <View style={styles.pay}>
-            <View style={[styles.pill, { backgroundColor: cloth.night.fill }]}>
-              <Txt weight="bold" style={{ color: cloth.night.ink }}>{`Pay ${formatMoney(booking.totalAmount)}`}</Txt>
-            </View>
-            {left ? (
-              <Txt variant="label" style={{ color: cloth.maize.ink }}>
-                {`${left} left`}
-              </Txt>
-            ) : null}
+    <View style={[styles.card, { borderColor: colors.line }]}>
+      <Press sink={0.99} onPress={() => openBooking(booking)} accessibilityLabel={`${spoken(booking)}${left ? `, ${left} left to pay` : ""}`} style={styles.cardBody}>
+        <View style={styles.main}>
+          <DateTile booking={booking} />
+          <View style={styles.words}>
+            <Txt variant="subheading" numberOfLines={1}>
+              {bookingStatusLabel(booking.status, "customer")}
+            </Txt>
+            <Txt variant="small" color="muted" numberOfLines={1}>
+              {bookingWhen(booking).text}
+            </Txt>
+            <Txt variant="small" color="muted" numberOfLines={1}>
+              {[booking.serviceTitle, booking.providerName ? `with ${booking.providerName}` : null].filter(Boolean).join(" ")}
+            </Txt>
           </View>
-        ) : null}
-      </StatePanel>
-    </Press>
+          <Icon name="chevron-right" size={18} color={colors.muted} />
+        </View>
+        {steps ? <BookingProgress {...steps} stopped={booking.status === "disputed"} /> : null}
+      </Press>
+      {mustPay(booking) ? (
+        <View style={styles.main}>
+          <Txt variant="small" color="muted" style={styles.words}>
+            {left ? `${left} left to pay` : "Pay to keep your time"}
+          </Txt>
+          <Button size="sm" variant="accent" label={`Pay ${formatMoney(booking.totalAmount)}`} onPress={() => openBooking(booking)} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -50,28 +59,28 @@ export const BookingRow = memo(function BookingRow({ booking }: { booking: Booki
   const open = isBookingOpen(booking.status);
   return (
     <View style={styles.row}>
-      <Press sink={0.98} onPress={() => openBooking(booking)} accessibilityLabel={spoken(booking)} style={styles.main}>
-        <DateTile booking={booking} viewer="customer" />
+      <Press sink={0.99} onPress={() => openBooking(booking)} accessibilityLabel={spoken(booking)} style={styles.main}>
+        <DateTile booking={booking} />
         <View style={styles.words}>
-          <Txt weight="bold" numberOfLines={2}>
+          <Txt variant="label" numberOfLines={2}>
             {booking.serviceTitle ?? `Booking ${booking.bookingNumber}`}
           </Txt>
           <Txt variant="small" color="muted" numberOfLines={1}>
             {[booking.providerName ?? booking.bookingNumber, open ? bookingWhen(booking).text : null].filter(Boolean).join(", ")}
           </Txt>
-          <Txt variant="label" numberOfLines={1}>
+          <Txt variant="caption" weight="medium" numberOfLines={1}>
             {bookingStatusLabel(booking.status, "customer")}
           </Txt>
         </View>
-        <Txt weight="bold" tabular>
-          {formatMoney(booking.totalAmount)}
+        <Txt variant="label" weight="bold" tabular>
+          {booking.totalAmount > 0 ? formatMoney(booking.totalAmount) : "Free"}
         </Txt>
       </Press>
       {mustPay(booking) || toReview ? (
         <Button
           size="sm"
-          variant={toReview ? "outline" : "primary"}
-          label={toReview ? (booking.amountPaid > 0 ? "Confirm or review" : "Say how it went") : `Pay ${formatMoney(booking.totalAmount)}`}
+          variant={toReview ? "outline" : "accent"}
+          label={toReview ? (booking.amountPaid > 0 ? "Confirm or review" : "Leave a review") : `Pay ${formatMoney(booking.totalAmount)}`}
           onPress={() => openBooking(booking)}
           style={styles.step}
         />
@@ -81,10 +90,10 @@ export const BookingRow = memo(function BookingRow({ booking }: { booking: Booki
 });
 
 const styles = StyleSheet.create({
-  pay: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 14 },
-  pill: { minHeight: 48, justifyContent: "center", borderRadius: radius.full, paddingHorizontal: 22, paddingVertical: 10 },
-  row: { paddingVertical: 11, gap: 12 },
-  main: { flexDirection: "row", alignItems: "center", gap: 14 },
+  card: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 12, gap: 12 },
+  cardBody: { gap: 12 },
+  row: { paddingVertical: 9, gap: 10 },
+  main: { flexDirection: "row", alignItems: "center", gap: 12 },
   words: { flex: 1, minWidth: 0, gap: 1 },
-  step: { alignSelf: "flex-start", marginLeft: 80 },
+  step: { alignSelf: "flex-start", marginLeft: 64 },
 });

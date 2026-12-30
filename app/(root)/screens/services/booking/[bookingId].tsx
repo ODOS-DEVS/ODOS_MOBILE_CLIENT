@@ -5,7 +5,7 @@ import { BookingReviewSheet } from "@/components/services/BookingReviewSheet";
 import { DisputePanel, useDispute } from "@/components/services/DisputePanel";
 import { DisputeSheet } from "@/components/services/DisputeSheet";
 import { QuickActions, type QuickAction } from "@/components/services/QuickActions";
-import { bookingCloth, StatePanel } from "@/components/services/StatePanel";
+import { StatePanel } from "@/components/services/StatePanel";
 import { SignInState } from "@/components/orders/SignInState";
 import { Badge, BottomBar, Button, confirm, ErrorState, formatMoney, haptic, ListRow, Notice, RowGroup, RowSkeleton, ScreenHeader, Skeleton, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
@@ -52,7 +52,7 @@ export default function BookingScreen() {
         <ErrorState error={query.error} title="We couldn’t load that booking" retrying={query.isRefreshing} onRetry={() => void query.refresh()} />
       ) : (
         <View accessibilityLabel="Loading booking" style={styles.loading}>
-          <Skeleton height={240} round={radius.xl} />
+          <Skeleton height={150} round={radius.lg} />
           <RowSkeleton />
           <RowSkeleton />
         </View>
@@ -65,21 +65,21 @@ export default function BookingScreen() {
 function headline(booking: Booking, releasable: boolean): string {
   switch (booking.status) {
     case "pending_provider":
-      return "Waiting for a yes";
+      return "Waiting for the provider";
     case "pending_payment":
       return booking.isSelfBooking ? "Waiting for payment" : "Pay to keep your time";
     case "confirmed":
-      return "It’s booked";
+      return "Booked";
     case "in_progress":
       return "Work has started";
     case "completed":
-      return releasable ? "Happy with the work?" : "All done";
+      return releasable ? "Confirm the work is done" : "All done";
     case "cancelled":
       return "Cancelled";
     case "declined":
-      return "They couldn’t take it";
+      return "Declined";
     case "expired":
-      return "Time ran out";
+      return "Expired";
     case "disputed":
       return "ODOS is looking into it";
   }
@@ -244,7 +244,6 @@ function BookingPage({ booking, setBooking, refresh, refreshing }: { booking: Bo
         contentContainerStyle={[wide, styles.content]}
       >
         <StatePanel
-          tone={bookingCloth(booking, "customer", hold)}
           over={closed ? undefined : bookingWhen(booking).text}
           title={headline(booking, releasable)}
           body={nextStep(booking, hold)}
@@ -253,8 +252,10 @@ function BookingPage({ booking, setBooking, refresh, refreshing }: { booking: Bo
         />
 
         <View style={styles.words}>
-          <Txt variant="heading">{booking.serviceTitle ?? "Your booking"}</Txt>
-          {booking.providerName ? <Txt color="muted">{`with ${booking.providerName}`}</Txt> : null}
+          <Txt variant="subheading" accessibilityRole="header">
+            {booking.serviceTitle ?? "Your booking"}
+          </Txt>
+          {booking.providerName ? <Txt variant="small" color="muted">{`with ${booking.providerName}`}</Txt> : null}
           {badge ? <Badge label={badge} style={styles.start} /> : null}
         </View>
 
@@ -264,7 +265,7 @@ function BookingPage({ booking, setBooking, refresh, refreshing }: { booking: Bo
           <Notice tone="warning" message="We couldn’t check whether the payment is still held." action={<Button size="sm" variant="outline" label="Try again" onPress={() => void holdQuery.refresh()} />} />
         ) : null}
         {reviewable ? (
-          <Button full size="lg" icon="star" label="Say how it went" onPress={() => setSheet("review")} />
+          <Button full icon="star" label="Leave a review" onPress={() => setSheet("review")} />
         ) : booking.status === "completed" && booking.hasReview ? (
           <Badge icon="star" label="You reviewed this" style={styles.start} />
         ) : null}
@@ -277,7 +278,7 @@ function BookingPage({ booking, setBooking, refresh, refreshing }: { booking: Bo
         <BookingHistory booking={booking} viewer="customer" />
 
         {canCustomerCancel(booking.status) ? (
-          <RowGroup soft>
+          <RowGroup>
             <ListRow icon="x" title="Cancel booking" destructive disabled={busy === "cancel"} onPress={() => void cancel()} />
           </RowGroup>
         ) : null}
@@ -293,7 +294,6 @@ function BookingPage({ booking, setBooking, refresh, refreshing }: { booking: Bo
           <BottomBar>
             <Button
               full
-              size="lg"
               variant="accent"
               icon={payable ? "lock" : undefined}
               label={payable ? `Pay ${formatMoney(booking.totalAmount)}` : "Confirm and release"}
@@ -339,8 +339,8 @@ function BookingPage({ booking, setBooking, refresh, refreshing }: { booking: Bo
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  loading: { padding: 20, gap: 18 },
-  content: { paddingTop: 8, paddingBottom: 48, gap: 28 },
+  loading: { padding: 20, gap: 14 },
+  content: { paddingTop: 4, paddingBottom: 32, gap: 20 },
   words: { gap: 3 },
   start: { alignSelf: "flex-start" },
   refusal: { paddingVertical: 10 },

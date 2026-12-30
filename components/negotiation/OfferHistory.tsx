@@ -1,4 +1,3 @@
-import { Pop } from "@/components/brand/Reveal";
 import { formatPrice, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
@@ -7,19 +6,19 @@ import { onDayAt } from "@/utils/orderDates";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
-const STATE: Partial<Record<NegotiationOffer["status"], string>> = { accepted: "Accepted", rejected: "Declined", withdrawn: "Taken back" };
+const STATE: Partial<Record<NegotiationOffer["status"], string>> = { accepted: "Accepted", rejected: "Declined", withdrawn: "Withdrawn" };
 
 /** One price said out loud: mine in ink on the right, theirs on the left. */
-function Bubble({ mine, who, price, quantity, words, foot, order }: { mine: boolean; who: string; price: number; quantity?: number; words?: string | null; foot?: string; order: number }) {
+function Bubble({ mine, who, price, quantity, words, foot }: { mine: boolean; who: string; price: number; quantity?: number; words?: string | null; foot?: string }) {
   const { colors } = useTheme();
   const ink = mine ? "background" : "foreground";
   return (
-    <Pop delay={Math.min(order, 5) * 90} style={[styles.turn, mine ? styles.right : styles.left]}>
+    <View style={[styles.turn, mine ? styles.right : styles.left]}>
       <View style={[styles.bubble, mine ? styles.nibRight : styles.nibLeft, { backgroundColor: mine ? colors.foreground : colors.surfaceMuted }]}>
         <Txt variant="caption" color={ink} style={styles.who}>
           {who}
         </Txt>
-        <Txt variant="title" color={ink} accessibilityRole="text" tabular>
+        <Txt variant="subheading" color={ink} accessibilityRole="text" tabular>
           {formatPrice(price)}
         </Txt>
         {quantity ? (
@@ -28,7 +27,7 @@ function Bubble({ mine, who, price, quantity, words, foot, order }: { mine: bool
           </Txt>
         ) : null}
         {words ? (
-          <Txt color={ink} selectable style={styles.words}>
+          <Txt variant="small" color={ink} selectable style={styles.words}>
             {words}
           </Txt>
         ) : null}
@@ -38,18 +37,18 @@ function Bubble({ mine, who, price, quantity, words, foot, order }: { mine: bool
           {foot}
         </Txt>
       ) : null}
-    </Pop>
+    </View>
   );
 }
 
-/** The haggling itself, from the listed price to the last word. */
+/** Every price so far, from the listed price to the last word. */
 export function OfferHistory({ offers, viewer, listed, sellerName }: { offers: NegotiationOffer[]; viewer: NegotiationActor; listed: number; sellerName: string }) {
   const oldestFirst = [...offers].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const nameOf = (role: NegotiationActor) => (role === viewer ? "You" : role === "vendor" ? sellerName : "The buyer");
   return (
     <View style={styles.list}>
-      <Bubble mine={viewer === "vendor"} who={`${nameOf("vendor")}, asking`} price={listed} order={0} />
-      {oldestFirst.map((offer, index) => (
+      <Bubble mine={viewer === "vendor"} who={`${nameOf("vendor")}, asking`} price={listed} />
+      {oldestFirst.map((offer) => (
         <Bubble
           key={offer.id}
           mine={offer.actorRole === viewer}
@@ -58,7 +57,6 @@ export function OfferHistory({ offers, viewer, listed, sellerName }: { offers: N
           quantity={offer.quantity}
           words={offer.message}
           foot={[STATE[offer.status], onDayAt(offer.createdAt)].filter(Boolean).join(", ")}
-          order={index + 1}
         />
       ))}
     </View>
@@ -66,14 +64,14 @@ export function OfferHistory({ offers, viewer, listed, sellerName }: { offers: N
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 16 },
-  turn: { maxWidth: "80%", gap: 5 },
-  left: { alignSelf: "flex-start", transformOrigin: "left bottom" },
-  right: { alignSelf: "flex-end", transformOrigin: "right bottom" },
-  bubble: { borderRadius: radius.xl, borderCurve: "continuous", paddingHorizontal: 20, paddingVertical: 14, minWidth: 130 },
-  nibLeft: { borderBottomLeftRadius: 6 },
-  nibRight: { borderBottomRightRadius: 6 },
+  list: { gap: 12 },
+  turn: { maxWidth: "80%", gap: 4 },
+  left: { alignSelf: "flex-start" },
+  right: { alignSelf: "flex-end" },
+  bubble: { borderRadius: radius.xl, borderCurve: "continuous", paddingHorizontal: 14, paddingVertical: 10, minWidth: 110 },
+  nibLeft: { borderBottomLeftRadius: 5 },
+  nibRight: { borderBottomRightRadius: 5 },
   who: { opacity: 0.72 },
-  words: { marginTop: 8 },
+  words: { marginTop: 4 },
   foot: { paddingHorizontal: 6 },
 });

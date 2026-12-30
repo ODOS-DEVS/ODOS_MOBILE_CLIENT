@@ -1,23 +1,17 @@
 import { SignInState } from "@/components/orders/SignInState";
-import { Reveal } from "@/components/brand/Reveal";
 import { BottomBar, Button, ErrorState, Icon, ScreenHeader, Txt } from "@/components/ui";
-import { ClothPanel } from "@/components/vendor/ClothPanel";
 import { SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
-import { FigureLine, SellerSection } from "@/components/vendor/SellerSection";
-import type { ClothName } from "@/constants/theme";
+import { FigureLine, SellerSection, StateCard } from "@/components/vendor/SellerSection";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { useVendorStore } from "@/stores/vendorStore";
-import type { VendorStatus } from "@/types/vendor";
 import { longDay } from "@/utils/sellerFigures";
 import { sellerStatusCopy } from "@/utils/sellerStatus";
 import { switchWorkspaceMode } from "@/utils/workspaceNavigation";
 import { router, useFocusEffect } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-
-const TONE: Record<VendorStatus, ClothName> = { none: "sky", pending: "maize", under_review: "maize", approved: "leaf", rejected: "rose", suspended: "night" };
 
 const support = () =>
   router.push({ pathname: "/screens/support/chat", params: { subject: "My seller application", fallback: "/vendor/application-status" } } as never);
@@ -66,10 +60,8 @@ export default function VendorApplicationStatusScreen() {
   } else {
     body = (
       <SellerScroll onRefresh={() => void refresh()} isRefreshing={refreshing}>
-        <Reveal>
-          <ClothPanel tone={TONE[vendorStatus]} eyebrow={copy.label} title={copy.title} body={reason ? `ODOS said: ${reason}` : copy.body} style={styles.panel} />
-        </Reveal>
-        {reason ? <Txt color="muted">{copy.body}</Txt> : null}
+        <StateCard note={copy.label} noteTone={reason ? "danger" : "muted"} title={copy.title} body={reason ? `ODOS said: ${reason}` : copy.body} />
+        {reason ? <Txt variant="label" weight="regular" color="muted">{copy.body}</Txt> : null}
         {waiting ? <Road sentAt={application?.submittedAt} /> : null}
         {vendorStatus === "none" ? (
           <SellerSection title="Have these ready" gap={0}>
@@ -130,7 +122,7 @@ function Road({ sentAt }: { sentAt?: string | null }) {
             {index < stops.length - 1 ? <View style={[styles.line, { backgroundColor: stop.done ? colors.foreground : colors.line }]} /> : null}
           </View>
           <View style={styles.words}>
-            <Txt weight="semibold" color={index === 2 ? "muted" : "foreground"}>
+            <Txt variant="label" color={index === 2 ? "muted" : "foreground"}>
               {stop.title}
             </Txt>
             {stop.line ? (
@@ -147,10 +139,9 @@ function Road({ sentAt }: { sentAt?: string | null }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  panel: { paddingTop: 26, paddingBottom: 30 },
   stop: { flexDirection: "row", gap: 14 },
-  rail: { alignItems: "center", width: 26 },
-  mark: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center" },
-  line: { width: 3, flex: 1, minHeight: 20 },
-  words: { flex: 1, gap: 2, paddingTop: 1, paddingBottom: 22 },
+  rail: { alignItems: "center", width: 22 },
+  mark: { width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },
+  line: { width: 2, flex: 1, minHeight: 20 },
+  words: { flex: 1, gap: 2, paddingTop: 1, paddingBottom: 18 },
 });

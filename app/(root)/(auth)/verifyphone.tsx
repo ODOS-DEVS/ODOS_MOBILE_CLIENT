@@ -84,7 +84,6 @@ export default function VerifyPhoneScreen() {
   if (asking === "code") {
     return (
       <AuthScreenLayout
-        place="home"
         title="Enter the code"
         subtitle={
           <Txt color="muted">
@@ -120,7 +119,6 @@ export default function VerifyPhoneScreen() {
 
   return (
     <AuthScreenLayout
-      place="home"
       title="Verify your phone"
       subtitle="This is optional. A verified number lets vendors and riders reach you about a delivery."
       action={

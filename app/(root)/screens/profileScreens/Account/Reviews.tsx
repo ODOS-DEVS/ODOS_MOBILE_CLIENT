@@ -1,7 +1,7 @@
 import { SignInState } from "@/components/orders/SignInState";
 import { ReviewSheet } from "@/components/reviews/ReviewSheet";
 import { Stars } from "@/components/reviews/Stars";
-import { EmptyState, ErrorState, haptic, Icon, IconButton, Media, Press, RowSkeleton, ScreenHeader, Segmented, Txt } from "@/components/ui";
+import { Card, EmptyState, ErrorState, haptic, Icon, IconButton, Media, Press, RowSkeleton, ScreenHeader, Segmented, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -69,7 +69,7 @@ export default function ReviewsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader />
+      <ScreenHeader title="My reviews" />
       <FlatList
         data={shown === "waiting" ? waiting : done}
         keyExtractor={(row) => row.key}
@@ -77,22 +77,21 @@ export default function ReviewsScreen() {
         refreshControl={<RefreshControl refreshing={false} onRefresh={() => void refresh()} tintColor={colors.muted} />}
         ListHeaderComponent={
           <View style={styles.top}>
-              <Txt variant="title">{waiting.length ? "How was it?" : "Your reviews"}</Txt>
-              {rows.length > 0 ? (
-                <Segmented
-                  value={shown}
-                  onChange={setPicked}
-                  options={[
-                    { value: "waiting", label: `To review (${waiting.length})` },
-                    { value: "done", label: `Reviewed (${done.length})` },
-                  ]}
-                />
-              ) : null}
-              {notYet ? (
-                <Txt variant="label" weight="regular" color="muted">
-                  You can review that product once your order of it has been delivered.
-                </Txt>
-              ) : null}
+            {rows.length > 0 ? (
+              <Segmented
+                value={shown}
+                onChange={setPicked}
+                options={[
+                  { value: "waiting", label: `To review (${waiting.length})` },
+                  { value: "done", label: `Reviewed (${done.length})` },
+                ]}
+              />
+            ) : null}
+            {notYet ? (
+              <Txt variant="label" weight="regular" color="muted">
+                You can review that product once your order of it has been delivered.
+              </Txt>
+            ) : null}
           </View>
         }
         ListEmptyComponent={
@@ -113,28 +112,28 @@ export default function ReviewsScreen() {
           )
         }
         renderItem={({ item }) => (
-          <View style={[styles.row, { backgroundColor: colors.surfaceMuted }]}>
+          <Card outline style={styles.row}>
             <View style={styles.item}>
               <Press
                 accessibilityLabel={item.title}
                 accessibilityHint="Opens the product"
                 onPress={() => openProductDetail({ id: item.productId, title: item.title, imageUrl: item.imageUrl ?? undefined })}
               >
-                <Media source={item.imageUrl} name={item.title} width={84} style={styles.photo} />
+                <Media source={item.imageUrl} name={item.title} width={64} style={styles.photo} />
               </Press>
               <View style={styles.words}>
-                <Txt weight="bold" numberOfLines={2}>
+                <Txt variant="label" numberOfLines={2}>
                   {item.title}
                 </Txt>
                 <Txt variant="small" color="muted">
                   Delivered {onDay(item.deliveredAt)}
                 </Txt>
-                {item.review ? <Stars value={item.review.rating} size={18} /> : null}
+                {item.review ? <Stars value={item.review.rating} size={15} /> : null}
               </View>
               {item.review ? <IconButton icon="pencil" label={`Change your review of ${item.title}`} onPress={() => setOpenKey(item.key)} /> : null}
             </View>
             {item.review ? (
-              item.review.comment ? <Txt>{item.review.comment}</Txt> : null
+              item.review.comment ? <Txt variant="label" weight="regular">{item.review.comment}</Txt> : null
             ) : (
               <Press
                 onPress={() => {
@@ -142,14 +141,14 @@ export default function ReviewsScreen() {
                   setOpenKey(item.key);
                 }}
                 accessibilityLabel={`Rate ${item.title}`}
-                style={[styles.rate, { backgroundColor: colors.background }]}
+                style={[styles.rate, { borderTopColor: colors.line }]}
               >
                 {[1, 2, 3, 4, 5].map((star) => (
-                  <Icon key={star} name="star-outline" size={30} color={colors.foreground} />
+                  <Icon key={star} name="star-outline" size={26} color={colors.muted} />
                 ))}
               </Press>
             )}
-          </View>
+          </Card>
         )}
       />
       {subject ? (
@@ -172,11 +171,11 @@ export default function ReviewsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { flexGrow: 1, width: "100%", maxWidth: 720, alignSelf: "center" },
-  top: { gap: 16, paddingTop: 4, paddingBottom: 16 },
+  top: { gap: 14, paddingTop: 4, paddingBottom: 14 },
   loading: { gap: 14, paddingTop: 12 },
-  row: { padding: 14, gap: 14, marginBottom: 12, borderRadius: radius.xl, borderCurve: "continuous" },
-  item: { flexDirection: "row", alignItems: "center", gap: 14 },
-  photo: { width: 84, height: 84, borderRadius: radius.md },
+  row: { gap: 12, marginBottom: 14 },
+  item: { flexDirection: "row", alignItems: "center", gap: 12 },
+  photo: { width: 64, height: 64, borderRadius: radius.md },
   words: { flex: 1, minWidth: 0, gap: 4 },
-  rate: { flexDirection: "row", justifyContent: "space-evenly", alignItems: "center", minHeight: 58, borderRadius: radius.md, borderCurve: "continuous" },
+  rate: { flexDirection: "row", justifyContent: "space-evenly", alignItems: "center", minHeight: 48, marginBottom: -8, borderTopWidth: 1 },
 });

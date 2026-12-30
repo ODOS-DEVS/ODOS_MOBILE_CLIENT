@@ -1,22 +1,22 @@
 import ServiceCard, { ServiceCardSkeleton } from "@/components/cards/ServiceCard";
 import { ServiceFilterSheet } from "@/components/services/ServiceFilterSheet";
-import { ServiceRail } from "@/components/services/ServiceRail";
+import { ProviderRail, ServiceRail } from "@/components/services/ServiceRail";
 import { ServiceSearchBox } from "@/components/services/ServiceSearchBox";
 import { Steps } from "@/components/services/Steps";
-import { TradeBand, TradeGrid } from "@/components/services/TradeGrid";
-import { Button, Chip, EmptyState, ErrorState, Icon, IconButton, Press, ScreenHeader, Sheet, Txt } from "@/components/ui";
-import { cloth, radius } from "@/constants/theme";
+import { TradeChips, TradeGrid } from "@/components/services/TradeGrid";
+import { Button, Chip, EmptyState, ErrorState, Icon, IconButton, ListRow, Press, RowGroup, ScreenHeader, Sheet, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useSaveServiceSearch, useServiceBrowse, useServiceCategories, useServiceList } from "@/hooks/useServices";
-import { useResponsive } from "@/styles/responsive";
+import { PRODUCT_CARD_GAP_X, PRODUCT_CARD_GAP_Y, useResponsive } from "@/styles/responsive";
 import type { ServiceSort, ServiceSummary } from "@/types/service";
 import { countByCategory, groupTrades } from "@/utils/serviceTrades";
 import { chosenOption, countFilters, FACETS, NO_FILTERS, SERVICE_SORTS, type ServiceFilters } from "@/utils/serviceFilters";
 import { classifyFetchError } from "@/utils/fetchCache";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const RAILS_FROM = 12;
@@ -42,8 +42,8 @@ export default function ServicesScreen() {
 function Services({ given }: { given: Params }) {
   const { colors } = useTheme();
   const { user } = useAuth();
-  const { width } = useWindowDimensions();
-  const { horizontalPadding } = useResponsive();
+  const { width: screen, horizontalPadding, responsiveColumns: columns } = useResponsive();
+  const width = Math.floor((screen - horizontalPadding * 2 - PRODUCT_CARD_GAP_X * (columns - 1)) / columns);
   const { bottom } = useSafeAreaInsets();
   const list = useRef<FlatList<ServiceSummary>>(null);
 
@@ -101,11 +101,10 @@ function Services({ given }: { given: Params }) {
   };
   const offer = () => router.push((user?.vendorStatus === "approved" ? "/vendor/services" : "/vendor/apply") as never);
 
-  const columns = width >= 1000 ? 3 : width >= 600 ? 2 : 1;
   const topRated = items.filter((item) => item.rating !== null && item.reviewCount > 0).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0)).slice(0, 10);
   const instant = items.filter((item) => item.bookingType === "instant").slice(0, 10);
   const showRails = !browsing && total >= RAILS_FROM;
-  const heading = current?.title ?? (query ? `Results for “${query}”` : browsing ? "Matching services" : "Everyone on ODOS");
+  const heading = current?.title ?? (query ? `Results for “${query}”` : browsing ? "Matching services" : "All services");
   const chips = [
     query ? { key: "q", label: `“${query}”`, off: () => { setTyped(""); setQuery(""); } } : null,
     place ? { key: "city", label: `In ${place}`, off: () => setPlace("") } : null,
@@ -133,7 +132,7 @@ function Services({ given }: { given: Params }) {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader />
+      <ScreenHeader title="Services" />
       <FlatList
         ref={list}
         key={columns}
@@ -162,38 +161,39 @@ function Services({ given }: { given: Params }) {
         ListHeaderComponent={
           <View>
             <View style={[inset, styles.intro]}>
-              {current ? null : <Txt variant="title">Who do you need?</Txt>}
               <ServiceSearchBox query={typed} onQuery={setTyped} place={place} onPlace={setPlace} />
             </View>
 
             {current ? (
-              <TradeBand groups={groups} current={current} counts={counts} onSelect={choose} inset={horizontalPadding} />
+              <TradeChips groups={groups} current={current} counts={counts} onSelect={choose} inset={horizontalPadding} />
             ) : browsing ? null : (
               <View style={[inset, styles.trades]}>
                 <TradeGrid groups={groups} counts={counts} onSelect={choose} />
-                <Press sink={0.98} onPress={() => setSheet("how")} accessibilityHint="Explains how booking works" style={[styles.held, { backgroundColor: colors.surfaceMuted }]}>
-                  <Icon name="shield-check" size={26} strokeWidth={2.1} color={colors.success} />
-                  <View style={styles.fill}>
-                    <Txt weight="bold">Paid only when the job is done</Txt>
-                    <Txt variant="label" weight="regular" color="muted">
-                      ODOS holds your money until you say so.
-                    </Txt>
-                  </View>
-                  <Icon name="chevron-right" size={18} color={colors.muted} />
+                <Press sink={0.99} onPress={() => setSheet("how")} accessibilityHint="Explains how booking works" style={[styles.held, { borderColor: colors.line }]}>
+                  <Icon name="shield-check" size={20} color={colors.accentInk} />
+                  <Txt variant="small" weight="medium" style={styles.fill}>
+                    ODOS holds your money until the job is done
+                  </Txt>
+                  <Icon name="chevron-right" size={16} color={colors.muted} />
                 </Press>
               </View>
             )}
 
             {showRails && topRated.length >= 4 ? (
               <View style={styles.rail}>
-                <ServiceRail title="Highly rated" description="Providers customers rated well after booking." services={topRated} inset={horizontalPadding} />
+                <ServiceRail title="Highly rated" services={topRated} inset={horizontalPadding} />
               </View>
             ) : null}
             {showRails && instant.length >= 4 ? (
               <View style={styles.rail}>
-                <ServiceRail title="Book instantly" description="Pick a time and it is held straight away." services={instant} inset={horizontalPadding} showBooking={false} />
+                <ServiceRail title="Book instantly" services={instant} inset={horizontalPadding} showBooking={false} />
               </View>
             ) : null}
+            {browsing ? null : (
+              <View style={styles.rail}>
+                <ProviderRail title="Providers" services={everything} inset={horizontalPadding} />
+              </View>
+            )}
 
             <View style={[inset, styles.results]}>
               <View style={styles.head}>
@@ -209,10 +209,10 @@ function Services({ given }: { given: Params }) {
                     onPress={() => void saving.save()}
                   />
                 ) : null}
-                <IconButton icon="sliders-horizontal" variant="soft" label={"Sort and filter"} count={chosen} onPress={() => setSheet("filters")} />
+                <IconButton icon="sliders-horizontal" variant="soft" label="Sort and filter" count={chosen} onPress={() => setSheet("filters")} />
               </View>
               {results.isLoading || results.error ? null : (
-                <Txt variant="label" weight="regular" color="muted" accessibilityLiveRegion="polite">
+                <Txt variant="small" color="muted" accessibilityLiveRegion="polite">
                   {`${total} ${total === 1 ? "service" : "services"}${place ? ` in ${place}` : ""}${sort === "relevance" ? "" : `, ${SERVICE_SORTS.find((option) => option.value === sort)!.label.toLowerCase()} first`}`}
                 </Txt>
               )}
@@ -228,8 +228,8 @@ function Services({ given }: { given: Params }) {
           </View>
         }
         renderItem={({ item }) => (
-          <View style={[columns === 1 ? inset : styles.cell, styles.card, { opacity: results.isStale ? 0.55 : 1 }]}>
-            <ServiceCard service={item} />
+          <View style={{ opacity: results.isStale ? 0.55 : 1 }}>
+            <ServiceCard service={item} width={width} />
           </View>
         )}
         ListEmptyComponent={
@@ -237,8 +237,9 @@ function Services({ given }: { given: Params }) {
             <ErrorState error={results.error} onRetry={() => void results.refresh()} />
           ) : results.isLoading || results.isStale ? (
             <View accessibilityLabel="Loading services" style={[inset, styles.loading]}>
-              <ServiceCardSkeleton />
-              <ServiceCardSkeleton />
+              {Array.from({ length: columns * 2 }, (_, index) => (
+                <ServiceCardSkeleton key={index} width={width} />
+              ))}
             </View>
           ) : browsing ? (
             <EmptyState
@@ -273,15 +274,10 @@ function Services({ given }: { given: Params }) {
               </Press>
             ) : null}
             {results.isLoading ? null : (
-              <View style={inset}>
-                <View style={[styles.join, { backgroundColor: cloth.indigo.fill }]}>
-                  <View style={[styles.ball, { backgroundColor: cloth.indigo.soft }]} />
-                  <Txt variant="title" style={{ color: cloth.indigo.ink }}>
-                    Good with your hands?
-                  </Txt>
-                  <Txt style={{ color: cloth.indigo.ink }}>List the work you do and take bookings on ODOS. If you run a shop here, it’s the same account.</Txt>
-                  <Button label="Offer your services" variant="outline" onPress={offer} style={styles.joinButton} />
-                </View>
+              <View style={[inset, styles.join]}>
+                <RowGroup>
+                  <ListRow icon="briefcase" title="Offer your services" description="List the work you do and take bookings on ODOS" onPress={offer} />
+                </RowGroup>
               </View>
             )}
           </View>
@@ -298,19 +294,15 @@ function Services({ given }: { given: Params }) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   fill: { flex: 1 },
-  intro: { gap: 14, paddingTop: 4, paddingBottom: 14 },
-  trades: { gap: 10 },
-  held: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 76, borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 18, paddingVertical: 14 },
-  rail: { marginTop: 40 },
-  results: { paddingTop: 36, paddingBottom: 18, gap: 4 },
+  intro: { paddingBottom: 8 },
+  trades: { gap: 18, paddingTop: 4 },
+  held: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 12, paddingVertical: 10 },
+  rail: { marginTop: 26 },
+  results: { paddingTop: 22, paddingBottom: 12, gap: 2 },
   head: { flexDirection: "row", alignItems: "center", gap: 8 },
   chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 8 },
-  columns: { gap: 16 },
-  cell: { flex: 1 },
-  card: { marginBottom: 30 },
-  loading: { gap: 30 },
+  columns: { gap: PRODUCT_CARD_GAP_X, marginBottom: PRODUCT_CARD_GAP_Y },
+  loading: { flexDirection: "row", flexWrap: "wrap", columnGap: PRODUCT_CARD_GAP_X, rowGap: PRODUCT_CARD_GAP_Y },
   more: { minHeight: 56, justifyContent: "center" },
-  join: { marginTop: 24, borderRadius: radius.xl, borderCurve: "continuous", overflow: "hidden", padding: 24, gap: 10 },
-  ball: { position: "absolute", right: -50, top: -60, width: 170, height: 170, borderRadius: 85, opacity: 0.55 },
-  joinButton: { alignSelf: "flex-start", marginTop: 8 },
+  join: { marginTop: 12 },
 });

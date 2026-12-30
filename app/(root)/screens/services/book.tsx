@@ -5,7 +5,7 @@ import { StatePanel } from "@/components/services/StatePanel";
 import { StepFrame } from "@/components/services/StepFrame";
 import { DayStrip, TimeGrid } from "@/components/services/WhenPicker";
 import { WherePicker } from "@/components/services/WherePicker";
-import { Button, Card, Chip, ErrorState, formatMoney, haptic, Icon, IconButton, Notice, QuantityStepper, RowSkeleton, ScreenHeader, Skeleton, TextField, Txt } from "@/components/ui";
+import { Button, Chip, ErrorState, formatMoney, haptic, Icon, IconButton, Notice, QuantityStepper, RowGroup, RowSkeleton, ScreenHeader, Skeleton, TextField, Txt } from "@/components/ui";
 import { Line } from "@/components/vendor/orders/Panel";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -28,7 +28,7 @@ import React, { useCallback, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 type Step = "what" | "when" | "where" | "check";
-const QUESTION: Record<Step, string> = { what: "What do you need?", when: "When suits you?", where: "Where is the work?", check: "Ready to go?" };
+const QUESTION: Record<Step, string> = { what: "What do you need?", when: "Pick a day and time", where: "Where is the work?", check: "Check your booking" };
 const HOURS = { min: 1, max: 12, step: 0.5 };
 /** One for each attempt. A retry after a dropped connection sends the same one, so it can't book twice. */
 const newAttempt = () => `app-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
@@ -178,7 +178,7 @@ function BookingForm({ service, firstPackage }: { service: ServiceDetail; firstP
       bar={
         <>
           <View style={styles.fill}>
-            <Txt variant="heading" accessibilityRole="none" weight="extrabold" tabular numberOfLines={1} adjustsFontSizeToFit>
+            <Txt variant="heading" accessibilityRole="none" tabular numberOfLines={1} adjustsFontSizeToFit>
               {total !== null ? formatMoney(total) : chosen || !packages.length ? formatMoney(service.basePrice) : "Pick one"}
             </Txt>
             <Txt variant="small" color="muted" numberOfLines={1}>
@@ -186,7 +186,6 @@ function BookingForm({ service, firstPackage }: { service: ServiceDetail; firstP
             </Txt>
           </View>
           <Button
-            size="lg"
             variant={step === "check" ? "accent" : "primary"}
             label={onBreak.away ? "Unavailable" : step === "check" ? confirmLabel : "Next"}
             loading={booking || isPaying}
@@ -215,23 +214,23 @@ function BookingForm({ service, firstPackage }: { service: ServiceDetail; firstP
           {packages.length ? <PackagePlans headed={false} packages={packages} chosen={packageId} onChoose={setPackageId} /> : null}
           {hourly && !packageId ? (
             <FormPart title="How long for?" hint={`${formatMoney(service.basePrice)} an hour`}>
-              <Card style={styles.hours}>
-                <IconButton icon="minus" variant="outline" label="Half an hour less" disabled={hours <= HOURS.min} onPress={() => setHours(hours - HOURS.step)} style={{ backgroundColor: colors.background }} />
-                <Txt variant="title" accessibilityRole="none" tabular align="center" accessibilityLiveRegion="polite" style={styles.fill}>
+              <RowGroup style={styles.hours}>
+                <IconButton icon="minus" variant="outline" label="Half an hour less" disabled={hours <= HOURS.min} onPress={() => setHours(hours - HOURS.step)} />
+                <Txt variant="subheading" accessibilityRole="none" tabular align="center" accessibilityLiveRegion="polite" style={styles.fill}>
                   {hours === 1 ? "1 hour" : `${hours} hours`}
                 </Txt>
-                <IconButton icon="plus" variant="outline" label="Half an hour more" disabled={hours >= HOURS.max} onPress={() => setHours(hours + HOURS.step)} style={{ backgroundColor: colors.background }} />
-              </Card>
+                <IconButton icon="plus" variant="outline" label="Half an hour more" disabled={hours >= HOURS.max} onPress={() => setHours(hours + HOURS.step)} />
+              </RowGroup>
             </FormPart>
           ) : null}
           {extras.length ? (
             <FormPart title="Add extras" optional>
-              <View style={styles.extras}>
-                {extras.map((addon) => (
-                  <View key={addon.id} style={styles.extra}>
+              <RowGroup>
+                {extras.map((addon, index) => (
+                  <View key={addon.id} style={[styles.extra, index ? { borderTopWidth: 1, borderTopColor: colors.line } : null]}>
                     <View style={styles.fill}>
-                      <Txt weight="semibold">{addon.name}</Txt>
-                      <Txt variant="label" weight="regular" color="muted" tabular>
+                      <Txt variant="label">{addon.name}</Txt>
+                      <Txt variant="small" color="muted" tabular>
                         {formatMoney(addon.price)}
                       </Txt>
                     </View>
@@ -245,7 +244,7 @@ function BookingForm({ service, firstPackage }: { service: ServiceDetail; firstP
                     />
                   </View>
                 ))}
-              </View>
+              </RowGroup>
             </FormPart>
           ) : null}
         </>
@@ -269,7 +268,7 @@ function BookingForm({ service, firstPackage }: { service: ServiceDetail; firstP
             ) : null}
           </>
         ) : priceError ? null : (
-          <Skeleton height={94} />
+          <Skeleton height={70} />
         )
       ) : null}
 
@@ -298,22 +297,22 @@ function BookingForm({ service, firstPackage }: { service: ServiceDetail; firstP
 
       {step === "check" ? (
         <>
-          <StatePanel tone="maize" over={`${service.title} with ${provider}`} title={when ?? "Time to be agreed"} body={place || undefined} />
+          <StatePanel over={`${service.title} with ${provider}`} title={when ?? "Time to be agreed"} body={place || undefined} />
           {price ? (
-            <Card style={[styles.lines, { opacity: isCurrent ? 1 : 0.5 }]}>
+            <RowGroup style={[styles.lines, { opacity: isCurrent ? 1 : 0.5 }]}>
               <Line label={chosen?.name ?? "Service"} value={formatMoney(price.baseAmount)} />
               {price.addons.map((line) => (
                 <Line key={line.title} label={line.quantity > 1 ? `${line.title}, ${line.quantity}` : line.title} value={formatMoney(line.unitPrice * line.quantity)} />
               ))}
               <Line strong label="Total" value={formatMoney(price.totalAmount)} />
-            </Card>
+            </RowGroup>
           ) : null}
           {upfront && total ? (
             <View style={styles.promise}>
-              <Icon name="shield-check" size={26} strokeWidth={2.1} color={colors.success} />
+              <Icon name="shield-check" size={20} color={colors.accentInk} />
               <View style={styles.fill}>
-                <Txt weight="bold">{`${provider} is paid when the job is done`}</Txt>
-                <Txt variant="label" weight="regular" color="muted">
+                <Txt variant="label">{`${provider} is paid when the job is done`}</Txt>
+                <Txt variant="small" color="muted">
                   {`${instant ? "You pay now" : `You pay once ${provider} accepts`} and ODOS holds the money. It is released when you confirm the work, or 48 hours after they mark it complete. If something is wrong, tell us and we step in.`}
                 </Txt>
               </View>
@@ -333,14 +332,13 @@ function BookingForm({ service, firstPackage }: { service: ServiceDetail; firstP
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   fill: { flex: 1, minWidth: 0 },
-  next: { minWidth: 150 },
+  next: { minWidth: 140 },
   loading: { padding: 20, gap: 16 },
-  hours: { flexDirection: "row", alignItems: "center", gap: 12 },
-  extras: { gap: 6 },
-  extra: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64 },
-  fields: { gap: 18 },
+  hours: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10 },
+  extra: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingHorizontal: 14, paddingVertical: 8 },
+  fields: { gap: 14 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   field: { marginBottom: 0 },
-  lines: { gap: 10 },
-  promise: { flexDirection: "row", gap: 14 },
+  lines: { gap: 8, padding: 14 },
+  promise: { flexDirection: "row", gap: 10 },
 });

@@ -5,8 +5,9 @@ import { ReviewedProduct, reviewStatus } from "@/components/vendor/marketing/Rev
 import { SearchBox } from "@/components/vendor/orders/SearchBox";
 import { useUnverifiedShop, VerifyFirst } from "@/components/vendor/marketing/VerifyFirst";
 import { SaveButton, SellerScreen, SellerScroll, SellerSkeleton, useSellerBottom } from "@/components/vendor/SellerScreen";
-import { StepDots } from "@/components/vendor/StepDots";
+import { StepBar } from "@/components/vendor/SellerSection";
 import { radius } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useCatalogue } from "@/hooks/useCatalogue";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
@@ -46,6 +47,7 @@ const quickCuts = (least: number | null) => (least ? [least, least + 5, least + 
 
 export default function VendorCampaignSubmitScreen() {
   const { slug = "" } = useLocalSearchParams<{ slug: string }>();
+  const { colors } = useTheme();
   const { showSuccessToast, showErrorToast } = useToast();
   const { horizontalPadding } = useResponsive();
   const bottom = useSellerBottom();
@@ -140,9 +142,9 @@ export default function VendorCampaignSubmitScreen() {
           </BottomBar>
         }
       >
-        <SellerScroll gap={18}>
-          <StepDots at={1} of={2} />
-          <Txt variant="title">{campaign.needsPrice ? "Set the campaign price" : "Ready to send?"}</Txt>
+        <SellerScroll gap={14}>
+          <StepBar done={2} of={2} label="Step 2 of 2" />
+          <Txt variant="heading">{campaign.needsPrice ? "Set the campaign price" : "Ready to send?"}</Txt>
           {campaign.needsPrice ? (
             <View style={styles.cuts}>
               {quickCuts(campaign.minDiscount).map((cut) => (
@@ -154,11 +156,11 @@ export default function VendorCampaignSubmitScreen() {
             const text = picked[product.id];
             const off = discountPercent(parseCedis(text).amount ?? 0, product.price);
             return (
-              <View key={product.id} style={styles.chosen}>
+              <View key={product.id} style={[styles.chosen, { borderColor: colors.line }]}>
                 <View style={styles.product}>
                   <Media source={product.imageUrl} name={product.name} style={styles.photo} />
                   <View style={styles.fill}>
-                    <Txt weight="semibold" numberOfLines={2}>
+                    <Txt variant="label" numberOfLines={2}>
                       {product.name}
                     </Txt>
                     <Txt variant="small" color="muted" tabular>{`Now ${formatMoney(product.price)}`}</Txt>
@@ -193,10 +195,9 @@ export default function VendorCampaignSubmitScreen() {
   const choosing = campaign.open && tab === "choose";
   const head = (
     <View style={styles.head}>
-      {choosing ? <StepDots at={0} of={2} /> : null}
+      {choosing ? <StepBar done={1} of={2} label="Step 1 of 2" /> : null}
       <View style={styles.words}>
-        <Txt variant="title">{campaign.title}</Txt>
-        {about ? <Txt color="muted">{about}</Txt> : null}
+        {about ? <Txt variant="label" weight="regular" color="muted">{about}</Txt> : null}
         {terms.length ? <Txt variant="label">{terms.join(" ")}</Txt> : null}
       </View>
       <VerifyFirst />
@@ -219,8 +220,9 @@ export default function VendorCampaignSubmitScreen() {
 
   return (
     <SellerScreen
+      title={campaign.title}
       requires="products"
-      actions={<IconButton icon="external-link" variant="soft" label="See the campaign page" onPress={() => navigateToMerchandisingCampaign(campaign.slug, campaign.title)} />}
+      actions={<IconButton icon="external-link" label="See the campaign page" onPress={() => navigateToMerchandisingCampaign(campaign.slug, campaign.title)} />}
       footer={
         choosing ? (
           <BottomBar>
@@ -283,11 +285,11 @@ export default function VendorCampaignSubmitScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
-  head: { gap: 16, paddingTop: 8, paddingBottom: 12 },
-  words: { gap: 6 },
+  head: { gap: 14, paddingTop: 4, paddingBottom: 12 },
+  words: { gap: 4 },
   cuts: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chosen: { gap: 12, paddingBottom: 6 },
-  product: { flexDirection: "row", alignItems: "center", gap: 14 },
-  photo: { width: 68, height: 68, borderRadius: radius.md },
+  chosen: { gap: 12, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 12 },
+  product: { flexDirection: "row", alignItems: "center", gap: 12 },
+  photo: { width: 56, height: 56, borderRadius: radius.md },
   flush: { marginBottom: 0 },
 });

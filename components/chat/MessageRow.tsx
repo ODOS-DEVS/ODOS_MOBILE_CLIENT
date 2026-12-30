@@ -52,7 +52,7 @@ export const MessageRow = memo(function MessageRow({
       ) : null}
       <Animated.View
         entering={isNew && !reduced ? FadeInDown.duration(200) : undefined}
-        style={[styles.row, mine ? styles.mine : null, { marginBottom: endsGroup ? 14 : 3 }]}
+        style={[styles.row, mine ? styles.mine : null, { marginBottom: endsGroup ? 12 : 3 }]}
       >
         <Pressable
           onLongPress={message.isSending ? undefined : hold}
@@ -108,12 +108,12 @@ const styles = StyleSheet.create({
   day: { paddingTop: 8, paddingBottom: 14 },
   row: { alignItems: "flex-start", maxWidth: 520 },
   mine: { alignItems: "flex-end", alignSelf: "flex-end" },
-  bubble: { maxWidth: "84%", borderRadius: 22, borderCurve: "continuous", overflow: "hidden" },
-  tailMine: { borderBottomRightRadius: 6 },
-  tailTheirs: { borderBottomLeftRadius: 6 },
+  bubble: { maxWidth: "84%", borderRadius: 16, borderCurve: "continuous", overflow: "hidden" },
+  tailMine: { borderBottomRightRadius: 5 },
+  tailTheirs: { borderBottomLeftRadius: 5 },
   sending: { opacity: 0.6 },
   photo: { width: 224, maxWidth: "100%", aspectRatio: 1 },
-  words: { paddingHorizontal: 16, paddingVertical: 10 },
+  words: { paddingHorizontal: 13, paddingVertical: 8 },
   file: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 14 },
   fileName: { flexShrink: 1 },
   meta: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4, marginHorizontal: 4 },

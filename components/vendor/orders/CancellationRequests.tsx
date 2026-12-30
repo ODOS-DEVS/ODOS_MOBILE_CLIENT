@@ -25,14 +25,14 @@ export function CancellationRequests({ orders, onOpen }: { orders: VendorOrder[]
   return (
     <>
       {orders.length > 0 ? (
-        <View style={[styles.box, { backgroundColor: colors.warningSoft }]}>
+        <View style={[styles.box, { borderColor: colors.line }]}>
           <View style={styles.head}>
             <Icon name="circle-alert" size={20} color={colors.warning} />
             <View style={styles.words}>
               <Txt variant="subheading">
                 {orders.length === 1 ? "A customer wants to cancel an order" : `${orders.length} customers want to cancel their orders`}
               </Txt>
-              <Txt variant="label" weight="regular">
+              <Txt variant="small" color="muted">
                 You’ve already accepted {orders.length === 1 ? "this one" : "these"}, so it’s your call. Hold off on packing until you decide.
               </Txt>
             </View>
@@ -40,26 +40,26 @@ export function CancellationRequests({ orders, onOpen }: { orders: VendorOrder[]
           {orders.map((order) => {
             const reason = cancelReasonLabel(order.cancellationReasonCode);
             return (
-              <View key={order.id} style={styles.request}>
+              <View key={order.id} style={[styles.request, { borderColor: colors.line }]}>
                 <View style={styles.line}>
-                  <Txt weight="semibold" tabular style={styles.words} onPress={onOpen ? () => onOpen(order) : undefined}>
+                  <Txt variant="label" tabular style={styles.words} onPress={onOpen ? () => onOpen(order) : undefined}>
                     Order {order.orderNumber}
                   </Txt>
-                  <Txt weight="semibold" tabular>
+                  <Txt variant="label" tabular>
                     {formatMoney(order.totalAmount)}
                   </Txt>
                 </View>
-                <Txt variant="label" weight="regular">
+                <Txt variant="small">
                   {[order.customerName, reason?.toLowerCase()].filter(Boolean).join(": ")}
                 </Txt>
                 {order.cancellationReason ? (
-                  <Txt variant="label" weight="regular" color="muted">
+                  <Txt variant="small" color="muted">
                     “{order.cancellationReason}”
                   </Txt>
                 ) : null}
                 <View style={styles.actions}>
-                  <Button label="Allow it" onPress={() => start(order, true)} style={styles.action} accessibilityLabel={`Allow the cancellation of order ${order.orderNumber}`} />
-                  <Button label="Decline it" variant="ghost" onPress={() => start(order, false)} style={styles.action} accessibilityLabel={`Decline the cancellation of order ${order.orderNumber}`} />
+                  <Button size="sm" label="Allow it" onPress={() => start(order, true)} style={styles.action} accessibilityLabel={`Allow the cancellation of order ${order.orderNumber}`} />
+                  <Button size="sm" label="Decline it" variant="outline" onPress={() => start(order, false)} style={styles.action} accessibilityLabel={`Decline the cancellation of order ${order.orderNumber}`} />
                 </View>
               </View>
             );
@@ -129,10 +129,10 @@ function AnswerSheet({ order, approve, open, onClose }: { order: VendorOrder; ap
 }
 
 const styles = StyleSheet.create({
-  box: { borderRadius: radius.xl, borderCurve: "continuous", padding: 20, gap: 16 },
+  box: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 14, gap: 12 },
   head: { flexDirection: "row", gap: 10 },
   words: { flex: 1, minWidth: 0, gap: 2 },
-  request: { gap: 4 },
+  request: { gap: 3, borderTopWidth: 1, paddingTop: 12 },
   line: { flexDirection: "row", gap: 12, justifyContent: "space-between" },
   actions: { flexDirection: "row", gap: 10, marginTop: 8 },
   action: { flex: 1 },

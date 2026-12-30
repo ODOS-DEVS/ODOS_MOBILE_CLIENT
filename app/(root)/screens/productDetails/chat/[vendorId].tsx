@@ -67,7 +67,7 @@ export default function StoreChatScreen() {
     return (
       <View style={[styles.fill, { backgroundColor: colors.background }]}>
         <ScreenHeader title={params.vendorName ?? "Messages"} onBack={back} />
-        <SignInState icon="message-circle" title="Log in to message this store" message="Your conversations stay in your account, so you can pick them up on any phone." />
+        <SignInState icon="message-circle" title="Log in to message this shop" message="Your conversations stay in your account, so you can pick them up on any phone." />
       </View>
     );
   }
@@ -83,7 +83,7 @@ export default function StoreChatScreen() {
         face={{
           name,
           photo: selling ? thread?.counterpart.avatarUrl : store?.imageUrl,
-          detail: selling ? (store?.title ? `Answering as ${store.title}` : undefined) : store ? "Visit store" : undefined,
+          detail: selling ? (store?.title ? `Answering as ${store.title}` : undefined) : store ? "Visit shop" : undefined,
           onPress: !selling && store ? () => router.push({ pathname: "/(root)/screens/stores/[id]", params: { id: store.id } }) : undefined,
           onPressLabel: `Visit ${name}`,
         }}
@@ -104,11 +104,11 @@ export default function StoreChatScreen() {
       <Conversation
         canReport
         conversation={conversation}
-        placeholder={`Message ${name}`}
+        placeholder="Write a message"
         empty={
           selling
             ? { title: "No messages yet", message: "What this shopper writes will show here." }
-            : { title: "Say hello", message: `Ask ${name} about stock, sizes or delivery. The answer comes back here.` }
+            : { title: "Start a conversation", message: `Ask ${name} about stock, sizes or delivery. The answer comes back here.` }
         }
         replies={selling ? SHOP_REPLIES : conversation.messages.length ? undefined : FIRST_WORDS[serviceId || thread?.service ? "service" : productId || thread?.product ? "product" : "shop"]}
         blocked={
@@ -136,15 +136,15 @@ function About({ thread }: { thread: ChatThread | undefined }) {
             : { pathname: "/(root)/screens/[id]", params: { id } },
         )
     : undefined;
-  const look = [styles.about, { backgroundColor: colors.surfaceMuted }];
+  const look = [styles.about, { borderColor: colors.line }];
   const about = (
     <>
-      <Media source={item.imageUrl} name={item.title} width={52} style={styles.photo} />
+      <Media source={item.imageUrl} name={item.title} width={40} style={styles.photo} />
       <View style={styles.words}>
         <Txt variant="caption" color="muted">
           {service ? "About this service" : "About this product"}
         </Txt>
-        <Txt variant="label" weight="bold" numberOfLines={1}>
+        <Txt variant="label" numberOfLines={1}>
           {item.title}
         </Txt>
       </View>
@@ -162,7 +162,7 @@ function About({ thread }: { thread: ChatThread | undefined }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  about: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginBottom: 4, padding: 8, paddingRight: 14, borderRadius: radius.lg, borderCurve: "continuous" },
-  photo: { width: 52, height: 52, borderRadius: radius.md },
+  about: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 16, marginBottom: 4, padding: 8, paddingRight: 12, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous" },
+  photo: { width: 40, height: 40, borderRadius: radius.md },
   words: { flex: 1, minWidth: 0 },
 });

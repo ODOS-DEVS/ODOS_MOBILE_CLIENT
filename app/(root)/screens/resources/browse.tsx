@@ -54,7 +54,7 @@ export default function BrowseResourcesScreen() {
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
       <ScreenHeader
-        title={topic?.title ?? "Search resources"}
+        title={topic?.title ?? "Search guides"}
         onBack={() => goBackOr(router, { fallback: "/(root)/screens/profileScreens/helpAndSupport/Resources" as Href })}
       />
       <View style={[styles.search, { paddingHorizontal: horizontalPadding }]}>
@@ -81,7 +81,7 @@ export default function BrowseResourcesScreen() {
           {items.length ? (
             <View>
               <Txt variant="small" color="muted" tabular accessibilityLiveRegion="polite">
-                {results.data?.total} {results.data?.total === 1 ? "resource" : "resources"}
+                {results.data?.total} {results.data?.total === 1 ? "guide" : "guides"}
               </Txt>
               {items.map((resource) => (
                 <ResourceRow key={resource.id} resource={resource} showSummary />
@@ -107,7 +107,7 @@ export default function BrowseResourcesScreen() {
               {answers.map((item) => (
                 <Disclosure key={item.id} title={item.question}>
                   {item.answer.map((line) => (
-                    <Txt key={line} color="muted">
+                    <Txt key={line} variant="small" color="muted">
                       {line}
                     </Txt>
                   ))}
@@ -129,7 +129,7 @@ export default function BrowseResourcesScreen() {
                   setParams({});
                 },
               }}
-              secondary={{ label: "Help centre", onPress: () => router.push("/(root)/screens/profileScreens/helpAndSupport/GetHelp" as Href) }}
+              secondary={{ label: "Help", onPress: () => router.push("/(root)/screens/profileScreens/helpAndSupport/GetHelp" as Href) }}
             />
           ) : null}
         </View>
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   search: { paddingTop: 4, paddingBottom: 12 },
   filters: { flexShrink: 0, marginBottom: 14 },
-  sections: { gap: 28 },
+  sections: { gap: 26 },
   sorts: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   header: { marginBottom: 2 },
 });

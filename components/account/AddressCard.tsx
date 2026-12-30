@@ -1,19 +1,10 @@
-import { Button, haptic, Icon, Press, Txt, type IconName } from "@/components/ui";
-import { cloth, clothFor, radius } from "@/constants/theme";
+import { Badge, Button, Card, IconButton, Press, Txt } from "@/components/ui";
 import type { Address } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
 import React from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
-/** What kind of place its name says it is. */
-function placeIcon(label: string): IconName {
-  if (/home|house|flat|hostel/i.test(label)) return "house";
-  if (/work|office|job/i.test(label)) return "briefcase";
-  if (/shop|store/i.test(label)) return "store";
-  return "map-pin";
-}
-
-/** One place. The main one wears cloth. */
+/** One saved address. */
 export function AddressCard({
   address,
   busy,
@@ -30,62 +21,51 @@ export function AddressCard({
 }) {
   const { colors } = useTheme();
   const name = address.label ?? "Address";
-  const main = address.isDefault;
-  const ink = main ? cloth.sky.ink : colors.foreground;
-  const badge = main ? { fill: cloth.sky.ink, ink: cloth.sky.fill } : clothFor(address.id);
   const where = [address.houseNumber, address.street, address.area, address.city].filter(Boolean).join(", ");
+  const person = [address.fullName, address.phone].filter(Boolean).join(", ");
   return (
-    <View style={[styles.card, { backgroundColor: main ? cloth.sky.fill : colors.surfaceMuted }]}>
+    <Card outline style={styles.card}>
       <View style={styles.top}>
-        <View style={[styles.mark, { backgroundColor: badge.fill }]}>
-          <Icon name={placeIcon(name)} size={24} strokeWidth={2.2} color={badge.ink} />
-        </View>
-        <Press onPress={onEdit} sink={0.99} accessibilityLabel={`${name}, ${where}`} accessibilityHint="Changes this address" style={styles.words}>
-          <Txt variant="heading" accessibilityRole="none" numberOfLines={2} style={{ color: ink }}>
-            {name}
+        <Press
+          onPress={onEdit}
+          sink={0.99}
+          accessibilityLabel={[name, address.isDefault ? "default" : "", where].filter(Boolean).join(", ")}
+          accessibilityHint="Changes this address"
+          style={styles.words}
+        >
+          <View style={styles.named}>
+            <Txt variant="subheading" accessibilityRole="none" style={styles.shrink}>
+              {name}
+            </Txt>
+            {address.isDefault ? <Badge label="Default" /> : null}
+          </View>
+          <Txt variant="label" weight="regular">
+            {where}
           </Txt>
-          {main ? (
-            <Txt variant="caption" weight="bold" style={{ color: ink }}>
-              Chosen first
+          {address.landmark ? (
+            <Txt variant="label" weight="regular" color="muted">
+              {address.landmark}
+            </Txt>
+          ) : null}
+          {person ? (
+            <Txt variant="label" weight="regular" color="muted">
+              {person}
             </Txt>
           ) : null}
         </Press>
-        {busy ? <ActivityIndicator color={ink} style={styles.busy} /> : (
-          <Press
-            onPress={() => {
-              haptic.tap();
-              onMore();
-            }}
-            accessibilityLabel={`More for ${name}`}
-            style={styles.more}
-          >
-            <Icon name="ellipsis" size={22} strokeWidth={2.4} color={ink} />
-          </Press>
-        )}
+        {busy ? <ActivityIndicator color={colors.muted} style={styles.busy} /> : <IconButton icon="ellipsis" iconSize={20} label={`More for ${name}`} onPress={onMore} style={styles.more} />}
       </View>
-      <View>
-        <Txt weight="semibold" style={{ color: ink }}>
-          {where}
-        </Txt>
-        {address.landmark ? (
-          <Txt variant="label" weight="regular" style={{ color: ink }}>
-            {address.landmark}
-          </Txt>
-        ) : null}
-        <Txt variant="label" weight="regular" style={{ color: ink }}>
-          {[address.fullName, address.phone].filter(Boolean).join(", ")}
-        </Txt>
-      </View>
-      {onUse ? <Button full label="Bring it here" accessibilityLabel={`Use ${name}`} onPress={onUse} /> : null}
-    </View>
+      {onUse ? <Button full size="sm" variant="outline" label="Deliver here" accessibilityLabel={`Deliver to ${name}`} onPress={onUse} /> : null}
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 14, padding: 18, borderRadius: radius.xl, borderCurve: "continuous" },
-  top: { flexDirection: "row", alignItems: "center", gap: 14 },
-  mark: { width: 50, height: 50, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
-  words: { flex: 1, minWidth: 0, minHeight: 48, justifyContent: "center" },
-  busy: { width: 48 },
-  more: { width: 48, height: 48, marginRight: -8, alignItems: "center", justifyContent: "center" },
+  card: { gap: 12 },
+  top: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  words: { flex: 1, minWidth: 0, gap: 2 },
+  named: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  shrink: { flexShrink: 1 },
+  busy: { width: 44, height: 44 },
+  more: { marginTop: -8, marginRight: -8 },
 });

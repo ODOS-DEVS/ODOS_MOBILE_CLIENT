@@ -57,7 +57,7 @@ export function PhotosPage({ serviceId }: { serviceId: string }) {
         photos.error ? <ErrorState error={photos.error} retrying={photos.isRefreshing} onRetry={() => void photos.refresh()} /> : <SellerSkeleton rows={3} />
       ) : (
         <SellerScroll onRefresh={() => void photos.refresh()} isRefreshing={photos.isRefreshing} gap={20}>
-          <Txt color="muted">Show work you’ve finished. Customers choose a tradesperson by looking, and the first photo is the one they see in the list.</Txt>
+          <Txt variant="label" weight="regular" color="muted">Show work you’ve finished. Customers choose a tradesperson by looking, and the first photo is the one they see in the list.</Txt>
           {review ? <Notice message="Adding a photo sends this service back to ODOS for review, and shoppers can’t see it until it’s approved again. Removing one doesn’t." /> : null}
           {rows.length ? (
             <View style={styles.grid}>
@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 },
   first: { width: "100%" },
   half: { width: "48.4%" },
-  photo: { width: "100%", borderRadius: radius.xl, borderCurve: "continuous" },
+  photo: { width: "100%", borderRadius: radius.lg, borderCurve: "continuous" },
   badge: { position: "absolute", left: 10, bottom: 10 },
   remove: { position: "absolute", top: 8, right: 8 },
   start: { alignSelf: "flex-start" },

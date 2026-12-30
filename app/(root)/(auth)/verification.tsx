@@ -134,7 +134,6 @@ export default function VerificationScreen() {
     return (
       <AuthScreenLayout
         key="done"
-        place="home"
         title="Your account is ready"
         subtitle="Your email is confirmed and you’re logged in."
         action={<Button variant="accent" size="lg" full label="Start shopping" onPress={() => exitAuthToHome(router, user)} />}
@@ -151,7 +150,6 @@ export default function VerificationScreen() {
 
   return (
     <AuthScreenLayout
-      place="ride"
       title="Check your email"
       subtitle={
         <Txt color="muted">

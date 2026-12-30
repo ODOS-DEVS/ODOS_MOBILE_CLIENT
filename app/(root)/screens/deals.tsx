@@ -1,16 +1,15 @@
 import { CampaignCard } from "@/components/campaign/CampaignCard";
-import { PageBar, PageIntro } from "@/components/catalog/PageIntro";
 import { PageSection } from "@/components/catalog/PageSection";
 import { ProductList } from "@/components/catalog/ProductList";
 import { OfferShelf } from "@/components/deals/OfferShelf";
 import { ComingSales, RunningSales } from "@/components/deals/SaleEvents";
 import { Shelf } from "@/components/home/HomeSection";
-import { Chip, ChipRow, IconButton, SectionHeader } from "@/components/ui";
-import { cloth } from "@/constants/theme";
+import { Chip, ChipRow, IconButton, ScreenHeader, SectionHeader } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import { useDealProducts } from "@/hooks/useDealProducts";
 import { useDealsHub } from "@/hooks/useDealsHub";
 import { useUpcomingFlashSaleEvents } from "@/hooks/useFlashSaleEvents";
+import { countWords } from "@/hooks/useProductFilters";
 import { useResponsive } from "@/styles/responsive";
 import { router } from "expo-router";
 import React, { useMemo, useState } from "react";
@@ -53,15 +52,20 @@ export default function DealsScreen() {
   const offers = data?.promotions ?? [];
   const campaigns = data?.campaigns ?? [];
   const nothing = !events.length && !coming.events.length && !offers.length && !campaigns.length;
-  const card = Math.min(width - pad * 2, 340);
+  const card = Math.min(width - pad * 2, 280);
+  const waiting = isLoading || pages.isLoading;
   const failed = problem && pages.problem ? problem : null;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <PageBar cloth={cloth.maize} actions={<IconButton icon="search" variant="soft" label="Search" onPress={() => router.push("/(root)/screens/search")} />} />
+      <ScreenHeader
+        title="Deals"
+        subtitle={waiting || !products.length ? undefined : countWords(products.length, pages.hasMore)}
+        actions={<IconButton icon="search" label="Search" onPress={() => router.push("/(root)/screens/search")} />}
+      />
       <ProductList
         products={products}
-        isLoading={isLoading || pages.isLoading}
+        isLoading={waiting}
         problem={failed}
         onRetry={() => void pull()}
         isLoadingMore={pages.isLoadingMore}
@@ -78,14 +82,13 @@ export default function DealsScreen() {
             ? {
                 icon: "badge-percent",
                 title: "No deals running right now",
-                message: "Stores add discounts and promo codes all the time. Check back soon.",
+                message: "Shops add discounts and promo codes all the time. Check back soon.",
                 action: { label: "Browse products", onPress: () => router.push("/(root)/screens/products") },
               }
-            : { icon: "tag", title: "No price cuts right now", message: "Stores change their prices all the time.", compact: true }
+            : { icon: "tag", title: "No price cuts right now", message: "Shops change their prices all the time.", compact: true }
         }
         header={
           <>
-            <PageIntro title="Deals" message="Sales, codes and price cuts from every store." inset={pad} cloth={cloth.maize} />
             {events.length ? (
               <View style={styles.running}>
                 <RunningSales events={events} inset={pad} />
@@ -103,19 +106,18 @@ export default function DealsScreen() {
             ) : null}
             {campaigns.length ? (
               <PageSection
-                {...named("campaigns", "Campaigns", "Shopping events running on ODOS right now.")}
+                {...named("campaigns", "Campaigns")}
                 inset={pad}
-                actionLabel="All campaigns"
                 onAction={() => router.push("/(root)/screens/campaigns")}
               >
-                <Shelf inset={pad} gap={16}>
+                <Shelf inset={pad}>
                   {campaigns.map((campaign) => (
                     <CampaignCard key={campaign.id} campaign={campaign} width={campaigns.length > 1 ? card : width - pad * 2} sourceScreen="deals" />
                   ))}
                 </Shelf>
               </PageSection>
             ) : null}
-            {products.length || isLoading || pages.isLoading || least ? (
+            {products.length || waiting || least ? (
               <>
                 <View style={{ paddingHorizontal: pad }}>
                   <SectionHeader {...named("products", "Price cuts")} />
@@ -137,6 +139,6 @@ export default function DealsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  running: { marginBottom: 40 },
-  depths: { marginBottom: 18 },
+  running: { marginTop: 4, marginBottom: 26 },
+  depths: { marginBottom: 16 },
 });

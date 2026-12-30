@@ -1,5 +1,5 @@
 import { Icon, Media, Press, Skeleton, Txt } from "@/components/ui";
-import { clothFor, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { ResourceKind, ResourceSummary } from "@/types/resources";
 import { clockDuration, KIND_COPY, timeLabel } from "@/utils/resources/format";
@@ -11,11 +11,11 @@ import { KIND_ICON, resourceImage } from "./look";
 export const openResource = (slug: string) => router.push(`/(root)/screens/resources/${encodeURIComponent(slug)}` as Href);
 
 /** The format's mark. A guide with no picture shows this, never a stand-in photo. */
-export function KindMark({ kind, size = 56 }: { kind: ResourceKind; size?: number }) {
-  const { fill, ink } = clothFor(kind);
+export function KindMark({ kind, size = 44 }: { kind: ResourceKind; size?: number }) {
+  const { colors } = useTheme();
   return (
-    <View style={[styles.mark, { width: size, height: size, backgroundColor: fill }]}>
-      <Icon name={KIND_ICON[kind]} size={size * 0.44} strokeWidth={2.2} color={ink} />
+    <View style={[styles.mark, { width: size, height: size, backgroundColor: colors.surfaceMuted }]}>
+      <Icon name={KIND_ICON[kind]} size={size * 0.45} color={colors.foreground} />
     </View>
   );
 }
@@ -46,7 +46,7 @@ export function ResourceRow({
     >
       {image ? <Media source={image} name={resource.title} style={styles.photo} /> : <KindMark kind={resource.kind} />}
       <View style={styles.words}>
-        <Txt weight="semibold">{resource.title}</Txt>
+        <Txt variant="label">{resource.title}</Txt>
         {showSummary && resource.summary ? (
           <Txt variant="small" color="muted" numberOfLines={2}>
             {resource.summary}
@@ -73,7 +73,7 @@ export function ResourceRowsLoading({ rows = 5 }: { rows?: number }) {
     <View accessible accessibilityLabel="Loading">
       {Array.from({ length: rows }, (_, index) => (
         <View key={index} style={styles.row}>
-          <Skeleton width={56} height={56} round={radius.md} />
+          <Skeleton width={44} height={44} round={radius.md} />
           <View style={styles.words}>
             <Skeleton width="80%" height={16} />
             <Skeleton width="40%" height={13} />
@@ -85,9 +85,9 @@ export function ResourceRowsLoading({ rows = 5 }: { rows?: number }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 68, paddingVertical: 12 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingVertical: 8 },
   mark: { borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
-  photo: { width: 72, aspectRatio: 4 / 3, borderRadius: radius.md },
-  words: { flex: 1, minWidth: 0, gap: 3 },
+  photo: { width: 64, aspectRatio: 4 / 3, borderRadius: radius.md },
+  words: { flex: 1, minWidth: 0, gap: 2 },
   facts: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 12 },
 });

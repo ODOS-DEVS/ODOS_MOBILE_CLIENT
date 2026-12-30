@@ -1,5 +1,4 @@
 import { duration, ease, Icon, Press, Txt, useReducedMotion } from "@/components/ui";
-import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import React, { useEffect, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
@@ -8,13 +7,16 @@ import { Animated, StyleSheet, View } from "react-native";
 export function Disclosure({
   title,
   startOpen = false,
-  panel = false,
+  grouped = false,
+  last = false,
   children,
 }: {
   title: string;
   startOpen?: boolean;
-  /** On its own soft panel instead of above a line. */
-  panel?: boolean;
+  /** Inside a `RowGroup`, with its padding. */
+  grouped?: boolean;
+  /** No line under it. */
+  last?: boolean;
   children: React.ReactNode;
 }) {
   const { colors } = useTheme();
@@ -27,9 +29,9 @@ export function Disclosure({
   }, [open, reduced, turn]);
 
   return (
-    <View style={panel ? [styles.panel, { backgroundColor: colors.surfaceMuted }] : [styles.wrap, { borderBottomColor: colors.line }]}>
+    <View style={[grouped ? styles.grouped : null, last ? null : { borderBottomWidth: 1, borderBottomColor: colors.line }]}>
       <Press sink={0.99} onPress={() => setOpen((now) => !now)} accessibilityLabel={title} accessibilityState={{ expanded: open }} style={styles.question}>
-        <Txt weight="semibold" style={styles.title}>
+        <Txt variant="label" style={styles.title}>
           {title}
         </Txt>
         <Animated.View style={{ transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "180deg"] }) }] }}>
@@ -42,9 +44,8 @@ export function Disclosure({
 }
 
 const styles = StyleSheet.create({
-  wrap: { borderBottomWidth: 1 },
-  panel: { borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 18, paddingVertical: 2 },
-  question: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 52, paddingVertical: 14 },
+  grouped: { paddingHorizontal: 14 },
+  question: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingVertical: 12 },
   title: { flex: 1 },
-  answer: { gap: 8, paddingBottom: 18, paddingRight: 24 },
+  answer: { gap: 8, paddingBottom: 14, paddingRight: 24 },
 });

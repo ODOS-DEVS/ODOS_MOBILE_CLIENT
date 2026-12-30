@@ -1,6 +1,6 @@
 import KeyboardAwareScrollView from "@/components/layout/KeyboardAwareScrollView";
 import { SignInState } from "@/components/orders/SignInState";
-import { Button, confirm, haptic, Icon, Notice, Press, ScreenHeader, Skeleton, TextField, Txt } from "@/components/ui";
+import { Button, Card, confirm, haptic, Icon, Notice, Press, ScreenHeader, Skeleton, TextField, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -103,24 +103,21 @@ export default function DeleteAccountScreen() {
 
   return (
     <View style={page}>
-      <ScreenHeader />
+      <ScreenHeader title="Delete account" />
       <KeyboardAwareScrollView contentContainerStyle={{ paddingTop: 8, paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 40 }}>
         <View style={styles.column}>
-          <View>
-            <Txt variant="title">Leaving ODOS?</Txt>
-            <Txt color="muted">This is about {user?.email}. Please read it first.</Txt>
-          </View>
+          <Txt color="muted">This deletes the account for {user?.email}. Please read this first.</Txt>
           {blocked ? <Notice tone="warning" title="You can’t delete it yet" message={check.blockers.join("\n\n")} /> : null}
-          <View style={[styles.rules, { backgroundColor: colors.surfaceMuted }]}>
+          <Card outline style={styles.rules}>
             {RULES.map((rule) => (
               <View key={rule.title} style={styles.rule}>
-                <Txt weight="bold">{rule.title}</Txt>
+                <Txt variant="label">{rule.title}</Txt>
                 <Txt variant="label" weight="regular" color="muted">
                   {rule.body}
                 </Txt>
               </View>
             ))}
-          </View>
+          </Card>
 
           {!check && checking ? <Skeleton height={120} /> : null}
           {check && !blocked ? (
@@ -201,9 +198,9 @@ function Tick({ label, checked, disabled, onChange }: { label: string; checked: 
 const styles = StyleSheet.create({
   page: { flex: 1 },
   column: { gap: 20, width: "100%", maxWidth: 640, alignSelf: "center" },
-  rules: { gap: 18, padding: 20, borderRadius: radius.xl, borderCurve: "continuous" },
-  rule: { gap: 3 },
+  rules: { gap: 14 },
+  rule: { gap: 2 },
   tick: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
-  box: { width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  box: { width: 24, height: 24, borderRadius: radius.sm, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
   proof: { marginTop: 14, marginBottom: 0 },
 });

@@ -76,7 +76,6 @@ export function AcceptQuoteSheet({
       footer={
         <Button
           full
-          size="lg"
           variant="accent"
           label={startAt && day ? `Accept for ${dayLabel(day)}, ${timeLabel(startAt)}` : "Pick a time to accept"}
           loading={busy}

@@ -2,9 +2,8 @@ import { AssistantFace } from "@/components/assistant/AssistantFace";
 import { AssistantMessageRow } from "@/components/assistant/AssistantMessageRow";
 import { Composer } from "@/components/chat/Composer";
 import { ConversationFrame, ConversationHeader } from "@/components/chat/Conversation";
-import { Reveal } from "@/components/brand/Reveal";
-import { IconButton, Notice, Press, Txt } from "@/components/ui";
-import { clothFor, radius } from "@/constants/theme";
+import { IconButton, ListRow, Notice, Press, RowGroup, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { canRate, useAssistant } from "@/hooks/useAssistant";
@@ -35,7 +34,7 @@ export default function AssistantScreen() {
   const { messages, status, nudge, context, sending, send, again, rate, reset } = useAssistant(screen, about);
   const speech = useSpeechInput();
   const list = useRef<FlatList<AssistantMessage>>(null);
-  // Its hello is drawn large, not as a message.
+  // Its hello heads the page, not as a message.
   const newestFirst = useMemo(() => messages.filter((message) => message.id !== "welcome").reverse(), [messages]);
   const started = newestFirst.length > 0;
   const latest = messages[messages.length - 1]?.id;
@@ -60,7 +59,7 @@ export default function AssistantScreen() {
       <ConversationHeader
         onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)" })}
         face={{ name: "Assistant", detail: context?.product_title || context?.store_name || undefined }}
-        leading={started ? <AssistantFace size={40} busy={sending} /> : <View />}
+        leading={<AssistantFace size={36} busy={sending} />}
         actions={
           <>
             {started ? <IconButton icon="plus" label="Start a new conversation" onPress={reset} /> : null}
@@ -82,34 +81,24 @@ export default function AssistantScreen() {
         ListHeaderComponent={
           started ? undefined : (
             <View style={styles.opening}>
-              <AssistantFace size={84} />
               <View>
-                <Txt variant="hero" maxFontSizeMultiplier={1.2}>
-                  {context?.product_title || context?.store_name ? "What would you like to know?" : "What can I find you?"}
+                <Txt variant="heading">
+                  {context?.product_title || context?.store_name ? "What would you like to know?" : "What are you looking for?"}
                 </Txt>
-                <Txt color="muted" style={styles.hello}>
+                <Txt variant="small" color="muted" style={styles.hello}>
                   {context?.product_title || context?.store_name ? messages[0]?.content : "I’ll look through every shop on ODOS, or help with an order."}
                 </Txt>
               </View>
               {nudge ? (
-                <Press sink={0.99} onPress={() => void send(nudge.prompt)} style={[styles.nudge, { backgroundColor: colors.surfaceMuted }]}>
+                <Press sink={0.99} onPress={() => void send(nudge.prompt)} style={[styles.nudge, { backgroundColor: colors.accentSoft }]}>
                   <Txt variant="label">{nudge.message}</Txt>
                 </Press>
               ) : null}
-              <View style={styles.questions}>
-                {openingQuestions(screen, context).map((question, index) => {
-                  const { fill, ink } = clothFor(question, index + 1);
-                  return (
-                    <Reveal key={question} order={index} style={styles.half}>
-                      <Press onPress={() => void send(question)} style={[styles.question, { backgroundColor: fill }]}>
-                        <Txt weight="bold" maxFontSizeMultiplier={1.4} style={{ color: ink }}>
-                          {question}
-                        </Txt>
-                      </Press>
-                    </Reveal>
-                  );
-                })}
-              </View>
+              <RowGroup>
+                {openingQuestions(screen, context).map((question, index, all) => (
+                  <ListRow key={question} title={question} divider={index < all.length - 1} onPress={() => void send(question)} />
+                ))}
+              </RowGroup>
             </View>
           )
         }
@@ -134,7 +123,7 @@ export default function AssistantScreen() {
         )}
       />
       <Composer
-        placeholder="Ask about products, stores or an order"
+        placeholder="Ask about anything on ODOS"
         sending={sending}
         onSend={send}
         dictation={
@@ -154,11 +143,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   // A short conversation starts at the top of the screen, not above the box.
   content: { flexGrow: 1, justifyContent: "flex-end", paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16, width: "100%", maxWidth: 720, alignSelf: "center" },
-  opening: { gap: 18, paddingTop: 12 },
-  hello: { marginTop: 6 },
-  questions: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  half: { flexBasis: "45%", flexGrow: 1 },
-  question: { flexGrow: 1, minHeight: 112, justifyContent: "flex-end", padding: 16, borderRadius: radius.lg, borderCurve: "continuous" },
-  nudge: { minHeight: 48, justifyContent: "center", borderRadius: radius.lg, paddingHorizontal: 14, paddingVertical: 10 },
+  opening: { gap: 14, paddingTop: 8 },
+  hello: { marginTop: 2 },
+  nudge: { minHeight: 44, justifyContent: "center", borderRadius: radius.lg, paddingHorizontal: 14, paddingVertical: 10 },
   notice: { marginBottom: 16 },
 });

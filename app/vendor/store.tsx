@@ -1,6 +1,6 @@
 import StoreLocationPicker from "@/components/location/StoreLocationPicker";
 import StoreSocialLinksEditor from "@/components/store/StoreSocialLinksEditor";
-import { BottomBar, Button, Chip, ErrorState, ListRow, TextField, ToggleRow, Txt, type IconName } from "@/components/ui";
+import { BottomBar, Button, Chip, ErrorState, ListRow, RowGroup, TextField, ToggleRow, Txt, type IconName } from "@/components/ui";
 import { RegionCityFields } from "@/components/vendor/RegionCityFields";
 import { SelectField } from "@/components/vendor/SelectField";
 import { SaveButton, SellerScreen, SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
@@ -187,25 +187,23 @@ function StoreProfile({ store, session, part }: { store: ManagedStoreProfile; se
       { part: "verify", icon: "badge-check", now: { verified: "Verified", pending: "ODOS is checking your certificate", unverified: "Add your business certificate" }[store.verificationStatus] },
     ];
     return (
-      <SellerScreen footer={footer}>
-        <SellerScroll gap={20}>
-          <Txt variant="title">Your shop page</Txt>
+      <SellerScreen title="Store profile" footer={footer}>
+        <SellerScroll gap={14}>
           {preview}
           <Button label="Open it as a shopper" icon="eye" variant="outline" full onPress={() => router.push(`/screens/stores/${store.id}` as never)} />
-          <View style={styles.rows}>
-            {rows.map((row) => (
-              <ListRow key={row.part} icon={row.icon} title={TITLES[row.part]} description={row.now} onPress={() => openPart(row.part)} />
+          <RowGroup>
+            {rows.map((row, index) => (
+              <ListRow key={row.part} divider={index < rows.length - 1} icon={row.icon} title={TITLES[row.part]} description={row.now} onPress={() => openPart(row.part)} />
             ))}
-          </View>
+          </RowGroup>
         </SellerScroll>
       </SellerScreen>
     );
   }
 
   return (
-    <SellerScreen footer={footer}>
-      <SellerScroll gap={20}>
-        <Txt variant="title">{TITLES[part]}</Txt>
+    <SellerScreen title={TITLES[part]} footer={footer}>
+      <SellerScroll gap={18}>
         {part === "about" || part === "contact" || part === "break" ? preview : null}
         {part === "about" ? (
           <View>
@@ -373,7 +371,6 @@ function weekLine(hours: BusinessHoursMap) {
 }
 
 const styles = StyleSheet.create({
-  rows: { marginHorizontal: -16 },
   hours: { gap: 12 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
   flushRow: { paddingHorizontal: 0 },

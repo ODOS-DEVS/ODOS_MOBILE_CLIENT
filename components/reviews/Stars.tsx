@@ -12,7 +12,7 @@ export function Stars({ value, size = 15 }: { value: number; size?: number }) {
     <View accessible accessibilityRole="image" accessibilityLabel={`${value} out of 5 stars`} style={styles.row}>
       {FIVE.map((star) => {
         const on = star <= Math.round(value);
-        return <Icon key={star} name="star" size={size} color={on ? colors.warning : colors.line} filled={on} />;
+        return <Icon key={star} name="star" size={size} color={on ? colors.accent : colors.line} filled={on} />;
       })}
     </View>
   );

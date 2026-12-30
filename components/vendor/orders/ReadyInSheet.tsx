@@ -69,27 +69,21 @@ function ReadyInSheet({ orders, open, onClose, onPick }: { orders: VendorOrder[]
       footer={<Button full variant="ghost" label={accepting ? "Accept without a time" : "Continue without a time"} onPress={() => onPick()} />}
     >
       <View style={styles.grid}>
-        {READY_IN_CHOICES.map(({ minutes, label }) => {
-          const [count, unit] = label.split(" ");
-          return (
-            <Press
-              key={minutes}
-              accessibilityLabel={`Ready in ${label}`}
-              onPress={() => {
-                haptic.press();
-                onPick(minutes);
-              }}
-              style={[styles.tile, { backgroundColor: colors.surfaceMuted }]}
-            >
-              <Txt variant="display" tabular maxFontSizeMultiplier={1.3}>
-                {count}
-              </Txt>
-              <Txt variant="label" color="muted" maxFontSizeMultiplier={1.4}>
-                {unit}
-              </Txt>
-            </Press>
-          );
-        })}
+        {READY_IN_CHOICES.map(({ minutes, label }) => (
+          <Press
+            key={minutes}
+            accessibilityLabel={`Ready in ${label}`}
+            onPress={() => {
+              haptic.press();
+              onPick(minutes);
+            }}
+            style={[styles.tile, { borderColor: colors.line }]}
+          >
+            <Txt variant="subheading" tabular>
+              {label}
+            </Txt>
+          </Press>
+        ))}
       </View>
     </Sheet>
   );
@@ -97,5 +91,5 @@ function ReadyInSheet({ orders, open, onClose, onPick }: { orders: VendorOrder[]
 
 const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  tile: { flexGrow: 1, flexBasis: "45%", minHeight: 104, borderRadius: radius.lg, borderCurve: "continuous", alignItems: "center", justifyContent: "center", paddingVertical: 14 },
+  tile: { flexGrow: 1, flexBasis: "45%", minHeight: 54, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", alignItems: "center", justifyContent: "center", paddingVertical: 10 },
 });

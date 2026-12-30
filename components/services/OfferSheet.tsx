@@ -51,7 +51,7 @@ export function OfferSheet({
       open={open}
       onClose={onClose}
       title={first ? "Send a quote" : "Make an offer"}
-      footer={<Button full size="lg" label={first ? "Send quote" : "Send offer"} loading={busy} disabled={!ready} onPress={() => void send()} />}
+      footer={<Button full label={first ? "Send quote" : "Send offer"} loading={busy} disabled={!ready} onPress={() => void send()} />}
     >
       {viewer === "provider" ? (
         <Txt color="muted">The full price for the job as they described it. They can accept it or come back with their own.</Txt>

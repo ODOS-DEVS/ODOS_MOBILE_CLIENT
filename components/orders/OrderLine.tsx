@@ -25,9 +25,9 @@ export function OrderLine({ item, onOpen, afterSale }: { item: OrderItem; onOpen
 
   const product = (
     <>
-      <Media source={resolveOrderItemImageSource(item)} name={item.title} width={84} style={styles.photo} />
+      <Media source={resolveOrderItemImageSource(item)} name={item.title} width={64} style={styles.photo} />
       <View style={styles.words}>
-        <Txt weight="semibold" color={gone ? "muted" : "foreground"} numberOfLines={3} style={styles.title}>
+        <Txt variant="label" weight="medium" color={gone ? "muted" : "foreground"} numberOfLines={3}>
           {item.title}
         </Txt>
         {gone ? (
@@ -105,9 +105,8 @@ export function OrderLine({ item, onOpen, afterSale }: { item: OrderItem; onOpen
 
 const styles = StyleSheet.create({
   line: { gap: 12 },
-  product: { flexDirection: "row", alignItems: "center", gap: 14 },
-  photo: { width: 84, height: 84, borderRadius: radius.lg },
-  title: { lineHeight: 20, letterSpacing: -0.2 },
+  product: { flexDirection: "row", alignItems: "center", gap: 12 },
+  photo: { width: 64, height: 64, borderRadius: radius.md },
   words: { flex: 1, minWidth: 0, gap: 3 },
   // Under the title, so neither the title nor an amount is squeezed on a narrow phone.
   amounts: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", columnGap: 12 },

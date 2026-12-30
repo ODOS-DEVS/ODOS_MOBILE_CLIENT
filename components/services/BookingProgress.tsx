@@ -1,10 +1,8 @@
 import { Txt } from "@/components/ui";
-import { spring, useReducedMotion } from "@/components/ui/motion";
-import { cloth } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
 import type { Booking, BookingHold } from "@/types/service";
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from "react-native-reanimated";
 
 /** How far a job has come, in the steps both sides know. Null once it is off the path. */
 export function bookingSteps(booking: Booking, hold: BookingHold | null | undefined): { labels: string[]; done: number } | null {
@@ -20,55 +18,30 @@ export function bookingSteps(booking: Booking, hold: BookingHold | null | undefi
   return { labels, done };
 }
 
-const DOT = 20;
-const LINE = 6;
-
-/** The dot, travelling the road of a job. It stands at the last step that is behind it. */
-export function BookingProgress({ labels, done, stopped = false, ink, track }: { labels: string[]; done: number; stopped?: boolean; ink: string; track: string }) {
-  const reduced = useReducedMotion();
-  const [width, setWidth] = useState(0);
-  // Each step has an equal share of the road, and its stop is at the end of it.
-  const to = done / labels.length;
-  const at = useSharedValue(reduced ? to : 0);
-  useEffect(() => {
-    at.set(reduced ? to : withDelay(260, withSpring(to, spring.settle)));
-  }, [at, reduced, to]);
-  const road = useAnimatedStyle(() => ({ width: DOT + at.value * (width - DOT) }));
-  const dot = useAnimatedStyle(() => ({ transform: [{ translateX: at.value * (width - DOT) }] }));
-
+/** One slim piece per step, filled as each is done. */
+export function BookingProgress({ labels, done, stopped = false }: { labels: string[]; done: number; stopped?: boolean }) {
+  const { colors } = useTheme();
   return (
     <View
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={done >= labels.length ? `${labels[labels.length - 1]}. All done.` : `${done ? `${labels[done - 1]}. ` : ""}Next, ${labels[done].toLowerCase()}.`}
-      style={styles.wrap}
+      style={styles.steps}
     >
-      <View style={styles.road} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-        <View style={[styles.line, styles.whole, { backgroundColor: track }]} />
-        {width ? (
-          <>
-            <Animated.View style={[styles.line, { backgroundColor: ink }, road]} />
-            <Animated.View style={[styles.dot, { borderColor: ink, backgroundColor: stopped ? ink : cloth.dot.fill }, dot]} />
-          </>
-        ) : null}
-      </View>
-      <View style={styles.names}>
-        {labels.map((label, index) => (
-          <Txt key={label} variant="caption" weight={index < done ? "bold" : "medium"} align="right" numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.name, { color: ink }]}>
+      {labels.map((label, index) => (
+        <View key={label} style={styles.step}>
+          <View style={[styles.line, { backgroundColor: index >= done ? colors.line : stopped ? colors.muted : colors.accent }]} />
+          <Txt variant="caption" weight={index < done ? "medium" : "regular"} color={index < done ? "foreground" : "muted"} numberOfLines={1} maxFontSizeMultiplier={1.2}>
             {label}
           </Txt>
-        ))}
-      </View>
+        </View>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 8 },
-  road: { height: DOT, justifyContent: "center" },
-  line: { position: "absolute", left: 0, height: LINE, borderRadius: LINE / 2 },
-  whole: { right: 0 },
-  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 4 },
-  names: { flexDirection: "row" },
-  name: { flex: 1 },
+  steps: { flexDirection: "row", gap: 4 },
+  step: { flex: 1, gap: 5 },
+  line: { height: 4, borderRadius: 2 },
 });

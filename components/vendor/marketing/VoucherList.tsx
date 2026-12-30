@@ -1,9 +1,8 @@
-import { BottomBar, Button, confirm, ErrorState, formatMoney, ListRow, Sheet, Skeleton, Txt } from "@/components/ui";
-import { ClothButton, ClothPanel } from "@/components/vendor/ClothPanel";
+import { BottomBar, Button, confirm, EmptyState, ErrorState, formatMoney, ListRow, Sheet, Skeleton, Txt } from "@/components/ui";
 import { GiftVoucherSheet, VoucherUsesSheet } from "@/components/vendor/marketing/VoucherSheets";
 import { VoucherTicket } from "@/components/vendor/marketing/VoucherTicket";
 import { SellerScreen, SellerScroll } from "@/components/vendor/SellerScreen";
-import { clothFor } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useToast } from "@/context/ToastContext";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { archiveVendorVoucher, fetchVendorVouchers, updateVendorVoucher } from "@/services/vendorVoucherService";
@@ -65,6 +64,7 @@ export function VoucherList({ session }: { session: VendorSessionContext }) {
 
   return (
     <SellerScreen
+      title="Vouchers"
       requires="products"
       footer={
         vouchers.data?.length ? (
@@ -78,18 +78,20 @@ export function VoucherList({ session }: { session: VendorSessionContext }) {
         <ErrorState error={vouchers.error} onRetry={() => void vouchers.refresh()} />
       ) : (
         <SellerScroll onRefresh={() => void vouchers.refresh()} isRefreshing={vouchers.isRefreshing} gap={14}>
-          <Txt variant="title">Vouchers</Txt>
           {!vouchers.data ? (
             <>
-              <Skeleton height={164} round={22} />
-              <Skeleton height={164} round={22} />
+              <Skeleton height={116} round={radius.lg} />
+              <Skeleton height={116} round={radius.lg} />
             </>
           ) : vouchers.data.length === 0 ? (
-            <ClothPanel tone="rose" title="Give shoppers a reason to buy" body="Make a code for money off. ODOS checks it, then it goes live.">
-              <ClothButton tone="rose" label="Make your first voucher" onPress={add} />
-            </ClothPanel>
+            <EmptyState
+              icon="ticket"
+              title="No vouchers yet"
+              message="Make a code for money off. ODOS checks it, then it goes live."
+              action={{ label: "Make your first voucher", variant: "accent", onPress: add }}
+            />
           ) : (
-            vouchers.data.map((voucher, index) => <Ticket key={voucher.id} voucher={voucher} index={index} onPress={() => setMore(voucher)} />)
+            vouchers.data.map((voucher) => <Ticket key={voucher.id} voucher={voucher} onPress={() => setMore(voucher)} />)
           )}
         </SellerScroll>
       )}
@@ -142,7 +144,7 @@ export function VoucherList({ session }: { session: VendorSessionContext }) {
   );
 }
 
-function Ticket({ voucher, index, onPress }: { voucher: VendorVoucher; index: number; onPress: () => void }) {
+function Ticket({ voucher, onPress }: { voucher: VendorVoucher; onPress: () => void }) {
   const state = voucherState(voucher);
   const over = state.label === "Ended" || state.label === "All used";
   const spent = over || !voucher.isActive || voucher.approvalStatus === "rejected";
@@ -150,11 +152,11 @@ function Ticket({ voucher, index, onPress }: { voucher: VendorVoucher; index: nu
   return (
     <View style={styles.entry}>
       <VoucherTicket
-        look={spent ? undefined : clothFor(voucher.id, index)}
+        spent={spent}
         reward={rewriteMoneyText(voucher.rewardText).replace(/\bOFF$/, "off")}
         title={voucher.title}
         code={voucher.code}
-        state={state.label}
+        state={state}
         facts={[
           used,
           voucher.totalDiscountAmount > 0 ? `${formatMoney(voucher.totalDiscountAmount)} given` : null,

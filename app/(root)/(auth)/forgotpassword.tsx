@@ -41,7 +41,6 @@ export default function ForgotPasswordScreen() {
 
   return (
     <AuthScreenLayout
-      place="door"
       title="Forgot your password?"
       subtitle="Enter the email on your ODOS account and we’ll send you a code to set a new one."
       onBack={back}
