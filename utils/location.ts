@@ -86,7 +86,7 @@ export function buildMapsSearchUrl(
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
-export function formatStoreAddress(parts: Array<string | null | undefined>) {
+export function formatStoreAddress(parts: (string | null | undefined)[]) {
   return parts
     .map((value) => value?.trim())
     .filter(Boolean)
@@ -132,7 +132,7 @@ export async function geocodeStoreAddress(
   const granted = await ensureLocationPermission();
   if (!granted) {
     throw new Error(
-      "Allow location access so ODOS can find your store on the map.",
+      "Allow location access so ODOS can find your shop on the map.",
     );
   }
 
@@ -202,7 +202,7 @@ export function getStoreLocationValidationError(
   longitude?: number | null,
 ) {
   if (!address?.trim()) {
-    return "Paste your GhanaPost GPS (e.g. GA-144) or describe where your store is.";
+    return "Paste your GhanaPost GPS (e.g. GA-144) or describe where your shop is.";
   }
 
   if (!hasStoreCoordinates(latitude, longitude)) {

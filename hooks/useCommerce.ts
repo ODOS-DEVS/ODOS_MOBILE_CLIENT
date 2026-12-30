@@ -207,7 +207,7 @@ export function useStores({
   return {
     stores,
     isLoading,
-    error: problem ? "We couldn't load stores right now." : null,
+    error: problem ? "We couldn't load shops right now." : null,
     problem,
     errorKind,
     refresh,
@@ -228,7 +228,7 @@ export function useStore({ storeId, fallback }: { storeId?: string; fallback?: S
   return {
     store,
     isLoading,
-    error: problem ? "We couldn't load this store right now." : null,
+    error: problem ? "We couldn't load this shop right now." : null,
     problem,
     errorKind,
     refresh,

@@ -811,7 +811,7 @@ export const RESOURCE_GUIDES: Guide[] = [
     slug: "selling-on-odos",
     title: "Selling on ODOS",
     summary:
-      "What the vendor application asks for, how approval works, and what you get access to once you are in.",
+      "What the application to sell asks for, how approval works, and what you get access to once you are in.",
     category: "Selling",
     icon: "storefront-outline",
     minutes: 4,

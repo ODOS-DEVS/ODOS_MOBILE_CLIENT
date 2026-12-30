@@ -55,7 +55,8 @@ export function NextBooking({ booking }: { booking: Booking }) {
 
 /** One of a shopper's bookings: when it is, who with, and the step that waits on them. */
 export const BookingRow = memo(function BookingRow({ booking }: { booking: Booking }) {
-  const toReview = booking.status === "completed" && !booking.hasReview && !booking.isSelfBooking;
+  const toConfirm = booking.awaitingConfirmation && !booking.isSelfBooking;
+  const toReview = !toConfirm && booking.status === "completed" && !booking.hasReview && !booking.isSelfBooking;
   const open = isBookingOpen(booking.status);
   return (
     <View style={styles.row}>
@@ -78,11 +79,11 @@ export const BookingRow = memo(function BookingRow({ booking }: { booking: Booki
           </View>
         </View>
       </Press>
-      {mustPay(booking) || toReview ? (
+      {mustPay(booking) || toConfirm || toReview ? (
         <Button
           size="sm"
           variant={toReview ? "outline" : "accent"}
-          label={toReview ? (booking.amountPaid > 0 ? "Confirm or review" : "Leave a review") : `Pay ${formatMoney(booking.totalAmount)}`}
+          label={toConfirm ? "Confirm the work is done" : toReview ? "Leave a review" : `Pay ${formatMoney(booking.totalAmount)}`}
           onPress={() => openBooking(booking)}
           style={styles.step}
         />

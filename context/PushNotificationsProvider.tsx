@@ -116,7 +116,7 @@ export function PushNotificationsProvider({
           importance: Notifications.AndroidImportance.DEFAULT,
         });
         await Notifications.setNotificationChannelAsync("vendor-orders", {
-          name: "Vendor orders",
+          name: "Shop orders",
           description: "High-priority alerts when a shopper places a new order.",
           importance: Notifications.AndroidImportance.MAX,
           vibrationPattern: [0, 400, 180, 400, 180, 600],
@@ -127,13 +127,13 @@ export function PushNotificationsProvider({
         });
         await Notifications.setNotificationChannelAsync("vendor-chats", {
           name: "Shopper messages",
-          description: "Alerts when a customer sends your store a chat message.",
+          description: "Alerts when a customer sends your shop a chat message.",
           importance: Notifications.AndroidImportance.HIGH,
           enableVibrate: true,
         });
         await Notifications.setNotificationChannelAsync("customer-chats", {
-          name: "Store replies",
-          description: "Alerts when a store replies to your chat message.",
+          name: "Shop replies",
+          description: "Alerts when a shop replies to your chat message.",
           importance: Notifications.AndroidImportance.HIGH,
           enableVibrate: true,
         });

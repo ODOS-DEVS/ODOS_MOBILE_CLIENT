@@ -198,7 +198,7 @@ export function navigateToCampaignDeals(campaignTag: string, label?: string) {
   }
   navigateToPromoDealBrowse({
     title: label ?? "Campaign deals",
-    subtitle: "Vendor-priced offers opted into this campaign",
+    subtitle: "Offers from shops in this campaign",
     linkType: "campaign",
     campaignTag,
     ctaLink: null,

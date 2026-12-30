@@ -155,7 +155,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-markets-2",
     category: "Markets",
     question: "Can I chat with a shop before buying?",
-    answer: ["Yes. Open a product or shop page and choose Chat to message the vendor directly.", "Your conversations stay under Chats in your account."],
+    answer: ["Yes. Open a product or shop page and choose Chat to message the shop directly.", "Your conversations stay under Chats in your account."],
   },
 ];
 

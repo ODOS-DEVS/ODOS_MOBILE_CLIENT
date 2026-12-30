@@ -90,7 +90,7 @@ export function resolveCta(
       state: "needs",
       label: cta.label,
       reason: forSellers
-        ? `This is part of the Seller Centre. Log in with your shop account to ${lower(cta.label)}.`
+        ? `This is part of the Seller Center. Log in with your shop account to ${lower(cta.label)}.`
         : `Log in to ${lower(cta.label)}.`,
       action: { label: "Log in", href: loginHref(returnTo) },
     };
@@ -101,7 +101,7 @@ export function resolveCta(
       return {
         state: "needs",
         label: cta.label,
-        reason: "This opens once your vendor account is approved.",
+        reason: "This opens once your application to sell is approved.",
         action: { label: "Check your application", href: "/account?tab=vendor" },
       };
     }
@@ -110,7 +110,7 @@ export function resolveCta(
         ? "for businesses that offer services on ODOS"
         : cta.requires === "product_vendor"
           ? "for businesses that sell products on ODOS"
-          : "for ODOS vendors";
+          : "for shops on ODOS";
     return {
       state: "needs",
       label: cta.label,
@@ -124,14 +124,14 @@ export function resolveCta(
     return {
       state: "needs",
       label: cta.label,
-      reason: "Your store doesn't offer services yet. Switch services on in the Seller Centre to use this.",
+      reason: "Your shop doesn't offer services yet. Switch services on in the Seller Center to use this.",
       action: { label: "Start offering services", href: "/seller/services" },
     };
   }
   return {
     state: "needs",
     label: cta.label,
-    reason: "Your store is set up for services only. Ask ODOS support to review your shop for selling products.",
+    reason: "Your shop is set up for services only. Ask ODOS support to open it for selling products.",
     action: { label: "Ask ODOS support", href: "/help/chat" },
   };
 }

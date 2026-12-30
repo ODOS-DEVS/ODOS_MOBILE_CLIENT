@@ -170,6 +170,7 @@ export const toBooking = (raw: Raw): Booking => ({
   id: raw.id,
   bookingNumber: raw.booking_number,
   hasReview: Boolean(raw.has_review),
+  awaitingConfirmation: Boolean(raw.awaiting_confirmation),
   serviceId: raw.service_id,
   storeId: raw.store_id,
   status: toBookingStatus(raw.status),

@@ -17,7 +17,7 @@ export function HomeStores({ config, inset }: HomeSectionProps) {
     return pinned(rows, config.featured, ({ store }) => store.id).slice(0, config.limit ?? 6);
   }, [config.featured, config.limit, coords, stores]);
 
-  if (isLoading) return <SectionWaiting inset={inset} height={200} label="stores" />;
+  if (isLoading) return <SectionWaiting inset={inset} height={200} label="shops" />;
   if (!shown.length) return null;
 
   return (

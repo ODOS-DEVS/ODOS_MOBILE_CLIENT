@@ -241,6 +241,8 @@ export type Booking = {
   id: string;
   bookingNumber: string;
   hasReview: boolean;
+  /** The work is done and ODOS still holds the payment, until the shopper says so or the wait runs out. */
+  awaitingConfirmation: boolean;
   serviceId: string;
   storeId: string;
   status: BookingStatus;
