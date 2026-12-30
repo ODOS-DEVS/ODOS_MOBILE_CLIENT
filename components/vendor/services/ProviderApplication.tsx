@@ -131,7 +131,7 @@ function Application({ state, onSent }: { state: ProviderState; onSent: (state: 
         {step === 0 ? (
           <>
             <Txt color="muted">
-              {asked ? "Your previous answers are below. Change what was asked for and send it again." : "You’re already a checked ODOS vendor, so this is short. We only need to know about the work itself."}
+              {asked ? "Your previous answers are below. Change what was asked for and send it again." : "ODOS already knows your shop, so this is short. We only need to know about the work itself."}
             </Txt>
             <TextField label="What work do you do?" value={headline} onChangeText={set(setHeadline)} maxLength={160} placeholder="Electrical installation and fault-finding" containerStyle={styles.field} />
 

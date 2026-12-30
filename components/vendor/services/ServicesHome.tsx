@@ -170,7 +170,7 @@ export function StandingNotice({ state }: { state: ProviderState }) {
       message={
         state.profileOnly
           ? "Your shop is already approved, so we only need to know about the work itself."
-          : "ODOS checks every service provider. It’s short: you’re already an approved vendor, so we only need your service details."
+          : "ODOS checks every service provider. It’s short: your shop is already approved, so we only need your service details."
       }
       action={apply("Apply to offer services")}
     />

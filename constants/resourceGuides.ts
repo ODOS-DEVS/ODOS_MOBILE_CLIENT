@@ -97,7 +97,7 @@ export const RESOURCE_GUIDES: Guide[] = [
       {
         title: "Find something to buy",
         body: [
-          "There are three ways in. Search by product or shop name, browse the category tabs, or open Markets to shop a specific seller's storefront.",
+          "There are three ways in. Search by product or shop name, browse the category tabs, or open Markets to see what a market's shops sell.",
           "You can browse all of this as a guest. You only need an account once you check out.",
         ],
         action: { label: "Browse markets", href: "/(root)/screens/stores/stores" },
