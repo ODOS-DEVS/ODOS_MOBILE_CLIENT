@@ -147,12 +147,14 @@ export function useLoyalty({ withHistory = false }: { withHistory?: boolean } = 
   }, [userId]);
 
   useEffect(() => {
+    // While the login is still being restored the server can only refuse.
+    if (!userId) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- marks the points as loading before asking
     void fetchAccount();
     if (withHistory) {
       void fetchTransactionHistory();
     }
-  }, [fetchAccount, fetchTransactionHistory, withHistory]);
+  }, [fetchAccount, fetchTransactionHistory, userId, withHistory]);
 
   return {
     account,
