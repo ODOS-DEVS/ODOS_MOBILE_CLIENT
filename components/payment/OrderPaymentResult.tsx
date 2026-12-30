@@ -11,9 +11,11 @@ import { verifyCheckoutSessionRequest } from "@/services/checkoutService";
 import { ordersService } from "@/services/ordersService";
 import type { PaymentVerification } from "@/types/order";
 import { paymentOutcome } from "@/utils/paymentOutcome";
-import { forgetPendingPayment } from "@/utils/pendingPayment";
+import { forgetPendingPayment, usePendingPayment } from "@/utils/pendingPayment";
 import { problemText } from "@/utils/problemText";
+import * as Linking from "expo-linking";
 import { router } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
 type Answer = { order: PaymentVerification } | { booking: Awaited<ReturnType<typeof checkBookingPayment>> };
@@ -28,6 +30,8 @@ export function OrderPaymentResult({ reference, token }: { reference: string; to
   const { showErrorToast, showInfoToast } = useToast();
   const afterPurchase = useAfterPurchase();
   const [isCancelling, setIsCancelling] = useState(false);
+  const pending = usePendingPayment();
+  const payPage = pending?.reference === reference ? pending.page : undefined;
 
   const check = useCallback(async (): Promise<Answer> => {
     try {
@@ -134,14 +138,24 @@ export function OrderPaymentResult({ reference, token }: { reference: string; to
         setIsCancelling(false);
       }
     };
+    const finishPaying = async (page: string) => {
+      await WebBrowser.openAuthSessionAsync(page, Linking.createURL("/payments/return")).catch(() => null);
+      await again();
+    };
     return (
       <ResultView
         tone="waiting"
         title="Waiting for your payment"
-        message="Approve the prompt on your phone to finish paying. This page updates itself the moment it comes through."
+        message={`${
+          order.payment_type === "momo" ? "Approve the prompt on your phone" : "Follow the steps on the payment page"
+        } to finish paying. This page updates itself the moment it comes through.`}
         actions={
           <>
-            <Button full size="lg" variant="accent" label="Check now" loading={isChecking} onPress={() => void again()} />
+            {payPage ? (
+              <Button full size="lg" variant="accent" label="Open the payment page" onPress={() => void finishPaying(payPage)} />
+            ) : (
+              <Button full size="lg" variant="accent" label="Check now" loading={isChecking} onPress={() => void again()} />
+            )}
             <Button full size="lg" variant="outline" label="View your orders" onPress={openOrders} />
             <Button full variant="ghost" label="I'm not paying for this" loading={isCancelling} onPress={() => void giveUp()} />
           </>
@@ -164,7 +178,18 @@ export function OrderPaymentResult({ reference, token }: { reference: string; to
       }
       actions={
         <>
-          <Button full size="lg" variant="accent" label="Back to cart" onPress={() => router.replace("/(root)/(tabs)/cart")} />
+          {order.source === "buy_now" && order.items[0] ? (
+            // It never went through the cart, so the way to try again is its own page.
+            <Button
+              full
+              size="lg"
+              variant="accent"
+              label="Back to the product"
+              onPress={() => router.dismissTo({ pathname: "/(root)/screens/[id]", params: { id: order.items[0].product_id } })}
+            />
+          ) : (
+            <Button full size="lg" variant="accent" label="Back to cart" onPress={() => router.replace("/(root)/(tabs)/cart")} />
+          )}
           <Button full size="lg" variant="outline" label="View your orders" onPress={openOrders} />
         </>
       }

@@ -62,7 +62,7 @@ export function usePlaceOrder() {
         const back = Linking.createURL("/payments/return");
         const session = await createCheckoutSessionRequest(accessToken, { ...order, callback_url: back, cancel_url: back });
         // Noted before leaving the app, so the payment can be found again if nobody comes back this way.
-        rememberPendingPayment(session.reference, "order", session.order_id);
+        rememberPendingPayment(session.reference, "order", session.order_id, session.authorization_url);
         const result = await WebBrowser.openAuthSessionAsync(session.authorization_url, back).catch(() => null);
         router.replace({
           pathname: "/payments/return",

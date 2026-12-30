@@ -148,9 +148,9 @@ export function orderStateCopy(order: Order): OrderStateCopy {
   if (status === "pending_payment") {
     if (norm(order.payment_status) === "pending") {
       return {
-        label: "Checking your payment",
+        label: "Waiting for your payment",
         detail:
-          "We're confirming your payment with the provider. Please don't pay again. We'll update this order as soon as we hear back.",
+          "If you've already paid, there's no need to pay again. This order updates as soon as your payment is confirmed.",
         tone: "pending",
       };
     }

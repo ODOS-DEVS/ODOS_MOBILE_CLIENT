@@ -54,7 +54,7 @@ import { resolveApiMediaUrl, resolveImageSource } from "@/utils/media";
 import { productImages } from "@/utils/productImages";
 import { shareProduct } from "@/utils/shareCatalog";
 import { cleanOptions, initialOption, missingChoice } from "@/utils/variantChoice";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type ScrollViewInstance, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -291,8 +291,7 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
   };
 
   const buyNow = () => {
-    if (!requireAuth({ title: "Log in to buy now", message: "Log in or create an account to go straight to checkout." })) return;
-    router.push({
+    const next: Href = {
       pathname: "/(root)/screens/Checkout",
       params: {
         id: product.id,
@@ -305,7 +304,8 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
         selectedSize: size ?? "",
         quantity: String(count),
       },
-    });
+    };
+    if (requireAuth({ title: "Log in to buy now", message: "Log in or create an account to go straight to checkout.", next })) router.push(next);
   };
 
   const talk = offer.agreed?.negotiationId ?? offer.open?.id;

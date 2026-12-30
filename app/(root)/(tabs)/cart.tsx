@@ -15,7 +15,7 @@ import { useResponsive } from "@/styles/responsive";
 import { cartSubtotal, groupLines, lineProblem } from "@/utils/cartLines";
 import { pinOf, visitsOf } from "@/utils/delivery";
 import { matchGhanaRegion } from "@/utils/ghanaLocations";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, type Href } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -77,8 +77,9 @@ export default function CartScreen() {
   };
 
   const checkout = () => {
-    if (requireAuth({ title: "Log in to check out", message: "Log in or create an account to place your order. Your cart stays as it is." })) {
-      router.push({ pathname: "/(root)/screens/Checkout", params: { mode: "cart" } });
+    const next: Href = { pathname: "/(root)/screens/Checkout", params: { mode: "cart" } };
+    if (requireAuth({ title: "Log in to check out", message: "Log in or create an account to place your order. Your cart stays as it is.", next })) {
+      router.push(next);
     }
   };
 

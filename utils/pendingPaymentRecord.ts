@@ -10,6 +10,8 @@ export type PendingPayment = {
   at: number;
   /** The order or booking it pays for. */
   targetId?: string;
+  /** The provider's page, to go back to when it was closed too soon. */
+  page?: string;
 };
 
 const KINDS = ["order", "topup", "booking"];

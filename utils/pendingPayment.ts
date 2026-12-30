@@ -29,8 +29,8 @@ export function readPendingPayment(): PendingPayment | null {
   return value;
 }
 
-export function rememberPendingPayment(reference: string, kind: PendingPaymentKind, targetId?: string) {
-  if (reference) set({ reference, kind, at: Date.now(), targetId });
+export function rememberPendingPayment(reference: string, kind: PendingPaymentKind, targetId?: string, page?: string) {
+  if (reference) set({ reference, kind, at: Date.now(), targetId, page });
 }
 
 /** Forgets it. With a reference, only if that is the payment being remembered. */

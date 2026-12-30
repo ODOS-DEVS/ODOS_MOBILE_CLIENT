@@ -233,14 +233,18 @@ function OrderPage({ order, ...controls }: PageProps) {
   row(ability.can, { icon: "circle-x", title: ability.requiresReview ? "Ask to cancel" : "Cancel this order", destructive: true, onPress: () => setSheet("cancel") });
   row(order.status === "cancelled", { icon: "trash-2", title: "Remove from your orders", destructive: true, onPress: () => void act.remove() });
 
+  const checkPayment = () =>
+    router.push({ pathname: "/payments/return", params: { reference: order.payment_reference ?? "", kind: "order" } });
   const main =
     running && everything
       ? { icon: "package-check" as const, label: coming.length > 1 ? "I have everything" : "I have my order", busy: act.busy === "receive", go: () => void act.receive() }
       : running && shopMap && stage.headline === "Ready to collect"
         ? { icon: "navigation" as const, label: "Get directions", busy: false, go: directions }
-        : (delivered || closed) && act.canBuyAgain
-          ? { icon: "rotate-cw" as const, label: "Buy again", busy: act.busy === "again", go: () => void act.buyAgain() }
-          : null;
+        : order.status === "pending_payment" && order.payment_reference
+          ? { icon: "refresh-cw" as const, label: "Check my payment", busy: false, go: checkPayment }
+          : (delivered || closed) && act.canBuyAgain
+            ? { icon: "rotate-cw" as const, label: "Buy again", busy: act.busy === "again", go: () => void act.buyAgain() }
+            : null;
 
   const renderPackage = (pkg: PackageView) => {
     const { storeId } = pkg;
