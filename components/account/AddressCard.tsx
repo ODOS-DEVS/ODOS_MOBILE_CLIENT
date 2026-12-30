@@ -4,6 +4,14 @@ import { useTheme } from "@/context/ThemeContext";
 import React from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
+/** Where it is on one line. Many type the house number into the street, or the town as the area, so nothing is said twice. */
+function placeLine({ houseNumber, street, area, city }: Address) {
+  const said = (street ?? "").trim().toLowerCase();
+  const number = houseNumber?.trim();
+  const sameTown = area?.trim().toLowerCase() === city?.trim().toLowerCase();
+  return [number && !said.startsWith(number.toLowerCase()) ? number : null, street, sameTown ? null : area, city].filter(Boolean).join(", ");
+}
+
 /** One saved address. */
 export function AddressCard({
   address,
@@ -21,7 +29,7 @@ export function AddressCard({
 }) {
   const { colors } = useTheme();
   const name = address.label ?? "Address";
-  const where = [address.houseNumber, address.street, address.area, address.city].filter(Boolean).join(", ");
+  const where = placeLine(address);
   const person = [address.fullName, address.phone].filter(Boolean).join(", ");
   return (
     <Card outline style={styles.card}>

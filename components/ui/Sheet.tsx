@@ -56,13 +56,15 @@ export type SheetProps = {
   footer?: React.ReactNode;
   /** Turn off for a body that scrolls itself, such as a FlatList. */
   scroll?: boolean;
+  /** For a sheet with steps: which one is showing. Each starts at its top. */
+  page?: number;
 };
 
 /**
  * A panel from the bottom edge. It closes by the cross, a tap outside, the back
  * button, or by pulling its header down.
  */
-export function Sheet({ open, onClose, title, description, children, footer, scroll = true }: SheetProps) {
+export function Sheet({ open, onClose, title, description, children, footer, scroll = true, page }: SheetProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -166,6 +168,7 @@ export function Sheet({ open, onClose, title, description, children, footer, scr
             </View>
             {scroll ? (
               <ScrollView
+                key={page}
                 style={styles.shrink}
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={[styles.body, { paddingBottom: footer ? 20 : safeBottom + 12 }]}

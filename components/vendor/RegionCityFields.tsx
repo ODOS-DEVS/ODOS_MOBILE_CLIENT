@@ -38,7 +38,8 @@ export function RegionCityFields({
         allowCustom
         disabled={!region}
         onChange={(next) => onChange({ region, city: next })}
-        errorMessage={errors.city}
+        // Without a region this one cannot be answered yet, so only the region is asked for.
+        errorMessage={region ? errors.city : undefined}
       />
     </>
   );
