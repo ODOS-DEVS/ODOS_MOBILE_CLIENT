@@ -1,4 +1,4 @@
-import { Txt } from "@/components/ui";
+import { formatMoney, Txt } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import React from "react";
 import { StyleSheet, View } from "react-native";
@@ -9,7 +9,7 @@ const TIERS = Object.keys(LEVELS);
 export const levelName = (tier: string) => LEVELS[tier] ?? tier;
 
 /** How far a shopper has got through the three levels: a bar for each step between them. */
-export function LevelPath({ tier, percent }: { tier: string; percent: number }) {
+export function LevelPath({ tier, percent, toSpend }: { tier: string; percent: number; /** What is left to spend before the next level. */ toSpend?: number | null }) {
   const { colors } = useTheme();
   const at = Math.max(0, TIERS.indexOf(tier));
   const next = TIERS[at + 1];
@@ -38,7 +38,9 @@ export function LevelPath({ tier, percent }: { tier: string; percent: number }) 
       </View>
       <Txt variant="small" color="muted">
         {next
-          ? share >= 1
+          ? toSpend
+            ? `Spend ${formatMoney(toSpend)} more to reach ${levelName(next)}`
+            : share >= 1
             ? `${Math.round(share)}% of the way to ${levelName(next)}`
             : `Every order takes you closer to ${levelName(next)}`
           : "You are at the top level"}

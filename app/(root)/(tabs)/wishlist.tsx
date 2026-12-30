@@ -136,7 +136,7 @@ export default function SavedItemsScreen() {
               ) : null}
               {ready.length > 1 || !user ? (
                 <View style={styles.actions}>
-                  {ready.length > 1 ? <Button label={`Add ${ready.length} to cart`} icon="shopping-bag" variant="accent" style={styles.grow} onPress={() => void add(ready)} /> : null}
+                  {ready.length > 1 ? <Button label={`Add ${itemsWord(ready.length)} to cart`} icon="shopping-bag" variant="outline" style={styles.grow} onPress={() => void add(ready)} /> : null}
                   {user ? null : <Button label="Log in" variant="outline" style={styles.grow} onPress={() => openSignInFromApp(router)} />}
                 </View>
               ) : null}

@@ -103,7 +103,7 @@ export default function RewardsScreen() {
                     : `At ${POINTS_PER_CEDI} you can turn them into money`}
                 </Txt>
               </View>
-              <LevelPath tier={account.tier_level} percent={account.tier_progress_percent} />
+              <LevelPath tier={account.tier_level} percent={account.tier_progress_percent} toSpend={account.spend_to_next_level} />
             </Card>
 
             <View>

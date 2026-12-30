@@ -117,11 +117,13 @@ export default function FlashSalesScreen() {
             {event ? (
               <View style={[styles.clock, { marginHorizontal: pad, backgroundColor: colors.accentSoft }]}>
                 <Icon name="zap" size={18} color={colors.accentInk} filled />
-                <View style={styles.words}>
-                  <Txt variant="label">Ends in</Txt>
-                  {event.subtitle ? <Txt variant="small">{event.subtitle}</Txt> : null}
+                <Txt variant="label" style={styles.words}>
+                  {event.subtitle || "Flash sale"}
+                </Txt>
+                <View style={styles.ends}>
+                  <Txt variant="small">Ends in</Txt>
+                  <FlashClock endsAt={event.endsAt} />
                 </View>
-                <FlashClock endsAt={event.endsAt} />
               </View>
             ) : null}
             {events.length > 1 ? (
@@ -164,6 +166,7 @@ const styles = StyleSheet.create({
   coming: { marginTop: 26 },
   clock: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: radius.lg, borderCurve: "continuous", marginTop: 4, marginBottom: 14, paddingHorizontal: 14, paddingVertical: 10 },
   words: { flex: 1, minWidth: 0 },
+  ends: { alignItems: "center", gap: 3 },
   units: { gap: 4, marginTop: 6 },
   track: { height: 4, borderRadius: radius.full, overflow: "hidden" },
   gone: { height: 4, borderRadius: radius.full },

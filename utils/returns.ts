@@ -17,7 +17,7 @@ const COPY: Record<string, StatusCopy> = {
   under_review: REVIEW,
   in_review: REVIEW,
   approved: { label: "Approved", tone: "success", next: "Approved. We'll tell you how to send the item back if it's needed." },
-  awaiting_return: { label: "Send it back", tone: "accent", next: "Approved. Send the item back so the seller can check it." },
+  awaiting_return: { label: "Send it back", tone: "warning", next: "Approved. Message the shop to agree how it goes back, so they can check it." },
   received: { label: "Item received", tone: "accent", next: "The seller has the item back. Your refund or exchange is next." },
   refunded: { label: "Refunded", tone: "success", next: "Your refund has been issued." },
   exchanged: { label: "Exchanged", tone: "success", next: "Your exchange is done." },

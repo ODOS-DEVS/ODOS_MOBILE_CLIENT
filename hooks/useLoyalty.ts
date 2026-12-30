@@ -18,6 +18,8 @@ export interface LoyaltyAccount {
   total_points: number;
   tier_level: 'bronze' | 'silver' | 'gold';
   tier_progress_percent: number;
+  /** Null at the top level. Missing from an older server. */
+  spend_to_next_level?: number | null;
   lifetime_spend: number;
   tier_upgraded_at?: string;
   benefits: {

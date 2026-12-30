@@ -90,7 +90,9 @@ export default function CartScreen() {
         ? "One shop isn't taking orders. Remove its items to go on."
         : `${closed.length} shops aren't taking orders. Remove their items to go on.`
       : stuck.length > 0
-        ? stuck.length === 1
+        ? stuck.every((line) => line.toChoose && !lineProblem(line))
+          ? `Choose a size or colour for ${stuck.length === 1 ? "1 item" : `${stuck.length} items`} to check out.`
+          : stuck.length === 1
           ? "One item needs a change before you can check out."
           : `${stuck.length} items need a change before you can check out.`
         : null;

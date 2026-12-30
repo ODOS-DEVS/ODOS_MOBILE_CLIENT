@@ -91,7 +91,7 @@ export default function MarketScreen() {
           </View>
           {kinds.length > 1 ? (
             <ChipRow inset={pad}>
-              <Chip label="All stalls" selected={!kind} onPress={() => setKind(null)} />
+              <Chip label="All" selected={!kind} onPress={() => setKind(null)} />
               {kinds.map((name) => (
                 <Chip key={name} label={name} selected={kind === name} onPress={() => setKind(kind === name ? null : name)} />
               ))}
