@@ -28,7 +28,7 @@ export function BookingFacts({ booking, viewer }: { booking: Booking; viewer: Pa
   const { colors } = useTheme();
   const when = bookingWhen(booking);
   const where = bookingAddress(booking);
-  const place = viewer === "provider" && booking.locationMode === "customer" ? "You go to them" : viewer === "provider" && booking.locationMode === "provider" ? "They come to you" : placeLabel(booking.locationMode);
+  const place = placeLabel(booking.locationMode, viewer);
   const person = booking.assignedMember;
   const facts: { icon: IconName; text: string; more?: string }[] = [
     {

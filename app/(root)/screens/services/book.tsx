@@ -20,10 +20,10 @@ import { createBooking } from "@/services/serviceMarketplaceService";
 import { useResponsive } from "@/styles/responsive";
 import type { BookingDraft, ServiceDetail, ServiceLocationMode, TimeWindow } from "@/types/service";
 import { bookableDays, dayLabel, timeLabel } from "@/utils/bookingDays";
-import { cancellationTermsText } from "@/utils/bookingTerms";
+import { cancellationRefundPreview, cancellationTermsText } from "@/utils/bookingTerms";
 import { problemText } from "@/utils/problemText";
-import { missingBookingField, missingForPrice, placeLabel, TIME_WINDOWS } from "@/utils/serviceBookings";
-import { router, useLocalSearchParams } from "expo-router";
+import { isQuoted, missingBookingField, missingForPrice, placeLabel, TIME_WINDOWS } from "@/utils/serviceBookings";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -37,6 +37,8 @@ export default function BookServiceScreen() {
   const { serviceId = "", packageId } = useLocalSearchParams<{ serviceId: string; packageId?: string }>();
   const { colors } = useTheme();
   const { service, problem, refresh } = useService(serviceId);
+  // An old link can still lead here. There is no price to pay until the provider names one.
+  if (service && isQuoted(service)) return <Redirect href={{ pathname: "/(root)/screens/services/quote", params: { serviceId } } as never} />;
   if (service) return <BookingForm key={service.id} service={service} firstPackage={packageId ?? null} />;
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -109,7 +111,14 @@ function BookingForm({ service, firstPackage }: { service: ServiceDetail; firstP
   const instant = service.bookingType === "instant";
   const total = price?.totalAmount ?? null;
   const upfront = service.paymentTiming === "upfront";
-  const terms = cancellationTermsText({ freeHours: service.cancellationFreeHours, feePercent: service.cancellationFeePercent });
+  const cancelling = { freeHours: service.cancellationFreeHours, feePercent: service.cancellationFeePercent };
+  // A start this close is already past the free time, so promising it would be wrong.
+  const late = total !== null && cancellationRefundPreview(cancelling, { amountPaid: total, scheduledStartAt: timed ? start : null });
+  const terms = late && late.late
+    ? late.refund > 0
+      ? `This is too soon for free cancellation. If you cancel, you get ${formatMoney(late.refund)} back.`
+      : "This is too soon for free cancellation. If you cancel, you get nothing back."
+    : cancellationTermsText(cancelling);
 
   const book = async () => {
     if (!requireAuth({ title: "Log in to book", message: "Your booking and its payment stay in your ODOS account." }) || !accessToken) return;

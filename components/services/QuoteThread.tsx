@@ -50,7 +50,7 @@ export function QuoteThread({ quotation, viewer, open, onRemoveFile }: { quotati
 /** What was asked for, as the first message. */
 function Brief({ quotation, mine }: { quotation: Quotation; mine: boolean }) {
   const { colors } = useTheme();
-  const place = [placeLabel(quotation.locationMode), quotation.locationCity].filter(Boolean).join(", ");
+  const place = [placeLabel(quotation.locationMode, mine ? "customer" : "provider"), quotation.locationCity].filter(Boolean).join(", ");
   const ink = mine ? "background" : "foreground";
   const facts: [IconName, string][] = [
     ...(quotation.preferredDate ? [["calendar", fromDay(quotation.preferredDate.slice(0, 10)).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "long" })] as [IconName, string]] : []),

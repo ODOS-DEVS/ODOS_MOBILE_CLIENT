@@ -119,14 +119,21 @@ export function completionOpensAt(startAt: string | null, now: number): Date | n
 export const canCustomerCancel = (status: BookingStatus) =>
   status === "pending_provider" || status === "pending_payment" || status === "confirmed";
 
-/** Where the work happens, as a shopper reads it. The seller's own forms say it in the first person. */
+/** Where the work happens, as a shopper reads it unless told the provider is reading. */
 const PLACES: Record<ServiceLocationMode, string> = {
   provider: "At their place",
   customer: "Comes to you",
   remote: "Online",
   agreed: "Arranged with you",
 };
-export const placeLabel = (mode: string | null | undefined) => (mode ? (PLACES[mode as ServiceLocationMode] ?? null) : null);
+const PLACES_FOR_PROVIDER: Record<ServiceLocationMode, string> = {
+  provider: "They come to you",
+  customer: "You go to them",
+  remote: "Online",
+  agreed: "To be arranged",
+};
+export const placeLabel = (mode: string | null | undefined, viewer: "customer" | "provider" = "customer") =>
+  mode ? ((viewer === "provider" ? PLACES_FOR_PROVIDER : PLACES)[mode as ServiceLocationMode] ?? null) : null;
 
 export const TIME_WINDOWS: { value: TimeWindow; label: string }[] = [
   { value: "any", label: "Any time" },
