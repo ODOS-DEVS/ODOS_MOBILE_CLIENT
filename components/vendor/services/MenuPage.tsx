@@ -22,14 +22,15 @@ export function MenuPage({ serviceId }: { serviceId: string }) {
   const { showSuccessToast, showErrorToast } = useToast();
   const listing = useListing(serviceId);
   const menu = useListingMenu(serviceId);
-  const [editing, setEditing] = useState<Editing | null>(null);
+  // Counted, so each new line starts with an empty form.
+  const [editing, setEditing] = useState<(Editing & { key: number }) | null>(null);
   const [open, setOpen] = useState(false);
   const status = listing.data?.status;
   const refresh = async () => {
     await Promise.all([menu.refresh(), listing.refresh()]);
   };
   const edit = (next: Editing) => {
-    setEditing(next);
+    setEditing((now) => ({ ...next, key: (now?.key ?? 0) + 1 }));
     setOpen(true);
   };
 
@@ -93,10 +94,10 @@ export function MenuPage({ serviceId }: { serviceId: string }) {
         </SellerScroll>
       )}
       {editing?.kind === "package" ? (
-        <PackageSheet key={editing.row?.id ?? "new"} open={open} onClose={() => setOpen(false)} serviceId={serviceId} status={status} row={editing.row} count={packages.length} onSaved={() => void refresh()} />
+        <PackageSheet key={editing.key} open={open} onClose={() => setOpen(false)} serviceId={serviceId} status={status} row={editing.row} count={packages.length} onSaved={() => void refresh()} />
       ) : null}
       {editing?.kind === "extra" ? (
-        <ExtraSheet key={editing.row?.id ?? "new"} open={open} onClose={() => setOpen(false)} serviceId={serviceId} status={status} row={editing.row} count={addons.length} onSaved={() => void refresh()} />
+        <ExtraSheet key={editing.key} open={open} onClose={() => setOpen(false)} serviceId={serviceId} status={status} row={editing.row} count={addons.length} onSaved={() => void refresh()} />
       ) : null}
     </SellerScreen>
   );

@@ -1,10 +1,13 @@
-import { Button, confirm, haptic, Notice, Sheet, TextField, ToggleRow } from "@/components/ui";
+import { Button, confirm, haptic, Sheet, TextField, ToggleRow } from "@/components/ui";
 import { ListField } from "@/components/vendor/services/ListField";
+import { SheetSave } from "@/components/vendor/services/MenuSheets";
 import { useToast } from "@/context/ToastContext";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { removeTeamMember, saveTeamMember } from "@/services/vendorServicesService";
 import type { TeamMember } from "@/types/service";
+import { newCreateKey } from "@/utils/ownServices";
 import { problemText } from "@/utils/problemText";
+import { EMAIL_SHAPE } from "@/utils/storeProfileForm";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -22,6 +25,7 @@ export function MemberSheet({ open, onClose, member, count, onSaved }: { open: b
   const [isActive, setIsActive] = useState(member?.isActive ?? true);
   const [busy, setBusy] = useState<"save" | "remove" | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [createKey] = useState(newCreateKey);
 
   const run = async (kind: "save" | "remove", work: () => Promise<unknown>, done: string) => {
     setBusy(kind);
@@ -41,6 +45,7 @@ export function MemberSheet({ open, onClose, member, count, onSaved }: { open: b
   };
   const save = () => {
     if (fullName.trim().length < 2) return setRefusal("Give their full name.");
+    if (email.trim() && !EMAIL_SHAPE.test(email.trim())) return setRefusal("Check their email, or leave it empty.");
     if (!accessToken) return;
     void run(
       "save",
@@ -55,7 +60,7 @@ export function MemberSheet({ open, onClose, member, count, onSaved }: { open: b
           isPublic,
           isActive,
           sortOrder: member?.sortOrder ?? count,
-        }),
+        }, createKey),
       member ? "Saved." : `${fullName.trim()} is on your team.`,
     );
   };
@@ -71,7 +76,7 @@ export function MemberSheet({ open, onClose, member, count, onSaved }: { open: b
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title={member ? member.fullName : "Add someone"} footer={<Button full size="lg" variant="accent" label={member ? "Save changes" : "Add to team"} loading={busy === "save"} disabled={busy === "remove"} onPress={save} />}>
+    <Sheet open={open} onClose={onClose} title={member ? member.fullName : "Add someone"} footer={<SheetSave label={member ? "Save changes" : "Add to team"} saving={busy === "save"} disabled={busy === "remove"} problem={refusal} onPress={save} />}>
       <TextField label="Full name" value={fullName} onChangeText={setFullName} maxLength={160} placeholder="Ama Boateng" autoCapitalize="words" containerStyle={styles.field} />
       <TextField label="What they do" hint="Optional" value={roleTitle} onChangeText={setRoleTitle} maxLength={120} placeholder="Senior stylist" containerStyle={styles.field} />
       <TextField label="Phone" hint="Only you see this" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={30} containerStyle={styles.field} />
@@ -81,7 +86,6 @@ export function MemberSheet({ open, onClose, member, count, onSaved }: { open: b
         <ToggleRow title="Show them on your page" description="Customers see their name, what they do and what they’re good at." value={isPublic} onChange={setIsPublic} />
         {member ? <ToggleRow title="Still working here" description="Turn this off when someone leaves. Past bookings keep their name." value={isActive} onChange={setIsActive} /> : null}
       </View>
-      {refusal ? <Notice tone="danger" message={refusal} /> : null}
       {member ? <Button variant="ghost" icon="trash-2" label="Remove from the team" loading={busy === "remove"} onPress={() => void remove()} style={styles.start} /> : null}
     </Sheet>
   );

@@ -6,6 +6,7 @@ import { useToast } from "@/context/ToastContext";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { saveAddon, savePackage } from "@/services/vendorServicesService";
 import type { ServiceAddon, ServicePackage } from "@/types/service";
+import { newCreateKey } from "@/utils/ownServices";
 import { parseCedis } from "@/utils/priceInput";
 import { problemText } from "@/utils/problemText";
 import { menuEditTriggersReview } from "@/utils/serviceReview";
@@ -31,6 +32,7 @@ function useSheetSave(onClose: () => void, onSaved: () => void) {
   const { showSuccessToast } = useToast();
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [createKey] = useState(newCreateKey);
   const run = async (save: () => Promise<unknown>, done: string) => {
     setProblem(null);
     setSaving(true);
@@ -47,12 +49,22 @@ function useSheetSave(onClose: () => void, onSaved: () => void) {
       setSaving(false);
     }
   };
-  return { saving, problem, run };
+  return { saving, problem, setProblem, run, createKey };
+}
+
+/** The button, with why it didn't work beside it: the fields above may be scrolled out of sight. */
+export function SheetSave({ label, saving, disabled, problem, onPress }: { label: string; saving: boolean; disabled?: boolean; problem: string | null; onPress: () => void }) {
+  return (
+    <View style={styles.save}>
+      {problem ? <Notice tone="danger" message={problem} /> : null}
+      <Button full size="lg" variant="accent" label={label} loading={saving} disabled={disabled} onPress={onPress} />
+    </View>
+  );
 }
 
 export function PackageSheet({ open, onClose, serviceId, status, row, count, onSaved }: SheetProps<ServicePackage>) {
   const { accessToken } = useVendorSession();
-  const { saving, problem, run } = useSheetSave(onClose, onSaved);
+  const { saving, problem, setProblem, run, createKey } = useSheetSave(onClose, onSaved);
   const [name, setName] = useState(row?.name ?? "");
   const [description, setDescription] = useState(row?.description ?? "");
   const [price, setPrice] = useState(row ? String(row.price) : "");
@@ -68,7 +80,11 @@ export function PackageSheet({ open, onClose, serviceId, status, row, count, onS
 
   const save = () => {
     setAsked(true);
-    if (!ready || !accessToken) return haptic.error();
+    if (!ready || !accessToken) {
+      haptic.error();
+      setProblem(name.trim().length < 2 ? "Give the package a name." : !money.amount ? (money.problem ?? "Set a price.") : "Check how long it takes.");
+      return;
+    }
     void run(
       () =>
         savePackage(accessToken, serviceId, row?.id ?? null, {
@@ -80,7 +96,7 @@ export function PackageSheet({ open, onClose, serviceId, status, row, count, onS
           minQuantity: Math.max(1, Number(least) || 1),
           isActive: offered,
           sortOrder: row?.sortOrder ?? count,
-        }),
+        }, createKey),
       row ? "Package updated." : "Package added.",
     );
   };
@@ -90,7 +106,7 @@ export function PackageSheet({ open, onClose, serviceId, status, row, count, onS
       open={open}
       onClose={onClose}
       title={row ? "Edit package" : "New package"}
-      footer={<Button full size="lg" variant="accent" label={review ? "Save and send for review" : "Save package"} loading={saving} onPress={save} />}
+      footer={<SheetSave label={review ? "Save and send for review" : "Save package"} saving={saving} problem={problem} onPress={save} />}
     >
       <TextField label="What is it called?" value={name} onChangeText={setName} maxLength={140} errorMessage={asked && name.trim().length < 2 ? "Give it a name." : undefined} placeholder="Knotless, medium" containerStyle={styles.field} />
       <CedisField label="Price" value={price} onChangeText={setPrice} errorMessage={asked && !money.amount ? (money.problem ?? "Set a price.") : undefined} placeholder="250" containerStyle={styles.field} />
@@ -111,14 +127,13 @@ export function PackageSheet({ open, onClose, serviceId, status, row, count, onS
         </View>
       ) : null}
       {review ? <Notice tone="warning" message={REVIEW} /> : null}
-      {problem ? <Notice tone="danger" message={problem} /> : null}
     </Sheet>
   );
 }
 
 export function ExtraSheet({ open, onClose, serviceId, status, row, count, onSaved }: SheetProps<ServiceAddon>) {
   const { accessToken } = useVendorSession();
-  const { saving, problem, run } = useSheetSave(onClose, onSaved);
+  const { saving, problem, setProblem, run, createKey } = useSheetSave(onClose, onSaved);
   const [name, setName] = useState(row?.name ?? "");
   const [description, setDescription] = useState(row?.description ?? "");
   const [price, setPrice] = useState(row ? String(row.price) : "");
@@ -134,7 +149,11 @@ export function ExtraSheet({ open, onClose, serviceId, status, row, count, onSav
 
   const save = () => {
     setAsked(true);
-    if (!ready || !accessToken) return haptic.error();
+    if (!ready || !accessToken) {
+      haptic.error();
+      setProblem(name.trim().length < 2 ? "Give the extra a name." : money.amount === null ? (money.problem ?? "Set a price.") : "Check how long it takes.");
+      return;
+    }
     void run(
       () =>
         saveAddon(accessToken, serviceId, row?.id ?? null, {
@@ -145,7 +164,7 @@ export function ExtraSheet({ open, onClose, serviceId, status, row, count, onSav
           maxQuantity: Math.min(100, Math.max(1, Number(most) || 1)),
           isActive: offered,
           sortOrder: row?.sortOrder ?? count,
-        }),
+        }, createKey),
       "Extra saved.",
     );
   };
@@ -155,7 +174,7 @@ export function ExtraSheet({ open, onClose, serviceId, status, row, count, onSav
       open={open}
       onClose={onClose}
       title={row ? "Edit extra" : "New extra"}
-      footer={<Button full size="lg" variant="accent" label={review ? "Save and send for review" : "Save extra"} loading={saving} onPress={save} />}
+      footer={<SheetSave label={review ? "Save and send for review" : "Save extra"} saving={saving} problem={problem} onPress={save} />}
     >
       <TextField label="Name" value={name} onChangeText={setName} maxLength={140} errorMessage={asked && name.trim().length < 2 ? "Give it a name." : undefined} placeholder="Hair treatment" containerStyle={styles.field} />
       <CedisField label="Price" value={price} onChangeText={setPrice} errorMessage={asked && money.amount === null ? (money.problem ?? "Set a price.") : undefined} placeholder="60" containerStyle={styles.field} />
@@ -174,12 +193,12 @@ export function ExtraSheet({ open, onClose, serviceId, status, row, count, onSav
         </View>
       ) : null}
       {review ? <Notice tone="warning" message={REVIEW} /> : null}
-      {problem ? <Notice tone="danger" message={problem} /> : null}
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
   field: { marginBottom: 0 },
+  save: { gap: 10 },
   toggle: { marginHorizontal: -16 },
 });

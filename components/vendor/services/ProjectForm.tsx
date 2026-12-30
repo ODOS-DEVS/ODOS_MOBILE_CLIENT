@@ -13,6 +13,7 @@ import { useVendorSession } from "@/hooks/useVendorSession";
 import { listMyServices, removeProject, saveProject } from "@/services/vendorServicesService";
 import type { ProviderProject } from "@/types/service";
 import { fromDay, isoDay } from "@/utils/bookingDays";
+import { newCreateKey } from "@/utils/ownServices";
 import { problemText } from "@/utils/problemText";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -33,14 +34,17 @@ const draftOf = (project?: ProviderProject) => ({
 const orNull = (value: string) => value.trim() || null;
 
 /** One finished job. It is saved first, because photos need something to belong to. */
-export function ProjectForm({ project }: { project?: ProviderProject }) {
+export function ProjectForm({ project: opened }: { project?: ProviderProject }) {
   const { accessToken } = useVendorSession();
   const { showSuccessToast, showErrorToast } = useToast();
   const { data: projects, setData: setProjects } = useProjects();
+  // As it is now: a photo added here comes back in this list, not in the one the page opened with.
+  const project = projects?.find((row) => row.id === opened?.id) ?? opened;
   const { data: services } = useSellerQuery("my-services", listMyServices);
   const [start, setStart] = useState(() => draftOf(project));
   const [draft, setDraft] = useState(start);
   const [saving, setSaving] = useState(false);
+  const [createKey] = useState(newCreateKey);
   const [removing, setRemoving] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [leaveFor, setLeaveFor] = useState<string | null>(null);
@@ -72,7 +76,7 @@ export function ProjectForm({ project }: { project?: ProviderProject }) {
         serviceId: draft.serviceId,
         isPublished: draft.isPublished,
         sortOrder: project?.sortOrder ?? projects?.length ?? 0,
-      });
+      }, createKey);
       put(saved);
       if (project) {
         setStart(draft);

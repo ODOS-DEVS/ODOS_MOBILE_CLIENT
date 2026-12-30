@@ -24,6 +24,8 @@ const PROJECTS = "/vendor/projects";
 const enc = encodeURIComponent;
 const one = (serviceId: string) => `${BASE}/${enc(serviceId)}`;
 const send = (accessToken: string, method: string, json?: unknown) => ({ method, accessToken, ...(json === undefined ? null : { json }) });
+/** A repeat with the same key answers with the first record, never a second. */
+const create = (accessToken: string, json: unknown, key: string) => ({ ...send(accessToken, "POST", json), headers: { "Idempotency-Key": key } });
 
 async function photosForm(files: PickedFile[]) {
   const form = new FormData();
@@ -103,12 +105,12 @@ export async function listMyServices(accessToken: string) {
 
 /** Whatever its status, unlike the page shoppers read. */
 export async function getMyService(accessToken: string, serviceId: string) {
-  return toDetail(await apiJson<Raw>(one(serviceId), { accessToken }));
+  const raw = await apiJson<Raw>(one(serviceId), { accessToken });
+  return { ...toDetail(raw), rejectionReason: (raw.rejection_reason ?? null) as string | null };
 }
 
-/** A repeat with the same key answers with the first listing, never a second. */
 export async function createService(accessToken: string, input: ServiceInput, key: string) {
-  return toDetail(await apiJson<Raw>(BASE, { ...send(accessToken, "POST", serviceBody(input)), headers: { "Idempotency-Key": key } }));
+  return toDetail(await apiJson<Raw>(BASE, create(accessToken, serviceBody(input), key)));
 }
 
 export async function updateService(accessToken: string, serviceId: string, input: Partial<ServiceInput>) {
@@ -164,13 +166,13 @@ export async function listMenu(accessToken: string, serviceId: string) {
   return { packages: packages.map(toPackage), addons: addons.map(toAddon) };
 }
 
-const saveLine = (kind: "packages" | "addons") => (accessToken: string, serviceId: string, id: string | null, json: unknown) =>
-  apiFetch(`${one(serviceId)}/${kind}${id ? `/${enc(id)}` : ""}`, send(accessToken, id ? "PUT" : "POST", json));
+const saveLine = (kind: "packages" | "addons") => (accessToken: string, serviceId: string, id: string | null, json: unknown, key: string) =>
+  apiFetch(`${one(serviceId)}/${kind}${id ? `/${enc(id)}` : ""}`, id ? send(accessToken, "PUT", json) : create(accessToken, json, key));
 
-export const savePackage = (accessToken: string, serviceId: string, id: string | null, input: ServicePackageInput) =>
-  saveLine("packages")(accessToken, serviceId, id, packageBody(input));
-export const saveAddon = (accessToken: string, serviceId: string, id: string | null, input: ServiceAddonInput) =>
-  saveLine("addons")(accessToken, serviceId, id, addonBody(input));
+export const savePackage = (accessToken: string, serviceId: string, id: string | null, input: ServicePackageInput, key: string) =>
+  saveLine("packages")(accessToken, serviceId, id, packageBody(input), key);
+export const saveAddon = (accessToken: string, serviceId: string, id: string | null, input: ServiceAddonInput, key: string) =>
+  saveLine("addons")(accessToken, serviceId, id, addonBody(input), key);
 
 export async function removeMenuLine(accessToken: string, serviceId: string, kind: "packages" | "addons", id: string) {
   await apiFetch(`${one(serviceId)}/${kind}/${enc(id)}`, send(accessToken, "DELETE"));
@@ -255,9 +257,9 @@ export async function listTeam(accessToken: string) {
   return (await apiJson<Raw[]>(`${BASE}/team/members`, { accessToken })).map(toTeamMember);
 }
 
-export async function saveTeamMember(accessToken: string, id: string | null, input: TeamMemberInput) {
+export async function saveTeamMember(accessToken: string, id: string | null, input: TeamMemberInput, key: string) {
   const path = `${BASE}/team/members${id ? `/${enc(id)}` : ""}`;
-  return toTeamMember(await apiJson<Raw>(path, send(accessToken, id ? "PATCH" : "POST", teamBody(input))));
+  return toTeamMember(await apiJson<Raw>(path, id ? send(accessToken, "PATCH", teamBody(input)) : create(accessToken, teamBody(input), key)));
 }
 
 export async function removeTeamMember(accessToken: string, id: string) {
@@ -283,8 +285,8 @@ export async function listProjects(accessToken: string) {
   return (await apiJson<Raw[]>(PROJECTS, { accessToken })).map(toProject);
 }
 
-export async function saveProject(accessToken: string, id: string | null, input: ProviderProjectInput) {
-  return toProject(await apiJson<Raw>(`${PROJECTS}${id ? `/${enc(id)}` : ""}`, send(accessToken, id ? "PUT" : "POST", projectBody(input))));
+export async function saveProject(accessToken: string, id: string | null, input: ProviderProjectInput, key: string) {
+  return toProject(await apiJson<Raw>(`${PROJECTS}${id ? `/${enc(id)}` : ""}`, id ? send(accessToken, "PUT", projectBody(input)) : create(accessToken, projectBody(input), key)));
 }
 
 export async function removeProject(accessToken: string, id: string) {

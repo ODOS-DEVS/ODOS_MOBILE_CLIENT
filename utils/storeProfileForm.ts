@@ -4,6 +4,8 @@ import { extractPhoneDigits } from "@/utils/phone";
 import { normalizeStoreSocialLinks, normalizeWhatsappUrl } from "@/utils/social";
 import type { BusinessHoursMap } from "@/utils/storeHours";
 
+export const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /** The API's limits, so the form can say so before the save does. */
 export const STORE_NAME_MIN = 2;
 export const STORE_DESCRIPTION_MIN = 12;
@@ -109,7 +111,7 @@ export function readStoreProfileForm(
   if (!form.category.trim()) errors.category = "Choose your business category.";
   if (!form.region.trim()) errors.region = "Choose your region.";
   if (form.city.trim().length < 2) errors.city = "Choose your city or town.";
-  if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+  if (form.email.trim() && !EMAIL_SHAPE.test(form.email.trim())) {
     errors.email = "Enter a full email address, or leave this empty.";
   }
   // A landline or a number abroad is fine for a shop, as on the server; one already saved is left alone.

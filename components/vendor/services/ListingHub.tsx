@@ -17,7 +17,7 @@ import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 /** Whether shoppers can book this, and what is left to do. */
-function standingOf(status: ServiceStatus, todo: string[]): { title: string; body: string } {
+function standingOf(status: ServiceStatus, todo: string[], reason: string | null): { title: string; body: string } {
   const left = todo.length ? `Still to do: ${todo.join(", ")}.` : "";
   switch (status) {
     case "active":
@@ -25,7 +25,7 @@ function standingOf(status: ServiceStatus, todo: string[]): { title: string; bod
     case "pending_review":
       return { title: "With ODOS", body: "We’re looking at this listing. You can still change it while you wait." };
     case "rejected":
-      return { title: "Needs a change", body: "Change what ODOS asked for and send it again." };
+      return { title: "Needs a change", body: reason ? `${reason}\nPut that right and send it again.` : "Change what ODOS asked for and send it again." };
     case "paused":
       return { title: "Paused", body: "Shoppers can’t see it. Bookings you already have carry on." };
     case "archived":
@@ -153,7 +153,7 @@ export function ListingHub({ serviceId }: { serviceId: string }) {
             {`${service.pricingModel === "package" && cheapest !== null ? `From ${formatMoney(cheapest)}` : ownPrice(service)}, ${quoted ? "priced per job" : service.bookingType === "instant" ? "booked instantly" : "booked by request"}`}
           </Txt>
         </View>
-        <StateCard {...standingOf(service.status, todo)} />
+        <StateCard {...standingOf(service.status, todo, service.rejectionReason)} />
         {blocked && standing.data ? <StandingNotice state={standing.data} /> : null}
         <RowGroup>
           {parts.map((part, index) => (
