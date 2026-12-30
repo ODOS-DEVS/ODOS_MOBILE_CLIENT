@@ -9,7 +9,7 @@ export function bookingSteps(booking: Booking, hold: BookingHold | null | undefi
   if (["cancelled", "declined", "expired"].includes(booking.status)) return null;
   const paid = booking.paymentTiming !== "free";
   const labels = paid ? ["Accepted", "Paid", "Done", "Released"] : ["Accepted", "Started", "Done"];
-  const finished = booking.status === "completed" || Boolean(hold?.workCompletedAt);
+  const finished = booking.status === "completed" || (booking.status === "disputed" && Boolean(hold?.workCompletedAt));
   let done = 0;
   if (booking.status !== "pending_provider") done = 1;
   if (paid ? ["confirmed", "in_progress", "completed", "disputed"].includes(booking.status) : ["in_progress", "completed"].includes(booking.status)) done = 2;

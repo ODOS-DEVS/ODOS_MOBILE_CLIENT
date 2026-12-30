@@ -113,8 +113,9 @@ export function ProviderCard({ service }: { service: ServiceDetail }) {
 
 /** The few facts that say whether to trust someone. Only what ODOS knows: a missing one is left out, never shown as nought. */
 export function ProofNumbers({ provider, rating, reviews }: { provider: ServiceProvider | null; rating: number | null; reviews: number }) {
-  const count = provider?.reviewCount || reviews;
-  const stars = provider?.rating || rating;
+  // Beside one service, its own reviews. The provider's stand in until it has some.
+  const count = reviews || (provider?.reviewCount ?? 0);
+  const stars = reviews ? rating : provider?.rating;
   const jobs = provider?.completedJobs ?? 0;
   const years = provider?.yearsExperience ?? 0;
   const facts = [

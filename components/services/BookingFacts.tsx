@@ -19,7 +19,9 @@ export function bookingWhen(booking: Booking): { text: string; asked: boolean } 
   return { text: part ? `${day}, ${part}` : day, asked: true };
 }
 
-export const bookingAddress = (booking: Pick<Booking, "locationAddress" | "locationCity">) => [booking.locationAddress, booking.locationCity].filter(Boolean).join(", ");
+/** People often type the town into the address as well, so it is only added when it isn't there. */
+export const bookingAddress = ({ locationAddress: address, locationCity: city }: Pick<Booking, "locationAddress" | "locationCity">) =>
+  (city && address?.toLowerCase().includes(city.toLowerCase()) ? [address] : [address, city]).filter(Boolean).join(", ");
 
 /** What was agreed, the same for whoever did the booking and whoever does the work. */
 export function BookingFacts({ booking, viewer }: { booking: Booking; viewer: Party }) {

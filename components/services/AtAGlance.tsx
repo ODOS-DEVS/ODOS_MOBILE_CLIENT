@@ -27,7 +27,8 @@ type Fact = { icon: IconName; title: string; text: string; more?: string | null 
 export function AtAGlance({ service }: { service: ServiceDetail }) {
   const { colors } = useTheme();
   const places = service.locationModes.map((mode) => PLACE[mode]).filter(Boolean);
-  const areas = service.serviceAreas.length ? `Covers ${service.serviceAreas.slice(0, 3).join(", ")}` : null;
+  const travels = !service.locationModes.length || service.locationModes.includes("customer");
+  const areas = travels && service.serviceAreas.length ? `Covers ${service.serviceAreas.slice(0, 3).join(", ")}` : null;
   const terms = cancellationTermsText({ freeHours: service.cancellationFreeHours, feePercent: service.cancellationFeePercent });
   const facts: Fact[] = [
     ...(places.length || areas
