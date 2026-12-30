@@ -28,9 +28,6 @@ export type TabItem = {
 
 const DOUBLE_TAP_MS = 280;
 const DOT = 6;
-/** Bone on ink, in both themes: the bar is the one dark thing on a light page. */
-const INK = "#ffffff";
-const INK_QUIET = "rgba(255,255,255,0.62)";
 
 function useKeyboardOpen() {
   const [open, setOpen] = useState(false);
@@ -46,10 +43,10 @@ function useKeyboardOpen() {
   return open;
 }
 
-/** The tabs, on a floating bar of ink. Pages run underneath and leave `contentBottomInset` at their end. */
+/** The tabs, on a floating bar: white on a light page, dark on a dark one. Pages run underneath and leave `contentBottomInset` at their end. */
 export function TabBar({ state, emitter, navigateToTab, items }: Pick<BottomTabBarProps, "state" | "emitter" | "navigateToTab"> & { items: TabItem[] }) {
   const { lift } = useTabBarMetricsContext();
-  const { isDark } = useTheme();
+  const { colors, isDark } = useTheme();
   const typing = useKeyboardOpen();
   const [track, setTrack] = useState(0);
 
@@ -72,7 +69,7 @@ export function TabBar({ state, emitter, navigateToTab, items }: Pick<BottomTabB
 
   return (
     <View pointerEvents="box-none" style={[styles.dock, { bottom: lift }]}>
-      <View style={[styles.bar, isDark ? styles.barDark : styles.barLight]}>
+      <View style={[styles.bar, isDark ? styles.barDark : [styles.barLight, { backgroundColor: colors.surface, borderColor: colors.line }]]}>
         <View accessibilityRole="tablist" style={styles.row} onLayout={(event) => setTrack(event.nativeEvent.layout.width)}>
           {items.map((item, index) => (
             <Tab key={item.name} item={item} narrow={track > 0 && track < 330} focused={index === active} onPress={() => press(item)} />
@@ -118,6 +115,8 @@ function Hopper({ index, step }: { index: number; step: number }) {
 }
 
 function Tab({ item, narrow, focused, onPress }: { item: TabItem; narrow: boolean; focused: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  const ink = focused ? colors.foreground : colors.muted;
   const reduced = useReducedMotion();
   const { ref: catchRef, style: catchStyle } = useCartCatcher(item.name === "cart");
   const rise = useSharedValue(focused ? 1 : 0);
@@ -152,7 +151,7 @@ function Tab({ item, narrow, focused, onPress }: { item: TabItem; narrow: boolea
       <Animated.View style={[styles.face, face]}>
         <Animated.View style={catchStyle}>
           <View ref={catchRef} collapsable={false} style={styles.icon}>
-            {item.face ? item.face(focused) : <Icon name={item.icon} size={23} color={focused ? INK : INK_QUIET} strokeWidth={focused ? 2.5 : 2} />}
+            {item.face ? item.face(focused) : <Icon name={item.icon} size={23} color={ink} strokeWidth={focused ? 2.5 : 2} />}
             <CountBadge count={count} style={styles.count} />
           </View>
         </Animated.View>
@@ -160,7 +159,7 @@ function Tab({ item, narrow, focused, onPress }: { item: TabItem; narrow: boolea
           weight={focused ? "bold" : "medium"}
           numberOfLines={1}
           maxFontSizeMultiplier={narrow ? 1 : 1.15}
-          style={[styles.title, { color: focused ? INK : INK_QUIET }, narrow ? styles.titleNarrow : null]}
+          style={[styles.title, { color: ink }, narrow ? styles.titleNarrow : null]}
         >
           {item.title}
         </Txt>
@@ -172,7 +171,7 @@ function Tab({ item, narrow, focused, onPress }: { item: TabItem; narrow: boolea
 const styles = StyleSheet.create({
   dock: { position: "absolute", left: 0, right: 0, alignItems: "center", paddingHorizontal: 14 },
   bar: { width: "100%", maxWidth: TAB_BAR_MAX_WIDTH, height: TAB_BAR_HEIGHT, paddingHorizontal: 6, borderRadius: 26, borderCurve: "continuous" },
-  barLight: { backgroundColor: "#161618", boxShadow: "0 14px 34px rgba(22,22,24,0.30)" },
+  barLight: { borderWidth: StyleSheet.hairlineWidth, boxShadow: "0 8px 26px rgba(22,22,24,0.14)" },
   barDark: { backgroundColor: "#29292d", boxShadow: "0 14px 34px rgba(0,0,0,0.55)" },
   row: { flex: 1, flexDirection: "row" },
   tab: { flexGrow: 1, flexBasis: 0, minWidth: 0, alignItems: "center", justifyContent: "center" },
