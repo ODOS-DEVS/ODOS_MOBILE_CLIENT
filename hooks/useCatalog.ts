@@ -257,6 +257,7 @@ export function useCatalogProduct({
   return {
     product,
     isLoading,
+    failure,
     // Only a real "not found" means gone. A dropped connection must not stop a sale.
     isUnavailable: failure instanceof CachedFetchError && failure.status === 404,
   };

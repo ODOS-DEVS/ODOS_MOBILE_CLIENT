@@ -104,7 +104,7 @@ function ProductPage({ onRetry }: { onRetry: () => void }) {
     }),
     [category, givenTitle, id, image, imageKey, imageUrl, oldPrice, price],
   );
-  const { product, isLoading, isUnavailable } = useCatalogProduct({ productId: id, fallback });
+  const { product, isLoading, failure, isUnavailable } = useCatalogProduct({ productId: id, fallback });
 
   if (isUnavailable) {
     return (
@@ -124,7 +124,7 @@ function ProductPage({ onRetry }: { onRetry: () => void }) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
         <ScreenHeader title={product.title || undefined} />
-        <ErrorState title="We couldn't load this product" onRetry={onRetry} />
+        <ErrorState title="We couldn’t load this product" error={failure} onRetry={onRetry} />
       </View>
     );
   }
@@ -163,6 +163,7 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
 
   const { throwToCart } = useDotFlight();
   const addRef = useRef<ViewInstance>(null);
+  const addedAt = useRef(0);
   const scroll = useRef<ScrollViewInstance>(null);
   const optionsAt = useRef(0);
   /** How far down each part of the page starts. */
@@ -276,6 +277,8 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
   };
 
   const add = () => {
+    // How many is chosen above, so a double tap is one add and not two.
+    if (Date.now() - addedAt.current < 600) return;
     if (inCart && inCart.quantity >= most) {
       haptic.warning();
       showErrorToast(
@@ -287,6 +290,7 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
       );
       return;
     }
+    addedAt.current = Date.now();
     throwToCart(addRef.current, () => void addItemsToCart([{ ...line, quantity: count }]));
   };
 

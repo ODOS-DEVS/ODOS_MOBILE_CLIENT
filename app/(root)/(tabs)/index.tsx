@@ -14,7 +14,7 @@ import { HomeHeader } from "@/components/HomeHeader";
 import { useTabBarContentInsetFromContext } from "@/components/navigation/TabBarMetricsContext";
 import { PendingPaymentBanner } from "@/components/payment/PendingPaymentBanner";
 import SearchField from "@/components/search/SearchField";
-import { Button, CardSkeleton, IconButton, SectionHeader } from "@/components/ui";
+import { Button, CardSkeleton, ErrorState, IconButton, SectionHeader } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import type { CatalogProductItem } from "@/hooks/useCatalog";
@@ -30,7 +30,7 @@ import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 type Row =
-  | { key: string; kind: "header" | "search" | "links" | "more" | "waiting" | "end" }
+  | { key: string; kind: "header" | "search" | "links" | "more" | "waiting" | "failed" | "end" }
   | { key: string; kind: "section"; section: HomeSectionConfig }
   | { key: string; kind: "products"; products: CatalogProductItem[] };
 
@@ -85,7 +85,7 @@ export default function Home() {
     return ORDER.flatMap((key) => sections.filter((section) => section.key === key));
   }, [layout]);
   const on = useMemo(() => new Set<string>(enabled.map((section) => section.key)), [enabled]);
-  const { products, isLoading } = useHomeProducts();
+  const { products, isLoading, problem } = useHomeProducts();
   const tile = Math.floor((width - pad * 2 - PRODUCT_CARD_GAP_X * (columns - 1)) / columns);
 
   const rows = useMemo<Row[]>(() => {
@@ -94,6 +94,8 @@ export default function Home() {
       { key: "header", kind: "header" },
       { key: "search", kind: "search" },
       { key: "links", kind: "links" },
+      // Sections that failed leave no gap, so without this a phone with no signal shows an empty page.
+      ...(problem ? [{ key: "failed", kind: "failed" as const }] : []),
       ...top.map((section) => ({ key: section.key, kind: "section" as const, section })),
     ];
     if (!products.length) return isLoading ? [...list, { key: "more", kind: "more" }, { key: "waiting", kind: "waiting" }] : list;
@@ -103,7 +105,7 @@ export default function Home() {
     }
     list.push({ key: "end", kind: "end" });
     return list;
-  }, [columns, enabled, isLoading, products]);
+  }, [columns, enabled, isLoading, problem, products]);
 
   const refresh = async () => {
     setIsRefreshing(true);
@@ -154,6 +156,8 @@ export default function Home() {
               ))}
             </View>
           );
+        case "failed":
+          return <ErrorState compact error={problem} onRetry={() => void refreshSections()} />;
         case "end":
           return (
             <View style={{ paddingHorizontal: pad }}>
@@ -175,7 +179,7 @@ export default function Home() {
           );
       }
     },
-    [colors.background, columns, on, pad, tile, width],
+    [colors.background, columns, on, pad, problem, refreshSections, tile, width],
   );
 
   return (

@@ -11,9 +11,9 @@ function once(products: readonly CatalogProductItem[]) {
 
 /** The catalogue at the foot of Home, and everything in it that is reduced. */
 export function useHomeProducts() {
-  const { products: all, isLoading } = useCatalogProducts({ limit: MOST });
+  const { products: all, isLoading, problem } = useCatalogProducts({ limit: MOST });
   const { data: deals } = useDealsHub();
   const products = useMemo(() => once(all), [all]);
   const reduced = useMemo(() => once([...(deals?.dealProducts ?? []), ...all.filter((product) => (product.oldPrice ?? 0) > (product.price ?? 0))]), [all, deals]);
-  return { products, reduced, isLoading: isLoading && !products.length };
+  return { products, reduced, isLoading: isLoading && !products.length, problem };
 }
