@@ -3,6 +3,7 @@ import { BottomBar, Button, ErrorState, Icon, ScreenHeader, Txt } from "@/compon
 import { SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
 import { FigureLine, SellerSection, StateCard } from "@/components/vendor/SellerSection";
 import { useAuth } from "@/context/AuthContext";
+import { CONNECTION_RESUMED, useRealtime } from "@/context/RealtimeContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { useVendorStore } from "@/stores/vendorStore";
@@ -19,6 +20,7 @@ const support = () =>
 export default function VendorApplicationStatusScreen() {
   const { colors } = useTheme();
   const { refreshCurrentUser } = useAuth();
+  const { subscribe } = useRealtime();
   const { isHydrating, session, user } = useVendorSession();
   const { error, hasLoadedVendorState, refreshVendorState, vendorApplication: application, vendorProfile, vendorStatus } = useVendorStore();
   const [refreshing, setRefreshing] = useState(false);
@@ -37,6 +39,12 @@ export default function VendorApplicationStatusScreen() {
       if (userId) void load();
     }, [load, userId]),
   );
+  // The answer may come while they are looking.
+  useEffect(() => {
+    if (!userId) return;
+    const stops = ["account.updated", CONNECTION_RESUMED].map((event) => subscribe(event, () => void load()));
+    return () => stops.forEach((stop) => stop());
+  }, [load, subscribe, userId]);
   const refresh = async () => {
     setRefreshing(true);
     // An approval changes what the account may open, not only this page.
