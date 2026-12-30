@@ -115,6 +115,7 @@ export function deliveryPriceProblems(
     defaultEconomyFee: number;
     defaultExpressFee: number;
     defaultSameDayFee: number;
+    byDistance: boolean;
   },
 ): DeliveryPriceProblems {
   const problems: DeliveryPriceProblems = {};
@@ -130,11 +131,14 @@ export function deliveryPriceProblems(
 
   // A faster delivery that costs less than a slower one would never leave anyone a choice.
   if (!problems.economy && !problems.express && !problems.sameDay) {
-    const economy = parseCedis(input.economy).amount ?? limits.defaultEconomyFee;
-    const express = parseCedis(input.express).amount ?? limits.defaultExpressFee;
-    const sameDay = parseCedis(input.sameDay).amount ?? limits.defaultSameDayFee;
-    if (express < economy) problems.express = "Express can't cost less than day delivery.";
-    if (sameDay < express) problems.sameDay = "Fast delivery can't cost less than express.";
+    // By distance, an empty box has no fixed price to compare.
+    const price = (raw: string, usual: number) => parseCedis(raw).amount ?? (limits.byDistance ? null : usual);
+    const economy = price(input.economy, limits.defaultEconomyFee);
+    const express = price(input.express, limits.defaultExpressFee);
+    const sameDay = price(input.sameDay, limits.defaultSameDayFee);
+    const day = economy ?? 0;
+    if (express !== null && express < day) problems.express = "Express can't cost less than day delivery.";
+    if (sameDay !== null && sameDay < (express ?? day)) problems.sameDay = `Fast delivery can't cost less than ${express === null ? "day delivery" : "express"}.`;
   }
   return problems;
 }
