@@ -92,10 +92,9 @@ const TextInputField = forwardRef<TextInputInstance, TextInputFieldProps>(functi
           styles.box,
           multiline ? styles.boxMultiline : null,
           {
-            backgroundColor: colors.surface,
+            backgroundColor: editable ? colors.surface : colors.surfaceMuted,
             borderColor: errorMessage ? colors.danger : focused ? colors.foreground : colors.line,
           },
-          editable ? null : styles.off,
         ]}
       >
         {icon ? <Icon name={icon} size={18} color={colors.muted} /> : null}
@@ -120,7 +119,7 @@ const TextInputField = forwardRef<TextInputInstance, TextInputFieldProps>(functi
             onBlur?.(event);
           }}
           placeholderTextColor={colors.placeholder}
-          style={[styles.input, { color: colors.foreground }, multiline ? styles.inputMultiline : null]}
+          style={[styles.input, { color: editable ? colors.foreground : colors.muted }, multiline ? styles.inputMultiline : null]}
           secureTextEntry={secureTextEntry && !isVisible}
           autoCapitalize={autoCapitalize}
           autoCorrect={autoCorrect}
@@ -175,7 +174,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   boxMultiline: { alignItems: "flex-start", paddingVertical: 12 },
-  off: { opacity: 0.5 },
   prefix: { marginRight: -8 },
   input: {
     flex: 1,

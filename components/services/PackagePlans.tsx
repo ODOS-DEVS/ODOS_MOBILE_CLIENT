@@ -62,7 +62,7 @@ export function PackagePlans({
                     {plan.minQuantity > 1 ? <Txt variant="small" color="muted">{` each, at least ${plan.minQuantity}`}</Txt> : null}
                   </Txt>
                 </View>
-                <View style={[styles.mark, picked ? { backgroundColor: colors.accent } : { borderWidth: 1.5, borderColor: colors.line }]}>
+                <View style={[styles.mark, picked ? { backgroundColor: colors.accent } : { borderWidth: 1.5, borderColor: colors.muted }]}>
                   {picked ? <Icon name="check" size={14} strokeWidth={3} color={colors.accentForeground} /> : null}
                 </View>
               </View>

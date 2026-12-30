@@ -136,6 +136,7 @@ export function Segmented<T extends string>({
                 haptic.tap();
                 onChange(option.value);
               }}
+              hitSlop={{ top: 6, bottom: 6 }}
               style={styles.segment}
             >
               <Txt

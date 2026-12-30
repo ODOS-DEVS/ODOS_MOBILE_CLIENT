@@ -32,7 +32,7 @@ const NewPasswordField = forwardRef<TextInputInstance, ComponentProps<typeof Aut
       <View style={styles.rules}>
         {passwordChecks(value).map(({ label, met }) => (
           <View key={label} style={styles.rule} accessible accessibilityLabel={`${label}, ${met ? "done" : "not yet"}`}>
-            <Icon name="check" size={14} strokeWidth={3} color={met ? colors.success : colors.line} />
+            <Icon name={met ? "check" : "circle"} size={14} strokeWidth={met ? 3 : 2} color={met ? colors.success : colors.muted} />
             <Txt variant="small" color={met ? "foreground" : "muted"}>
               {label}
             </Txt>
