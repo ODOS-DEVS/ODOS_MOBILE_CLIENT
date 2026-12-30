@@ -9,7 +9,7 @@ export type FaqItem = {
   answer: string[];
 };
 
-export const FAQ_CATEGORIES = ["Get started", "Orders", "Delivery", "Payment", "Vouchers", "Returns", "Markets"] as const;
+export const FAQ_CATEGORIES = ["Get started", "Orders", "Delivery", "Payment", "Services", "Vouchers", "Returns", "Markets"] as const;
 export type FaqCategory = (typeof FAQ_CATEGORIES)[number];
 
 export const FAQ_ITEMS: FaqItem[] = [
@@ -85,6 +85,34 @@ export const FAQ_ITEMS: FaqItem[] = [
     answer: ["If your wallet balance covers the order, you'll see it as a payment option at checkout.", "Top up from Wallet in your account before you check out."],
   },
   {
+    id: "faq-services-1",
+    category: "Services",
+    question: "How do I book a service?",
+    answer: [
+      "Open Services, choose one, then pick a day and time.",
+      "Some services are booked at once. For others the provider accepts first, or sends you a price for the job.",
+      "Your bookings and quotes are in your account.",
+    ],
+  },
+  {
+    id: "faq-services-2",
+    category: "Services",
+    question: "When is the provider paid?",
+    answer: [
+      "You pay in the app and ODOS holds the money.",
+      "It is released when you confirm the work, or 48 hours after the provider marks it complete. If something is wrong, open the booking and choose Something’s wrong before then.",
+    ],
+  },
+  {
+    id: "faq-services-3",
+    category: "Services",
+    question: "Can I cancel or move a booking?",
+    answer: [
+      "Open the booking and choose Cancel booking. You see what you get back before you confirm, and it goes to your ODOS wallet.",
+      "To move it, choose Ask to move it and agree another time with the provider.",
+    ],
+  },
+  {
     id: "faq-vouchers-1",
     category: "Vouchers",
     question: "How do I apply a voucher at checkout?",
@@ -113,8 +141,8 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Returns",
     question: "How long do refunds take?",
     answer: [
-      "After your return is approved, refunds go back to your original payment method.",
-      "Timing depends on your bank or mobile money provider, and is usually a few business days.",
+      "After your return is approved, refunds go to your ODOS wallet or back to the way you paid.",
+      "A refund to your bank or mobile money usually takes a few business days.",
     ],
   },
   {
@@ -132,6 +160,6 @@ export const FAQ_ITEMS: FaqItem[] = [
 ];
 
 export function matchFaq(item: FaqItem, query: string): boolean {
-  const words = query.trim().toLowerCase();
-  return !words || [item.question, ...item.answer].some((line) => line.toLowerCase().includes(words));
+  const text = [item.category, item.question, ...item.answer].join(" ").toLowerCase();
+  return query.toLowerCase().split(/\s+/).every((word) => text.includes(word));
 }

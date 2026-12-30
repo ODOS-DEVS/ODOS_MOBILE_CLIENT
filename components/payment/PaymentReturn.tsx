@@ -42,14 +42,19 @@ export function PaymentReturn({ kind: assumed }: { kind?: PendingPaymentKind }) 
     return <ResultView tone="waiting" title="Checking your payment…" message="One moment." actions={null} />;
   }
   if (!reference) {
+    const booking = kind === "booking";
     return (
       <ResultView
         tone="warning"
         title="No payment to confirm"
-        message="We couldn't find a payment reference. If you were charged, check your orders."
+        message={`We couldn’t find a payment reference. If you were charged, check your ${booking ? "bookings" : "orders"}.`}
         actions={
           <>
-            <Button full size="lg" variant="accent" label="View your orders" onPress={openOrders} />
+            {booking ? (
+              <Button full size="lg" variant="accent" label="View your bookings" onPress={() => router.replace("/(root)/screens/services/bookings")} />
+            ) : (
+              <Button full size="lg" variant="accent" label="View your orders" onPress={openOrders} />
+            )}
             <Button full size="lg" variant="outline" label="Keep shopping" onPress={openHome} />
           </>
         }
