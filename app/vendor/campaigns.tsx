@@ -54,6 +54,7 @@ export default function VendorCampaignsScreen() {
                   ]}
                   status={entry.status}
                   notes={entry.reviewNotes}
+                  over={entry.campaignEnded}
                 />
               ))}
             </SellerSection>

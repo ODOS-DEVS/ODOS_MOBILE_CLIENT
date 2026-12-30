@@ -195,6 +195,7 @@ export type VendorCampaignOptIn = {
   campaignId: string;
   campaignSlug: string;
   campaignTitle: string;
+  campaignEnded: boolean;
   productId: string;
   productTitle: string;
   productImageUrl?: string;
@@ -212,6 +213,7 @@ type VendorCampaignOptInApi = {
   campaign_id?: string;
   campaign_slug?: string;
   campaign_title?: string;
+  campaign_ended?: boolean;
   product_id?: string;
   product_title?: string;
   product_image_url?: string | null;
@@ -242,6 +244,7 @@ export async function fetchVendorCampaignOptIns(session: VendorSessionContext) {
         campaignId: String(row.campaign_id ?? ""),
         campaignSlug: row.campaign_slug ?? "",
         campaignTitle: row.campaign_title ?? "Campaign",
+        campaignEnded: Boolean(row.campaign_ended),
         productId: row.product_id ?? "",
         productTitle: row.product_title ?? row.product_id ?? "",
         productImageUrl: resolveApiMediaUrl(row.product_image_url),

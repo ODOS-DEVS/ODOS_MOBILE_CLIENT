@@ -67,6 +67,7 @@ export default function VendorFlashSalesScreen() {
                   ]}
                   status={entry.status}
                   notes={entry.reviewNotes}
+                  over={entry.eventEnded}
                 />
               ))}
             </SellerSection>

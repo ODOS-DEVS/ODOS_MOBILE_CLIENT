@@ -11,6 +11,7 @@ type VendorFlashSaleNominationApi = {
   id: string;
   event_id?: string | null;
   event_title?: string | null;
+  event_ended?: boolean;
   product_id: string;
   product_title?: string | null;
   product_image_url?: string | null;
@@ -50,6 +51,7 @@ function mapNomination(payload: VendorFlashSaleNominationApi): VendorFlashSaleNo
     id: payload.id,
     eventId: payload.event_id ?? undefined,
     eventTitle: payload.event_title ?? undefined,
+    eventEnded: Boolean(payload.event_ended),
     productId: payload.product_id,
     productTitle: payload.product_title ?? undefined,
     productImageUrl:

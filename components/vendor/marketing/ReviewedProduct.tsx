@@ -19,12 +19,15 @@ export function ReviewedProduct({
   lines,
   status,
   notes,
+  over,
 }: {
   title: string;
   imageUrl?: string | null;
   lines: (string | null | undefined)[];
   status: string;
   notes?: string | null;
+  /** The sale it was sent for has ended. */
+  over?: boolean;
 }) {
   return (
     <View style={styles.row}>
@@ -39,7 +42,7 @@ export function ReviewedProduct({
           </Txt>
         ))}
         <View style={styles.badge}>
-          <Badge {...reviewStatus(status)} />
+          <Badge {...(over && status === "pending" ? { label: "Not reviewed before it ended", tone: "neutral" as const } : reviewStatus(status))} />
         </View>
         {notes ? <Txt variant="small">{`ODOS said: ${notes}`}</Txt> : null}
       </View>

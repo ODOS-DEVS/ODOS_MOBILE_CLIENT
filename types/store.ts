@@ -153,6 +153,7 @@ export type VendorFlashSaleNomination = {
   id: string;
   eventId?: string | null;
   eventTitle?: string | null;
+  eventEnded: boolean;
   productId: string;
   productTitle?: string | null;
   productImageUrl?: string | null;
