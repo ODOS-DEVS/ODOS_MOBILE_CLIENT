@@ -44,7 +44,11 @@ type CartContextType = {
   restoreItem: (line: CartItem, index?: number) => void;
   clearCart: () => Promise<void>;
   /** Takes out what an order has just paid for, and leaves anything added since. */
-  dropBought: (items: { product_id: string; selected_size?: string | null; selected_color?: string | null }[]) => void;
+  dropBought: (
+    items: { product_id: string; selected_size?: string | null; selected_color?: string | null }[],
+    /** Bought outside the cart: only what waited there at the same agreed price goes, as that price is now used. */
+    onlyDeals?: boolean,
+  ) => void;
   refreshCart: () => Promise<void>;
 };
 
@@ -225,9 +229,9 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   const clearCart = useCallback(async () => change((lines) => (lines.length ? [] : lines)), [change]);
 
   const dropBought = useCallback<CartContextType["dropBought"]>(
-    (items) => {
+    (items, onlyDeals = false) => {
       const bought = new Set(items.map((item) => lineKey(item.product_id, item.selected_size, item.selected_color)));
-      change((lines) => lines.filter((line) => !bought.has(line.key)));
+      change((lines) => lines.filter((line) => !bought.has(line.key) || (onlyDeals && line.negotiatedUnitPrice == null)));
     },
     [change],
   );

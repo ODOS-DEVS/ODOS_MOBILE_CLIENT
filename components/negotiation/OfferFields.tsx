@@ -3,7 +3,7 @@ import { type } from "@/components/ui/Txt";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { MAX_LINE_QUANTITY } from "@/utils/cartLines";
-import { offerIdeas, offerSums } from "@/utils/offerMath";
+import { offerSums } from "@/utils/offerMath";
 import { editCedis, parseCedis } from "@/utils/priceInput";
 import React, { useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
@@ -29,13 +29,17 @@ export function OfferFields({
   onChange,
   listed,
   stock,
-  showIdeas = false,
+  theirs,
+  ideas,
 }: {
   draft: OfferDraft;
   onChange: (next: OfferDraft) => void;
   listed: number;
   stock?: number | null;
-  showIdeas?: boolean;
+  /** What the other side has just offered for each one, when this answers it. */
+  theirs?: number;
+  /** Prices to start from, the nearest first. */
+  ideas: number[];
 }) {
   const { colors } = useTheme();
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -43,7 +47,11 @@ export function OfferFields({
   const sums = offerSums(amount, draft.quantity, listed);
   const good = sums && !sums.tooHigh;
   const set = (part: Partial<OfferDraft>) => onChange({ ...draft, ...part });
-  const wrong = sums?.tooHigh ? `It's listed at ${formatMoney(listed)}. Offer less, or just buy it.` : (refusal ?? problem);
+  const tooHigh =
+    theirs === listed
+      ? `They already offer ${formatMoney(listed)}. Ask for less, or accept it.`
+      : `It's listed at ${formatMoney(listed)}. ${theirs ? "Ask for less." : "Offer less, or just buy it."}`;
+  const wrong = sums?.tooHigh ? tooHigh : (refusal ?? problem);
 
   return (
     <View style={styles.fields}>
@@ -61,7 +69,7 @@ export function OfferFields({
             }}
             onBlur={() => setRefusal(null)}
             keyboardType="decimal-pad"
-            placeholder={String(Math.floor(listed * 0.9))}
+            placeholder={String(ideas[0] ?? Math.floor(listed * 0.9))}
             placeholderTextColor={colors.muted}
             selectionColor={colors.accent}
             maxFontSizeMultiplier={1.3}
@@ -72,12 +80,12 @@ export function OfferFields({
         <Txt variant="small" color={wrong ? "danger" : good ? "accentInk" : "muted"} accessibilityLiveRegion="polite">
           {wrong ??
             (good
-              ? `${sums.percent > 0 ? `${sums.percent}% less than` : "Just under"} the ${formatPrice(listed)} asked${draft.quantity > 1 ? `. ${formatMoney(sums.total)} for ${draft.quantity}` : ""}`
-              : `The seller asks ${formatPrice(listed)}`)}
+              ? `${sums.percent > 0 ? `${sums.percent}% less than` : "Just under"} ${theirs === listed ? `their ${formatPrice(listed)}` : `the ${formatPrice(listed)} asked`}${draft.quantity > 1 ? `. ${formatMoney(sums.total)} for ${draft.quantity}` : ""}`
+              : theirs ? `They offer ${formatPrice(theirs)}` : `The seller asks ${formatPrice(listed)}`)}
         </Txt>
-        {showIdeas ? (
+        {ideas.length ? (
           <View style={styles.ideas}>
-            {offerIdeas(listed).map((idea) => (
+            {ideas.map((idea) => (
               <Chip key={idea} label={formatPrice(idea)} selected={amount === idea} onPress={() => set({ price: String(idea) })} />
             ))}
           </View>
@@ -99,7 +107,7 @@ export function OfferFields({
         hint="Optional"
         value={draft.message}
         onChangeText={(message) => set({ message })}
-        placeholder="I'm buying three, can you help me?"
+        placeholder={theirs ? "Say why, if it helps" : "I'm buying three, can you help me?"}
         maxLength={MOST_WORDS}
         multiline
         numberOfLines={2}

@@ -238,6 +238,9 @@ export default function NegotiationScreen() {
         title={n.productTitle}
         listed={listed}
         quantity={pending?.quantity ?? 1}
+        theirs={myMove ? pending.unitPrice : undefined}
+        mine={Math.max(0, ...n.offers.filter((offer) => offer.actorRole === viewer).map((offer) => offer.unitPrice))}
+        buying={viewer === "customer"}
         isSending={doing === "counter"}
         onSend={(offer) => void act("counter", () => counterNegotiationOffer(n.id, offer, accessToken), "Offer sent")}
       />

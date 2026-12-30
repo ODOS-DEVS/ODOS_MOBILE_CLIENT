@@ -30,7 +30,7 @@ export function useAfterPurchase() {
   const resetDeliveryMethod = useDeliveryStore((state) => state.resetDeliveryMethod);
   return useCallback(
     (order: Order) => {
-      if (order.source === "cart") dropBought(order.items);
+      dropBought(order.items, order.source !== "cart");
       clearCheckoutSelection();
       setCheckoutVoucherCode(null);
       resetDeliveryMethod();

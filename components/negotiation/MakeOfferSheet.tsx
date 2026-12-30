@@ -3,6 +3,7 @@ import { Button, haptic, Notice, Sheet, Txt } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { startNegotiation } from "@/services/negotiationService";
+import { offerIdeas } from "@/utils/offerMath";
 import { problemText } from "@/utils/problemText";
 import { router } from "expo-router";
 import React, { useState } from "react";
@@ -71,7 +72,7 @@ export default function MakeOfferSheet({
       footer={<Button full variant="accent" label="Send offer" loading={isSending} disabled={!offer} onPress={() => void send()} />}
     >
       {negotiationNote ? <Notice title="The seller says" message={negotiationNote} /> : null}
-      <OfferFields draft={draft} onChange={setDraft} listed={listedPrice} stock={stock} showIdeas />
+      <OfferFields draft={draft} onChange={setDraft} listed={listedPrice} stock={stock} ideas={offerIdeas(listedPrice)} />
       {problem ? <Notice tone="danger" message={problem} /> : null}
       <Txt variant="small" color="muted">
         The seller can accept, decline, or send a counter offer.
