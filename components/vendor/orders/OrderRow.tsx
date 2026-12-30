@@ -121,7 +121,7 @@ export const OrderRow = memo(function OrderRow({ order, busy, selecting = false,
           {lines.map((line) => {
             const options = lineOptions(line);
             return (
-              <Txt key={line.id} variant="small" numberOfLines={lines.length > 1 ? 1 : 2}>
+              <Txt key={line.id} variant="small" numberOfLines={2}>
                 <Txt variant="small" weight="bold" tabular>
                   {line.quantity} ×{" "}
                 </Txt>
