@@ -89,7 +89,8 @@ export function Composer({ placeholder, onSend, sending = false, attachments = f
   };
 
   const box = [styles.box, { backgroundColor: colors.surfaceMuted, borderColor: focused ? colors.foreground : "transparent" }];
-  const speak = attachments && !text.trim() && !photo;
+  // Not while one is on its way: a second tap on Send would land on the microphone.
+  const speak = attachments && !sending && !text.trim() && !photo;
 
   return (
     <View style={[styles.wrap, { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 10) }]}>

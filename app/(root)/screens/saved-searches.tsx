@@ -147,7 +147,7 @@ export default function SavedSearchesScreen() {
                   icon="search"
                   compact
                   title="No saved searches yet"
-                  message="Search for something, then tap the bookmark above the results."
+                  message="Search for something, then tap “Save search” above the results."
                   action={{ label: "Search products", onPress: () => router.push("/(root)/screens/search"), variant: "outline" }}
                 />
               )
