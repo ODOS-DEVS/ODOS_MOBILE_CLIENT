@@ -112,10 +112,13 @@ export function readStoreProfileForm(
   if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
     errors.email = "Enter a full email address, or leave this empty.";
   }
-  // A landline or a number abroad is fine for a shop; one already saved is left alone.
+  // A landline or a number abroad is fine for a shop, as on the server; one already saved is left alone.
   const phone = form.phone.trim();
-  if (phone !== (store.phone ?? "").trim() && phone && !/^\+?[\d\s()/,;-]+$/.test(phone)) errors.phone = "Use digits only in the phone number.";
-  else if (phone !== (store.phone ?? "").trim() && phone && extractPhoneDigits(phone).length < 9) errors.phone = "Enter the full phone number, or leave this empty.";
+  const digits = extractPhoneDigits(phone).length;
+  if (phone && phone !== (store.phone ?? "").trim()) {
+    if (!/^\+?[\d\s().-]+$/.test(phone) || digits > 15) errors.phone = "Enter one phone number, digits only.";
+    else if (digits < 9) errors.phone = "Enter the full phone number, or leave this empty.";
+  }
   if (form.latitude != null && !hasStoreCoordinates(form.latitude, form.longitude)) {
     errors.location = "Pin your shop again, or clear the pin.";
   }
