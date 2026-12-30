@@ -27,8 +27,6 @@ const PLAIN: Record<string, string> = {
   customer_vouchers: `${ACCOUNT}/Vouchers`,
   support_chat: `${SCREENS}/support/chat`,
   flash_sale: `${SCREENS}/flash-sales`,
-  quotation: `${SCREENS}/services/quotes`,
-  provider_quotation: "/vendor/bookings?queue=quotes",
   provider_application: "/vendor/services",
   vendor_wallet: "/vendor/wallet",
   vendor_vouchers: "/vendor/vouchers",
@@ -45,6 +43,8 @@ const PLAIN: Record<string, string> = {
 const ONE: Record<string, [one: string, list: string]> = {
   order: [`${ORDERS}/`, ORDERS],
   booking: [`${SCREENS}/services/booking/`, `${SCREENS}/services/bookings`],
+  quotation: [`${SCREENS}/services/enquiry/`, `${SCREENS}/services/quotes`],
+  provider_quotation: ["/vendor/quotes/", "/vendor/bookings?queue=quotes"],
   negotiation: [`${SCREENS}/negotiations/`, `${SCREENS}/negotiations`],
   product: [`${SCREENS}/`, "/(root)/(tabs)/wishlist"],
   saved_search: [`${SCREENS}/saved-searches?highlight=`, `${SCREENS}/saved-searches`],
