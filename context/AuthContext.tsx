@@ -10,6 +10,7 @@ import { authProblem, type AuthStep } from "@/utils/authErrors";
 import { openSignInFromApp } from "@/utils/authNavigation";
 import { clearFetchCache } from "@/utils/fetchCache";
 import { clearLoyaltyCache } from "@/utils/loyaltyCache";
+import { handPhoneTo } from "@/utils/phoneOwner";
 import type { PickedFile } from "@/utils/sellerFiles";
 import { readKnownUser, rememberUser } from "@/utils/knownUser";
 import { router } from "expo-router";
@@ -128,6 +129,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const show = useCallback((next: AuthUser) => {
+    handPhoneTo(next.id);
     setUser((before) => (same(before, next) ? before : next));
     void rememberUser(next);
   }, []);
@@ -201,6 +203,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAccessToken(stored);
       // Shown at once, also without a connection, and put right by the answer below.
       if (known) {
+        handPhoneTo(known.id);
         setUser(known);
         setIsHydrating(false);
       }
@@ -267,7 +270,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [attempt],
   );
 
-  const leave = useCallback(async () => {
+  const leave = useCallback(async (forGood = false) => {
+    handPhoneTo(null, { keepCart: !forGood });
     // The next person starts in the shop, whoever sold on this phone before.
     void useWorkspaceModeStore.getState().setMode("shop_and_sell");
     await clear();
@@ -283,7 +287,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   /** For what ends the sessions on the server itself, so there is no key left to give back. */
   const endAll = useCallback(
-    async (work: (token: string) => Promise<object | void>): Promise<AuthResult> => {
+    async (work: (token: string) => Promise<object | void>, forGood = false): Promise<AuthResult> => {
       if (!accessToken) return loggedOut("You’re already logged out.");
       leaving.current = true;
       const result = await attempt("logOut", "other", async () => {
@@ -292,7 +296,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       if (result.success) {
         retireKey(accessToken);
-        await leave();
+        await leave(forGood);
       }
       leaving.current = false;
       return result;
@@ -302,7 +306,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOutEverywhere = useCallback(() => endAll(authApi.endEverySession), [endAll]);
   const deleteAccount = useCallback(
-    (password: string | null) => endAll((token) => authApi.deleteAccount(token, password)),
+    (password: string | null) => endAll((token) => authApi.deleteAccount(token, password), true),
     [endAll],
   );
 

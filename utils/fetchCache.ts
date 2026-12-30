@@ -30,6 +30,8 @@ export const CACHE_STALE = {
 const memoryCache = new Map<string, CacheEntry<unknown>>();
 const inflightRequests = new Map<string, Promise<unknown>>();
 const backgroundRefreshes = new Set<string>();
+/** Goes up when the cache is emptied, so an answer meant for the last person is not kept for the next. */
+let generation = 0;
 const cacheListeners = new Set<(url: string, data: unknown) => void>();
 
 function notifyCacheListeners(url: string, data: unknown) {
@@ -113,6 +115,7 @@ async function fetchOnce<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 async function fetchFresh<T>(url: string, init?: RequestInit): Promise<T> {
+  const asked = generation;
   let lastError: unknown;
   for (let attempt = 0; attempt < FETCH_RETRY_DELAYS_MS.length; attempt += 1) {
     if (attempt > 0) {
@@ -120,8 +123,10 @@ async function fetchFresh<T>(url: string, init?: RequestInit): Promise<T> {
     }
     try {
       const data = await fetchOnce<T>(url, init);
-      memoryCache.set(url, { data, fetchedAt: Date.now() });
-      notifyCacheListeners(url, data);
+      if (asked === generation) {
+        memoryCache.set(url, { data, fetchedAt: Date.now() });
+        notifyCacheListeners(url, data);
+      }
       return data;
     } catch (error) {
       lastError = error;
@@ -167,6 +172,7 @@ export function invalidateCachedUrl(url: string) {
  * lands. Public catalog data is harmless either way; anything per-user is not.
  */
 export function clearFetchCache() {
+  generation += 1;
   memoryCache.clear();
   inflightRequests.clear();
   backgroundRefreshes.clear();

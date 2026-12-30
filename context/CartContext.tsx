@@ -14,6 +14,7 @@ import {
   type CartLineInput,
 } from "@/utils/cartLines";
 import { readDevice, writeDevice } from "@/utils/deviceStorage";
+import { CART_KEY, onPhoneHandedOver } from "@/utils/phoneOwner";
 import { classifyFetchError, type FetchErrorKind } from "@/utils/fetchCache";
 import { resolveApiMediaUrl } from "@/utils/media";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -49,7 +50,6 @@ type CartContextType = {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-const STORE_KEY = "odos-cart";
 /** Coming back to the app is a reason to look again, but not every few seconds. */
 const REFRESH_AFTER_MS = 60_000;
 
@@ -70,7 +70,7 @@ type ServerCartItem = {
  */
 export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   const { user, accessToken } = useAuth();
-  const [saved] = useState(() => readDevice(STORE_KEY));
+  const [saved] = useState(() => readDevice(CART_KEY));
   const [cart, setCart] = useState<CartItem[]>(() => readSavedLines(saved).map(withPicture));
   const [isSyncingCart, setIsSyncingCart] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -83,9 +83,11 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     const lines = next(cartRef.current);
     if (lines === cartRef.current) return;
     cartRef.current = lines;
-    writeDevice(STORE_KEY, saveLines(lines));
+    writeDevice(CART_KEY, saveLines(lines));
     setCart(lines);
   }, []);
+
+  useEffect(() => onPhoneHandedOver(() => change(() => readSavedLines(readDevice(CART_KEY)).map(withPicture))), [change]);
 
   const refreshCart = useCallback(async () => {
     const ids = [...new Set(cartRef.current.map((line) => line.id))];
@@ -122,7 +124,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     apiJson<ServerCartItem[]>("/cart", { accessToken })
       .then((items) => {
         // Anything put in since then means this phone already has a cart of its own.
-        if (!live || readDevice(STORE_KEY) !== null) return;
+        if (!live || readDevice(CART_KEY) !== null) return;
         change((lines) =>
           items
             .reduce(
