@@ -20,6 +20,13 @@ const SHOP_REPLIES = [
   "Thanks for writing. How can I help?",
 ];
 
+const PROVIDER_REPLIES = [
+  "Yes, I can do that day.",
+  "Please send a photo of the job.",
+  "What time suits you?",
+  "Thanks for writing. How can I help?",
+];
+
 /** Ways to start, for someone who only wants to know one thing. */
 const FIRST_WORDS = {
   product: ["Is this still available?", "What’s your best price?", "How soon can I get it?"],
@@ -110,7 +117,7 @@ export default function StoreChatScreen() {
             ? { title: "No messages yet", message: "What this shopper writes will show here." }
             : { title: "Start a conversation", message: `Ask ${name} about stock, sizes or delivery. The answer comes back here.` }
         }
-        replies={selling ? SHOP_REPLIES : conversation.messages.length ? undefined : FIRST_WORDS[serviceId || thread?.service ? "service" : productId || thread?.product ? "product" : "shop"]}
+        replies={selling ? (thread?.service ? PROVIDER_REPLIES : SHOP_REPLIES) : conversation.messages.length ? undefined : FIRST_WORDS[serviceId || thread?.service ? "service" : productId || thread?.product ? "product" : "shop"]}
         blocked={
           thread && !thread.canMessage ? (
             <BlockedLine name={name} myBlockId={thread.myBlockId} onBlockChange={reload} />

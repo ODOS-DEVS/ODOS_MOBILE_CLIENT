@@ -49,8 +49,8 @@ export const reasonLabel = (reason: ReportReason) => LABELS[reason];
 
 /** What blocking does, said before it is done. */
 export const BLOCK_EFFECT: Record<KnownAs, string> = {
-  shop: "You won’t get messages or price offers from each other. Orders you’ve already placed carry on as normal.",
+  shop: "You won’t get messages or price offers from each other, and you can’t book them. Orders you’ve already placed carry on as normal.",
   shopper:
-    "You won’t get messages or price offers from each other. Their orders carry on as normal, and they can still buy from your shop.",
+    "You won’t get messages or price offers from each other. Their orders carry on as normal, and they can still buy your products, but they can’t book you.",
   reviewer: "You won’t see their reviews, and you can’t message each other.",
 };
