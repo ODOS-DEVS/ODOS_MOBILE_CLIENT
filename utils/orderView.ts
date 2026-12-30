@@ -237,6 +237,11 @@ export function stepEvidence(
 
 export const packageTotal = (pkg: PackageView) => pkg.itemsSubtotal - pkg.discountShare + pkg.deliveryFee;
 
+/** What has been paid back on an order, for cancelled parts and for returns. */
+export const refundedTotal = (order: Order) =>
+  (order.refunds ?? []).reduce((sum, refund) => sum + (refund.status === "successful" ? refund.amount : 0), 0) +
+  order.return_requests.reduce((sum, request) => sum + (request.status === "refunded" ? (request.refund_amount ?? 0) : 0), 0);
+
 /* ---------- Where a package is, for what can be done about it ---------- */
 
 const COMING_BACK = ["return_required", "returning_to_vendor"];

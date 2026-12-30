@@ -3,6 +3,7 @@ import { Pop } from "@/components/brand/Reveal";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { VendorOrder, VendorOrderLine } from "@/types/vendorOrder";
+import { roundMoney } from "@/utils/cartLines";
 import { resolveApiMediaUrl } from "@/utils/media";
 import { deliveryOnPayout, odosRiderEarnsIt, shopReceives } from "@/utils/shopPayout";
 import { isCollect, lineOptions } from "@/utils/vendorOrderFulfillment";
@@ -84,6 +85,7 @@ function Item({ line, ticked, onToggle }: { line: VendorOrderLine; ticked?: bool
 export function OrderMoney({ order }: { order: VendorOrder }) {
   const { colors } = useTheme();
   const subtotal = order.items.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
+  const discount = order.grossAmount === null ? 0 : roundMoney(subtotal - order.grossAmount);
   const cancelled = order.status === "cancelled";
   const receives = cancelled ? 0 : shopReceives(order);
   const byOdos = odosRiderEarnsIt(order) || order.odosCollects;
@@ -100,6 +102,7 @@ export function OrderMoney({ order }: { order: VendorOrder }) {
     <Panel title="Your money" side={when}>
       <View style={[styles.sums, { borderColor: colors.line }]}>
         <Line label="Items" value={formatMoney(subtotal)} />
+        {discount > 0 ? <Line label="Discount" value={formatMoney(-discount)} /> : null}
         {isCollect(order) ? null : (
           <Line label={byOdos ? "Delivery fee, goes to the ODOS rider" : "Delivery fee, yours to keep"} value={formatMoney(order.deliveryFee)} tone={byOdos ? "muted" : "foreground"} />
         )}

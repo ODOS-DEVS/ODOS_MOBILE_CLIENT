@@ -12,7 +12,7 @@ import { goBackOr } from "@/utils/navigation";
 import { onDayAt } from "@/utils/orderDates";
 import { orderIsPaid } from "@/utils/orderState";
 import { deliveryMethodLabel } from "@/utils/orderArrival";
-import { isCollect, orderView, packageTotal } from "@/utils/orderView";
+import { isCollect, orderView, packageTotal, refundedTotal } from "@/utils/orderView";
 import { receiptText } from "@/utils/receiptText";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import React from "react";
@@ -101,6 +101,7 @@ function Pair({ label, value }: { label: string; value: string }) {
 function Receipt({ order }: { order: Order }) {
   const { packages } = orderView(order);
   const collecting = isCollect(order);
+  const refunded = refundedTotal(order);
   return (
     <Card outline style={styles.paper}>
       <Wordmark size={24} />
@@ -144,13 +145,14 @@ function Receipt({ order }: { order: Order }) {
           order.discount_amount > 0 && { label: "Discount", value: `−${formatMoney(order.discount_amount)}`, tone: "success" },
           { label: deliveryMethodLabel(order), value: order.shipping_amount ? formatMoney(order.shipping_amount) : "Free" },
           { label: "Total paid", value: formatMoney(order.total_amount), total: true },
+          refunded > 0 && { label: "Refunded to you", value: `−${formatMoney(refunded)}` },
         ]}
       />
       {packages.length > 1 ? (
         <>
           <Rule />
           <View style={styles.pairs}>
-            <Txt variant="label">What went to each shop</Txt>
+            <Txt variant="label">Paid for each shop</Txt>
             <Figures rows={packages.map((pkg) => ({ label: pkg.storeName, value: formatMoney(packageTotal(pkg)) }))} />
           </View>
         </>
