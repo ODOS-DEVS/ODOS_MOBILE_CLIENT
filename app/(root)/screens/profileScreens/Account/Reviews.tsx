@@ -49,11 +49,14 @@ export default function ReviewsScreen() {
     !linkClosed && !isLoadingOrders && !isLoadingReviews && linked.productId
       ? rows.find((row) => row.productId === linked.productId && (!linked.orderId || row.orderId === linked.orderId))
       : undefined;
+  // The star tapped in the list is the one the sheet opens with.
+  const [tapped, setTapped] = useState(0);
   const subject = rows.find((row) => row.key === openKey) ?? fromLink;
   const notYet = linked.productId && !fromLink && !linkClosed && !isLoading && !failed;
 
   const refresh = () => Promise.all([refreshOrders(), refreshReviews()]);
   const close = () => {
+    setTapped(0);
     setOpenKey(null);
     setLinkClosed(true);
   };
@@ -61,7 +64,7 @@ export default function ReviewsScreen() {
   if (!isHydrating && !user) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
-        <ScreenHeader title="My reviews" />
+        <ScreenHeader title="Your reviews" />
         <SignInState icon="star" title="Log in to see your reviews" message="You can review anything you've bought and received." />
       </View>
     );
@@ -69,7 +72,7 @@ export default function ReviewsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="My reviews" />
+      <ScreenHeader title="Your reviews" />
       <FlatList
         data={shown === "waiting" ? waiting : done}
         keyExtractor={(row) => row.key}
@@ -82,8 +85,8 @@ export default function ReviewsScreen() {
                 value={shown}
                 onChange={setPicked}
                 options={[
-                  { value: "waiting", label: `To review (${waiting.length})` },
-                  { value: "done", label: `Reviewed (${done.length})` },
+                  { value: "waiting", label: "To review", count: waiting.length },
+                  { value: "done", label: "Reviewed", count: done.length },
                 ]}
               />
             ) : null}
@@ -135,18 +138,22 @@ export default function ReviewsScreen() {
             {item.review ? (
               item.review.comment ? <Txt variant="label" weight="regular">{item.review.comment}</Txt> : null
             ) : (
-              <Press
-                onPress={() => {
-                  haptic.tap();
-                  setOpenKey(item.key);
-                }}
-                accessibilityLabel={`Rate ${item.title}`}
-                style={[styles.rate, { borderTopColor: colors.line }]}
-              >
+              <View style={[styles.rate, { borderTopColor: colors.line }]}>
                 {[1, 2, 3, 4, 5].map((star) => (
-                  <Icon key={star} name="star-outline" size={26} color={colors.muted} />
+                  <Press
+                    key={star}
+                    onPress={() => {
+                      haptic.tap();
+                      setTapped(star);
+                      setOpenKey(item.key);
+                    }}
+                    accessibilityLabel={`Rate ${item.title} ${star} ${star === 1 ? "star" : "stars"}`}
+                    style={styles.star}
+                  >
+                    <Icon name="star-outline" size={26} color={colors.muted} />
+                  </Press>
                 ))}
-              </Press>
+              </View>
             )}
           </Card>
         )}
@@ -156,10 +163,11 @@ export default function ReviewsScreen() {
           key={subject.key}
           open
           onClose={close}
+          stars={tapped}
           subject={{ ...subject, before: subject.review }}
           onSubmit={async (rating, comment) => {
             await submitReview({ orderId: subject.orderId, productId: subject.productId, rating, comment });
-            showSuccessToast(subject.review ? "Review updated" : "Review submitted");
+            showSuccessToast(subject.review ? "Review updated" : "Review posted");
             close();
           }}
         />
@@ -177,5 +185,6 @@ const styles = StyleSheet.create({
   item: { flexDirection: "row", alignItems: "center", gap: 12 },
   photo: { width: 64, height: 64, borderRadius: radius.md },
   words: { flex: 1, minWidth: 0, gap: 4 },
-  rate: { flexDirection: "row", justifyContent: "space-evenly", alignItems: "center", minHeight: 48, marginBottom: -8, borderTopWidth: 1 },
+  rate: { flexDirection: "row", marginBottom: -8, borderTopWidth: 1 },
+  star: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center" },
 });

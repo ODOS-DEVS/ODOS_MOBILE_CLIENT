@@ -17,7 +17,7 @@ import { resolveImageSource } from "@/utils/media";
 import { latestReturnFor, returnBlockedBecause, returnStatusCopy, returnTypeLabel } from "@/utils/returns";
 import { router, type Href } from "expo-router";
 import React, { useMemo, useState } from "react";
-import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type Line = { key: string; order: Order; item: OrderItem | null; request: ReturnRequest | null; blocked: string | null };
@@ -82,7 +82,7 @@ export default function ReturnsScreen() {
       </View>
     );
   } else if (!orders.length && ordersError) {
-    body = <ErrorState title="We couldn't load your returns" message="Check your connection and try again." onRetry={() => void refresh()} retrying={pulled} />;
+    body = <ErrorState title="We couldn't load your returns" error={ordersError} onRetry={() => void refresh()} retrying={pulled} />;
   } else {
     body = (
       <FlatList
@@ -151,9 +151,11 @@ const openOrder = (order: Order) =>
   router.push({ pathname: "/(root)/screens/profileScreens/orders/[orderId]", params: { orderId: order.id } });
 
 function ItemRow({ line, item, onStart }: { line: Line; item: OrderItem; onStart: () => void }) {
+  // Large text needs the whole line, so the button goes under it.
+  const stacked = useWindowDimensions().fontScale >= 1.3;
   return (
-    <View style={styles.row}>
-      <Press sink={0.99} accessibilityRole="link" accessibilityLabel={`${item.title}, order ${line.order.order_number}`} onPress={() => openOrder(line.order)} style={styles.product}>
+    <View style={stacked ? styles.stack : styles.row}>
+      <Press sink={0.99} accessibilityRole="link" accessibilityLabel={`${item.title}, order ${line.order.order_number}`} onPress={() => openOrder(line.order)} style={[styles.product, stacked ? null : styles.beside]}>
         <Media source={resolveOrderItemImageSource(item)} name={item.title} width={64} style={styles.photo} />
         <View style={styles.words}>
           <Txt variant="label" numberOfLines={2}>
@@ -181,7 +183,7 @@ function RequestPath({ status }: { status: string }) {
       {STAGES.map((name, index) => (
         <View key={name} style={styles.step}>
           <View style={[styles.bar, { backgroundColor: index <= at ? colors.accent : colors.line }]} />
-          <Txt variant="caption" weight={index === at ? "bold" : "medium"} color={index <= at ? "foreground" : "muted"}>
+          <Txt variant="caption" weight={index === at ? "bold" : "medium"} color={index <= at ? "foreground" : "muted"} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.4}>
             {name}
           </Txt>
         </View>
@@ -244,7 +246,9 @@ const styles = StyleSheet.create({
   list: { gap: 14 },
   header: { gap: 14, paddingTop: 4, paddingBottom: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  product: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64 },
+  stack: { gap: 8 },
+  beside: { flex: 1 },
+  product: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64 },
   photo: { width: 64, height: 64, borderRadius: radius.md },
   words: { flex: 1, minWidth: 0, gap: 2 },
   card: { gap: 12 },

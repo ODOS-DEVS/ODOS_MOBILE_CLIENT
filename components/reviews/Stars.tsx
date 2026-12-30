@@ -18,7 +18,7 @@ export function Stars({ value, size = 15 }: { value: number; size?: number }) {
   );
 }
 
-export function StarPicker({ value, onChange }: { value: number; onChange: (next: number) => void }) {
+export function StarPicker({ value, onChange, missing = false }: { value: number; onChange: (next: number) => void; /** Asked for and not given yet. */ missing?: boolean }) {
   const { colors } = useTheme();
   return (
     <View style={styles.picker}>
@@ -40,8 +40,8 @@ export function StarPicker({ value, onChange }: { value: number; onChange: (next
           </Press>
         ))}
       </View>
-      <Txt variant="label" color="muted" accessibilityLiveRegion="polite">
-        {FEELING[Math.round(value)] ?? FEELING[0]}
+      <Txt variant="label" color={missing && !value ? "danger" : "muted"} accessibilityLiveRegion="polite">
+        {missing && !value ? "Tap a star first" : FEELING[Math.round(value)] ?? FEELING[0]}
       </Txt>
     </View>
   );

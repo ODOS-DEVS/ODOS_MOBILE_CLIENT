@@ -64,7 +64,7 @@ function ReturnForm({ target: { order, item }, open, onClose, onSubmit }: Props 
 
   const submit = async () => {
     setAsked(true);
-    if (reason.trim().length < 2) return;
+    if (reason.trim().length < 2) return haptic.error();
     setBusy(true);
     setProblem(null);
     try {
@@ -96,7 +96,7 @@ function ReturnForm({ target: { order, item }, open, onClose, onSubmit }: Props 
               {problem}
             </Txt>
           ) : null}
-          <Button full label="Submit request" loading={busy} onPress={submit} />
+          <Button full size="lg" variant="accent" label="Send request" loading={busy} onPress={submit} />
         </View>
       }
     >
@@ -120,6 +120,9 @@ function ReturnForm({ target: { order, item }, open, onClose, onSubmit }: Props 
               <Chip key={option.id} label={option.label} selected={type === option.id} onPress={() => setType(option.id)} />
             ))}
           </View>
+          <Txt variant="small" color="muted" accessibilityLiveRegion="polite">
+            {RETURN_TYPES.find((option) => option.id === type)?.means}
+          </Txt>
         </View>
 
         {max > 1 ? (
@@ -136,7 +139,7 @@ function ReturnForm({ target: { order, item }, open, onClose, onSubmit }: Props 
           value={reason}
           onChangeText={setReason}
           maxLength={160}
-          placeholder="What's the issue with this item?"
+          placeholder="Such as torn, or too small"
           errorMessage={reasonProblem}
         />
         <TextField
@@ -146,7 +149,7 @@ function ReturnForm({ target: { order, item }, open, onClose, onSubmit }: Props 
           onChangeText={setDetails}
           multiline
           maxLength={1000}
-          helperText="Damage, sizing or the wrong colour, for example."
+          helperText="What the shop should know to settle it quickly."
         />
 
         <View style={styles.group}>

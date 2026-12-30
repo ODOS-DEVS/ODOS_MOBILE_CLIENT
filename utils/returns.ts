@@ -41,9 +41,9 @@ export function returnStatusCopy(status: string): StatusCopy {
 }
 
 export const RETURN_TYPES = [
-  { id: "refund", label: "Refund" },
-  { id: "exchange", label: "Exchange" },
-  { id: "return", label: "Return" },
+  { id: "refund", label: "Refund", means: "Your money back for this item." },
+  { id: "exchange", label: "Exchange", means: "The same item again, such as in another size." },
+  { id: "return", label: "Return", means: "Send it back, and agree with the shop what happens next." },
 ] as const;
 
 export const returnTypeLabel = (type: string) => RETURN_TYPES.find((t) => t.id === type)?.label ?? "Return";

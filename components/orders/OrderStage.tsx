@@ -27,11 +27,19 @@ function Progress({ step, collecting, evidence }: { step: number; collecting: bo
       {labels.map((label, index) => (
         <View key={label} style={styles.step}>
           <View style={[styles.bar, { backgroundColor: index <= reached ? colors.accent : colors.line }]} />
-          <Txt variant="caption" weight={index === reached ? "bold" : "medium"} color={index <= reached ? "foreground" : "muted"}>
+          <Txt
+            variant="caption"
+            weight={index === reached ? "bold" : "medium"}
+            color={index <= reached ? "foreground" : "muted"}
+            // One word never breaks in two when the phone's text is large.
+            numberOfLines={label.includes(" ") ? 2 : 1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.2}
+          >
             {label}
           </Txt>
           {evidence[index] && index <= reached ? (
-            <Txt variant="caption" color="muted">
+            <Txt variant="caption" color="muted" maxFontSizeMultiplier={1.2}>
               {onShortDay(evidence[index])}
             </Txt>
           ) : null}

@@ -17,23 +17,29 @@ export type ReviewSubject = {
 /** Stars and a few words. Mount it with a key, so each product starts afresh. */
 export function ReviewSheet({
   subject,
+  stars = 0,
   open,
   onClose,
   onSubmit,
 }: {
   subject: ReviewSubject;
+  /** Already tapped on the way here. */
+  stars?: number;
   open: boolean;
   onClose: () => void;
   onSubmit: (rating: number, comment: string) => Promise<void>;
 }) {
-  const [rating, setRating] = useState(subject.before?.rating ?? 0);
+  const [rating, setRating] = useState(subject.before?.rating ?? stars);
   const [comment, setComment] = useState(subject.before?.comment ?? "");
   const [isSaving, setIsSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [asked, setAsked] = useState(false);
   const words = comment.trim().length;
   const short = words < REVIEW_COMMENT.min;
 
   const save = async () => {
+    setAsked(true);
+    if (!rating || short) return haptic.error();
     setProblem(null);
     setIsSaving(true);
     try {
@@ -57,9 +63,8 @@ export function ReviewSheet({
           full
           size="lg"
           variant="accent"
-          label={subject.before ? "Save changes" : "Submit review"}
+          label={subject.before ? "Save changes" : "Post review"}
           loading={isSaving}
-          disabled={!rating || short}
           onPress={() => void save()}
         />
       }
@@ -75,13 +80,14 @@ export function ReviewSheet({
           </Txt>
         </View>
       </View>
-      <StarPicker value={rating} onChange={setRating} />
+      <StarPicker value={rating} onChange={setRating} missing={asked} />
       <TextField
         label="Your review"
         value={comment}
         onChangeText={setComment}
         placeholder="What did you think of this item?"
         helperText={short ? `At least ${REVIEW_COMMENT.min} characters` : undefined}
+        errorMessage={asked && short ? `Write a little more, at least ${REVIEW_COMMENT.min} characters.` : undefined}
         maxLength={REVIEW_COMMENT.max}
         multiline
         numberOfLines={4}
