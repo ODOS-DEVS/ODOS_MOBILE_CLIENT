@@ -7,8 +7,9 @@ import { useVendorSession } from "@/hooks/useVendorSession";
 import { messageOf } from "@/hooks/useVendorOrderActions";
 import { requestWithdrawal, type Earnings } from "@/services/vendorMoneyService";
 import { accountEnding, WITHDRAWAL_MINIMUM, withdrawalProblem } from "@/utils/earnings";
+import { newCreateKey } from "@/utils/ownServices";
 import { cedisWire, editCedis, parseCedis } from "@/utils/priceInput";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 
 const ROUND = [50, 100, 200, 500, 1000];
@@ -34,6 +35,7 @@ export function WithdrawSheet({
   const [refused, setRefused] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
+  const attempt = useRef({ amount: "", key: "" });
 
   const { withdrawable, payout } = earnings;
   const problem = withdrawalProblem(amount, withdrawable);
@@ -49,9 +51,12 @@ export function WithdrawSheet({
   const send = async () => {
     setTried(true);
     if (problem || value === null) return;
+    // Sent again after a lost answer, it must not take the money twice.
+    if (attempt.current.amount !== amount) attempt.current = { amount, key: newCreateKey() };
     setSaving(true);
     try {
-      await requestWithdrawal(accessToken, value, note);
+      await requestWithdrawal(accessToken, value, note, attempt.current.key);
+      attempt.current = { amount: "", key: "" };
       haptic.success();
       showToast("Withdrawal requested. ODOS reviews it before paying out.", "success");
       setAmount("");
@@ -62,6 +67,7 @@ export function WithdrawSheet({
       onClose();
     } catch (failure) {
       showToast(messageOf(failure, "We couldn’t send that request. Try again."), "error");
+      onRequested();
     } finally {
       setSaving(false);
     }

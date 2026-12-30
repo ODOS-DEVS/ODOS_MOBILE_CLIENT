@@ -270,10 +270,11 @@ export async function getEarnings(accessToken: Token) {
   return toEarnings(await apiJson<WalletRead>("/vendor/wallet", { accessToken }));
 }
 
-export async function requestWithdrawal(accessToken: Token, amount: number, note: string) {
+export async function requestWithdrawal(accessToken: Token, amount: number, note: string, key: string) {
   await apiFetch("/vendor/wallet/withdrawals", {
     accessToken,
     method: "POST",
+    headers: { "Idempotency-Key": key },
     json: { amount, note: note.trim() || null },
   });
 }

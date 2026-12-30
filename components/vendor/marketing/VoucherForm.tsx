@@ -11,6 +11,7 @@ import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { createVendorVoucher, updateVendorVoucher } from "@/services/vendorVoucherService";
 import type { VendorVoucher } from "@/types/store";
 import type { VendorSessionContext } from "@/types/vendor";
+import { newCreateKey } from "@/utils/ownServices";
 import { editCedis } from "@/utils/priceInput";
 import { clearSellerAnswers } from "@/utils/sellerAnswers";
 import { EMPTY_VOUCHER, readVoucherDraft, voucherDraft, voucherNames, voucherReward, VOUCHER_WHO, type VoucherDraft, type VoucherErrors } from "@/utils/voucherForm";
@@ -34,6 +35,8 @@ export function VoucherForm({ session, voucher }: { session: VendorSessionContex
   const [limits, setLimits] = useState(Boolean(start.uses || start.usesEach || start.startsAt || start.endsAt || start.description));
   useUnsavedGuard(draft !== start && !done, "This voucher hasn’t been saved.");
   const left = useRef(false);
+  const suggested = useRef(voucherNames(start));
+  const attempt = useRef({ draft, key: newCreateKey() });
   useEffect(() => {
     if (!done || left.current) return;
     left.current = true;
@@ -55,9 +58,11 @@ export function VoucherForm({ session, voucher }: { session: VendorSessionContex
       else if (problems.uses || problems.usesEach || problems.endsAt) setLimits(true);
       return showErrorToast(first);
     }
+    // The same voucher sent again after a lost answer must not become a second one.
+    if (attempt.current.draft !== draft) attempt.current = { draft, key: newCreateKey() };
     setSaving(true);
     try {
-      const saved = voucher ? await updateVendorVoucher(session, voucher.id, input) : await createVendorVoucher(session, input);
+      const saved = voucher ? await updateVendorVoucher(session, voucher.id, input) : await createVendorVoucher(session, input, attempt.current.key);
       clearSellerAnswers();
       showSuccessToast(saved.approvalStatus === "pending" ? "Saved. ODOS reviews it before shoppers see it." : "Voucher saved");
       setDone(true);
@@ -74,8 +79,11 @@ export function VoucherForm({ session, voucher }: { session: VendorSessionContex
     setErrors(here);
     if (Object.keys(here).length) return;
     const names = voucherNames(draft);
-    if (!draft.code) change({ code: names.code });
-    if (!draft.title) change({ title: names.title });
+    const { code, title } = suggested.current;
+    // A code or title we wrote follows the amount. One the seller wrote, or a code shoppers already hold, stays.
+    if (!draft.code || (!voucher && draft.code === code)) change({ code: names.code });
+    if (!draft.title || draft.title === title) change({ title: names.title });
+    suggested.current = names;
     setStep(1);
   };
   useStepBack(step === 1, () => setStep(0));

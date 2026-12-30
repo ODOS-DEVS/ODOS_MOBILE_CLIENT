@@ -57,12 +57,14 @@ export default function StoreHoursEditor({ value, onChange }: { value: BusinessH
                     accessibilityLabel={`${name} ${edge === "open" ? "opening" : "closing"} time, ${formatTimeLabel(hours[edge]) || "not set"}`}
                     style={[styles.time, { borderColor: hours[edge] ? colors.line : colors.danger }]}
                   >
-                    <Txt variant="small" color="muted">
-                      {edge === "open" ? "From" : "To"}
-                    </Txt>
-                    <Txt variant="label" tabular style={styles.timeValue}>
-                      {formatTimeLabel(hours[edge]) || "Set"}
-                    </Txt>
+                    <View style={styles.timeValue}>
+                      <Txt variant="small" color="muted">
+                        {edge === "open" ? "From" : "To"}
+                      </Txt>
+                      <Txt variant="label" tabular>
+                        {formatTimeLabel(hours[edge]) || "Set"}
+                      </Txt>
+                    </View>
                     <Icon name="chevron-down" size={16} color={colors.muted} />
                   </Press>
                 ))}
@@ -121,7 +123,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48 },
   day: { flex: 1 },
   times: { flexDirection: "row", gap: 10, paddingBottom: 12 },
-  time: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 12 },
+  time: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 6 },
   timeValue: { flex: 1 },
   copy: { marginTop: 8, alignSelf: "flex-start" },
   option: { flexDirection: "row", alignItems: "center", height: ROW, paddingHorizontal: 20 },

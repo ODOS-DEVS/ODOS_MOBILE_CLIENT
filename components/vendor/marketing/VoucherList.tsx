@@ -31,6 +31,8 @@ export function VoucherList({ session }: { session: VendorSessionContext }) {
       await job();
     } catch (error) {
       showErrorToast(error instanceof Error ? error.message : "That didn’t save. Try again.");
+      // It may have been saved with the answer lost, or changed on another phone.
+      void vouchers.refresh();
     } finally {
       setBusyId(null);
     }

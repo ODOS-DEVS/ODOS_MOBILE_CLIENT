@@ -109,11 +109,12 @@ export async function fetchVendorVouchers(session: VendorSessionContext) {
   return payload.map(mapVoucher);
 }
 
-export async function createVendorVoucher(session: VendorSessionContext, input: VendorVoucherInput) {
+export async function createVendorVoucher(session: VendorSessionContext, input: VendorVoucherInput, key: string) {
   requireToken(session);
   const response = await fetch(`${API_BASE_URL}/vendor/vouchers`, {
     method: "POST",
     headers: {
+      "Idempotency-Key": key,
       "Content-Type": "application/json",
       Authorization: `Bearer ${session.accessToken}`,
     },

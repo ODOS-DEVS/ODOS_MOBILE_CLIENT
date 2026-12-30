@@ -116,6 +116,17 @@ export default function VendorCampaignSubmitScreen() {
         setTab("sent");
       }
     } catch (error) {
+      // They may have arrived with the answer lost. Sent again, each would be refused as already entered.
+      const now = await getCampaign(session.accessToken, slug).catch(() => null);
+      const waiting = new Set(now?.entries.filter((entry) => entry.status === "pending").map((entry) => entry.productId));
+      if (now && ids.every((id) => waiting.has(id))) {
+        workspace.setData(() => now);
+        setPicked({});
+        setPricing(false);
+        setTab("sent");
+        showSuccessToast(`${plural(ids.length, "product")} sent to ODOS for review`);
+        return;
+      }
       showErrorToast(error instanceof Error ? error.message : "We couldn’t send these products. Try again.");
     } finally {
       setSending(false);
