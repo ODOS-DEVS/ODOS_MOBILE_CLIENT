@@ -1,10 +1,10 @@
 import { rewriteMoneyText } from "@/utils/moneyText";
 import { ACCESS_TOKEN_STORAGE_KEY, API_BASE_URL } from "@/constants/auth";
 import { useAuth } from "@/context/AuthContext";
-import { useRealtime } from "@/context/RealtimeContext";
+import { CONNECTION_RESUMED, useRealtime } from "@/context/RealtimeContext";
 import { syncAppBadgeCount } from "@/utils/appBadge";
 import { resolveApiMediaUrl } from "@/utils/media";
-import { noticeHref } from "@/utils/notificationRoutes";
+import { isShopNotice, noticeHref } from "@/utils/notificationRoutes";
 import * as SecureStore from "expo-secure-store";
 import { AppState } from "react-native";
 import {
@@ -31,6 +31,8 @@ export type ActivityItem = {
   actionLabel?: string;
   /** Where it goes when tapped. Null when there is nowhere. */
   href: string | null;
+  /** About the person's shop, not their own shopping. */
+  forShop: boolean;
 };
 
 export type ActivitySection = {
@@ -229,6 +231,7 @@ function mapNotification(
     imageUrl: resolveApiMediaUrl(item.image_url) ?? undefined,
     actionLabel: item.action_label || undefined,
     href: noticeHref({ kind: item.kind, routeType: item.route_type, targetId: item.route_target_id }),
+    forShop: isShopNotice({ kind: item.kind, routeType: item.route_type }),
   };
 }
 
@@ -248,6 +251,10 @@ export function ActivityFeedProvider({ children }: { children: ReactNode }) {
   const hasLoadedOnceRef = useRef(false);
   const refreshInFlightRef = useRef(false);
   const loadMoreInFlightRef = useRef(false);
+  const knownIdsRef = useRef(new Set<string>());
+  useEffect(() => {
+    knownIdsRef.current = new Set(notifications.map((item) => item.id));
+  }, [notifications]);
 
   const getToken = useCallback(async () => {
     return accessToken || (await SecureStore.getItemAsync(ACCESS_TOKEN_STORAGE_KEY));
@@ -406,16 +413,19 @@ export function ActivityFeedProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      setNotifications((current) => {
-        if (current.some((item) => item.id === payload.id)) {
-          return current;
-        }
-        return [payload, ...current];
-      });
+      // Already read from the server, and counted there.
+      if (knownIdsRef.current.has(payload.id)) return;
+      knownIdsRef.current.add(payload.id);
+      setNotifications((current) => [payload, ...current]);
       setTotalCount((current) => current + 1);
       setServerUnreadCount((current) => current + 1);
     });
   }, [subscribe, user]);
+
+  useEffect(() => {
+    if (!user) return;
+    return subscribe(CONNECTION_RESUMED, () => void refreshActivity({ silent: true }));
+  }, [refreshActivity, subscribe, user]);
 
   const items = useMemo(() => {
     const readKeySet = new Set(readKeys.map((key) => normalizeNotificationId(key)));

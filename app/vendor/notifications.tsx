@@ -4,7 +4,6 @@ import { SellerScreen, useSellerBottom } from "@/components/vendor/SellerScreen"
 import { useTheme } from "@/context/ThemeContext";
 import { useActivityFeed, type ActivityItem } from "@/hooks/useActivityFeed";
 import { useResponsive } from "@/styles/responsive";
-import { isSellerNotification } from "@/utils/sellerNotifications";
 import { router, useFocusEffect } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
@@ -32,7 +31,7 @@ export default function VendorNotificationsScreen() {
     }, [refreshActivity]),
   );
 
-  const mine = feed.items.filter(isSellerNotification);
+  const mine = feed.items.filter((item) => item.forShop);
   const unread = mine.filter((item) => !item.isRead);
   const rows = show === "unread" ? unread : mine;
   // Shopping notices share this feed, so a page of it may hold few of the shop's.

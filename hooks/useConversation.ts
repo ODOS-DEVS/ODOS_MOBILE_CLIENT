@@ -1,5 +1,6 @@
 import { useAuth } from "@/context/AuthContext";
 import { useChat } from "@/context/ChatContext";
+import { CONNECTION_RESUMED, useRealtime } from "@/context/RealtimeContext";
 import { useToast } from "@/context/ToastContext";
 import { useChatMessagePolling } from "@/hooks/useChatMessagePolling";
 import type { ChatAttachmentUpload } from "@/services/chatService";
@@ -25,6 +26,7 @@ export function useConversation({
 }) {
   const { user } = useAuth();
   const { showErrorToast } = useToast();
+  const { subscribe } = useRealtime();
   const chat = useChat();
   const { loadMessages, sendMessage, deleteMessage, loadCustomerThreads, loadVendorThreads, loadSupportThreads } = chat;
   const [threadId, setThreadId] = useState(given ?? "");
@@ -74,6 +76,14 @@ export function useConversation({
   );
 
   useChatMessagePolling(threadId, loadMessages);
+
+  // Reading marks as read, so only the conversation on screen catches up.
+  useFocusEffect(
+    useCallback(() => {
+      if (!threadId) return;
+      return subscribe(CONNECTION_RESUMED, () => void loadMessages(threadId, { silent: true }).catch(() => undefined));
+    }, [loadMessages, subscribe, threadId]),
+  );
 
   const messages = chat.messagesByThread[threadId] ?? NONE;
 

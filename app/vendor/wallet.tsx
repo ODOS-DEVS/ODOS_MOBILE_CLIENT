@@ -5,7 +5,7 @@ import { WithdrawSheet } from "@/components/vendor/money/WithdrawSheet";
 import { SellerScreen, SellerScroll } from "@/components/vendor/SellerScreen";
 import { FigureLine, SellerSection } from "@/components/vendor/SellerSection";
 import { radius } from "@/constants/theme";
-import { useRealtime } from "@/context/RealtimeContext";
+import { CONNECTION_RESUMED, useRealtime } from "@/context/RealtimeContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { getEarnings, type Earnings } from "@/services/vendorMoneyService";
@@ -25,7 +25,7 @@ export default function VendorEarningsScreen() {
   const shop = useStoreStore((state) => state.storeProfile);
 
   useEffect(() => {
-    const stops = [subscribe("vendor.wallet.updated", () => void refresh()), subscribe("vendor.dashboard.updated", () => void refresh())];
+    const stops = ["vendor.wallet.updated", "vendor.dashboard.updated", CONNECTION_RESUMED].map((type) => subscribe(type, () => void refresh()));
     return () => stops.forEach((stop) => stop());
   }, [refresh, subscribe]);
 

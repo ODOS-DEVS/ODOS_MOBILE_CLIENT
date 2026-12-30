@@ -1,5 +1,5 @@
 import { useAuth } from "@/context/AuthContext";
-import { useRealtime } from "@/context/RealtimeContext";
+import { CONNECTION_RESUMED, useRealtime } from "@/context/RealtimeContext";
 import {
   createChatMessage,
   deleteChatMessage,
@@ -13,6 +13,7 @@ import {
   type ChatMessageApi,
   type ChatThreadApi,
 } from "@/services/chatService";
+import { mergeMessages } from "@/utils/chatMessages";
 import { classifyFetchError, type FetchErrorKind } from "@/utils/fetchCache";
 import type {
   ChatMessage,
@@ -325,6 +326,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     await loadThreadsForScope("support", options);
   }, [loadThreadsForScope]);
 
+  useEffect(() => {
+    if (!user) return;
+    return subscribe(CONNECTION_RESUMED, () => {
+      void loadCustomerThreads({ silent: true });
+      if (user.roles.includes("vendor")) void loadVendorThreads({ silent: true });
+      void loadSupportThreads({ silent: true });
+    });
+  }, [loadCustomerThreads, loadSupportThreads, loadVendorThreads, subscribe, user]);
+
   const ensureThread = useCallback(
     async (input: EnsureChatThreadInput) => {
       const thread = await ensureStoreChatThread(input, accessToken);
@@ -362,11 +372,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
+        const before = messagesRef.current[threadId] ?? [];
         const messages = await fetchChatMessages(threadId, accessToken);
         setMessagesByThread((current) => ({
           ...current,
-          // What is still on its way out isn't in the server's answer yet.
-          [threadId]: [...messages, ...(current[threadId] ?? []).filter((message) => message.isSending)],
+          [threadId]: mergeMessages(before, current[threadId] ?? [], messages),
         }));
         setCustomerThreads((current) => resetUnreadCount(current, threadId));
         setVendorThreads((current) => resetUnreadCount(current, threadId));

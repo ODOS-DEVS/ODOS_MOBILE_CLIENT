@@ -28,6 +28,12 @@ type RealtimeContextType = {
 
 const RealtimeContext = createContext<RealtimeContextType | undefined>(undefined);
 const MAX_RECONNECT_DELAY_MS = 10000;
+/**
+ * Sent to listeners here on the phone when the connection comes back after a break.
+ * The server does not repeat what was announced meanwhile, so whoever shows live
+ * data has to ask for it again.
+ */
+export const CONNECTION_RESUMED = "connection.resumed";
 /** The server ended this sign-in: logged out from another device, or blocked. */
 const SESSION_ENDED = 4401;
 
@@ -50,6 +56,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   const latestTokenRef = useRef<string | null>(null);
   const latestAuthenticatedRef = useRef(false);
   const refusedTokenRef = useRef<string | null>(null);
+  /** Set once the server has welcomed this sign-in, so the next welcome is a return. */
+  const welcomedRef = useRef(false);
   const userIdRef = useRef<string | null>(null);
   const listenersRef = useRef<Map<string, Set<(event: RealtimeEventEnvelope) => void>>>(
     new Map(),
@@ -113,6 +121,13 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         deferAfterInteractions(() => {
           dispatchEvent(event);
         });
+
+        if (event.type === "connection.ready") {
+          if (welcomedRef.current) {
+            deferAfterInteractions(() => dispatchEvent({ type: CONNECTION_RESUMED }));
+          }
+          welcomedRef.current = true;
+        }
 
         const shouldRefreshAccount =
           latestAuthenticatedRef.current &&
@@ -201,6 +216,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     const authenticatedToken = accessToken && userId ? accessToken : null;
     latestTokenRef.current = authenticatedToken;
     latestAuthenticatedRef.current = Boolean(authenticatedToken);
+    welcomedRef.current = false;
 
     if (!isActiveRef.current) {
       return;

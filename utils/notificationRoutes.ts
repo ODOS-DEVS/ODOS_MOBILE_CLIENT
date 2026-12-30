@@ -14,6 +14,12 @@ const PROFILE = `${SCREENS}/profileScreens/CustomerProfile`;
 
 /** Meant for the rider app or the staff site. There is nothing to open here. */
 const ELSEWHERE = /^(courier|admin)_|^rider_alert$/;
+/** Staff alerts about somebody else's order. */
+const FOR_STAFF = new Set(["delivery_sla_breach", "delivery_unclaimed", "delivery_overdue", "delivery_problem_reported"]);
+
+/** Told to the provider, whose bookings are on the seller's side. */
+const PROVIDER_KINDS = new Set(["booking_request", "booking_released", "booking_review", "booking_disputed", "booking_dispute_withdrawn"]);
+const forProvider = (kind: string) => PROVIDER_KINDS.has(kind) || (kind.startsWith("booking_") && kind.endsWith("_seller"));
 
 const PLAIN: Record<string, string> = {
   orders: ORDERS,
@@ -87,16 +93,26 @@ function byKind(kind: string): string | null {
 export function noticeHref({ kind, routeType, targetId }: NoticeTarget): string | null {
   const type = routeType?.trim() || "";
   const id = targetId?.trim() || null;
-  if (ELSEWHERE.test(type)) return null;
+  if (ELSEWHERE.test(type) || FOR_STAFF.has(kind)) return null;
   if (type === "profile") return byKind(kind) ?? PROFILE;
   if (type === "customer_chat" || type === "vendor_chat") return chatHref(id, type === "vendor_chat");
-  // Asked for or paid to the provider, whose bookings are on the seller's side.
-  if (type === "booking" && (kind === "booking_request" || kind === "booking_released" || kind === "booking_review")) {
+  if (type === "booking" && forProvider(kind)) {
     return id ? `/vendor/bookings/${encodeURIComponent(id)}` : "/vendor/bookings";
   }
   if (PLAIN[type]) return PLAIN[type];
   if (ONE[type]) return id ? ONE[type][0] + encodeURIComponent(id) : ONE[type][1];
   return byKind(kind);
+}
+
+const SHOP_KINDS = new Set(["customer_payment_received", "platform_commission_earned", "negotiation_offer_received"]);
+const SHOP_PREFIXES = ["vendor_", "withdrawal_", "payout_", "stock_", "inventory_", "product_", "review_"];
+
+/** One feed holds a person's shopping and selling. This picks out the shop's part. */
+export function isShopNotice({ kind, routeType }: Pick<NoticeTarget, "kind" | "routeType">): boolean {
+  const type = routeType?.trim() || "";
+  if (/^(vendor|provider)_/.test(type) || kind.endsWith("_seller") || forProvider(kind) || SHOP_KINDS.has(kind)) return true;
+  // The rest say it only by name, and a shopper's order or voucher can share one.
+  return (!type || type === "profile") && SHOP_PREFIXES.some((prefix) => kind.startsWith(prefix));
 }
 
 const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);

@@ -1,7 +1,7 @@
 import VendorOrderAlertOverlay from "@/components/vendor/VendorOrderAlertOverlay";
 import { formatMoney } from "@/components/ui/formatMoney";
 import { useAuth } from "@/context/AuthContext";
-import { useRealtime } from "@/context/RealtimeContext";
+import { CONNECTION_RESUMED, useRealtime } from "@/context/RealtimeContext";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { acknowledgeVendorOrderOnServer, vendorOrderFromEvent } from "@/services/vendorOrdersService";
 import { useVendorOrdersStore } from "@/stores/vendorOrdersStore";
@@ -161,8 +161,12 @@ export function VendorOrderAlertProvider({ children }: { children: React.ReactNo
     const listener = AppState.addEventListener("change", (state) => {
       if (state === "active") refresh();
     });
-    return () => listener.remove();
-  }, [isVendor, token]);
+    const stopResumed = subscribe(CONNECTION_RESUMED, refresh);
+    return () => {
+      listener.remove();
+      stopResumed();
+    };
+  }, [isVendor, subscribe, token]);
 
   useEffect(() => {
     if (!alertsOn) return;

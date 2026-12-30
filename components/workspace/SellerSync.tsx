@@ -1,5 +1,5 @@
 import { useAuth } from "@/context/AuthContext";
-import { useRealtime } from "@/context/RealtimeContext";
+import { CONNECTION_RESUMED, useRealtime } from "@/context/RealtimeContext";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { useStoreStore } from "@/stores/storeStore";
 import { useVendorStore } from "@/stores/vendorStore";
@@ -47,11 +47,15 @@ export function SellerSync() {
   const sells = Boolean(user?.roles.includes("vendor") && session.accessToken);
   useEffect(() => {
     if (!sells) return;
-    const stopProducts = subscribe("vendor.product.updated", (event) => {
-      if (!event.payload) return;
+    const reload = () => {
       void fetchProducts(session);
       void fetchVendorDashboard(session);
+    };
+    const stopProducts = subscribe("vendor.product.updated", (event) => {
+      if (event.payload) reload();
     });
+    const stopAccount = subscribe("account.updated", reload);
+    const stopResumed = subscribe(CONNECTION_RESUMED, reload);
     const stopDashboard = subscribe("vendor.dashboard.updated", (event) => {
       if (event.payload && typeof event.payload === "object") {
         setRealtimeVendorDashboard(event.payload as Parameters<typeof setRealtimeVendorDashboard>[0]);
@@ -59,6 +63,8 @@ export function SellerSync() {
     });
     return () => {
       stopProducts();
+      stopAccount();
+      stopResumed();
       stopDashboard();
     };
   }, [fetchProducts, fetchVendorDashboard, sells, session, setRealtimeVendorDashboard, subscribe]);

@@ -1,4 +1,4 @@
-import { useRealtime } from "@/context/RealtimeContext";
+import { CONNECTION_RESUMED, useRealtime } from "@/context/RealtimeContext";
 import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import { readDevice, writeDevice } from "@/utils/deviceStorage";
 import {
@@ -148,8 +148,11 @@ export function useCachedQuery<T>(url: string | null, { staleTimeMs, accessToken
         void load(true);
       }, GATHER_MS);
     });
+    // Changes announced during a break are unknown, so anything past its time is read again.
+    const stopResumed = subscribe(CONNECTION_RESUMED, () => void load(false));
     return () => {
       stop();
+      stopResumed();
       if (waiting) clearTimeout(waiting);
     };
   }, [event, load, subscribe, url]);
