@@ -1,11 +1,11 @@
-import { Badge, Button, EmptyState, ErrorState, Icon, ListRow, Media, Notice, Press, RowGroup, Txt } from "@/components/ui";
+import { Badge, Button, EmptyState, ErrorState, Icon, ListRow, Media, Notice, Press, RowGroup, ToggleRow, Txt } from "@/components/ui";
 import { SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { useVendorSession } from "@/hooks/useVendorSession";
-import { getProviderState, listMyServices, switchServicesOn } from "@/services/vendorServicesService";
+import { getProviderState, listMyServices, setWorksAlone, switchServicesOn, worksAlone } from "@/services/vendorServicesService";
 import { useStoreStore } from "@/stores/storeStore";
 import type { ProviderState, ServiceSummary } from "@/types/service";
 import { listingStatus, ownPrice } from "@/utils/ownServices";
@@ -57,7 +57,44 @@ export function ServicesHome() {
         <ListRow icon="images" title="Past work" description="Finished jobs customers look at before they book" divider onPress={() => go("/vendor/projects")} />
         <ListRow icon="users" title="Your team" description="Who can be sent to a job" onPress={() => go("/vendor/team")} />
       </RowGroup>
+      <WorkingStyle />
     </SellerScroll>
+  );
+}
+
+/** Whether two of this provider's services may be booked for the same time. */
+function WorkingStyle() {
+  const { accessToken } = useVendorSession();
+  const { showErrorToast } = useToast();
+  const style = useSellerQuery("working-style", worksAlone);
+  const alone = style.data;
+  if (alone === undefined) return null;
+
+  const change = async (next: boolean) => {
+    if (!accessToken) return;
+    style.setData(() => next);
+    try {
+      await setWorksAlone(accessToken, next);
+    } catch (error) {
+      style.setData(() => alone);
+      showErrorToast(problemText(error, "We couldn’t save that. Check your connection and try again."));
+    }
+  };
+
+  return (
+    <RowGroup>
+      <ToggleRow
+        icon="calendar-clock"
+        title="I work alone"
+        description={
+          alone
+            ? "One booking takes that time for all your services, so you’re never booked twice at once."
+            : "Different services can be booked for the same time. Turn this on if you do every job yourself."
+        }
+        value={alone}
+        onChange={(next) => void change(next)}
+      />
+    </RowGroup>
   );
 }
 

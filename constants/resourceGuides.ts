@@ -533,7 +533,8 @@ export const RESOURCE_GUIDES: Guide[] = [
       {
         title: "Check what is eligible",
         body: [
-          "The returns screen has two sides: items from delivered orders you can still return, and the requests you have already raised.",
+          "The returns screen has two sides: items that have arrived and can still go back, and the requests you have already raised.",
+          "When an order comes from more than one shop, you can return a shop's part as soon as it arrives. You don't have to wait for the others.",
           "Returns are raised per item, not per order, so you can return one thing from an order and keep the rest.",
         ],
         action: {

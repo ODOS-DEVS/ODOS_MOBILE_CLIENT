@@ -1,4 +1,6 @@
 import type { Order, OrderItem, ReturnRequest } from "@/types/order";
+import { isOrderDelivered } from "@/utils/orderState";
+import { orderView } from "@/utils/orderView";
 
 export type ReturnTone = "neutral" | "accent" | "success" | "warning" | "danger";
 type StatusCopy = { label: string; tone: ReturnTone; next: string };
@@ -57,9 +59,17 @@ export function latestReturnFor(order: Pick<Order, "return_requests">, itemId: s
   );
 }
 
-/** Why a delivered line can't be sent back, or null when it can. The API decides again on submit. */
+/** The day this item came, or null while it is still on its way. Each shop's part arrives on its own. */
+export function arrivedOn(order: Order, item: OrderItem): string | null {
+  const pkg = orderView(order).packages.find((each) => each.items.some((own) => own.id === item.id));
+  const here = pkg ? pkg.status === "delivered" : isOrderDelivered(order);
+  return here ? (pkg?.deliveredAt ?? order.delivered_at ?? order.placed_at) : null;
+}
+
+/** Why a line can't be sent back, or null when it can. The API decides again on submit. */
 export function returnBlockedBecause(order: Order, item: OrderItem): string | null {
   if (item.is_returnable === false) return "The seller doesn't accept returns for this item";
+  if (!arrivedOn(order, item)) return "You can return this once it has arrived";
   return returnableQuantity(order, item) < 1 ? "Already returned" : null;
 }
 

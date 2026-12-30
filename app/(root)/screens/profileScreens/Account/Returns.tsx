@@ -12,15 +12,14 @@ import type { Order, OrderItem, ReturnRequest } from "@/types/order";
 import { goBackOr } from "@/utils/navigation";
 import { onDay } from "@/utils/orderDates";
 import { resolveOrderItemImageSource } from "@/utils/orderImages";
-import { isOrderDelivered } from "@/utils/orderState";
 import { resolveImageSource } from "@/utils/media";
-import { latestReturnFor, returnBlockedBecause, returnStatusCopy, returnTypeLabel } from "@/utils/returns";
+import { arrivedOn, latestReturnFor, returnBlockedBecause, returnStatusCopy, returnTypeLabel } from "@/utils/returns";
 import { router, type Href } from "expo-router";
 import React, { useMemo, useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-type Line = { key: string; order: Order; item: OrderItem | null; request: ReturnRequest | null; blocked: string | null };
+type Line = { key: string; order: Order; item: OrderItem | null; request: ReturnRequest | null; blocked: string | null; arrived: string | null };
 type Tab = "items" | "requests";
 
 const newest = (left?: string | null, right?: string | null) => (right ?? "").localeCompare(left ?? "");
@@ -28,16 +27,15 @@ const newest = (left?: string | null, right?: string | null) => (right ?? "").lo
 /** What has arrived and can go back, and every request already made. */
 function linesOf(orders: Order[]): Record<Tab, Line[]> {
   const items = orders
-    .filter(isOrderDelivered)
-    .sort((a, b) => newest(a.delivered_at, b.delivered_at))
     .flatMap((order) =>
       order.items.flatMap((item): Line[] => {
         const request = latestReturnFor(order, item.id);
         const blocked = returnBlockedBecause(order, item);
         // Something with a request belongs under requests, unless it was declined and can be asked again.
-        return blocked || (request && request.status !== "rejected") ? [] : [{ key: item.id, order, item, request, blocked }];
+        return blocked || (request && request.status !== "rejected") ? [] : [{ key: item.id, order, item, request, blocked, arrived: arrivedOn(order, item) }];
       }),
-    );
+    )
+    .sort((a, b) => newest(a.arrived, b.arrived));
   const requests = orders
     .flatMap((order) =>
       (order.return_requests ?? []).map((request): Line => ({
@@ -46,6 +44,7 @@ function linesOf(orders: Order[]): Record<Tab, Line[]> {
         item: order.items.find((item) => item.id === request.order_item_id) ?? null,
         request,
         blocked: null,
+        arrived: null,
       })),
     )
     .sort((a, b) => newest(a.request?.created_at, b.request?.created_at));
@@ -115,7 +114,7 @@ export default function ReturnsScreen() {
             <EmptyState
               icon="package"
               title="Nothing to send back"
-              message="Once an order arrives, you can ask for a refund or an exchange here."
+              message="Once something arrives, you can ask for a refund or an exchange here."
               action={{ label: "Your orders", onPress: () => router.push("/(root)/screens/profileScreens/orders"), variant: "outline" }}
             />
           ) : (
@@ -162,7 +161,7 @@ function ItemRow({ line, item, onStart }: { line: Line; item: OrderItem; onStart
             {item.title}
           </Txt>
           <Txt variant="small" color={line.request ? "danger" : "muted"}>
-            {line.request ? "Not approved last time" : `Delivered ${onDay(line.order.delivered_at)}`.trim()}
+            {line.request ? "Not approved last time" : `Delivered ${onDay(line.arrived)}`.trim()}
           </Txt>
         </View>
       </Press>
