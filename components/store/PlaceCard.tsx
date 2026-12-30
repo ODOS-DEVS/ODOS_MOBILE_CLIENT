@@ -17,7 +17,7 @@ export type Figure = { value: string; label: string; icon?: IconName; onPress: (
 function FigureView({ value, label, icon, onPress }: Figure) {
   const { colors } = useTheme();
   return (
-    <Press onPress={onPress} accessibilityLabel={`${label}: ${value.endsWith("+") ? `from ${value.slice(0, -1)}` : value}`} style={styles.figure}>
+    <Press onPress={onPress} hitSlop={{ top: 4, bottom: 4 }} accessibilityLabel={`${label}: ${value.endsWith("+") ? `from ${value.slice(0, -1)}` : value}`} style={styles.figure}>
       <View style={styles.value}>
         {icon ? <Icon name={icon} size={14} color={colors.accent} filled /> : null}
         <Txt variant="subheading" weight="bold" tabular numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>
@@ -89,7 +89,7 @@ export function PlaceCard({
             {verified ? <Icon name="badge-check" size={17} color={colors.accentInk} strokeWidth={2.25} /> : null}
           </View>
           {aboutLine && onAbout ? (
-            <Press onPress={onAbout} hitSlop={8} accessibilityRole="link" accessibilityLabel={`${about}. See it on the map`}>
+            <Press onPress={onAbout} hitSlop={{ top: 13, bottom: 13 }} accessibilityRole="link" accessibilityLabel={`${about}. See it on the map`}>
               {aboutLine}
             </Press>
           ) : (

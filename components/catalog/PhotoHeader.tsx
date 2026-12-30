@@ -34,6 +34,7 @@ export function PageTabs<K extends string>({
           accessibilityLabel={label}
           accessibilityState={{ selected: key === at }}
           onPress={() => onPick(key)}
+          hitSlop={{ top: 2, bottom: 2 }}
           style={[styles.tab, { borderBottomColor: key === at ? colors.accent : "transparent" }]}
         >
           <Txt variant="label" weight={key === at ? "bold" : "medium"} color={key === at ? "foreground" : "muted"} numberOfLines={1} maxFontSizeMultiplier={1.2}>

@@ -1,7 +1,7 @@
 import AddToCartBtn from "@/components/buttons/AddToCartBtn";
 import AddToWishList from "@/components/buttons/AddToWishList";
 import { Badge } from "@/components/ui/Badge";
-import { discountPercent } from "@/components/ui/formatMoney";
+import { discountPercent, formatPrice } from "@/components/ui/formatMoney";
 import { Icon } from "@/components/ui/Icon";
 import { Media } from "@/components/ui/Media";
 import { Price } from "@/components/ui/Money";
@@ -62,6 +62,22 @@ export function reviewCount(reviews: TileProduct["reviews"]) {
   return Number.isFinite(count) && count > 0 ? count : undefined;
 }
 
+/** A product as it is read out: what is on its card, the name first. */
+export function productWords(product: TileProduct, seller?: string) {
+  const { title, price, oldPrice, rating } = product;
+  const reduced = typeof price === "number" && typeof oldPrice === "number" && discountPercent(price, oldPrice) > 0;
+  return [
+    title,
+    isSoldOut(product) ? "sold out" : null,
+    typeof price === "number" ? formatPrice(price) : null,
+    reduced ? `was ${formatPrice(oldPrice)}` : null,
+    seller,
+    typeof rating === "number" && rating > 0 ? `rated ${rating.toFixed(1)}` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
 export type ProductTileProps = {
   product: TileProduct;
   width: number;
@@ -105,10 +121,11 @@ export const ProductTile = React.memo(function ProductTile({ product, width, onP
   const count = reviewCount(product.reviews);
   const rated = typeof rating === "number" && rating > 0;
   const soldOut = isSoldOut(product);
+  const store = useStoreMark(product.storeId);
 
   return (
     <View style={[{ width }, style]}>
-      <Press onPress={onPress} sink={0.98} accessibilityLabel={title} accessibilityHint="Opens the product">
+      <Press onPress={onPress} sink={0.98} accessibilityLabel={productWords(product, hideSeller ? undefined : (store?.name ?? product.storeName))} accessibilityHint="Opens the product">
         <Media source={product.image} name={title} width={width} style={styles.photo} />
         {typeof price === "number" ? <Price value={price} compareAt={oldPrice} style={styles.price} /> : null}
         <Txt variant="small" numberOfLines={2} style={styles.name}>

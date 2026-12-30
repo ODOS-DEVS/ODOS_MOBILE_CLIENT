@@ -1,5 +1,5 @@
 import { PriceAlertToggle } from "@/components/alerts/PriceAlertToggle";
-import { SoldBy } from "@/components/cards/ProductTile";
+import { productWords, SoldBy } from "@/components/cards/ProductTile";
 import { Button, IconButton, Media, Press, Price, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
@@ -31,11 +31,12 @@ export const SavedItem = React.memo(function SavedItem({
   const note = savedItemNote(live, item.price);
   const price = product?.price ?? item.price;
   const buyable = product !== undefined && product.stock !== 0;
+  const step = product && mustChoose(product) ? "Choose options" : "Add to cart";
   const open = () => openProductDetail(product ?? item, { sourceScreen: "saved_items", storeId: product?.storeId });
 
   return (
     <View style={[styles.item, { borderColor: colors.line }]}>
-      <Press sink={0.99} onPress={open} disabled={live === "gone"} accessibilityLabel={item.title} accessibilityHint="Opens the product" style={styles.row}>
+      <Press sink={0.99} onPress={open} disabled={live === "gone"} accessibilityLabel={[productWords({ ...(product ?? item), title: product?.title ?? item.title, price }, product?.storeName), note?.text].filter(Boolean).join(". ")} accessibilityHint="Opens the product" style={styles.row}>
         <Media source={product?.image ?? item.image} name={item.title} width={PHOTO} style={[styles.photo, live === "gone" ? styles.gone : null]} />
         <View style={styles.words}>
           {typeof price === "number" ? <Price value={price} compareAt={product?.oldPrice} /> : null}
@@ -54,11 +55,11 @@ export const SavedItem = React.memo(function SavedItem({
       {live === "gone" ? null : (
         <View style={styles.actions}>
           <Button
-            label={product && mustChoose(product) ? "Choose options" : "Add to cart"}
+            label={step}
             size="sm"
             variant="primary"
             disabled={!buyable}
-            accessibilityLabel={`Add ${item.title} to cart`}
+            accessibilityLabel={`${step}, ${item.title}`}
             onPress={() => product && (mustChoose(product) ? open() : onAdd(product))}
           />
           <PriceAlertToggle productId={item.id} />

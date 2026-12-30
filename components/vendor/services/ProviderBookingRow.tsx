@@ -96,7 +96,7 @@ export const ProviderBookingRow = memo(function ProviderBookingRow({
                 icon="users"
                 label={goer ? (next ? goer : `${goer} is going`) : "Who’s going?"}
                 onPress={() => onAssign(booking)}
-                accessibilityLabel={`Who is going to ${title}. ${booking.assignedMember?.fullName ?? "Not decided yet"}`}
+                accessibilityLabel={`${goer ? `${goer} is going` : "Who’s going?"} ${title}`}
                 style={next ? undefined : styles.fill}
               />
               {where && booking.locationMode === "customer" ? <IconButton icon="navigation" variant="outline" size={36} iconSize={18} label={`Directions to ${where}`} onPress={() => void openDirections(where)} /> : null}

@@ -134,6 +134,7 @@ export default function NegotiationScreen() {
   const myMove = n.status === "open" && pending && n.awaiting === viewer;
   const mine = n.status === "open" && pending && pending.actorRole === viewer;
   const variant = [n.selectedColor, n.selectedSize].filter(Boolean).join(", ");
+  const terms = [variant, `${listed !== n.listedUnitPrice ? "Now" : "Listed at"} ${formatPrice(listed)}`].filter(Boolean).join(", ");
   const openProduct = () => openProductDetail({ id: n.productId, title: n.productTitle, imageUrl: n.productImageUrl ?? undefined });
 
   const message = () =>
@@ -170,14 +171,14 @@ export default function NegotiationScreen() {
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
         contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding }]}
       >
-        <Press sink={0.99} onPress={openProduct} accessibilityLabel={n.productTitle} accessibilityHint="Opens the product" style={[styles.product, { borderColor: colors.line }]}>
+        <Press sink={0.99} onPress={openProduct} accessibilityLabel={[n.productTitle, terms].join(", ")} accessibilityHint="Opens the product" style={[styles.product, { borderColor: colors.line }]}>
           <Media source={n.productImageUrl} name={n.productTitle} width={52} style={styles.photo} />
           <View style={styles.words}>
             <Txt variant="label" numberOfLines={2}>
               {n.productTitle}
             </Txt>
             <Txt variant="small" color="muted" tabular>
-              {[variant, `${listed !== n.listedUnitPrice ? "Now" : "Listed at"} ${formatPrice(listed)}`].filter(Boolean).join(", ")}
+              {terms}
             </Txt>
           </View>
           <Icon name="chevron-right" size={18} color={colors.muted} />

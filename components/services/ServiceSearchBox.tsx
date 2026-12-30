@@ -42,7 +42,7 @@ export function ServiceSearchBox({
     <View>
       <SearchField embedded value={query} onChangeText={onQuery} placeholder="Plumber, braider, painter" />
       <View style={styles.place}>
-        <Press sink={0.99} onPress={() => setChoosing(true)} accessibilityLabel={place ? `Where, ${place}` : "Where, any town or area"} style={styles.where}>
+        <Press sink={0.99} onPress={() => setChoosing(true)} accessibilityLabel={`Where: ${place ? `near ${place}` : "anywhere in Ghana"}`} style={styles.where}>
           <Icon name="map-pin" size={16} color={colors.accentInk} />
           <Txt variant="label" numberOfLines={1} style={styles.shrink}>
             {place ? `Near ${place}` : "Anywhere in Ghana"}

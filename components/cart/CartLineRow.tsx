@@ -33,12 +33,12 @@ export function CartLineRow({
   return (
     <SwipeToRemove onRemove={remove}>
       <View style={styles.row}>
-        <Press sink={0.97} onPress={open} accessibilityLabel={`Open ${line.title}`}>
+        <Press sink={0.97} onPress={open} aria-hidden tabIndex={-1}>
           <Media source={line.image} name={line.title} width={76} style={[styles.photo, line.gone ? styles.faded : null]} />
         </Press>
         <View style={styles.words}>
           <View style={styles.top}>
-            <Press sink={0.99} onPress={open} accessibilityLabel={line.title} accessibilityHint="Opens the product" style={styles.name}>
+            <Press sink={0.99} onPress={open} hitSlop={{ top: 12, bottom: 13 }} accessibilityLabel={line.title} accessibilityHint="Opens the product" style={styles.name}>
               <Txt variant="label" weight="medium" numberOfLines={2}>
                 {line.title}
               </Txt>

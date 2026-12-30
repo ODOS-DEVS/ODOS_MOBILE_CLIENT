@@ -42,6 +42,7 @@ export function CountStepper({
         keyboardType="number-pad"
         returnKeyType="done"
         selectTextOnFocus
+        hitSlop={{ top: 5, bottom: 5 }}
         accessibilityLabel={`Stock for ${name}`}
         selectionColor={colors.accent}
         keyboardAppearance={isDark ? "dark" : "light"}

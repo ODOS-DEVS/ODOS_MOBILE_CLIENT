@@ -124,7 +124,7 @@ export function FigureGroup({ figures, children }: { figures: SmallFigure[]; chi
             </>
           );
           return onPress ? (
-            <Press key={label} onPress={onPress} sink={0.98} accessibilityLabel={`${label}, ${value}`} style={look}>
+            <Press key={label} onPress={onPress} sink={0.98} hitSlop={{ top: 3, bottom: 3 }} accessibilityLabel={`${label}, ${value}`} style={look}>
               {words}
             </Press>
           ) : (

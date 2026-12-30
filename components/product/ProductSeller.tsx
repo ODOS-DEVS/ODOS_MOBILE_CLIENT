@@ -67,7 +67,7 @@ export function ProductSeller({ product, store }: { product: CatalogProductItem;
     <View style={styles.block}>
       {store ? (
         <View style={[styles.shop, { borderColor: colors.line }]}>
-          <Press sink={0.99} onPress={() => openStore(store)} accessibilityLabel={`Sold by ${store.title}`} accessibilityHint="Opens the shop" style={styles.line}>
+          <Press sink={0.99} onPress={() => openStore(store)} accessibilityLabel={[`Sold by ${store.title}`, store.rating && !store.isOnVacation ? `rated ${store.rating.toFixed(1)}` : store.city].filter(Boolean).join(", ")} accessibilityHint="Opens the shop" style={styles.line}>
             <Media source={store.imageUrl ?? store.image} name={store.title} width={44} style={styles.logo} />
             <View style={styles.words}>
               <View style={styles.named}>

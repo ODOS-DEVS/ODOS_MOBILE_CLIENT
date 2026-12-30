@@ -384,7 +384,7 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
               </Txt>
               <View style={styles.facts}>
                 {product.rating && reviewCount > 0 ? (
-                  <Press onPress={() => goToPart("reviews")} accessibilityLabel={`Rated ${product.rating} from ${reviewCount} reviews`} accessibilityHint="Goes to the reviews" hitSlop={10}>
+                  <Press onPress={() => goToPart("reviews")} accessibilityLabel={`Rated ${product.rating} from ${reviewCount} reviews`} accessibilityHint="Goes to the reviews" hitSlop={13}>
                     <Rating value={product.rating} count={reviewCount} />
                   </Press>
                 ) : null}

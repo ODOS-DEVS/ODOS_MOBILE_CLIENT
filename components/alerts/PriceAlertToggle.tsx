@@ -11,7 +11,7 @@ export function PriceAlertToggle({ productId }: { productId: string }) {
       variant={isOn ? "ghost" : "outline"}
       label={isOn ? "Alert on" : "Price alert"}
       icon={isOn ? "check" : "bell"}
-      accessibilityLabel={isOn ? "Turn the price alert off" : "Tell me when the price drops"}
+      accessibilityLabel={isOn ? "Alert on. Turns the price alert off" : "Price alert. Tells you when the price drops"}
       onPress={() => void toggle()}
     />
   );

@@ -43,6 +43,12 @@ export const MessageRow = memo(function MessageRow({
     onHold(message);
   };
 
+  const more = {
+    accessibilityHint: "Hold for more",
+    accessibilityActions: [{ name: "longpress", label: "More" }],
+    onAccessibilityAction: () => onHold(message),
+  };
+
   return (
     <View>
       {day ? (
@@ -57,9 +63,10 @@ export const MessageRow = memo(function MessageRow({
         <Pressable
           onLongPress={message.isSending ? undefined : hold}
           delayLongPress={350}
-          accessibilityHint="Hold for more"
-          accessibilityActions={[{ name: "longpress", label: "More" }]}
-          onAccessibilityAction={() => onHold(message)}
+          // A photo, file or voice note has its own button, which a screen reader can't reach inside another.
+          accessible={!url}
+          accessibilityRole="text"
+          {...more}
           style={[
             styles.bubble,
             { backgroundColor: mine ? colors.foreground : colors.surfaceMuted },
@@ -68,7 +75,7 @@ export const MessageRow = memo(function MessageRow({
           ]}
         >
           {url && kind === "image" ? (
-            <Press sink={0.99} accessibilityLabel="Open photo" onPress={() => onOpenPhoto(url)} onLongPress={hold} style={styles.photo}>
+            <Press sink={0.99} {...more} accessibilityLabel="Open photo" onPress={() => onOpenPhoto(url)} onLongPress={hold} style={styles.photo}>
               <CommerceImage source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" />
             </Press>
           ) : null}
@@ -78,7 +85,7 @@ export const MessageRow = memo(function MessageRow({
             </View>
           ) : null}
           {url && kind === "file" ? (
-            <Press sink={0.99} onPress={() => onOpenFile(url)} onLongPress={hold} style={styles.file}>
+            <Press sink={0.99} {...more} onPress={() => onOpenFile(url)} onLongPress={hold} style={styles.file}>
               <Icon name="file-text" size={20} color={colors[ink]} />
               <Txt variant="label" color={ink} numberOfLines={2} style={styles.fileName}>
                 {message.attachmentName ?? "File"}

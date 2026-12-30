@@ -1,4 +1,4 @@
-import { reductionLabel, SoldBy, type TileProduct } from "@/components/cards/ProductTile";
+import { productWords, reductionLabel, SoldBy, type TileProduct } from "@/components/cards/ProductTile";
 import { Badge } from "@/components/ui/Badge";
 import { Media } from "@/components/ui/Media";
 import { Price } from "@/components/ui/Money";
@@ -25,7 +25,7 @@ export const ProductLine = React.memo(function ProductLine({
 }) {
   const off = reductionLabel(product);
   return (
-    <Press onPress={onPress} sink={0.985} accessibilityLabel={product.title} accessibilityHint="Opens the product" style={[styles.row, style]}>
+    <Press onPress={onPress} sink={0.985} accessibilityLabel={productWords(product, product.storeName)} accessibilityHint="Opens the product" style={[styles.row, style]}>
       <Media source={product.image} name={product.title} width={photo} style={{ width: photo, height: photo, borderRadius: radius.md }} />
       <View style={styles.words}>
         <Txt variant="label" numberOfLines={2}>

@@ -82,13 +82,13 @@ export function OrderLine({ item, onOpen, afterSale }: { item: OrderItem; onOpen
           ) : null}
           <View style={styles.actions}>
             {!afterSale.blocked && (!status || declined) ? (
-              <Button size="sm" variant="outline" label={declined ? "Ask again" : "Return or refund"} accessibilityLabel={`Return or refund ${item.title}`} onPress={afterSale.onReturn} />
+              <Button size="sm" variant="outline" label={declined ? "Ask again" : "Return or refund"} accessibilityLabel={`${declined ? "Ask again" : "Return or refund"}, ${item.title}`} onPress={afterSale.onReturn} />
             ) : null}
             <Button
               size="sm"
               variant="outline"
               label={afterSale.reviewed ? "Edit your review" : "Review this item"}
-              accessibilityLabel={`${afterSale.reviewed ? "Edit your review of" : "Review"} ${item.title}`}
+              accessibilityLabel={`${afterSale.reviewed ? "Edit your review" : "Review this item"}, ${item.title}`}
               onPress={afterSale.onReview}
             />
           </View>

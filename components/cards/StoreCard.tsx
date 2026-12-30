@@ -57,7 +57,7 @@ const StoreCard = React.memo(function StoreCard({ store, width, distance, ratio 
   return (
     <Press
       sink={0.98}
-      accessibilityLabel={[title, verified ? "verified" : null, closed, place, delivery].filter(Boolean).join(", ")}
+      accessibilityLabel={[title, verified ? "verified" : null, closed, rated ? `rated ${rating.toFixed(1)}` : null, place, delivery].filter(Boolean).join(", ")}
       accessibilityHint="Opens the shop"
       style={[styles.shop, { width, borderColor: colors.line }]}
       onPress={() => openStore(store)}

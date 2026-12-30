@@ -58,8 +58,8 @@ export function CancellationRequests({ orders, onOpen }: { orders: VendorOrder[]
                   </Txt>
                 ) : null}
                 <View style={styles.actions}>
-                  <Button size="sm" label="Allow it" onPress={() => start(order, true)} style={styles.action} accessibilityLabel={`Allow the cancellation of order ${order.orderNumber}`} />
-                  <Button size="sm" label="Decline it" variant="outline" onPress={() => start(order, false)} style={styles.action} accessibilityLabel={`Decline the cancellation of order ${order.orderNumber}`} />
+                  <Button size="sm" label="Allow it" onPress={() => start(order, true)} style={styles.action} accessibilityLabel={`Allow it, and cancel order ${order.orderNumber}`} />
+                  <Button size="sm" label="Decline it" variant="outline" onPress={() => start(order, false)} style={styles.action} accessibilityLabel={`Decline it, and keep order ${order.orderNumber}`} />
                 </View>
               </View>
             );

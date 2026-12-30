@@ -55,7 +55,7 @@ function Inside({ category, width, bleed }: { category: StockedCategory; width: 
   const types = category.subcategories ?? [];
   return (
     <>
-      <Press onPress={() => openCategory(category)} accessibilityRole="link" accessibilityLabel={`See all ${category.title}`} style={styles.title}>
+      <Press onPress={() => openCategory(category)} accessibilityRole="link" hitSlop={2} accessibilityLabel={`${category.title}. See all`} style={styles.title}>
         <Txt variant="heading" numberOfLines={2} style={styles.grow}>
           {category.title}
         </Txt>

@@ -64,7 +64,7 @@ export const ProductRow = memo(function ProductRow({ product, sold, selecting, s
       </Pill>
     </View>
   );
-  const label = `${product.name}, ${formatMoney(product.price)}, ${stock}, ${status.label}`;
+  const label = [product.name, formatMoney(product.price), stock, status.label, sold > 0 ? `${sold} sold this month` : null].filter(Boolean).join(", ");
   const open = { onPress: () => onPress(product), onLongPress: () => onLongPress(product), sink: 0.985 };
 
   if (selecting) {
@@ -81,11 +81,11 @@ export const ProductRow = memo(function ProductRow({ product, sold, selecting, s
   // The pills sit beside the opening button, never inside it, so a screen reader can reach them.
   return (
     <View style={styles.row}>
-      <Press {...open} accessible={false} importantForAccessibility="no">
+      <Press {...open} aria-hidden tabIndex={-1}>
         {photo}
       </Press>
       <View style={styles.words}>
-        <Press {...open} accessibilityLabel={label} accessibilityHint="Opens the product. Press and hold to select several." style={styles.about}>
+        <Press {...open} accessibilityLabel={label} hitSlop={{ top: 12, bottom: 5 }} accessibilityHint="Opens the product. Press and hold to select several." style={styles.about}>
           {about}
         </Press>
         {pills}

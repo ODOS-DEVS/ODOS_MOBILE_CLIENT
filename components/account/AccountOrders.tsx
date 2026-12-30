@@ -39,7 +39,7 @@ export function AccountOrders({ refreshKey }: { refreshKey: number }) {
     <View>
       <OrderCard order={live[0]} />
       {others ? (
-        <Press onPress={() => router.push("/(root)/screens/profileScreens/orders" as Href)} style={styles.others}>
+        <Press onPress={() => router.push("/(root)/screens/profileScreens/orders" as Href)} hitSlop={2} style={styles.others}>
           <Txt variant="label">
             {rest}
           </Txt>

@@ -75,7 +75,7 @@ export function ComingSales({ events, inset }: { events: FlashSaleEventItem[]; i
                 size="sm"
                 variant={on ? "ghost" : "outline"}
                 loading={busyId === event.id}
-                accessibilityLabel={on ? `Remove the reminder for ${event.title}` : `Remind me when ${event.title} starts`}
+                accessibilityLabel={on ? `Reminder on for ${event.title}. Takes it off` : `Remind me when ${event.title} starts`}
                 onPress={() => void toggle(event)}
               />
             }

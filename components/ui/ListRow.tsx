@@ -88,20 +88,30 @@ export function ListRow({
 export function Toggle({ value, onChange, disabled, label }: { value: boolean; onChange: (next: boolean) => void; disabled?: boolean; label: string }) {
   const { colors } = useTheme();
   return (
-    <Switch
-      value={value}
+    <Press
+      sink={1}
       disabled={disabled}
+      // The switch is thin, so the space around it counts as well.
+      hitSlop={12}
+      accessibilityRole="switch"
       accessibilityLabel={label}
-      onValueChange={(next) => {
+      accessibilityState={{ checked: value, disabled }}
+      onPress={() => {
         haptic.tap();
-        onChange(next);
+        onChange(!value);
       }}
-      trackColor={{ false: colors.line, true: colors.accent }}
-      thumbColor="#ffffff"
-      // Browsers only: they turn the thumb green when it is on.
-      {...(Platform.OS === "web" ? { activeThumbColor: "#ffffff" } : null)}
-      ios_backgroundColor={colors.line}
-    />
+    >
+      <View pointerEvents="none" aria-hidden>
+        <Switch
+          value={value}
+          trackColor={{ false: colors.line, true: colors.accent }}
+          thumbColor="#ffffff"
+          // Browsers only: they turn the thumb green when it is on.
+          {...(Platform.OS === "web" ? { activeThumbColor: "#ffffff" } : null)}
+          ios_backgroundColor={colors.line}
+        />
+      </View>
+    </Press>
   );
 }
 
