@@ -76,7 +76,7 @@ export default function OrderDetailScreen() {
   const { user, isHydrating } = useAuth();
   const { horizontalPadding } = useResponsive();
   const controls = useOrder(params.orderId);
-  const { order, isLoadingOrder, isRefreshing, orderErrorKind, refreshOrder } = controls;
+  const { order, isLoadingOrder, isRefreshing, orderError, orderErrorKind, refreshOrder } = controls;
   const page = [styles.page, { backgroundColor: colors.background }];
 
   if (order) return <OrderPage key={order.id} {...controls} order={order} />;
@@ -94,7 +94,7 @@ export default function OrderDetailScreen() {
           action={{ label: "Your orders", onPress: () => router.replace(ORDERS) }}
         />
       ) : orderErrorKind && !isLoadingOrder ? (
-        <ErrorState title="We couldn't load this order" message="Check your connection and try again." onRetry={() => void refreshOrder()} retrying={isRefreshing} />
+        <ErrorState title="We couldn't load this order" error={orderError} onRetry={() => void refreshOrder()} retrying={isRefreshing} />
       ) : (
         <View style={[styles.loading, { paddingHorizontal: horizontalPadding }]} accessibilityLabel="Loading your order" accessible>
           <Skeleton height={136} />

@@ -115,7 +115,7 @@ export default function NotificationScreen() {
               <RowSkeleton />
             </View>
           ) : feed.failed && !feed.items.length ? (
-            <ErrorState error="We couldn’t load your notifications." onRetry={() => void refreshActivity({ silent: false })} />
+            <ErrorState title="We couldn’t load your notifications" message="Try again in a moment." onRetry={() => void refreshActivity({ silent: false })} />
           ) : show === "unread" ? (
             <EmptyState icon="bell" title="Nothing unread" message="You’re all caught up." action={{ label: "Show all", onPress: () => setShow("all") }} />
           ) : (

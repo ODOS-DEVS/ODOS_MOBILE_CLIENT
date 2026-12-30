@@ -55,7 +55,7 @@ export default function OrdersScreen() {
       </View>
     );
   } else if (!orders.length && ordersError) {
-    body = <ErrorState title="We couldn't load your orders" message="Check your connection and try again." onRetry={() => void refresh()} retrying={pulled} />;
+    body = <ErrorState title="We couldn't load your orders" error={ordersError} onRetry={() => void refresh()} retrying={pulled} />;
   } else {
     body = (
       <FlatList

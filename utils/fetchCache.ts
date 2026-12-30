@@ -70,7 +70,7 @@ function delay(ms: number) {
 }
 
 const NETWORK_ERROR_PATTERN =
-  /couldn’t reach ODOS|network request failed|failed to fetch|timed out|timeout|aborted/i;
+  /couldn’t reach ODOS|network request failed|failed to fetch|timed out|timeout|taking longer than expected|aborted/i;
 
 function isRetryableFetchError(error: unknown): boolean {
   if (error instanceof CachedFetchError) {
@@ -94,13 +94,12 @@ export type FetchErrorKind = "network" | "server" | "unknown";
  * "server" — we reached ODOS and it had a problem.
  */
 export function classifyFetchError(error: unknown): FetchErrorKind {
-  if (error instanceof CachedFetchError) {
-    return error.status >= 500 ? "server" : "unknown";
+  if (error instanceof Error && "status" in error) {
+    return Number(error.status) >= 500 ? "server" : "unknown";
   }
-  if (error instanceof Error && NETWORK_ERROR_PATTERN.test(error.message)) {
-    return "network";
-  }
-  return "unknown";
+  // Some hooks keep the words of a failure and not the failure itself.
+  const words = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  return NETWORK_ERROR_PATTERN.test(words) ? "network" : "unknown";
 }
 
 /** ODOS answered that there is no such thing, so asking again cannot help. */

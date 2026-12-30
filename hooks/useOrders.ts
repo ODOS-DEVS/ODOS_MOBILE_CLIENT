@@ -15,7 +15,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export * from "@/services/checkoutService";
 export type * from "@/types/order";
 
-const LOAD_FAILED = "We couldn't load your orders right now.";
 const byNewest = (left: Order, right: Order) =>
   new Date(right.placed_at ?? right.created_at).getTime() - new Date(left.placed_at ?? left.created_at).getTime();
 
@@ -38,7 +37,7 @@ export function useOrders() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoadingOrders, setIsLoadingOrders] = useState(true);
   const [isMutatingOrder, setIsMutatingOrder] = useState(false);
-  const [ordersError, setOrdersError] = useState<string | null>(null);
+  const [ordersError, setOrdersError] = useState<unknown>(null);
 
   const refreshOrders = useCallback(async () => {
     if (!userId) {
@@ -53,7 +52,7 @@ export function useOrders() {
       setOrdersError(null);
     } catch (error) {
       // What is already on screen stays: a lost signal must not read as "you have no orders".
-      setOrdersError(error instanceof ApiError ? error.message : LOAD_FAILED);
+      setOrdersError(error);
     } finally {
       setIsLoadingOrders(false);
     }
@@ -107,7 +106,8 @@ export function useOrder(orderId?: string) {
   const [isLoadingOrder, setIsLoadingOrder] = useState(Boolean(orderId));
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isMutatingOrder, setIsMutatingOrder] = useState(false);
-  const [orderErrorKind, setOrderErrorKind] = useState<OrderErrorKind>(null);
+  const [orderError, setOrderError] = useState<unknown>(null);
+  const orderErrorKind: OrderErrorKind = orderError === null ? null : isGone(orderError) ? "not_found" : "network";
   // Only the newest answer may land: a slow old one must not undo what came after it.
   const latest = useRef(0);
 
@@ -129,12 +129,12 @@ export function useOrder(orderId?: string) {
       const next = await ordersService.get(await getToken(), orderId);
       if (turn !== latest.current) return next;
       setOrder(next);
-      setOrderErrorKind(null);
+      setOrderError(null);
       return next;
     } catch (error) {
       // The order already on screen stays, with its code: the signal often goes just when it's needed.
       if (turn === latest.current) {
-        setOrderErrorKind(isGone(error) ? "not_found" : "network");
+        setOrderError(error);
       }
       return null;
     } finally {
@@ -246,6 +246,7 @@ export function useOrder(orderId?: string) {
     isLoadingOrder,
     isRefreshing,
     isMutatingOrder,
+    orderError,
     orderErrorKind,
     refreshOrder,
     confirmDelivery,

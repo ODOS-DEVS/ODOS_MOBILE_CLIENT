@@ -23,7 +23,7 @@ export default function OrderReceiptScreen() {
   const { colors } = useTheme();
   const { horizontalPadding } = useResponsive();
   const { user, isHydrating } = useAuth();
-  const { order, isLoadingOrder, isRefreshing, orderErrorKind, refreshOrder } = useOrder(orderId);
+  const { order, isLoadingOrder, isRefreshing, orderError, orderErrorKind, refreshOrder } = useOrder(orderId);
   const back = () =>
     goBackOr(router, {
       fallback: { pathname: "/(root)/screens/profileScreens/orders/[orderId]", params: { orderId } } as Href,
@@ -67,7 +67,7 @@ export default function OrderReceiptScreen() {
       orderErrorKind === "not_found" ? (
         <EmptyState icon="receipt-text" title="We couldn't find that order" message="Go back to your orders and open it from there." action={{ label: "Your orders", onPress: () => router.replace("/(root)/screens/profileScreens/orders") }} />
       ) : (
-        <ErrorState title="We couldn't load this receipt" message="Check your connection and try again." onRetry={() => void refreshOrder()} retrying={isRefreshing} />
+        <ErrorState title="We couldn't load this receipt" error={orderError} onRetry={() => void refreshOrder()} retrying={isRefreshing} />
       );
   } else {
     body = (

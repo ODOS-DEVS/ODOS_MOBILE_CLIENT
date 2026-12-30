@@ -20,7 +20,7 @@ export default function WalletScreen() {
   const insets = useSafeAreaInsets();
   const { horizontalPadding } = useResponsive();
   const { user, isHydrating } = useAuth();
-  const { paymentMethods, customerWallet, isLoadingProfileData, refreshProfileData } = useProfile();
+  const { paymentMethods, customerWallet, isLoadingProfileData, profileDataError, refreshProfileData } = useProfile();
   const [isAdding, setIsAdding] = useState(false);
   const [isPulling, setIsPulling] = useState(false);
 
@@ -61,7 +61,7 @@ export default function WalletScreen() {
           ) : customerWallet ? (
             <WalletBalance balance={customerWallet.available_balance} onAdd={() => setIsAdding(true)} />
           ) : (
-            <ErrorState title="We couldn't load your wallet" message="Check your connection and try again." onRetry={refresh} retrying={isPulling} />
+            <ErrorState title="We couldn't load your wallet" error={profileDataError} onRetry={refresh} retrying={isPulling} />
           )}
         </View>
         {loading ? null : <SavedMethods />}
