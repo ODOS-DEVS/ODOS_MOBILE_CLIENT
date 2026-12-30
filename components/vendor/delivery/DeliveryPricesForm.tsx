@@ -42,13 +42,15 @@ export function DeliveryPricesForm({ settings, onSaved }: { settings: DeliverySe
     keys.some((key) => input[key].trim() !== saved[key]) || express !== settings.expressEnabled || sameDay !== settings.sameDayEnabled;
   const badge = promise(input);
 
+  const { byDistance } = settings;
+
   const box = (key: keyof DeliveryPriceInput, label: string, usual: number, max: number, helper?: string) => (
     <TextField
       key={key}
       label={label}
       prefix="GH₵"
       value={input[key]}
-      placeholder={cedisWire(usual)}
+      placeholder={byDistance && key !== "express" ? (key === "threshold" ? "Not offered" : "By distance") : cedisWire(usual)}
       keyboardType="decimal-pad"
       onChangeText={(raw) => {
         const next = editCedis(input[key], raw);
@@ -56,7 +58,7 @@ export function DeliveryPricesForm({ settings, onSaved }: { settings: DeliverySe
         setRefused((now) => ({ ...now, [key]: next.notice ?? undefined }));
       }}
       errorMessage={refused[key] ?? problems[key]}
-      helperText={helper ?? `ODOS price ${formatPrice(usual)}, up to ${formatPrice(max)}`}
+      helperText={helper ?? (byDistance ? `Up to ${formatPrice(max)}` : `ODOS price ${formatPrice(usual)}, up to ${formatPrice(max)}`)}
     />
   );
 
@@ -85,12 +87,18 @@ export function DeliveryPricesForm({ settings, onSaved }: { settings: DeliverySe
   return (
     <SellerSection
       title="What shoppers pay"
-      description="Leave a box empty to use the ODOS price shown inside it. Typing 0 is different: it means you deliver that way for free."
+      description={`Leave a box empty to use the ODOS price${byDistance ? ", which goes by how far the order travels" : " shown inside it"}. Typing 0 is different: it means you deliver that way for free.`}
     >
       <View>
-        {box("economy", "Standard", settings.defaultEconomyFee, settings.maxFee)}
-        {box("express", "Express", settings.defaultExpressFee, settings.maxFee)}
-        {box("sameDay", "Same-day", settings.defaultSameDayFee, settings.maxFee)}
+        {box("economy", "Day delivery", settings.defaultEconomyFee, settings.maxFee)}
+        {box("sameDay", "Fast delivery", settings.defaultSameDayFee, settings.maxFee)}
+        {box(
+          "express",
+          "Express",
+          settings.defaultExpressFee,
+          settings.maxFee,
+          byDistance ? `Only older versions of the app offer this. ODOS price ${formatPrice(settings.defaultExpressFee)}` : undefined,
+        )}
         {box(
           "threshold",
           "Free delivery over",
@@ -113,8 +121,8 @@ export function DeliveryPricesForm({ settings, onSaved }: { settings: DeliverySe
           Faster delivery you offer
         </Txt>
         <RowGroup>
-          <ToggleRow title="Express" divider value={express} onChange={setExpress} />
-          <ToggleRow title="Same-day" value={sameDay} onChange={setSameDay} />
+          <ToggleRow title="Fast delivery" divider value={sameDay} onChange={setSameDay} />
+          <ToggleRow title="Express" value={express} onChange={setExpress} />
         </RowGroup>
         <Txt variant="small" color="muted">
           Turning one off hides it at checkout for your products.

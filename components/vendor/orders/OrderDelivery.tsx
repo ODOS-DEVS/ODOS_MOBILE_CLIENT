@@ -1,4 +1,4 @@
-import { Button, confirm, haptic, Txt } from "@/components/ui";
+import { Button, confirm, haptic, Notice, Txt } from "@/components/ui";
 import { HandoverCode, LiveDelivery, RiderRow } from "@/components/tracking";
 import { useVendorOrderTracking } from "@/hooks/useDeliveryTracking";
 import { useVendorOrderActions } from "@/hooks/useVendorOrderActions";
@@ -30,7 +30,10 @@ export function LiveRider({ order, delivery, onStep }: Props & { onStep: () => v
         rider={{ name: delivery.riderName, phone: delivery.riderPhone, vehicleType: delivery.vehicleType }}
         code={(step) => {
           const here = step === "arrived_at_pickup" || step === "pickup_verification";
-          return riderIsComingToShop(step) ? (
+          if (!riderIsComingToShop(step)) return null;
+          // A locked code isn't sent, so there are no digits to put the warning under.
+          if (!delivery.pickupCode) return tries ? <Notice tone="warning" title="The pickup code is locked" message={tries} /> : null;
+          return (
             <HandoverCode
               label="Pickup code"
               code={delivery.pickupCode}
@@ -38,12 +41,12 @@ export function LiveRider({ order, delivery, onStep }: Props & { onStep: () => v
               now={here}
             >
               {tries ? (
-                <Txt variant="small" weight="medium" color={here ? "background" : "warning"} accessibilityLiveRegion="polite">
+                <Txt variant="small" weight="medium" color="warning" accessibilityLiveRegion="polite">
                   {tries}
                 </Txt>
               ) : null}
             </HandoverCode>
-          ) : null;
+          );
         }}
       >
         {riderIsReturning(status) ? <ConfirmReturn order={order} /> : null}
@@ -59,25 +62,46 @@ export function LiveRider({ order, delivery, onStep }: Props & { onStep: () => v
 /** A delivery with nobody to follow: still being offered, or finished. */
 export function RiderPanel({ order, delivery }: Props) {
   const active = deliveryIsActive(delivery.status);
+  // On a shared trip the shop can't pick a rider or send its part alone, but it can start the search again.
+  const askAgain = delivery.canAskAgain && order.odosCollects && order.status === "ready";
   const pickedUp = shortDayTime(delivery.pickedUpAt);
   const delivered = shortDayTime(delivery.deliveredAt);
   return (
     <Panel title={delivery.fleet === "vendor" ? "Your rider" : "ODOS rider"}>
       <Txt weight="medium" accessibilityLiveRegion="polite">
-        {deliveryStep(delivery.status, "seller")}
+        {delivery.canAskAgain ? "No rider found" : deliveryStep(delivery.status, "seller")}
       </Txt>
       {delivery.riderName ? (
         <RiderRow name={delivery.riderName} vehicleType={delivery.vehicleType} phone={delivery.riderPhone} />
       ) : active ? (
         <Txt variant="label" weight="regular" color="muted">
-          No rider has taken it yet. We’ll show who’s coming as soon as one does.
+          {delivery.canAskAgain
+            ? `We asked the riders near your shop and none took it. ${order.odosCollects ? "Ask again" : "Choose a rider to ask again, or send it out yourself"}.`
+            : "No rider has taken it yet. We’ll show who’s coming as soon as one does."}
+        </Txt>
+      ) : null}
+      {delivery.status === "cancelled" && order.status === "ready" ? (
+        <Txt variant="label" weight="regular" color="muted">
+          The order is still yours to deliver. Give it to another rider, or send it out yourself.
         </Txt>
       ) : null}
       {pickedUp ? <Line label="Picked up" value={pickedUp} /> : null}
       {delivered ? <Line label="Delivered" value={delivered} /> : null}
       {delivery.status === "delivery_failed" ? <ConfirmReturn order={order} /> : null}
+      {askAgain ? <AskAgain order={order} /> : null}
     </Panel>
   );
+}
+
+function AskAgain({ order }: { order: VendorOrder }) {
+  const actions = useVendorOrderActions();
+  const [asking, setAsking] = useState(false);
+  const ask = async () => {
+    setAsking(true);
+    await actions.requestRider(order);
+    setAsking(false);
+  };
+  return <Button full variant="accent" icon="bike" label="Ask for a rider again" loading={asking} onPress={() => void ask()} />;
 }
 
 /** A return ends when the shop says it has the package, never on the rider's word. */

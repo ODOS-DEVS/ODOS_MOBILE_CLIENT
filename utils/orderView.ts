@@ -258,7 +258,7 @@ export const packageWasSentAgain = (pkg: Whereabouts) => pkg.delivery?.status ==
 
 /** Whether it has left the shop and could still be handed over, so there is something to confirm. */
 export const packageMayArrive = (pkg: Whereabouts & Pick<PackageView, "dispatchedAt" | "deliveredAt">) =>
-  Boolean(pkg.dispatchedAt && !pkg.deliveredAt && pkg.status !== "cancelled" && !packageIsGoingBack(pkg));
+  Boolean(pkg.dispatchedAt && !pkg.deliveredAt && pkg.status !== "cancelled" && pkg.status !== "rescheduled" && !packageIsGoingBack(pkg));
 
 /**
  * Whether the shop can be asked for another time. While an ODOS rider holds the package the API

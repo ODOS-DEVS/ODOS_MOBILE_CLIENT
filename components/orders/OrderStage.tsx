@@ -30,7 +30,7 @@ function Progress({ step, collecting, evidence }: { step: number; collecting: bo
           <Txt variant="caption" weight={index === reached ? "bold" : "medium"} color={index <= reached ? "foreground" : "muted"}>
             {label}
           </Txt>
-          {evidence[index] ? (
+          {evidence[index] && index <= reached ? (
             <Txt variant="caption" color="muted">
               {onShortDay(evidence[index])}
             </Txt>

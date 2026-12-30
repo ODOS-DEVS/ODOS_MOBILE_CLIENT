@@ -17,6 +17,7 @@ import {
   canNotifyDeparture,
   deliveryText,
   isCollect,
+  isOnTheShelf,
   isWaitingToGoAgain,
   nextStep,
   queueOf,
@@ -71,8 +72,7 @@ export function OrderDetail({
   // The customer comes for it, or an ODOS rider does: then there is nothing to send.
   const sends = shopSendsIt(order);
   const collecting = isCollect(order);
-  // Packed, on the shelf and nobody has it. A rider collects from one shop only.
-  const canChooseRider = sends && ridersOn && !live && !asked && order.packageCount === 1 && (order.status === "ready" || again);
+  const canChooseRider = sends && ridersOn && !live && !asked && isOnTheShelf(order);
   const canRequestRider =
     sends && ridersOn && open && order.status !== "out_for_delivery" && !live && !asked && !canChooseRider && !deliveryIsActive(order.delivery?.status);
   // The shop took it out itself, which ended the search for a rider.
@@ -80,7 +80,7 @@ export function OrderDetail({
   const address = vendorOrderAddress(order);
   const phone = order.customerPhone;
   const askCode = order.needsCustomerCode && open && !live && !asked && !again && !next;
-  const sendAgain = again && sends && !asked;
+  const sendAgain = order.status === "out_for_delivery" && isOnTheShelf(order) && sends && !live && !asked;
   const photo = resolveApiMediaUrl(order.dispatchPhotoUrl);
 
   const run = async (name: Exclude<Job, null>, work: () => Promise<unknown>) => {
@@ -206,11 +206,11 @@ export function OrderDetail({
                   {canNotifyDeparture(order) ? (
                     <ListRow
                       icon="bell-ring"
-                      title={order.departureNotifiedAt ? "Tell the customer again" : "Tell the customer you’re coming"}
+                      title={order.departureNotifiedAt ? "The customer knows you’re coming" : "Tell the customer you’re coming"}
                       description={order.departureNotifiedAt ? `Told on ${shortDayTime(order.departureNotifiedAt)}` : "Sends them a message now"}
                       disabled={busy}
                       divider
-                      onPress={() => void run("notify", () => actions.notifyDeparture(order))}
+                      onPress={order.departureNotifiedAt ? undefined : () => void run("notify", () => actions.notifyDeparture(order))}
                     />
                   ) : null}
                   <ListRow
@@ -247,7 +247,7 @@ export function OrderDetail({
           {canChooseRider ? (
             <Button
               size="lg"
-              variant={again ? "outline" : "accent"}
+              variant={sendAgain ? "outline" : "accent"}
               label="Choose a rider"
               disabled={busy}
               onPress={() => setSheet("rider")}

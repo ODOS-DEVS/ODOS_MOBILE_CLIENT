@@ -309,6 +309,7 @@ function OrderPage({ order, ...controls }: PageProps) {
               now={Boolean(stage.now)}
               renewing={act.busy === "code"}
               onRenew={(packageId) => void act.renewCode(packageId)}
+              onSupport={() => router.push({ pathname: "/(root)/screens/support/chat", params: { subject: `Delivery code for order ${order.order_number}` } })}
             />
           ) : null}
         </OrderStage>

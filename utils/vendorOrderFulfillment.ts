@@ -84,7 +84,7 @@ export function isWaitingToGoAgain(order: VendorOrder) {
   return (
     order.status === "out_for_delivery" &&
     order.deliveryStatus === "rescheduled" &&
-    !deliveryIsActive(order.delivery?.status)
+    (!deliveryIsActive(order.delivery?.status) || Boolean(order.delivery?.canAskAgain))
   );
 }
 
@@ -96,6 +96,10 @@ export function canCancelVendorOrder(order: VendorOrder) {
 export function canNotifyDeparture(order: Pick<VendorOrder, "status">) {
   return order.status === "ready" || order.status === "out_for_delivery";
 }
+
+/** Packed and on the shelf, for the first time or back from a failed trip. */
+export const isOnTheShelf = (order: Pick<VendorOrder, "status" | "deliveryStatus">) =>
+  order.status === "ready" || (order.status === "out_for_delivery" && order.deliveryStatus === "rescheduled");
 
 type StatusRead = Pick<VendorOrder, "status" | "deliveryStatus" | "deliveryMethod">;
 

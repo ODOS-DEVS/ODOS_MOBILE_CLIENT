@@ -133,8 +133,8 @@ export function deliveryPriceProblems(
     const economy = parseCedis(input.economy).amount ?? limits.defaultEconomyFee;
     const express = parseCedis(input.express).amount ?? limits.defaultExpressFee;
     const sameDay = parseCedis(input.sameDay).amount ?? limits.defaultSameDayFee;
-    if (express < economy) problems.express = "Express can't cost less than standard delivery.";
-    if (sameDay < express) problems.sameDay = "Same-day can't cost less than express delivery.";
+    if (express < economy) problems.express = "Express can't cost less than day delivery.";
+    if (sameDay < express) problems.sameDay = "Fast delivery can't cost less than express.";
   }
   return problems;
 }

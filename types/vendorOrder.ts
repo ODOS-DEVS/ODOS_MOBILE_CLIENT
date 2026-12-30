@@ -45,6 +45,8 @@ export type VendorOrderDelivery = {
   /** What the shop reads out at handover. Only sent while the rider is coming to the shop. */
   pickupCode: string | null;
   pickupAttemptsLeft: number | null;
+  /** Every rider was asked and none took it. */
+  canAskAgain: boolean;
 };
 
 /** One shop's part of an order. */

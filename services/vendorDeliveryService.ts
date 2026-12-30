@@ -16,6 +16,8 @@ export type DeliverySettings = {
   defaultExpressFee: number;
   defaultSameDayFee: number;
   defaultFreeDeliveryThreshold: number;
+  /** The ODOS price goes by distance; the flat defaults only reach older versions of the app. */
+  byDistance: boolean;
   maxFee: number;
   maxFreeDeliveryThreshold: number;
   mode: VendorDeliveryMode;
@@ -36,6 +38,7 @@ type SettingsRead = {
   default_express_fee: number;
   default_same_day_fee: number;
   default_free_delivery_threshold: number;
+  distance_pricing?: boolean;
   max_fee: number;
   max_free_delivery_threshold: number;
   delivery_mode?: VendorDeliveryMode;
@@ -55,6 +58,7 @@ const toSettings = (read: SettingsRead): DeliverySettings => ({
   defaultExpressFee: read.default_express_fee,
   defaultSameDayFee: read.default_same_day_fee,
   defaultFreeDeliveryThreshold: read.default_free_delivery_threshold,
+  byDistance: Boolean(read.distance_pricing),
   maxFee: read.max_fee,
   maxFreeDeliveryThreshold: read.max_free_delivery_threshold,
   mode: read.delivery_mode ?? "own",

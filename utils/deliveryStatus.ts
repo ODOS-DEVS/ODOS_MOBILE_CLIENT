@@ -15,6 +15,7 @@ export type OrderPackageDeliveryRead = {
   vehicle_type?: string | null;
   rider_phone?: string | null;
   dropoff_code?: string | null;
+  dropoff_code_locked?: boolean;
   eta_minutes?: number | null;
 };
 
@@ -32,6 +33,8 @@ export type OrderDelivery = {
   vehicleType: string | null;
   riderPhone: string | null;
   dropoffCode: string | null;
+  /** Typed wrong too many times. ODOS support makes a new one. */
+  dropoffCodeLocked: boolean;
   etaMinutes: number | null;
 };
 
@@ -54,7 +57,7 @@ const SELLER_STEPS: Record<string, string> = {
   return_required: "Coming back to your shop",
   returning_to_vendor: "Coming back to your shop",
   returned: "Returned to your shop",
-  cancelled: "Delivery cancelled",
+  cancelled: "The rider was called off",
   disputed: "Under review by ODOS",
 };
 
@@ -196,6 +199,7 @@ export function toOrderDelivery(d: OrderPackageDeliveryRead | null | undefined):
     vehicleType: text(d.vehicle_type),
     riderPhone: text(d.rider_phone),
     dropoffCode: text(d.dropoff_code),
+    dropoffCodeLocked: Boolean(d.dropoff_code_locked),
     etaMinutes: typeof d.eta_minutes === "number" && Number.isFinite(d.eta_minutes) ? d.eta_minutes : null,
   };
 }

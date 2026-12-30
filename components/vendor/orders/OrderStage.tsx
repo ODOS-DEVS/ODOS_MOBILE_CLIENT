@@ -7,6 +7,7 @@ import {
   cancelReasonLabel,
   deliveryText,
   isCollect,
+  isOnTheShelf,
   isVendorOrderOverdue,
   isWaitingToGoAgain,
   vendorOrderIsOpen,
@@ -37,6 +38,9 @@ function stageOf(order: VendorOrder): Stage {
       return { title: by ? `Pack it by ${by}` : "Packing now", body: goes };
     case "ready":
       if (collecting) return { title: "Ready to collect", body: `${goes} Give it over when they show you their code.` };
+      if (order.odosCollects && order.delivery?.canAskAgain) {
+        return { title: "Packed, but no rider yet", body: "Ask for a rider again. The other shops on this order are waiting too." };
+      }
       if (order.odosCollects) return { title: "Packed and ready", body: "The ODOS rider comes for it. Keep it within reach." };
       return { title: "Packed and ready", body: `Now get it to ${who}. ${goes}` };
     case "out_for_delivery":
@@ -45,6 +49,9 @@ function stageOf(order: VendorOrder): Stage {
           title: "Waiting to go again",
           body: order.odosCollects ? "Contact ODOS support if you don’t hear about a new time." : "Agree a new time with the customer, then send it out.",
         };
+      }
+      if (isOnTheShelf(order)) {
+        return { title: "Going out again", body: "We’re asking riders near your shop. Keep it within reach." };
       }
       return {
         title: "On its way",

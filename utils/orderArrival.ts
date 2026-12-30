@@ -1,5 +1,5 @@
 import type { Order } from "@/types/order";
-import { deliveryStep } from "@/utils/deliveryStatus";
+import { deliveryIsActive, deliveryStep } from "@/utils/deliveryStatus";
 import { clockTime, riderCanBeFollowed } from "@/utils/liveTracking";
 import { onDayAt } from "@/utils/orderDates";
 import { isOrderDelivered, isOrderLive, orderIsPaid, orderStateCopy } from "@/utils/orderState";
@@ -118,7 +118,10 @@ export function visitToShow(visits: readonly PackageView[][]): number {
   return visits.reduce((best, visit, index) => (score(visit) > score(visits[best]) ? index : best), 0);
 }
 
-export type VisitCode = { kind: "code"; code: string; to: "rider" | "shop" } | { kind: "locked"; packageId: string };
+export type VisitCode =
+  | { kind: "code"; code: string; to: "rider" | "shop" }
+  /** `packageId` is null for a rider's code: only ODOS support can make a new one. */
+  | { kind: "locked"; packageId: string | null };
 
 /** The one code for a visit: the rider's when one is bringing it, otherwise the shop's own. */
 export function visitCode(visit: readonly PackageView[]): VisitCode | null {
@@ -126,6 +129,7 @@ export function visitCode(visit: readonly PackageView[]): VisitCode | null {
   const kept = open.filter((pkg) => !packageIsGoingBack(pkg));
   const riders = kept.find((pkg) => pkg.delivery?.dropoffCode)?.delivery?.dropoffCode;
   if (riders) return { kind: "code", code: riders, to: "rider" };
+  if (kept.some((pkg) => pkg.delivery?.dropoffCodeLocked)) return { kind: "locked", packageId: null };
   const shops = kept.find((pkg) => pkg.handoverCode)?.handoverCode;
   if (shops) return { kind: "code", code: shops, to: "shop" };
   const locked = kept.find((pkg) => pkg.handoverCodeLocked);
@@ -156,9 +160,11 @@ export function stageOf(order: Order, visit: readonly PackageView[], now = Date.
   }
 
   const live = visit.filter((pkg) => pkg.status !== "cancelled");
-  const status = rollupStatus(visit);
-  const shops = live.length > 1 ? "shops" : "shop";
   const lead = visitLead(visit)?.delivery?.status ?? null;
+  const rolled = rollupStatus(visit);
+  // Back at the shop, but a rider is being found or is already coming for it: it is moving again.
+  const status = rolled === "rescheduled" && deliveryIsActive(lead) ? "preparing" : rolled;
+  const shops = live.length > 1 ? "shops" : "shop";
   const readyBy = live.map((pkg) => pkg.readyBy ?? "").sort().pop();
   const readyAt = readyBy ? clockTime(readyBy) : null;
   const when = collecting

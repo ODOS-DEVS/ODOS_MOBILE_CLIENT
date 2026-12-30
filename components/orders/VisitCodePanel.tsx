@@ -14,6 +14,7 @@ export function VisitCodePanel({
   now,
   renewing,
   onRenew,
+  onSupport,
 }: {
   state: VisitCode;
   collecting: boolean;
@@ -22,9 +23,11 @@ export function VisitCodePanel({
   now: boolean;
   renewing: boolean;
   onRenew: (packageId: string) => void;
+  onSupport: () => void;
 }) {
   const { colors } = useTheme();
   if (state.kind === "locked") {
+    const { packageId } = state;
     return (
       <View style={[styles.locked, { backgroundColor: colors.dangerSoft }]}>
         <View style={styles.title}>
@@ -32,9 +35,15 @@ export function VisitCodePanel({
           <Txt variant="subheading">Your code is locked</Txt>
         </View>
         <Txt variant="label" weight="regular">
-          The wrong code was typed too many times. Get a new one and say it when you have your things.
+          {packageId
+            ? "The wrong code was typed too many times. Get a new one and say it when you have your things."
+            : "The rider typed the wrong code too many times. Message ODOS and we'll make you a new one."}
         </Txt>
-        <Button size="sm" label="Get a new code" loading={renewing} onPress={() => onRenew(state.packageId)} />
+        {packageId ? (
+          <Button size="sm" label="Get a new code" loading={renewing} onPress={() => onRenew(packageId)} />
+        ) : (
+          <Button size="sm" label="Message ODOS" onPress={onSupport} />
+        )}
       </View>
     );
   }

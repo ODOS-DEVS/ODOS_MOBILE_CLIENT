@@ -28,6 +28,7 @@ type DeliveryRead = {
   delivered_at?: string | null;
   pickup_code?: string | null;
   code_attempts_left?: AttemptsRead;
+  can_ask_again?: boolean;
 };
 
 type VendorOrderRead = {
@@ -107,6 +108,7 @@ function toDelivery(read: DeliveryRead | null | undefined): VendorOrderDelivery 
     deliveredAt: read.delivered_at ?? null,
     pickupCode: text(read.pickup_code),
     pickupAttemptsLeft: attemptsLeftFor(read.code_attempts_left, "pickup"),
+    canAskAgain: Boolean(read.can_ask_again),
   };
 }
 
