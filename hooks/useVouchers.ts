@@ -21,6 +21,9 @@ export type VoucherWalletItem = {
   storeName?: string | null;
   rewardText: string;
   minSubtotal: number;
+  /** The most it takes off, however large the order. */
+  maxDiscount?: number | null;
+  chosenProductsOnly?: boolean;
   expiresAt?: string | null;
   status: VoucherStatus;
   source?: string | null;
@@ -38,6 +41,9 @@ export type StoreVoucherOffer = {
   storeName?: string | null;
   rewardText: string;
   minSubtotal: number;
+  /** The most it takes off, however large the order. */
+  maxDiscount?: number | null;
+  chosenProductsOnly?: boolean;
   expiresAt?: string | null;
   claimed: boolean;
   campaignTag?: string | null;
@@ -69,11 +75,12 @@ export type PromotionCalculation = {
   totalAmount: number;
   eligibleSubtotalAmount: number;
   appliedPromotions: {
-    voucherId: string;
     code: string;
     title: string;
     discountAmount: number;
   }[];
+  /** Why the code that was asked for takes nothing off, when it doesn't. */
+  refusal: string | null;
 };
 
 type VoucherWalletApiItem = {
@@ -88,6 +95,8 @@ type VoucherWalletApiItem = {
   store_name?: string | null;
   reward_text: string;
   min_subtotal: number;
+  max_discount?: number | null;
+  chosen_products_only?: boolean;
   expires_at?: string | null;
   status: VoucherStatus;
   source?: string | null;
@@ -105,6 +114,8 @@ type StoreVoucherApiItem = {
   store_name?: string | null;
   reward_text: string;
   min_subtotal: number;
+  max_discount?: number | null;
+  chosen_products_only?: boolean;
   expires_at?: string | null;
   claimed: boolean;
   campaign_tag?: string | null;
@@ -175,6 +186,8 @@ function mapWalletItem(item: VoucherWalletApiItem): VoucherWalletItem {
     storeName: item.store_name ?? undefined,
     rewardText: rewriteMoneyText(item.reward_text),
     minSubtotal: item.min_subtotal,
+    maxDiscount: item.max_discount,
+    chosenProductsOnly: item.chosen_products_only,
     expiresAt: item.expires_at ?? undefined,
     status: item.status,
     source: item.source ?? undefined,
@@ -194,6 +207,8 @@ function mapStoreVoucher(item: StoreVoucherApiItem): StoreVoucherOffer {
     storeName: item.store_name ?? undefined,
     rewardText: rewriteMoneyText(item.reward_text),
     minSubtotal: item.min_subtotal,
+    maxDiscount: item.max_discount,
+    chosenProductsOnly: item.chosen_products_only,
     expiresAt: item.expires_at ?? undefined,
     claimed: item.claimed,
     campaignTag: item.campaign_tag ?? undefined,
@@ -269,39 +284,6 @@ export function useVouchers() {
     void refreshVouchers();
   }, [refreshVouchers]);
 
-  const previewVoucher = useCallback(
-    async (input: {
-      voucherCode: string;
-      items: VoucherPreviewItemPayload[];
-      shippingAmount?: number;
-    }) => {
-      const token = await getAccessToken(accessToken);
-      if (!token) {
-        throw new Error("Sign in to use a voucher.");
-      }
-
-      const response = await fetch(`${API_BASE_URL}/vouchers/preview`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          voucher_code: input.voucherCode.trim().toUpperCase(),
-          items: input.items,
-          shipping_amount: input.shippingAmount ?? 0,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(await parseErrorMessage(response));
-      }
-
-      return mapVoucherPreview((await response.json()) as VoucherPreviewApiItem);
-    },
-    [accessToken],
-  );
-
   const suggestVouchers = useCallback(
     async (input: {
       items: VoucherPreviewItemPayload[];
@@ -370,7 +352,7 @@ export function useVouchers() {
       });
 
       if (!response.ok) {
-        return null;
+        throw new Error(await parseErrorMessage(response));
       }
 
       const payload = (await response.json()) as {
@@ -380,11 +362,11 @@ export function useVouchers() {
         total_amount: number;
         eligible_subtotal_amount: number;
         applied_promotions: {
-          voucher_id: string;
           code: string;
           title: string;
           discount_amount: number;
         }[];
+        rejected_promotions?: { code?: string | null; reason: string }[];
       };
 
       return {
@@ -394,11 +376,11 @@ export function useVouchers() {
         totalAmount: payload.total_amount,
         eligibleSubtotalAmount: payload.eligible_subtotal_amount,
         appliedPromotions: payload.applied_promotions.map((item) => ({
-          voucherId: item.voucher_id,
           code: item.code,
           title: item.title,
           discountAmount: item.discount_amount,
         })),
+        refusal: payload.rejected_promotions?.[0]?.reason ?? null,
       } satisfies PromotionCalculation;
     },
     [accessToken],
@@ -460,7 +442,6 @@ export function useVouchers() {
     vouchersError,
     redeemCode,
     refreshVouchers,
-    previewVoucher,
     suggestVouchers,
     fetchStoreVouchers,
     calculatePromotions,

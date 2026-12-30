@@ -11,7 +11,7 @@ import type {
   ManagedStoreUpdateInput,
 } from "@/types/store";
 import type { VendorSessionContext } from "@/types/vendor";
-import { appendImageToFormData } from "@/utils/media";
+import { appendImageToFormData, resolveApiMediaUrl } from "@/utils/media";
 import { appendPickedFile } from "@/utils/sellerFiles";
 import type { PickedFile } from "@/utils/sellerFiles";
 
@@ -197,6 +197,9 @@ export type VendorCampaignOptIn = {
   campaignTitle: string;
   productId: string;
   productTitle: string;
+  productImageUrl?: string;
+  proposedPrice?: number | null;
+  proposedOldPrice?: number | null;
   status: string;
   reviewNotes?: string | null;
   unitsSoldSinceApproval?: number | null;
@@ -211,6 +214,9 @@ type VendorCampaignOptInApi = {
   campaign_title?: string;
   product_id?: string;
   product_title?: string;
+  product_image_url?: string | null;
+  proposed_price?: number | null;
+  proposed_old_price?: number | null;
   status?: string;
   review_notes?: string | null;
   units_sold_since_approval?: number | null;
@@ -238,6 +244,9 @@ export async function fetchVendorCampaignOptIns(session: VendorSessionContext) {
         campaignTitle: row.campaign_title ?? "Campaign",
         productId: row.product_id ?? "",
         productTitle: row.product_title ?? row.product_id ?? "",
+        productImageUrl: resolveApiMediaUrl(row.product_image_url),
+        proposedPrice: row.proposed_price,
+        proposedOldPrice: row.proposed_old_price,
         status: row.status ?? "pending",
         reviewNotes: row.review_notes,
         unitsSoldSinceApproval: row.units_sold_since_approval,

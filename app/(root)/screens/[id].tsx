@@ -39,7 +39,8 @@ import { useCart } from "@/context/CartContext";
 import { useProfile } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
-import { useCatalogProduct, useCatalogProducts, type CatalogProductItem } from "@/hooks/useCatalog";
+import { sellable, useCatalogProduct, useCatalogProducts, type CatalogProductItem } from "@/hooks/useCatalog";
+import { useWhenOver } from "@/hooks/useCountdown";
 import { useStore } from "@/hooks/useCommerce";
 import { useDeliveryPriceFrom } from "@/hooks/useDeliveryQuote";
 import { useForYouRecommendations, useSimilarProducts } from "@/hooks/useRecommendations";
@@ -104,7 +105,8 @@ function ProductPage({ onRetry }: { onRetry: () => void }) {
     }),
     [category, givenTitle, id, image, imageKey, imageUrl, oldPrice, price],
   );
-  const { product, isLoading, failure, isUnavailable } = useCatalogProduct({ productId: id, fallback });
+  const { product, isLoading, failure, isUnavailable, refresh } = useCatalogProduct({ productId: id, fallback });
+  useWhenOver(product.flashSaleEndsAt, () => void refresh());
 
   if (isUnavailable) {
     return (
@@ -183,6 +185,7 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
   const title = product.title ?? "Product";
   const price = product.price ?? 0;
   const stock = product.stock ?? 0;
+  const saleLeft = product.flashSaleUnitsRemaining;
   const sizes = cleanOptions(product.sizeOptions);
   const colours = cleanOptions(product.colorOptions);
   const size = pickedSize ?? initialOption(sizes);
@@ -190,8 +193,10 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
   const missing = isLoading ? null : missingChoice({ sizes, colors: colours }, size, color);
 
   const images = useMemo(() => productImages(product), [product]);
-  const offer = useProductOffer(product.id, size, color, Boolean(product.isNegotiable));
-  const agreed = offer.agreed;
+  const arranged = useProductOffer(product.id, size, color, Boolean(product.isNegotiable));
+  // A sale can go below the price the seller agreed. Then the sale price is what ODOS charges.
+  const agreed = arranged.agreed && arranged.agreed.unitPrice < price ? arranged.agreed : null;
+  const offer = { ...arranged, agreed };
   const deliveryFrom = useDeliveryPriceFrom(product.storeId ?? undefined, pinOf(selectedAddress));
   const photoHeight = galleryHeight(width, height);
 
@@ -207,11 +212,18 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
     selectedSize: size,
     storeId: product.storeId ?? null,
     storeName: store?.title ?? null,
-    stock: product.stock ?? null,
+    stock: product.stock === undefined ? null : agreed ? stock : sellable(product),
     negotiatedUnitPrice: agreed?.unitPrice ?? null,
     agreedQuantity: agreed?.quantity ?? null,
   };
-  const most = maxQuantity(line);
+  const each = agreed ? undefined : product.flashSaleMaxPerUser;
+  const most = Math.min(maxQuantity(line), each ?? Infinity);
+  const fewAtSale = !agreed && saleLeft !== undefined && saleLeft <= LOW_STOCK && saleLeft < stock;
+  const atThisPrice = fewAtSale
+    ? `Only ${saleLeft} left at this price${each ? `, ${each} per person` : ""}`
+    : each
+      ? `${each} per person at this price`
+      : null;
   const count = Math.min(quantity, most);
   const inCart = cart.find((held) => held.id === product.id && (held.selectedSize ?? null) === size && (held.selectedColor ?? null) === color);
 
@@ -284,9 +296,11 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
       showErrorToast(
         agreed && most === agreed.quantity
           ? `Your agreed price covers ${agreed.quantity}, and they're already in your cart.`
-          : stock <= MAX_LINE_QUANTITY
-            ? allInCart(most)
-            : `You can buy ${most} of one item at a time.`,
+          : each === most
+            ? `You can buy ${each} at the sale price, and ${each === 1 ? "it's" : "they're"} already in your cart.`
+            : stock <= MAX_LINE_QUANTITY
+              ? allInCart(most)
+              : `You can buy ${most} of one item at a time.`,
       );
       return;
     }
@@ -374,6 +388,11 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
                     {soldOut ? "Sold out" : stock <= LOW_STOCK ? `Only ${stock} left` : "In stock"}
                   </Txt>
                 )}
+                {atThisPrice && !soldOut ? (
+                  <Txt variant="small" color="warning">
+                    {atThisPrice}
+                  </Txt>
+                ) : null}
               </View>
             </View>
 

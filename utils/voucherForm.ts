@@ -20,8 +20,8 @@ export type VoucherDraft = {
 export type VoucherErrors = Partial<Record<keyof VoucherDraft, string>>;
 
 export const VOUCHER_WHO: { value: VendorVoucherAvailability; label: string; help: string }[] = [
-  { value: "auto", label: "Everyone, by itself", help: "Comes off at checkout when an order qualifies." },
-  { value: "claim", label: "Whoever saves it", help: "Shoppers save it from your store page." },
+  { value: "auto", label: "Everyone", help: "Every shopper is offered it at checkout, and taps it to use it." },
+  { value: "claim", label: "Whoever saves it", help: "Shoppers save it from your shop page." },
   { value: "assigned", label: "People I choose", help: "Only shoppers you send it to can use it." },
 ];
 

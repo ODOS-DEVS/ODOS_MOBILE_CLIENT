@@ -4,6 +4,7 @@ import { discountPercent, formatPrice, Icon, Media, Press, Txt } from "@/compone
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { CatalogProductItem } from "@/hooks/useCatalog";
+import { useWhenOver } from "@/hooks/useCountdown";
 import { useDealsHub } from "@/hooks/useDealsHub";
 import { useHomeProducts } from "@/hooks/useHomeProducts";
 import { pinned } from "@/utils/homeRows";
@@ -47,13 +48,17 @@ function Reduction({ product }: { product: CatalogProductItem }) {
 /** What is reduced, in one slim row, with the clock when a sale is running. */
 export function HomeDeals({ config, inset }: HomeSectionProps) {
   const { colors } = useTheme();
-  const { data, isLoading } = useDealsHub();
+  const { data, isLoading, refresh } = useDealsHub();
   const { reduced: onSale } = useHomeProducts();
+  const running = data?.flashEvents?.[0];
+  useWhenOver(running?.endsAt, () => void refresh());
   if (isLoading) return <SectionWaiting inset={inset} height={170} label="deals" />;
 
   const cheaper = onSale.filter((product) => offBy(product) > 0);
-  const products = pinned(cheaper, config.featured, (product) => product.id).slice(0, config.limit ?? 10);
-  const sale = data?.flashEvents?.[0];
+  const inSale = running ? cheaper.filter((product) => product.flashSaleEventSlug === running.slug) : [];
+  // The clock is only true of what is in the sale, so nothing else sits under it.
+  const sale = inSale.length ? running : undefined;
+  const products = pinned(sale ? inSale : cheaper, config.featured, (product) => product.id).slice(0, config.limit ?? 10);
   if (!products.length) return null;
   const open = () =>
     sale ? router.push({ pathname: "/(root)/screens/flash-sales", params: { event: sale.slug } }) : router.push("/(root)/screens/deals");

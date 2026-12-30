@@ -146,10 +146,14 @@ export function refreshLines(lines: CartLine[], fresh: Map<string, FreshProduct>
   });
 }
 
-/** Applies agreed prices to exactly the size and colour they were agreed for, and drops spent ones. */
+/**
+ * Applies agreed prices to exactly the size and colour they were agreed for, and drops spent ones.
+ * A sale that has gone below the agreed price is the better one, and is what ODOS charges.
+ */
 export function applyAgreedPrices(lines: CartLine[], agreed: Map<string, AgreedPrice>): CartLine[] {
   return lines.map((line) => {
-    const deal = agreed.get(line.key);
+    const found = agreed.get(line.key);
+    const deal = found && found.unitPrice < line.price ? found : undefined;
     if (!deal && line.negotiatedUnitPrice == null) return line;
     return {
       ...line,

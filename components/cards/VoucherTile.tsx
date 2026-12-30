@@ -38,7 +38,12 @@ export function VoucherTile({
   const { colors } = useTheme();
   const claimable = offer.availability === "claim" || offer.availability === "auto";
   const ends = endsOn(offer.expiresAt);
-  const terms = [offer.minSubtotal > 0 ? `Spend ${formatPrice(offer.minSubtotal)} or more.` : null, ends ? `Ends ${ends}.` : null]
+  const terms = [
+    offer.minSubtotal > 0 ? `Spend ${formatPrice(offer.minSubtotal)} or more.` : null,
+    offer.chosenProductsOnly ? "On chosen products." : null,
+    offer.maxDiscount ? `Up to ${formatPrice(offer.maxDiscount)} off.` : null,
+    ends ? `Ends ${ends}.` : null,
+  ]
     .filter(Boolean)
     .join(" ");
   const code = (

@@ -197,7 +197,8 @@ export async function fetchJsonCached<T>(
       return inflight as Promise<T>;
     }
 
-    const promise = fetchFresh<T>(url, init);
+    // The phone keeps answers too, for as long as the server says. Asked for on purpose, it must be today's.
+    const promise = fetchFresh<T>(url, { ...init, cache: "no-store" });
     inflightRequests.set(url, promise);
     try {
       return await promise;

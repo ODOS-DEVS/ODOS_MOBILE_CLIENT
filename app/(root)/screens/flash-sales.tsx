@@ -6,7 +6,8 @@ import { ComingSales } from "@/components/deals/SaleEvents";
 import { Chip, ChipRow, Icon, ScreenHeader, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
-import type { CatalogProductItem } from "@/hooks/useCatalog";
+import { sellable, type CatalogProductItem } from "@/hooks/useCatalog";
+import { useWhenOver } from "@/hooks/useCountdown";
 import { useFlashSaleEvents, useUpcomingFlashSaleEvents } from "@/hooks/useFlashSaleEvents";
 import { useInfiniteCatalogProducts } from "@/hooks/useInfiniteCatalogProducts";
 import { countWords, showWords, useFilteredProducts, useFilterStores } from "@/hooks/useProductFilters";
@@ -37,8 +38,10 @@ function UnitsLeft({ left, limit }: { left: number; limit?: number }) {
   );
 }
 
-const unitsLeft = ({ flashSaleUnitsRemaining: left, flashSaleStockLimit: limit }: CatalogProductItem) =>
-  typeof left === "number" && left > 0 ? { footer: <UnitsLeft left={left} limit={limit} /> } : {};
+const unitsLeft = (product: CatalogProductItem) => {
+  const left = sellable(product);
+  return product.flashSaleUnitsRemaining && left > 0 ? { footer: <UnitsLeft left={left} limit={product.flashSaleStockLimit} /> } : {};
+};
 
 /** One sale and what is in it. With several running, each has a chip. */
 export default function FlashSalesScreen() {
@@ -62,6 +65,15 @@ export default function FlashSalesScreen() {
   });
   const products = useFilteredProducts(pages.products, filters, freeStores);
 
+  const refreshAll = () => {
+    void refresh();
+    void coming.refresh();
+    void pages.refresh();
+  };
+  useWhenOver(event?.endsAt, refreshAll);
+  // The next one starts on this page without a pull.
+  useWhenOver(coming.events[0]?.startsAt, refreshAll);
+
   const waiting = isLoading || (Boolean(event) && (pages.isLoading || (pages.isCollecting && !products.length)));
 
   return (
@@ -80,11 +92,7 @@ export default function FlashSalesScreen() {
         moreProblem={pages.moreProblem}
         onMore={() => void pages.loadMore()}
         isRefreshing={pages.isRefreshing}
-        onRefresh={() => {
-          void refresh();
-          void coming.refresh();
-          void pages.refresh();
-        }}
+        onRefresh={refreshAll}
         sourceScreen="flash_sales"
         extras={unitsLeft}
         empty={

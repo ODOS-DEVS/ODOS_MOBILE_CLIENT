@@ -43,6 +43,8 @@ export type CatalogProductItem = ProductCardProps & {
   flashSaleEventTitle?: string;
   flashSaleStockLimit?: number;
   flashSaleUnitsRemaining?: number;
+  /** How many one shopper can buy at the flash price. */
+  flashSaleMaxPerUser?: number;
   /** The seller accepts offers. Their minimum is never sent to this app. */
   isNegotiable?: boolean;
   negotiationNote?: string;
@@ -92,6 +94,7 @@ export type ProductApiItem = {
   flash_sale_event_title?: string | null;
   flash_sale_stock_limit?: number | null;
   flash_sale_units_remaining?: number | null;
+  flash_sale_max_per_user?: number | null;
   created_at?: string;
   updated_at?: string;
 };
@@ -144,6 +147,7 @@ export function mapProduct(item: ProductApiItem): CatalogProductItem {
     flashSaleEventTitle: item.flash_sale_event_title ?? undefined,
     flashSaleStockLimit: item.flash_sale_stock_limit ?? undefined,
     flashSaleUnitsRemaining: item.flash_sale_units_remaining ?? undefined,
+    flashSaleMaxPerUser: item.flash_sale_max_per_user ?? undefined,
     createdAt: item.created_at ?? undefined,
     updatedAt: item.updated_at ?? undefined,
     image: resolveImageSource(item.image_url, item.image_key),
@@ -236,6 +240,10 @@ export function useCatalogProducts({ enabled = true, ...query }: CatalogProducts
   };
 }
 
+/** How many can be bought at the price shown. A flash price covers a set number. */
+export const sellable = ({ stock, flashSaleUnitsRemaining }: Pick<CatalogProductItem, "stock" | "flashSaleUnitsRemaining">) =>
+  Math.min(stock ?? 0, flashSaleUnitsRemaining ?? Infinity);
+
 export function useCatalogProduct({
   productId,
   fallback,
@@ -244,7 +252,7 @@ export function useCatalogProduct({
   /** What the last screen already knew, shown until the answer arrives. */
   fallback: Partial<CatalogProductItem> & { id: string };
 }) {
-  const { data, isLoading, failure } = useCachedQuery<ProductApiItem>(
+  const { data, isLoading, failure, refresh } = useCachedQuery<ProductApiItem>(
     productId ? `${API_BASE_URL}/catalog/products/${encodeURIComponent(productId)}` : null,
     {
       staleTimeMs: CACHE_STALE.detail,
@@ -258,6 +266,7 @@ export function useCatalogProduct({
     product,
     isLoading,
     failure,
+    refresh,
     // Only a real "not found" means gone. A dropped connection must not stop a sale.
     isUnavailable: failure instanceof CachedFetchError && failure.status === 404,
   };

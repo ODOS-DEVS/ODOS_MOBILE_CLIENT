@@ -37,6 +37,8 @@ type PromotionApiItem = {
   store_name?: string | null;
   reward_text: string;
   min_subtotal?: number | null;
+  max_discount?: number | null;
+  chosen_products_only?: boolean;
   expires_at?: string | null;
   claimed?: boolean;
   campaign_tag?: string | null;
@@ -65,6 +67,8 @@ const mapPromotion = (item: PromotionApiItem): StoreVoucherOffer => ({
   storeName: item.store_name,
   rewardText: rewriteMoneyText(item.reward_text),
   minSubtotal: Number(item.min_subtotal ?? 0),
+  maxDiscount: item.max_discount,
+  chosenProductsOnly: item.chosen_products_only,
   expiresAt: item.expires_at,
   claimed: Boolean(item.claimed),
   campaignTag: item.campaign_tag,

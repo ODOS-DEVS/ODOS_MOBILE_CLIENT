@@ -1,5 +1,5 @@
 import { API_BASE_URL } from "@/constants/auth";
-import { mapProduct, type ProductApiItem } from "@/hooks/useCatalog";
+import { mapProduct, sellable, type ProductApiItem } from "@/hooks/useCatalog";
 import { liveAgreements } from "@/services/negotiationService";
 import { applyAgreedPrices, refreshLines, type AgreedPrice, type CartLine, type FreshProduct } from "@/utils/cartLines";
 import { CachedFetchError, fetchJsonCached } from "@/utils/fetchCache";
@@ -25,7 +25,7 @@ export async function readCartFacts(ids: string[], accessToken: string | null, s
         id,
         title: item.title,
         price: item.price ?? 0,
-        stock: item.stock,
+        stock: item.stock === undefined ? undefined : sellable(item),
         storeId: item.storeId,
         imageUrl: item.imageUrl,
         imageKey: item.imageKey,

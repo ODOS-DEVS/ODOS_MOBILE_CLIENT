@@ -12,28 +12,38 @@ export function CheckoutVoucherField({ voucher }: { voucher: CheckoutVoucher }) 
   const { colors } = useTheme();
   const [typed, setTyped] = useState("");
   const [isOpen, setIsOpen] = useState(false);
-  const { code, preview, offers, problem, apply, remove } = voucher;
+  const { code, applied, automatic, offers, problem, apply, remove } = voucher;
+
+  const byItself = automatic.map((promotion) => (
+    <Txt key={promotion.code} variant="small" color="success">
+      {`${promotion.title} takes off ${formatPrice(promotion.discountAmount)}.`}
+    </Txt>
+  ));
 
   if (code) {
     return (
-      <View style={[styles.applied, { backgroundColor: colors.successSoft }]}>
-        <Icon name="ticket" size={18} color={colors.success} />
-        <View style={styles.words}>
-          <Txt variant="label" weight="semibold">
-            {code}
-          </Txt>
-          <Txt variant="small" color="muted">
-            {preview ? preview.title : "Checking this code…"}
-          </Txt>
+      <View style={styles.wrap}>
+        <View style={[styles.applied, { backgroundColor: colors.successSoft }]}>
+          <Icon name="ticket" size={18} color={colors.success} />
+          <View style={styles.words}>
+            <Txt variant="label" weight="semibold">
+              {code}
+            </Txt>
+            <Txt variant="small" color="muted">
+              {applied ? applied.title : "Checking this code…"}
+            </Txt>
+          </View>
+          {applied ? null : <ActivityIndicator size="small" color={colors.success} />}
+          <IconButton icon="x" label={`Remove the promo code ${code}`} onPress={remove} />
         </View>
-        {preview ? null : <ActivityIndicator size="small" color={colors.success} />}
-        <IconButton icon="x" label={`Remove the promo code ${code}`} onPress={remove} />
+        {byItself}
       </View>
     );
   }
 
   return (
     <View style={styles.wrap}>
+      {byItself}
       {isOpen || problem ? (
         <View style={styles.entry}>
           <TextField

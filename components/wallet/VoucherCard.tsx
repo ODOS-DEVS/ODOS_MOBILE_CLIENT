@@ -26,6 +26,8 @@ export function VoucherCard({ voucher, onUse, onCopy }: { voucher: VoucherWallet
         <Txt variant="small" color="muted">
           {from ? `From ${from}. ` : ""}
           {voucher.minSubtotal > 0 ? `Spend ${formatPrice(voucher.minSubtotal)} or more. ` : ""}
+          {voucher.chosenProductsOnly ? "On chosen products. " : ""}
+          {voucher.maxDiscount ? `Up to ${formatPrice(voucher.maxDiscount)} off. ` : ""}
           {until}
         </Txt>
       </View>

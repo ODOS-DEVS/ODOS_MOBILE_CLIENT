@@ -134,7 +134,7 @@ function CodeSheet({ open, onClose, onRedeem }: { open: boolean; onClose: () => 
         onClose();
       } else {
         haptic.error();
-        setProblem("That code isn't valid or has expired. A shop's own vouchers are saved from its page.");
+        setProblem("That code isn't valid, or it has ended. Check the letters and try again.");
       }
     } catch (error) {
       haptic.error();

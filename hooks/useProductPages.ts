@@ -1,5 +1,5 @@
 import { mapProduct, type CatalogProductItem, type ProductApiItem } from "@/hooks/useCatalog";
-import { fetchJsonCached, peekCachedJson } from "@/utils/fetchCache";
+import { fetchJsonCached, isGone, peekCachedJson } from "@/utils/fetchCache";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type ProductPage = { products: ProductApiItem[]; hasMore: boolean };
@@ -99,7 +99,8 @@ export function useProductPages<T = ProductApiItem[]>({
       } catch (problem) {
         if (mine !== run.current) return false;
         setHeld((now) =>
-          now.key === key && !now.isOld
+          // What is on screen stays through a bad connection, but not once ODOS says it has gone.
+          now.key === key && !now.isOld && !isGone(problem)
             ? now
             : { key, products: [], first: undefined, offset: 0, hasMore: false, isOld: false, problem, moreProblem: null },
         );

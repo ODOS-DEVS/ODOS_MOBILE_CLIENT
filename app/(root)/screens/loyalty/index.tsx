@@ -29,6 +29,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useLoyalty, type LoyaltyAccount } from "@/hooks/useLoyalty";
 import { useResponsive } from "@/styles/responsive";
+import { rewriteMoneyText } from "@/utils/moneyText";
 import { onDayAt } from "@/utils/orderDates";
 import React, { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -134,7 +135,7 @@ export default function RewardsScreen() {
                   {transactions.map((entry) => (
                     <View key={entry.id} style={styles.row}>
                       <View style={styles.grow}>
-                        <Txt variant="label">{entry.reason}</Txt>
+                        <Txt variant="label">{rewriteMoneyText(entry.reason)}</Txt>
                         <Txt variant="small" color="muted">
                           {onDayAt(entry.created_at)}
                         </Txt>

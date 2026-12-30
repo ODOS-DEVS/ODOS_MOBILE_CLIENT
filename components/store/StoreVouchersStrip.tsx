@@ -7,6 +7,16 @@ import { useVouchers, type StoreVoucherOffer } from "@/hooks/useVouchers";
 import React, { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+const termsOf = (offer: StoreVoucherOffer) => {
+  const terms = [
+    offer.minSubtotal > 0 ? `Spend ${formatPrice(offer.minSubtotal)} or more` : null,
+    offer.chosenProductsOnly ? "chosen products" : null,
+    offer.maxDiscount ? `up to ${formatPrice(offer.maxDiscount)} off` : null,
+  ].filter((term) => term !== null);
+  const line = terms.join(", ");
+  return line ? line.charAt(0).toUpperCase() + line.slice(1) : offer.title;
+};
+
 /** The shop's own codes as slim tickets. A shop without any shows nothing here. */
 export default function StoreVouchersStrip({ storeId, inset }: { storeId: string; inset: number }) {
   const { colors } = useTheme();
@@ -38,7 +48,7 @@ export default function StoreVouchersStrip({ storeId, inset }: { storeId: string
                   {offer.rewardText}
                 </Txt>
                 <Txt variant="caption" numberOfLines={1}>
-                  {offer.minSubtotal > 0 ? `Spend ${formatPrice(offer.minSubtotal)} or more` : offer.title}
+                  {termsOf(offer)}
                 </Txt>
               </View>
               {saved || canSave ? (

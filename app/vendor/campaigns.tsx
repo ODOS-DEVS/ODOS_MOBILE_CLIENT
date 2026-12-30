@@ -1,4 +1,4 @@
-import { Badge, EmptyState, ErrorState, Icon, Media, Notice, Press, Skeleton, Txt } from "@/components/ui";
+import { Badge, EmptyState, ErrorState, formatPrice, Icon, Media, Notice, Press, Skeleton, Txt } from "@/components/ui";
 import { ReviewedProduct } from "@/components/vendor/marketing/ReviewedProduct";
 import { VerifyFirst } from "@/components/vendor/marketing/VerifyFirst";
 import { SellerScreen, SellerScroll } from "@/components/vendor/SellerScreen";
@@ -9,7 +9,6 @@ import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { getOpenCampaigns, type Campaign } from "@/services/sellerMarketingService";
 import { fetchVendorCampaignOptIns } from "@/services/storeService";
-import { useStoreStore } from "@/stores/storeStore";
 import { longDay, plural } from "@/utils/sellerFigures";
 import { router } from "expo-router";
 import React from "react";
@@ -17,7 +16,6 @@ import { StyleSheet, View } from "react-native";
 
 export default function VendorCampaignsScreen() {
   const { session } = useVendorSession();
-  const products = useStoreStore((state) => state.products);
   const open = useSellerQuery("campaigns", getOpenCampaigns);
   const entries = useSellerQuery("campaign-entries", () => fetchVendorCampaignOptIns(session));
   const refresh = () => Promise.all([open.refresh(), entries.refresh()]);
@@ -46,8 +44,11 @@ export default function VendorCampaignsScreen() {
                 <ReviewedProduct
                   key={entry.id}
                   title={entry.productTitle}
-                  imageUrl={products.find((product) => product.id === entry.productId)?.imageUrl}
+                  imageUrl={entry.productImageUrl}
                   lines={[
+                    entry.proposedPrice == null
+                      ? null
+                      : `${formatPrice(entry.proposedPrice)}${entry.proposedOldPrice ? `, down from ${formatPrice(entry.proposedOldPrice)}` : ""}`,
                     `${entry.campaignTitle}, sent ${longDay(entry.createdAt)}`,
                     entry.status === "approved" && entry.unitsSoldSinceApproval ? `${plural(entry.unitsSoldSinceApproval, "unit")} sold since it was approved` : null,
                   ]}

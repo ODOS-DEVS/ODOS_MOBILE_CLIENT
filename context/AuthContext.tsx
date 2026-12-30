@@ -1,6 +1,6 @@
 import { ACCESS_TOKEN_STORAGE_KEY } from "@/constants/auth";
 import { useToast } from "@/context/ToastContext";
-import { installApiGuard, onSessionRefused } from "@/services/apiGuard";
+import { installApiGuard, onSellerRefused, onSessionRefused } from "@/services/apiGuard";
 import { authApi, type Session } from "@/services/authApi";
 import { endSession, recallEndedSessions, sendEndedSessions } from "@/services/endedSessions";
 import { currentKey, holdKey, isRetired, retireKey } from "@/services/sessionKeys";
@@ -322,6 +322,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setBusy((all) => ({ ...all, refresh: false }));
     }
   }, [accessToken, sync]);
+
+  useEffect(() => {
+    onSellerRefused(() => void refreshCurrentUser());
+    return () => onSellerRefused(null);
+  }, [refreshCurrentUser]);
 
   const fetchVerifiedPhones = useCallback(async () => {
     if (!accessToken) return;

@@ -23,6 +23,15 @@ export function onSessionRefused(handler: ((why: Refusal) => void) | null) {
   onRefused = handler;
 }
 
+const SHOP_CHECK_EVERY_MS = 30_000;
+let onShopRefused: (() => void) | null = null;
+let shopCheckedAt = 0;
+
+/** Told when a seller's page is refused: the shop may have been suspended since the account was read. */
+export function onSellerRefused(handler: (() => void) | null) {
+  onShopRefused = handler;
+}
+
 /** Named like a cancelled request, which is what it is to the screen that asked. */
 class LoggedOutError extends Error {
   constructor() {
@@ -75,6 +84,9 @@ export function guard(send: typeof fetch): typeof fetch {
       if (blocked || ended) {
         retireKey(key);
         onRefused?.(blocked ? "blocked" : "ended");
+      } else if (response.status === 403 && path?.startsWith("/vendor/") && Date.now() - shopCheckedAt > SHOP_CHECK_EVERY_MS) {
+        shopCheckedAt = Date.now();
+        onShopRefused?.();
       }
     }
     return response;

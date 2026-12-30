@@ -5,10 +5,12 @@ import SearchField from "@/components/search/SearchField";
 import { Icon, Media, ScreenHeader, Txt, type IconName } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
+import { useWhenOver } from "@/hooks/useCountdown";
 import { useMerchandisingCampaignDetail, type MerchandisingCampaignItem } from "@/hooks/useMerchandisingCampaigns";
 import { showWords, useFilteredProducts, useFilterStores } from "@/hooks/useProductFilters";
 import { useResponsive } from "@/styles/responsive";
 import { campaignTiming } from "@/utils/campaignTiming";
+import { isGone } from "@/utils/fetchCache";
 import { activeCount, needsEverything, SORTS, type ProductFilters } from "@/utils/productFilters";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useMemo, useState } from "react";
@@ -17,9 +19,6 @@ import { StyleSheet, View } from "react-native";
 const SORTS_HERE = [...SORTS.slice(0, 1), ...SORTS.slice(2), { value: "discount" as const, label: "Biggest discount" }];
 
 const longDay = (value: string) => new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
-
-/** Over when its date has passed and the server counts nothing left. */
-const isOver = ({ endsAt, secondsRemaining }: MerchandisingCampaignItem) => Boolean(endsAt && secondsRemaining <= 0 && Date.parse(endsAt) < Date.now());
 
 function Fact({ icon, children }: { icon: IconName; children: string }) {
   const { colors } = useTheme();
@@ -35,22 +34,20 @@ function Fact({ icon, children }: { icon: IconName; children: string }) {
 
 /** The campaign's photo, what it is about, how long it has left and how much is in it. */
 function CampaignTop({ campaign, vendors, inset, width }: { campaign: MerchandisingCampaignItem; vendors: number; inset: number; width: number }) {
-  const over = isOver(campaign);
   const timing = campaignTiming(campaign);
   const art = campaign.bannerImageUrl ?? campaign.thumbnailImageUrl;
-  const words = over ? "This campaign has finished. The products below are back at their usual prices." : campaign.description;
   return (
     <View style={[styles.top, { paddingHorizontal: inset }]}>
       {art ? <Media source={art} name={campaign.title} width={width} style={styles.art} /> : null}
       {campaign.subtitle ? <Txt variant="subheading">{campaign.subtitle}</Txt> : null}
-      {words ? (
+      {campaign.description ? (
         <Txt variant="label" weight="regular" color="muted">
-          {words}
+          {campaign.description}
         </Txt>
       ) : null}
       <View style={styles.facts}>
-        {!over && timing ? <Fact icon="clock">{timing.label}</Fact> : null}
-        {campaign.endsAt && (over || !timing?.label.startsWith("Until")) ? <Fact icon="calendar-range">{`${over ? "Ended" : "Until"} ${longDay(campaign.endsAt)}`}</Fact> : null}
+        {timing ? <Fact icon="clock">{timing.label}</Fact> : null}
+        {campaign.endsAt && !timing?.label.startsWith("Until") ? <Fact icon="calendar-range">{`Until ${longDay(campaign.endsAt)}`}</Fact> : null}
         {vendors > 1 ? <Fact icon="store">{`${vendors} shops`}</Fact> : null}
       </View>
     </View>
@@ -72,6 +69,9 @@ export default function CampaignScreen() {
   const vendors = useMemo(() => new Set(pages.products.map((product) => product.storeId).filter(Boolean)), [pages.products]);
   const kept = useFilteredProducts(pages.products, filters, freeStores);
   const products = useMemo(() => (words ? kept.filter((product) => product.title.toLowerCase().includes(words)) : kept), [kept, words]);
+  useWhenOver(campaign?.endsAt, () => void pages.refresh());
+  // ODOS takes a campaign's page down the moment it ends.
+  const finished = isGone(pages.problem);
   const narrowed = Boolean(words) || activeCount(filters) > 0;
 
   return (
@@ -80,6 +80,7 @@ export default function CampaignScreen() {
       <ProductList
         {...pages}
         products={products}
+        problem={finished ? null : pages.problem}
         isLoading={pages.isLoading || (pages.isCollecting && !products.length)}
         onRetry={pages.retry}
         onMore={() => void pages.loadMore()}
@@ -90,25 +91,32 @@ export default function CampaignScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         empty={
-          narrowed
+          finished
             ? {
-                icon: "search-x",
-                title: "Nothing matches that",
-                message: "Try a different search, or clear the filters.",
-                action: {
-                  label: "Clear search and filters",
-                  onPress: () => {
-                    setQuery("");
-                    setFilters({ sort: filters.sort });
-                  },
-                },
-              }
-            : {
-                icon: "package-search",
-                title: "Nothing in this campaign yet",
-                message: "Shops are still adding products to it.",
+                icon: "calendar-range",
+                title: "This campaign has finished",
+                message: "Everything in it is back at its usual price.",
                 action: { label: "See all deals", onPress: () => router.push("/(root)/screens/deals") },
               }
+            : narrowed
+              ? {
+                  icon: "search-x",
+                  title: "Nothing matches that",
+                  message: "Try a different search, or clear the filters.",
+                  action: {
+                    label: "Clear search and filters",
+                    onPress: () => {
+                      setQuery("");
+                      setFilters({ sort: filters.sort });
+                    },
+                  },
+                }
+              : {
+                  icon: "package-search",
+                  title: "Nothing in this campaign yet",
+                  message: "Shops are still adding products to it.",
+                  action: { label: "See all deals", onPress: () => router.push("/(root)/screens/deals") },
+                }
         }
         header={
           campaign ? (

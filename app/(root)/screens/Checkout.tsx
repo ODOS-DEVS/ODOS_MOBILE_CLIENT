@@ -206,6 +206,7 @@ function CheckoutForm() {
     void basket.refresh();
     void refreshShownQueries((url) => url.includes("/catalog/stores"));
     delivery.retry();
+    voucher.refresh();
   };
 
   const pay = async () => {
@@ -240,7 +241,7 @@ function CheckoutForm() {
       ...(quote?.byDistance ? { delivery_pricing: "distance" as const } : null),
       discount_amount: voucher.discount,
       total_amount: total,
-      voucher_code: voucher.preview?.code ?? null,
+      voucher_code: voucher.code,
       address_full_name: to.fullName.trim(),
       address_phone: to.phone.trim(),
       // An order that is collected carries the shop's own address.
