@@ -1,4 +1,4 @@
-import { BottomBar, Button, confirm, EmptyState, ErrorState, formatMoney, ListRow, Sheet, Skeleton, Txt } from "@/components/ui";
+import { BottomBar, Button, confirm, EmptyState, ErrorState, formatMoney, formatPrice, ListRow, Sheet, Skeleton, Txt } from "@/components/ui";
 import { GiftVoucherSheet, VoucherUsesSheet } from "@/components/vendor/marketing/VoucherSheets";
 import { VoucherTicket } from "@/components/vendor/marketing/VoucherTicket";
 import { SellerScreen, SellerScroll } from "@/components/vendor/SellerScreen";
@@ -159,6 +159,8 @@ function Ticket({ voucher, onPress }: { voucher: VendorVoucher; onPress: () => v
         state={state}
         facts={[
           used,
+          voucher.minSubtotal > 0 ? `orders from ${formatPrice(voucher.minSubtotal)}` : null,
+          voucher.maxDiscount ? `up to ${formatPrice(voucher.maxDiscount)} off` : null,
           voucher.totalDiscountAmount > 0 ? `${formatMoney(voucher.totalDiscountAmount)} given` : null,
           voucher.endsAt ? `${over ? "ended" : "ends"} ${day(voucher.endsAt)}` : null,
         ]

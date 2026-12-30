@@ -58,7 +58,9 @@ export function AgreementCard({ negotiation, viewer }: { negotiation: Negotiatio
         </Txt>
       </View>
       <Txt variant="small" color="muted" tabular>
-        {quantity > 1 ? `Each. ${formatMoney(roundMoney(price * quantity))} for ${quantity}` : "For one"}, instead of {formatPrice(agreement.listedUnitPrice)}
+        {quantity > 1
+          ? `Each. ${formatPrice(roundMoney(price * quantity))} for ${quantity}, instead of ${formatPrice(roundMoney(agreement.listedUnitPrice * quantity))}`
+          : `For one, instead of ${formatPrice(agreement.listedUnitPrice)}`}
       </Txt>
       {foot ? <Txt variant="small">{foot}</Txt> : null}
     </View>
