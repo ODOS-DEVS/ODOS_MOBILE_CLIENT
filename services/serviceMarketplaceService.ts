@@ -93,8 +93,10 @@ export async function fetchSlots(serviceId: string, day: string, draft: BookingD
   const params = new URLSearchParams({ day });
   if (draft.packageId) params.set("package_id", draft.packageId);
   if (draft.hours) params.set("hours", String(draft.hours));
-  // Each extra once: the API answers a repeated one with an error.
-  for (const addon of draft.addons ?? []) params.append("addon_ids", addon.addonId);
+  // Two of the same extra take twice as long, so it is named twice.
+  for (const { addonId, quantity } of draft.addons ?? []) {
+    for (let count = 0; count < quantity; count += 1) params.append("addon_ids", addonId);
+  }
   const rows = await apiJson<Raw[]>(`/services/${enc(serviceId)}/slots?${params.toString()}`);
   return rows.map((row) => ({ startAt: row.start_at, endAt: row.end_at }));
 }
@@ -251,12 +253,13 @@ export async function offerOnQuotation(
 export async function acceptQuotation(
   accessToken: string,
   quotationId: string,
-  input: { startAt: string; locationAddress?: string; customerNote?: string },
+  input: { startAt: string; locationAddress?: string; customerNote?: string; amount?: number | null },
 ) {
   const json = {
     start_at: input.startAt,
     location_address: input.locationAddress?.trim() || null,
     customer_note: input.customerNote?.trim() || null,
+    amount: input.amount ?? null,
   };
   return toBooking(await apiJson<Raw>(`/quotations/${enc(quotationId)}/accept`, post(accessToken, json)));
 }

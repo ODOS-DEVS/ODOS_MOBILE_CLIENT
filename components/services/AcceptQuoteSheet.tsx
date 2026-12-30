@@ -49,7 +49,10 @@ export function AcceptQuoteSheet({
   const unanswerable = free.error instanceof ApiError && free.error.status === 400;
   const plain = Boolean(service) && (!hasLength || unanswerable);
   const days = useMemo(() => bookableDays(lead, service?.maxAdvanceDays ?? 60), [lead, service?.maxAdvanceDays]);
-  const asksAddress = viewer === "customer" && quotation.locationMode === "customer";
+  const modes = service?.locationModes ?? [];
+  const place = quotation.locationMode ?? (modes.length === 1 ? modes[0] : null);
+  const needsAddress = viewer === "customer" && place === "customer";
+  const asksAddress = needsAddress || (viewer === "customer" && !place && modes.includes("customer"));
 
   const accept = async () => {
     if (!startAt) return;
@@ -79,7 +82,7 @@ export function AcceptQuoteSheet({
           variant="accent"
           label={startAt && day ? `Accept for ${dayLabel(day)}, ${timeLabel(startAt)}` : "Pick a time to accept"}
           loading={busy}
-          disabled={!startAt || (asksAddress && !address.trim())}
+          disabled={!startAt || (needsAddress && !address.trim())}
           onPress={() => void accept()}
         />
       }
@@ -111,7 +114,7 @@ export function AcceptQuoteSheet({
         />
       ) : null}
       {asksAddress ? (
-        <TextField label="Address" value={address} onChangeText={setAddress} placeholder="Street or landmark" maxLength={300} containerStyle={{ marginBottom: 0 }} />
+        <TextField label="Address" hint={needsAddress ? undefined : "Only if they come to you"} value={address} onChangeText={setAddress} placeholder="Street or landmark" maxLength={300} containerStyle={{ marginBottom: 0 }} />
       ) : null}
       {problem ? <Notice tone="danger" message={problem} /> : null}
     </Sheet>

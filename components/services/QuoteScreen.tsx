@@ -94,7 +94,11 @@ function Quote({
   };
 
   const accept = async (input: { startAt: string; locationAddress: string }) => {
-    const booking = await acceptQuotation(accessToken, quotation.id, input);
+    // The price on this screen goes with it, so one changed a moment ago is never agreed to unseen.
+    const booking = await acceptQuotation(accessToken, quotation.id, { ...input, amount: quotation.quotedAmount }).catch((problem: unknown) => {
+      void refresh();
+      throw problem;
+    });
     setSheet(null);
     showSuccessToast(viewer === "customer" ? "Accepted. Pay to confirm your time." : "Accepted. The customer has been asked to pay.");
     void refresh();

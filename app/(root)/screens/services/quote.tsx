@@ -116,7 +116,7 @@ function QuoteForm({ service, firstPackage }: { service: ServiceDetail; firstPac
         [
           `${provider} replies with a price. Nothing is booked or charged until you accept it.`,
           "Skip what you don’t know yet.",
-          "Both are optional.",
+          packages.length ? "Both are optional." : undefined,
         ][at]
       }
       at={at}
