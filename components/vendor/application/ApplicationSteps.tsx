@@ -136,7 +136,7 @@ export function PlaceStep({ draft, change, problem }: StepProps) {
   );
 }
 
-export function VerifyStep({ draft, change, problem }: StepProps) {
+export function VerifyStep({ draft, change, problem, again }: StepProps & { again: boolean }) {
   const [picking, setPicking] = useState(false);
   const { colors } = useTheme();
   return (
@@ -169,7 +169,11 @@ export function VerifyStep({ draft, change, problem }: StepProps) {
       />
       <Ask
         label="Business certificate"
-        hint="Optional, and only ODOS sees it. It is what lets us verify your shop, which earns the verified badge and lifts the limits on new shops."
+        hint={
+          again
+            ? "Optional, and only ODOS sees it. If you sent one before we still have it, so add one only to replace it."
+            : "Optional, and only ODOS sees it. It is what lets us verify your shop, which earns the verified badge and lifts the limits on new shops."
+        }
       >
         {draft.certificate ? (
           <View style={[styles.file, { backgroundColor: colors.surfaceMuted }]}>

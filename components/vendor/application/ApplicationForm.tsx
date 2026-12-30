@@ -136,12 +136,13 @@ export function ApplicationForm({ previous }: { previous: VendorApplication | nu
           <Animated.View entering={calm ? undefined : (back ? FadeInLeft : FadeInRight).duration(220)} style={styles.step}>
             <Txt variant="heading">{step.title}</Txt>
             {kept && step.id === kept.step && !unkept ? <Notice message="Welcome back. We kept your answers, but not your phone number, address, Ghana Card number or photos, so check those again." /> : null}
+            {previous?.rejectionReason ? <Notice tone="warning" title="ODOS asked for changes" message={previous.rejectionReason} /> : null}
             {step.id === "kind" ? <KindStep {...props} servicesOpen={trades.data?.length !== 0} /> : null}
             {step.id === "business" ? <BusinessStep {...props} categories={categories} /> : null}
             {step.id === "store" ? <StoreStep {...props} /> : null}
             {step.id === "work" ? <WorkStep {...props} trades={trades} /> : null}
             {step.id === "place" ? <PlaceStep {...props} /> : null}
-            {step.id === "verify" ? <VerifyStep {...props} /> : null}
+            {step.id === "verify" ? <VerifyStep {...props} again={Boolean(previous)} /> : null}
             {step.id === "look" ? (
               <LookStep
                 {...props}

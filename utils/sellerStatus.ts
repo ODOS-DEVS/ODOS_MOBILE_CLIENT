@@ -1,15 +1,19 @@
 import type { BadgeTone, IconName } from "@/components/ui";
+import type { BusinessOffering } from "@/types/store";
 import type { VendorStatus } from "@/types/vendor";
 
 export type SellerStatusCopy = { label: string; tone: BadgeTone; icon: IconName; title: string; body: string };
 
+const work = (offerings: BusinessOffering[] = ["products"]) =>
+  !offerings.includes("services") ? "list products, take orders" : offerings.includes("products") ? "list products and services, take orders and bookings" : "list your services, take bookings";
+
 /** The website's words for where an application stands. */
-export function sellerStatusCopy(status: VendorStatus, { reason, submittedAt }: { reason?: string | null; submittedAt?: string | null } = {}): SellerStatusCopy {
+export function sellerStatusCopy(status: VendorStatus, { reason, submittedAt, offerings }: { reason?: string | null; submittedAt?: string | null; offerings?: BusinessOffering[] } = {}): SellerStatusCopy {
   const when = submittedAt ? new Date(submittedAt) : null;
   const dated = when && !Number.isNaN(when.getTime()) ? ` from ${when.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}` : "";
   switch (status) {
     case "approved":
-      return { label: "Approved", tone: "success", icon: "store", title: "Your shop is open", body: "You can list products, take orders and withdraw your earnings." };
+      return { label: "Approved", tone: "success", icon: "store", title: "Your shop is open", body: `You can ${work(offerings)} and withdraw your earnings.` };
     case "pending":
     case "under_review":
       return {

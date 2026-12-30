@@ -117,7 +117,7 @@ function Application({ state, onSent }: { state: ProviderState; onSent: (state: 
 
   return (
     <SellerScreen
-      title={asked ? "Update your application" : state.rejectionReason ? "Apply again" : "Apply to offer services"}
+      title={asked ? "Update application" : state.rejectionReason ? "Apply again" : "Apply to offer services"}
       onBack={step ? back : undefined}
       actions={<StepDots count={3} at={step} />}
       footer={

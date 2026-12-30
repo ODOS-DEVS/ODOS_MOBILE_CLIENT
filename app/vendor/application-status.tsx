@@ -45,7 +45,7 @@ export default function VendorApplicationStatusScreen() {
   };
 
   const reason = vendorStatus === "rejected" || vendorStatus === "suspended" ? (application?.rejectionReason ?? vendorProfile?.rejectionReason ?? null) : null;
-  const copy = sellerStatusCopy(vendorStatus, { reason, submittedAt: application?.submittedAt });
+  const copy = sellerStatusCopy(vendorStatus, { reason, submittedAt: application?.submittedAt, offerings: application?.offerings });
 
   const waiting = vendorStatus === "pending" || vendorStatus === "under_review";
   const ready = Boolean(user && hasLoadedVendorState && !(error && !application && !vendorProfile));

@@ -247,7 +247,7 @@ export default function StoreLocationPicker({
           setLocationError(null);
         }}
         helperText="What you would tell a rider on the phone. A GhanaPost code works too."
-        errorMessage={errorMessage ?? locationError ?? undefined}
+        errorMessage={errorMessage}
         multiline
         maxLength={255}
       />
@@ -286,6 +286,11 @@ export default function StoreLocationPicker({
           <Button label="Clear the pin" variant="ghost" onPress={() => onChange({ ...value, latitude: null, longitude: null })} />
         ) : null}
       </View>
+      {locationError ? (
+        <Txt variant="small" color="danger" accessibilityLiveRegion="polite" style={styles.problem}>
+          {locationError}
+        </Txt>
+      ) : null}
 
       {showMap ? (
         <View style={[styles.map, { backgroundColor: colors.surfaceMuted }]}>
@@ -332,6 +337,7 @@ const styles = StyleSheet.create({
   pinRow: { flexDirection: "row", gap: 10 },
   pinWords: { flex: 1, gap: 2 },
   buttons: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12, marginBottom: 16 },
+  problem: { marginTop: -8, marginBottom: 16 },
   map: { height: 220, borderRadius: radius.lg, overflow: "hidden" },
   mapHint: { marginTop: 6, marginBottom: 16 },
 });
