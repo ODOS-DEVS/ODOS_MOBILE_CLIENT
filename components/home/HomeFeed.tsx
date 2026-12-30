@@ -20,7 +20,9 @@ export function HomeFeed({ config, inset, width }: HomeSectionProps & { width: n
     const words = index === 0 ? config : { ...config, title: null, subtitle: null };
     const products = section.products.slice(0, config.limit ?? 9);
     const category = section.key === "category_spotlight" ? categories.find((item) => item.title === section.category) : undefined;
-    const seeAll = category ? () => openCategory(category) : () => router.push(section.key === "recommended" ? "/(root)/screens/popular" : "/(root)/screens/products");
+    const seeAll = category
+      ? () => openCategory(category)
+      : () => router.push(section.key === "recommended" ? "/(root)/screens/recommendation" : section.key === "trending" ? "/(root)/screens/popular" : "/(root)/screens/products");
     return (
       <HomeSection key={section.key} config={words} inset={inset} title={category?.title ?? section.title} onAction={seeAll}>
         {section.key === "trending" ? (
