@@ -28,7 +28,9 @@ export default function SupportChatScreen() {
   const start = useCallback(() => ensureSupportThread({ subject }), [ensureSupportThread, subject]);
   const conversation = useConversation({ threadId: params.threadId, scope: "support", start });
   const { thread, messages } = conversation;
-  const back = () => goBackOr(router, { fallback: (params.fallback as Href | undefined) ?? HELP });
+  // A link from outside can fill this in, and the router opens a web address in the browser.
+  const from = params.fallback?.match(/^\/(?!\/)/) ? (params.fallback as Href) : HELP;
+  const back = () => goBackOr(router, { fallback: from });
 
   if (!user && !isHydrating) {
     return (
