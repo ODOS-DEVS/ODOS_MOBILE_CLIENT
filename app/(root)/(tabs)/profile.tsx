@@ -1,12 +1,11 @@
 import { AccountIdentity, GuestIdentity, SellOnOdos, SideSwitch } from "@/components/account/AccountIdentity";
 import { AccountMenu, LogOutRow, QuickTiles, SettingsSheet, ThemeChoice } from "@/components/account/AccountMenu";
+import { AccountMoney } from "@/components/account/AccountMoney";
 import { AccountOrders } from "@/components/account/AccountOrders";
 import { AppReviewPrompt } from "@/components/app-review/AppReviewPrompt";
-import { Reveal } from "@/components/brand/Reveal";
 import { useTabBarContentInsetFromContext } from "@/components/navigation/TabBarMetricsContext";
 import { ListRow, RowGroup, Skeleton } from "@/components/ui";
 import { SellerMenu } from "@/components/vendor/SellerMenu";
-import { WalletPocket } from "@/components/wallet/WalletPocket";
 import { useAuth } from "@/context/AuthContext";
 import { useProfile } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -75,7 +74,7 @@ export default function AccountScreen() {
                 <>
                   <SideSwitch />
                   <SellerMenu />
-                  <RowGroup soft>
+                  <RowGroup>
                     <ListRow icon="life-buoy" title="Help" onPress={open(`${HELP}/GetHelp`)} />
                   </RowGroup>
                 </>
@@ -83,9 +82,7 @@ export default function AccountScreen() {
                 <>
                   <AccountOrders refreshKey={refreshKey} />
                   <SideSwitch />
-                  <Reveal order={1}>
-                    <WalletPocket onOpen={open("/(root)/screens/profileScreens/Account/Wallet")} />
-                  </Reveal>
+                  <AccountMoney />
                   <QuickTiles />
                   <AccountMenu />
                   <SellOnOdos />
@@ -104,7 +101,7 @@ export default function AccountScreen() {
           ) : (
             <>
               <GuestIdentity />
-              <RowGroup soft>
+              <RowGroup>
                 <ListRow divider icon="life-buoy" title="Help" onPress={open(`${HELP}/GetHelp`)} />
                 <ListRow icon="file-text" title="Terms and policies" onPress={open(`${HELP}/LegalPolicy`)} />
               </RowGroup>
@@ -120,6 +117,6 @@ export default function AccountScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  column: { gap: 16, width: "100%", maxWidth: 640, alignSelf: "center" },
+  column: { gap: 14, width: "100%", maxWidth: 640, alignSelf: "center" },
   loading: { gap: 16 },
 });

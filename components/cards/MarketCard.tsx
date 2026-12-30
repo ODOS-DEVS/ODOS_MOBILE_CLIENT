@@ -1,7 +1,8 @@
 import { Media } from "@/components/ui/Media";
 import { Press } from "@/components/ui/Press";
 import { Txt } from "@/components/ui/Txt";
-import { clothFor, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
 import type { CountedMarket } from "@/hooks/useMarketsWithCounts";
 import { router } from "expo-router";
 import React from "react";
@@ -9,25 +10,23 @@ import { StyleSheet, View } from "react-native";
 
 const vendors = (count: number) => (count === 0 ? "No vendors yet" : `${count} ${count === 1 ? "vendor" : "vendors"}`);
 
-/** A physical market, tall like the sign at its gate. */
+/** A physical market: its own mark, its name, and how many sell there. */
 export default function MarketCard({ market, width }: { market: CountedMarket; width: number }) {
-  const { fill, ink } = clothFor(market.slug);
+  const { colors } = useTheme();
   return (
     <Press
       sink={0.98}
       accessibilityLabel={`${market.title}, ${vendors(market.storeCount)}`}
       accessibilityHint="Opens the market"
       onPress={() => router.push({ pathname: "/(root)/screens/markets/[slug]", params: { slug: market.slug, title: market.title } })}
-      style={[styles.card, { width, backgroundColor: fill }]}
+      style={[styles.card, { width, borderColor: colors.line }]}
     >
-      <Media source={market.image} name={market.title} width={width} style={styles.photo} />
-      {/* An arch, like the gate it stands for. */}
-      <View style={[styles.arch, { backgroundColor: fill }]} />
-      <View style={styles.sign}>
-        <Txt variant="label" weight="extrabold" numberOfLines={2} style={[styles.centre, { color: ink }]}>
+      <Media source={market.image} name={market.title} width={48} style={styles.photo} />
+      <View style={styles.words}>
+        <Txt variant="label" numberOfLines={1}>
           {market.title}
         </Txt>
-        <Txt variant="small" weight="medium" numberOfLines={1} style={{ color: ink }}>
+        <Txt variant="caption" color="muted" numberOfLines={1}>
           {vendors(market.storeCount)}
         </Txt>
       </View>
@@ -35,12 +34,8 @@ export default function MarketCard({ market, width }: { market: CountedMarket; w
   );
 }
 
-const ARCH = 22;
-
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.xl, borderCurve: "continuous", overflow: "hidden" },
-  photo: { aspectRatio: 1 },
-  arch: { height: ARCH, marginTop: -ARCH + 4, borderTopLeftRadius: 90, borderTopRightRadius: 90 },
-  sign: { alignItems: "center", gap: 1, paddingHorizontal: 12, paddingBottom: 16 },
-  centre: { textAlign: "center" },
+  card: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 10 },
+  photo: { width: 48, height: 48, borderRadius: 24 },
+  words: { flex: 1, minWidth: 0 },
 });

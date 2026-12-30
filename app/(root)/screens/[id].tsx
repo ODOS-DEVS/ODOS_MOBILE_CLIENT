@@ -31,7 +31,6 @@ import {
   Txt,
 } from "@/components/ui";
 import { useAnimatedValue } from "@/components/ui/motion";
-import { radius } from "@/constants/theme";
 import { useCart } from "@/context/CartContext";
 import { useProfile } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -68,8 +67,6 @@ type Params = {
 };
 
 const LOW_STOCK = 5;
-/** How far the panel rises over the photo. */
-const OVERLAP = 30;
 const positive = (value?: string) => (Number(value) > 0 ? Number(value) : undefined);
 
 export default function ProductScreen() {
@@ -132,8 +129,8 @@ function ProductLoading() {
     <View accessibilityLabel="Loading product" style={[styles.screen, { backgroundColor: colors.background }]}>
       <Skeleton width={width} height={galleryHeight(width, height)} />
       <View style={[styles.panel, styles.loading, { backgroundColor: colors.background }]}>
-        <Skeleton width="45%" height={38} />
-        <Skeleton width="85%" height={26} />
+        <Skeleton width="45%" height={28} />
+        <Skeleton width="85%" height={20} />
         <Skeleton height={90} />
       </View>
     </View>
@@ -318,9 +315,9 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
             <View style={styles.intro}>
               <View style={styles.priceRow}>
                 <Price value={price} compareAt={product.oldPrice} size="lg" style={styles.price} />
-                {percent > 0 ? <Badge label={`Save ${percent}%`} tone="accent" /> : null}
+                {percent > 0 ? <Badge label={`−${percent}%`} tone="accent" /> : null}
               </View>
-              <Txt variant="heading" weight="semibold">
+              <Txt variant="subheading" weight="medium" accessibilityRole="header">
                 {title}
               </Txt>
               {onSale ? <FlashSaleCountdown endsAt={product.flashSaleEndsAt} /> : null}
@@ -346,8 +343,7 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
                 <View
                   style={styles.options}
                   onLayout={(event) => {
-                    // Reported against the panel, which rises over the photo's lower edge.
-                    optionsAt.current = event.nativeEvent.layout.y + photoHeight - OVERLAP;
+                    optionsAt.current = event.nativeEvent.layout.y + photoHeight;
                   }}
                 >
                   {colours.length > 0 ? (
@@ -430,12 +426,12 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   loading: { paddingHorizontal: 20, gap: 14 },
-  content: { paddingBottom: 32, gap: 36 },
-  panel: { marginTop: -OVERLAP, paddingTop: 26, gap: 30, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderCurve: "continuous" },
-  intro: { gap: 10 },
+  content: { paddingBottom: 32, gap: 28 },
+  panel: { paddingTop: 14, gap: 22 },
+  intro: { gap: 6 },
   priceRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   price: { flexShrink: 1 },
-  options: { gap: 26 },
+  options: { gap: 18 },
   quantity: { flexDirection: "row", alignItems: "center", gap: 14 },
   stock: { flex: 1 },
 });

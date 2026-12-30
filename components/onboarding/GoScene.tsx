@@ -1,15 +1,16 @@
 import { BASELINE_RATIO, DOT_RATIO, letterStyle } from "@/components/brand/Wordmark";
 import { spring } from "@/components/ui/motion";
 import { cloth } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
 import React, { useEffect } from "react";
 import { Text, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import type { SceneProps } from "./scene";
 
-const COLOURS = [cloth.maize.fill, cloth.indigo.fill, cloth.rose.fill, cloth.leaf.fill, cloth.sky.fill];
-
-/** The logo, with its dot unable to keep still, over a run of market cloth. */
+/** The logo, with its dot unable to keep still, over a run of woven strips. */
 export function GoScene({ active, still, size }: SceneProps) {
+  const { colors } = useTheme();
+  const strips = [colors.accent, colors.foreground, colors.accent, colors.foreground, colors.accent];
   const enter = useSharedValue(still ? 1 : 0);
   const jump = useSharedValue(0);
   const squash = useSharedValue(0);
@@ -40,14 +41,14 @@ export function GoScene({ active, still, size }: SceneProps) {
   return (
     <View style={{ width: size, height: size, justifyContent: "center" }}>
       <Animated.View style={[{ flexDirection: "row", alignItems: "flex-end", alignSelf: "center" }, word]}>
-        <Text allowFontScaling={false} style={[letterStyle(text), { color: "#ffffff" }]}>
+        <Text allowFontScaling={false} style={[letterStyle(text), { color: colors.foreground }]}>
           odos
         </Text>
         <Animated.View style={[{ width: dot, height: dot, borderRadius: dot / 2, marginLeft: text * 0.05, marginBottom: text * BASELINE_RATIO, backgroundColor: cloth.dot.fill }, ball]} />
       </Animated.View>
       <View style={{ flexDirection: "row", gap: size * 0.025, marginTop: size * 0.07, alignSelf: "center" }}>
-        {COLOURS.map((fill, index) => (
-          <Strip key={fill} fill={fill} index={index} size={size} active={active} still={still} />
+        {strips.map((fill, index) => (
+          <Strip key={index} fill={fill} index={index} size={size} active={active} still={still} />
         ))}
       </View>
     </View>

@@ -2,8 +2,8 @@ import { CartShopGroup } from "@/components/cart/CartShopGroup";
 import { UndoBar } from "@/components/cart/UndoBar";
 import { useTabBarMetricsContext } from "@/components/navigation/TabBarMetricsContext";
 import { PendingPaymentBanner } from "@/components/payment/PendingPaymentBanner";
-import { BottomBar, Button, CardSkeleton, formatPrice, haptic, Icon, Notice, Txt } from "@/components/ui";
-import { cloth, radius } from "@/constants/theme";
+import { BottomBar, Button, CardSkeleton, EmptyState, formatPrice, haptic, Icon, Notice, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useCart, type CartItem } from "@/context/CartContext";
 import { useProfile } from "@/context/ProfileContext";
@@ -113,7 +113,7 @@ export default function CartScreen() {
         <View>
           <Txt variant="title">Your cart</Txt>
           {cartItemCount > 0 ? (
-            <Txt variant="label" color="muted">
+            <Txt variant="small" color="muted">
               {`${cartItemCount} ${cartItemCount === 1 ? "item" : "items"} from ${groups.length} ${groups.length === 1 ? "shop" : "shops"}`}
             </Txt>
           ) : null}
@@ -125,13 +125,12 @@ export default function CartScreen() {
               <CardSkeleton />
             </View>
           ) : (
-            <View style={[styles.empty, { backgroundColor: cloth.maize.fill }]}>
-              <Txt variant="hero" style={{ color: cloth.maize.ink }}>
-                Nothing in the bag yet
-              </Txt>
-              <Txt style={{ color: cloth.maize.ink }}>Fill it from as many shops as you like and pay once.</Txt>
-              <Button size="lg" label="Go shopping" onPress={() => router.push("/(root)/screens/products")} style={styles.shop} />
-            </View>
+            <EmptyState
+              icon="shopping-bag"
+              title="Your cart is empty"
+              message="Fill it from as many shops as you like and pay once."
+              action={{ label: "Go shopping", onPress: () => router.push("/(root)/screens/products") }}
+            />
           )
         ) : (
           <>
@@ -154,8 +153,8 @@ export default function CartScreen() {
             ))}
             {visits.length > 0 && groups.length > 1 ? (
               <View style={[styles.visits, { backgroundColor: colors.surfaceMuted }]}>
-                <Icon name="motorbike" size={22} color={colors.foreground} />
-                <Txt variant="label" style={styles.words}>
+                <Icon name="motorbike" size={18} color={colors.foreground} />
+                <Txt variant="small" style={styles.words}>
                   {visits.length === 1 ? "These shops are near each other, so everything comes in one visit." : `Your order comes in ${visits.length} visits, because the shops are far apart.`}
                 </Txt>
               </View>
@@ -187,7 +186,7 @@ export default function CartScreen() {
                   {formatPrice(total)}
                 </Txt>
               </View>
-              <Button size="lg" variant="accent" label="Checkout" disabled={Boolean(block) || sellable.length === 0} onPress={checkout} style={styles.go} />
+              <Button variant="accent" label="Checkout" disabled={Boolean(block) || sellable.length === 0} onPress={checkout} style={styles.go} />
             </View>
           </BottomBar>
         </View>
@@ -200,10 +199,8 @@ export default function CartScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { flexGrow: 1, gap: 30, paddingBottom: 28, width: "100%", maxWidth: 720, alignSelf: "center" },
-  empty: { borderRadius: radius.xl, borderCurve: "continuous", padding: 26, paddingTop: 90, gap: 12 },
-  shop: { alignSelf: "flex-start", marginTop: 12 },
-  visits: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: radius.lg, borderCurve: "continuous", padding: 16 },
+  content: { flexGrow: 1, gap: 14, paddingBottom: 20, width: "100%", maxWidth: 720, alignSelf: "center" },
+  visits: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: radius.lg, borderCurve: "continuous", padding: 12 },
   words: { flex: 1 },
   loading: { paddingTop: 8 },
   retry: { alignSelf: "flex-start", marginTop: 6 },

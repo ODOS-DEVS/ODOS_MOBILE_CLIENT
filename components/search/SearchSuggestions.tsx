@@ -126,11 +126,11 @@ export function SearchStart({ inset, onSearch }: { inset: number; onSearch: (wor
       {categories.length ? (
         <View>
           <View style={side}>
-            <SectionHeader title="Look in an aisle" onAction={() => router.navigate("/(root)/(tabs)/category")} />
+            <SectionHeader title="Categories" onAction={() => router.navigate("/(root)/(tabs)/category")} />
           </View>
           <Shelf inset={inset} gap={10}>
-            {categories.slice(0, 12).map((category, index) => (
-              <CategoryTile key={category.id} category={category} index={index} />
+            {categories.slice(0, 12).map((category) => (
+              <CategoryTile key={category.id} category={category} />
             ))}
           </Shelf>
         </View>

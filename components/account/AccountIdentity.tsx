@@ -1,6 +1,6 @@
 import { Button, haptic, Icon, IconButton, Press, Txt } from "@/components/ui";
 import UserAvatar from "@/components/UserAvatar";
-import { cloth, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
@@ -21,7 +21,7 @@ function memberSince(iso?: string) {
   return `On ODOS since ${date.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}`;
 }
 
-/** Who is using the app, in the largest words on the page. */
+/** Who is using the app, on one line. */
 export function AccountIdentity({ onSettings }: { onSettings: () => void }) {
   const { user } = useAuth();
   const { colors } = useTheme();
@@ -32,24 +32,26 @@ export function AccountIdentity({ onSettings }: { onSettings: () => void }) {
   return (
     <View style={styles.wrap}>
       <View style={styles.bar}>
-        <Press onPress={() => router.push(PROFILE)} sink={0.92} accessibilityLabel="Your photo and details" style={styles.face}>
-          <UserAvatar avatarUrl={user.avatar_url} name={user.full_name} size={64} />
+        <Press onPress={() => router.push(PROFILE)} sink={0.98} accessibilityLabel={`${user.full_name}. Your photo and details`} style={styles.who}>
+          <UserAvatar avatarUrl={user.avatar_url} name={user.full_name} size={48} />
+          <View style={styles.grow}>
+            <Txt variant="heading" numberOfLines={1}>
+              {user.full_name}
+            </Txt>
+            {since ? (
+              <Txt variant="small" color="muted" numberOfLines={1}>
+                {since}
+              </Txt>
+            ) : null}
+          </View>
         </Press>
         <IconButton
           icon="bell"
-          variant="soft"
-          size={48}
           label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
           count={unreadCount}
           onPress={() => router.push("/(root)/screens/Notification" as Href)}
         />
-        <IconButton icon="settings" variant="soft" size={48} label="Settings" onPress={onSettings} />
-      </View>
-      <View>
-        <Txt variant="hero" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1.2}>
-          {user.full_name}
-        </Txt>
-        {since ? <Txt color="muted">{since}</Txt> : null}
+        <IconButton icon="settings" label="Settings" onPress={onSettings} />
       </View>
       {user.is_verified ? null : (
         <View style={[styles.unverified, { backgroundColor: colors.warningSoft }]}>
@@ -63,30 +65,29 @@ export function AccountIdentity({ onSettings }: { onSettings: () => void }) {
   );
 }
 
-/** One wide strip of cloth that leads somewhere big, such as the other side of the app. */
+/** A line that leads to the other side of the app. */
 function Strip({ title, line, onPress }: { title: string; line: string; onPress: () => void }) {
-  const { fill, ink } = cloth.maize;
+  const { colors } = useTheme();
   return (
     <Press
       onPress={() => {
         haptic.press();
         onPress();
       }}
-      sink={0.98}
+      sink={0.985}
       accessibilityLabel={`${title}. ${line}`}
-      style={[styles.strip, { backgroundColor: fill }]}
+      style={[styles.strip, { backgroundColor: colors.accentSoft }]}
     >
+      <Icon name="store" size={22} color={colors.accentInk} />
       <View style={styles.grow}>
-        <Txt variant="heading" accessibilityRole="none" numberOfLines={2} style={{ color: ink }}>
+        <Txt variant="label" weight="bold" numberOfLines={1}>
           {title}
         </Txt>
-        <Txt variant="label" weight="medium" style={{ color: ink }}>
+        <Txt variant="small" numberOfLines={2}>
           {line}
         </Txt>
       </View>
-      <View style={[styles.go, { backgroundColor: ink }]}>
-        <Icon name="arrow-right" size={22} strokeWidth={2.6} color={fill} />
-      </View>
+      <Icon name="chevron-right" size={18} color={colors.foreground} />
     </Press>
   );
 }
@@ -129,36 +130,26 @@ export function SellOnOdos() {
 
 /** The top of the page for someone who isn't logged in. */
 export function GuestIdentity() {
-  const { fill, ink } = cloth.sky;
   return (
-    <View style={[styles.guest, { backgroundColor: fill }]}>
-      <Txt variant="hero" maxFontSizeMultiplier={1.2} style={{ color: ink }}>
-        This spot is yours
-      </Txt>
-      <Txt weight="medium" style={{ color: ink }}>
-        Log in to follow your orders, keep your addresses and pay from your wallet.
-      </Txt>
+    <View style={styles.guest}>
+      <Txt variant="title">Your account</Txt>
+      <Txt color="muted">Log in to follow your orders, keep your addresses and pay from your wallet.</Txt>
       <View style={styles.actions}>
-        <Button size="lg" full variant="accent" label="Log in" onPress={() => openSignInFromApp(router)} />
-        <Press onPress={() => openSignUpFromApp(router)} accessibilityLabel="Create an account" style={styles.join}>
-          <Txt variant="label" weight="bold" style={{ color: ink }}>
-            Create an account
-          </Txt>
-        </Press>
+        <Button variant="accent" label="Log in" onPress={() => openSignInFromApp(router)} style={styles.action} />
+        <Button variant="outline" label="Create account" onPress={() => openSignUpFromApp(router)} style={styles.action} />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 14 },
-  bar: { flexDirection: "row", alignItems: "center", gap: 10 },
-  face: { marginRight: "auto" },
+  wrap: { gap: 12 },
+  bar: { flexDirection: "row", alignItems: "center", marginRight: -10 },
+  who: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
   grow: { flex: 1, minWidth: 0 },
-  unverified: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12 },
-  strip: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 92, paddingLeft: 22, paddingRight: 18, paddingVertical: 18, borderRadius: radius.xl, borderCurve: "continuous" },
-  go: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
-  guest: { gap: 10, padding: 24, paddingTop: 72, borderRadius: radius.xl, borderCurve: "continuous" },
-  actions: { gap: 4, marginTop: 12 },
-  join: { minHeight: 48, alignItems: "center", justifyContent: "center" },
+  unverified: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10 },
+  strip: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.lg, borderCurve: "continuous" },
+  guest: { gap: 6 },
+  actions: { flexDirection: "row", gap: 10, marginTop: 12 },
+  action: { flex: 1, paddingHorizontal: 8 },
 });

@@ -42,7 +42,7 @@ export function BottomBar({
 }
 
 const styles = StyleSheet.create({
-  bar: { borderTopLeftRadius: 28, borderTopRightRadius: 28, borderCurve: "continuous", paddingHorizontal: 16, paddingTop: 14, boxShadow: "0 -6px 24px rgba(23,20,31,0.08)" },
+  bar: { borderTopLeftRadius: 28, borderTopRightRadius: 28, borderCurve: "continuous", paddingHorizontal: 16, paddingTop: 14, boxShadow: "0 -6px 24px rgba(22,22,24,0.08)" },
   inner: { width: "100%", maxWidth: 720, alignSelf: "center", gap: 10 },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
 });

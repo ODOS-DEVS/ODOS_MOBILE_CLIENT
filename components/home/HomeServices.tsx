@@ -13,13 +13,12 @@ export function HomeServices({ config, inset }: HomeSectionProps) {
     <HomeSection
       config={config}
       inset={inset}
-      title="Book a pro"
-      actionLabel="See all"
+      title="Services"
       onAction={() => router.push("/(root)/screens/services")}
     >
-      <Shelf inset={inset} gap={14}>
+      <Shelf inset={inset} gap={10}>
         {shown.map((service) => (
-          <ServiceCard key={service.id} service={service} width={236} />
+          <ServiceCard key={service.id} service={service} width={176} showBooking={false} />
         ))}
       </Shelf>
     </HomeSection>

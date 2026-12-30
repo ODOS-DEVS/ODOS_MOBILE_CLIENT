@@ -112,7 +112,7 @@ export function ProductList({
           <ErrorState error={problem} onRetry={onRetry} />
         ) : empty ? (
           <EmptyState {...empty} />
-        ) : null
+        ) : undefined
       }
       ListFooterComponent={
         <>

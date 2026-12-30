@@ -1,10 +1,9 @@
-import { Awning } from "@/components/brand/Awning";
 import { Icon } from "@/components/ui/Icon";
 import { formatPrice } from "@/components/ui/formatMoney";
 import { Media } from "@/components/ui/Media";
 import { Press } from "@/components/ui/Press";
 import { Txt } from "@/components/ui/Txt";
-import { clothFor, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { StoreItem } from "@/hooks/useCommerce";
 import { computeStoreOpenStatus, formatNextOpenLabel } from "@/utils/storeHours";
@@ -44,11 +43,10 @@ type StoreCardProps = {
   distance?: string | null;
 };
 
-/** A shop front: the awning in its own cloth over its picture, then its name on the same cloth. */
+/** A shop: its picture and mark, then its name, rating, place and delivery. */
 const StoreCard = React.memo(function StoreCard({ store, width, distance }: StoreCardProps) {
   const { colors } = useTheme();
   const { title, verified, rating } = store;
-  const { fill, ink } = clothFor(store.id);
   const closed = useMemo(() => closedWords(store), [store]);
   const place = distance ?? store.city ?? store.category;
   const delivery = deliveryWords(store);
@@ -59,7 +57,7 @@ const StoreCard = React.memo(function StoreCard({ store, width, distance }: Stor
       sink={0.98}
       accessibilityLabel={[title, verified ? "verified" : null, closed, place, delivery].filter(Boolean).join(", ")}
       accessibilityHint="Opens the store"
-      style={[styles.shop, { width, backgroundColor: fill }]}
+      style={[styles.shop, { width, borderColor: colors.line }]}
       onPress={() => openStore(store)}
     >
       <Media source={store.imageBanner ?? store.image} name={title} width={width} style={styles.cover}>
@@ -73,39 +71,36 @@ const StoreCard = React.memo(function StoreCard({ store, width, distance }: Stor
             </View>
           </View>
         ) : null}
-        <View style={styles.awning}>
-          <Awning width={width} fill={fill} />
-        </View>
         {store.logoImage ? (
           <Media source={store.logoImage} name={title} width={40} style={[styles.logo, { backgroundColor: colors.surface, borderColor: colors.surface }]} />
         ) : null}
       </Media>
       <View style={styles.words}>
       <View style={styles.nameRow}>
-        <Txt weight="extrabold" numberOfLines={1} style={[styles.shrink, styles.name, { color: ink }]}>
+        <Txt variant="label" weight="bold" numberOfLines={1} style={styles.shrink}>
           {title}
         </Txt>
-        {verified ? <Icon name="badge-check" size={17} color={ink} strokeWidth={2.25} /> : null}
+        {verified ? <Icon name="badge-check" size={14} color={colors.accentInk} strokeWidth={2.25} /> : null}
       </View>
       {rated || place ? (
         <View style={styles.about}>
           {rated ? (
             <View style={styles.rating}>
-              <Icon name="star" size={13} color={ink} filled />
-              <Txt variant="small" weight="bold" tabular style={{ color: ink }}>
+              <Icon name="star" size={12} color={colors.accent} filled />
+              <Txt variant="caption" weight="bold" tabular>
                 {rating.toFixed(1)}
               </Txt>
             </View>
           ) : null}
           {place ? (
-            <Txt variant="small" weight="medium" numberOfLines={1} style={[styles.shrink, { color: ink }]}>
+            <Txt variant="caption" color="muted" numberOfLines={1} style={styles.shrink}>
               {place}
             </Txt>
           ) : null}
         </View>
       ) : null}
       {delivery ? (
-        <Txt variant="small" weight="medium" numberOfLines={1} style={{ color: ink }}>
+        <Txt variant="caption" color="muted" numberOfLines={1}>
           {delivery}
         </Txt>
       ) : null}
@@ -115,14 +110,12 @@ const StoreCard = React.memo(function StoreCard({ store, width, distance }: Stor
 });
 
 const styles = StyleSheet.create({
-  shop: { borderRadius: radius.xl, borderCurve: "continuous", overflow: "hidden" },
-  cover: { aspectRatio: 16 / 11 },
-  awning: { position: "absolute", top: 0, left: 0 },
-  words: { gap: 2, padding: 14, paddingTop: 12 },
-  name: { fontSize: 17, lineHeight: 22, letterSpacing: -0.4 },
+  shop: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", overflow: "hidden" },
+  cover: { aspectRatio: 2 },
+  words: { gap: 2, padding: 10 },
   rating: { flexDirection: "row", alignItems: "center", gap: 3 },
   closed: { position: "absolute", bottom: 8, right: 8, maxWidth: "86%", borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 4 },
-  logo: { position: "absolute", left: 12, bottom: 10, width: 48, height: 48, borderWidth: 3, borderRadius: 24 },
+  logo: { position: "absolute", left: 8, bottom: 8, width: 36, height: 36, borderWidth: 2, borderRadius: 18 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   shrink: { flexShrink: 1 },
   about: { flexDirection: "row", alignItems: "center", gap: 8 },

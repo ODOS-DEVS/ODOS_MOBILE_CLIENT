@@ -1,5 +1,5 @@
 import { Icon } from "@/components/ui/Icon";
-import { formatMoney } from "@/components/ui/formatMoney";
+import { formatPrice } from "@/components/ui/formatMoney";
 import { Media } from "@/components/ui/Media";
 import { Press } from "@/components/ui/Press";
 import { Rating } from "@/components/ui/Rating";
@@ -32,13 +32,13 @@ export function servicePriceParts(service: Pick<CardService, "pricingModel" | "b
     case "consultation":
       return { amount: "Free first visit" };
     case "hourly":
-      return { amount: formatMoney(service.basePrice), after: "an hour" };
+      return { amount: formatPrice(service.basePrice), after: "an hour" };
     case "starting_at":
-      return { before: "From", amount: formatMoney(from ?? service.basePrice) };
+      return { before: "From", amount: formatPrice(from ?? service.basePrice) };
     case "package":
-      return from === null ? { amount: "See packages" } : { before: "From", amount: formatMoney(from) };
+      return from === null ? { amount: "See packages" } : { before: "From", amount: formatPrice(from) };
     default:
-      return { amount: formatMoney(from ?? service.basePrice) };
+      return { amount: formatPrice(from ?? service.basePrice) };
   }
 }
 
@@ -93,10 +93,10 @@ export default function ServiceCard({
           <Txt variant="small" color="muted" numberOfLines={1} style={styles.shrink}>
             {service.providerName}
           </Txt>
-          {service.providerVerification === "verified" ? <Icon name="badge-check" size={14} color={colors.success} /> : null}
+          {service.providerVerification === "verified" ? <Icon name="badge-check" size={14} color={colors.muted} /> : null}
         </View>
       ) : null}
-      <Txt variant="subheading" accessibilityRole="none" numberOfLines={2} style={service.providerName ? styles.title : styles.titleFirst}>
+      <Txt variant="label" numberOfLines={2} style={service.providerName ? styles.title : styles.titleFirst}>
         {service.title}
       </Txt>
       <View style={styles.facts}>
@@ -117,7 +117,7 @@ export default function ServiceCard({
         ) : null}
       </View>
       <View style={styles.bottom}>
-        <Txt weight="extrabold" tabular>
+        <Txt weight="bold" tabular>
           {price.before ? <Txt variant="small" color="muted">{`${price.before} `}</Txt> : null}
           {price.amount}
           {price.after ? <Txt variant="small" color="muted">{` ${price.after}`}</Txt> : null}
@@ -136,14 +136,14 @@ export default function ServiceCard({
 }
 
 export function ServiceCardSkeleton({ width }: { width?: number }) {
-  return <CardSkeleton width={width} ratio={1} />;
+  return <CardSkeleton width={width} ratio={4 / 3} />;
 }
 
 const styles = StyleSheet.create({
-  photo: { aspectRatio: 1, borderRadius: radius.xl, borderCurve: "continuous" },
+  photo: { aspectRatio: 4 / 3, borderRadius: radius.lg, borderCurve: "continuous" },
   provider: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 10 },
   shrink: { flexShrink: 1 },
-  title: { marginTop: 1, lineHeight: 22 },
+  title: { marginTop: 1, lineHeight: 19 },
   titleFirst: { marginTop: 10, lineHeight: 21 },
   facts: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 2, marginTop: 6 },
   fact: { flexDirection: "row", alignItems: "center", gap: 4 },

@@ -1,8 +1,8 @@
-import { BottomBar, Button, formatPrice, Txt } from "@/components/ui";
+import { BottomBar, Button, formatPrice, IconButton, Txt } from "@/components/ui";
 import React from "react";
 import { StyleSheet, View, type ViewInstance } from "react-native";
 
-/** The price of what is chosen, a way to talk about it, and the two ways to buy it. */
+/** What is chosen and its price, a way to talk about it, and the two ways to buy it. */
 export function BuyBar({
   total,
   was,
@@ -36,35 +36,31 @@ export function BuyBar({
     <View onLayout={(event) => onHeight(event.nativeEvent.layout.height)}>
       <BottomBar
         note={
-          <View style={styles.top}>
-            <View style={styles.words}>
-              <View style={styles.price}>
-                <Txt variant="heading" weight="extrabold" accessibilityRole="text" tabular>
-                  {formatPrice(total)}
-                </Txt>
-                {was && was > total ? (
-                  <Txt variant="small" color="muted" tabular style={styles.was}>
-                    {formatPrice(was)}
-                  </Txt>
-                ) : null}
-              </View>
-              {choice ? (
-                <Txt variant="small" color="muted" numberOfLines={1}>
-                  {choice}
+          choice ? (
+            <View style={styles.top}>
+              <Txt variant="small" color="muted" numberOfLines={1} style={styles.words}>
+                {choice}
+              </Txt>
+              {was && was > total ? (
+                <Txt variant="small" color="muted" tabular style={styles.was}>
+                  {formatPrice(was)}
                 </Txt>
               ) : null}
+              <Txt variant="subheading" tabular>
+                {formatPrice(total)}
+              </Txt>
             </View>
-            {offer ? <Button size="sm" variant="outline" icon="handshake" label={offer.label} onPress={offer.onPress} /> : null}
-          </View>
+          ) : null
         }
       >
+        {offer ? <IconButton icon="handshake" variant="soft" size={48} label={offer.label} onPress={offer.onPress} /> : null}
         {blocked ? (
-          <Button size="lg" label={blocked.label} disabled={!blocked.fixable} onPress={onBlocked} style={styles.button} />
+          <Button label={blocked.label} disabled={!blocked.fixable} onPress={onBlocked} style={styles.button} />
         ) : (
           <>
-            <Button size="lg" label="Buy now" variant="outline" onPress={onBuyNow} style={styles.buyNow} />
+            <Button label="Buy now" variant="outline" onPress={onBuyNow} style={styles.buyNow} />
             <View ref={addRef} collapsable={false} style={styles.add}>
-              <Button full size="lg" label="Add to cart" variant="accent" onPress={onAdd} />
+              <Button full label="Add to cart" variant="accent" onPress={onAdd} />
             </View>
           </>
         )}
@@ -74,9 +70,8 @@ export function BuyBar({
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4 },
+  top: { flexDirection: "row", alignItems: "center", gap: 8 },
   words: { flex: 1, minWidth: 0 },
-  price: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 8 },
   was: { textDecorationLine: "line-through" },
   button: { flex: 1 },
   // The longer label gets the wider button, so neither wraps on a small phone.

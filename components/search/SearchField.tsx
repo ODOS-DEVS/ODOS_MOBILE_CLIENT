@@ -46,7 +46,7 @@ export default function SearchField({
     embedded ? styles.embedded : { marginTop: 12, marginHorizontal: horizontalPadding },
     containerStyle,
   ];
-  const glass = <Icon name="search" size={21} strokeWidth={2.4} color={colors.foreground} />;
+  const glass = <Icon name="search" size={18} strokeWidth={2.2} color={colors.foreground} />;
 
   if (onPress && !onChangeText) {
     return (
@@ -86,18 +86,18 @@ export default function SearchField({
 
 const styles = StyleSheet.create({
   box: {
-    minHeight: 56,
+    minHeight: 46,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    borderWidth: 2,
-    borderRadius: 20,
+    borderWidth: 1.5,
+    borderRadius: 12,
     borderCurve: "continuous",
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
   },
   embedded: { alignSelf: "stretch", width: "100%" },
   words: { flex: 1 },
   // Browsers draw their own focus ring; the border already answers focus.
-  input: { flex: 1, minWidth: 0, minHeight: TOUCH - 2, paddingVertical: 0, fontFamily: Fonts.medium, fontSize: 16, outlineWidth: 0 },
+  input: { flex: 1, minWidth: 0, minHeight: TOUCH - 2, paddingVertical: 0, fontFamily: Fonts.medium, fontSize: 14.5, outlineWidth: 0 },
   clear: { marginRight: -8 },
 });

@@ -1,5 +1,6 @@
 import { Txt } from "@/components/ui/Txt";
 import { cloth } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
 import React, { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withDelay, withTiming, type SharedValue } from "react-native-reanimated";
@@ -14,6 +15,7 @@ const DEAL = 0.72;
 
 /** Asked, offered, met in the middle: three bubbles and the dot carrying the talk between them. */
 export function PriceScene({ active, still, size }: SceneProps) {
+  const { colors } = useTheme();
   const t = useSharedValue(still ? 1 : 0);
   useEffect(() => {
     if (still) {
@@ -40,9 +42,9 @@ export function PriceScene({ active, still, size }: SceneProps) {
 
   return (
     <View style={{ width: size, height: size }}>
-      <Bubble t={t} from={ASK} side="left" top={size * 0.03} size={size} fill="#ffffff" ink="#17141f" who="Seller" words="GH₵ 250" />
-      <Bubble t={t} from={OFFER} side="right" top={size * 0.265} size={size} fill={cloth.night.fill} ink="#ffffff" who="You" words="GH₵ 200?" />
-      <Bubble t={t} from={MEET} side="left" top={size * 0.5} size={size} fill="#ffffff" ink="#17141f" who="Seller" words="GH₵ 220" />
+      <Bubble t={t} from={ASK} side="left" top={size * 0.03} size={size} fill={colors.surfaceMuted} ink={colors.foreground} who="Seller" words="GH₵ 250" />
+      <Bubble t={t} from={OFFER} side="right" top={size * 0.265} size={size} fill={colors.foreground} ink={colors.background} who="You" words="GH₵ 200?" />
+      <Bubble t={t} from={MEET} side="left" top={size * 0.5} size={size} fill={colors.surfaceMuted} ink={colors.foreground} who="Seller" words="GH₵ 220" />
       <Deal t={t} size={size} />
       <Animated.View style={[{ position: "absolute", left: 0, top: 0, width: dotSize, height: dotSize, borderRadius: dotSize / 2, backgroundColor: cloth.dot.fill }, dot]} />
     </View>

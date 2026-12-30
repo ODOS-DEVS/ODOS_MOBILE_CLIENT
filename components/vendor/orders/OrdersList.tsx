@@ -367,7 +367,7 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   header: { paddingBottom: 4 },
   more: { minHeight: 56, justifyContent: "center" },
-  bar: { borderTopLeftRadius: 28, borderTopRightRadius: 28, borderCurve: "continuous", paddingTop: 14, paddingHorizontal: 16, boxShadow: "0 -6px 24px rgba(23,20,31,0.08)" },
+  bar: { borderTopLeftRadius: 28, borderTopRightRadius: 28, borderCurve: "continuous", paddingTop: 14, paddingHorizontal: 16, boxShadow: "0 -6px 24px rgba(22,22,24,0.08)" },
   top: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 56, paddingBottom: 8 },
   title: { flex: 1, minWidth: 0 },
   group: { flexDirection: "row", alignItems: "baseline", gap: 8, paddingTop: 14, paddingBottom: 12 },

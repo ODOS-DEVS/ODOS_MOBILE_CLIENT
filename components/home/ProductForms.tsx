@@ -75,11 +75,11 @@ export function SmallTile({ title, image, onPress }: { title: string; image: Rea
   );
 }
 
-const GAP = 12;
-const SMALL = 104;
+const GAP = 10;
+const SMALL = 92;
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: GAP, rowGap: 22 },
+  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: GAP, rowGap: 18 },
   line: { paddingVertical: 12 },
   small: { width: SMALL, gap: 8 },
   smallPhoto: { width: SMALL, height: SMALL, borderRadius: radius.md },

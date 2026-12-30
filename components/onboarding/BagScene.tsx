@@ -69,8 +69,8 @@ function Thing({ photo, x, y, size, tilt, round, delay, active, still, space }: 
 }
 
 const styles = StyleSheet.create({
-  bag: { position: "absolute", bottom: 0, backgroundColor: "#17141f", alignItems: "center", justifyContent: "center", borderCurve: "continuous", overflow: "hidden" },
-  lip: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: "#3a3547" },
+  bag: { position: "absolute", bottom: 0, backgroundColor: "#161618", alignItems: "center", justifyContent: "center", borderCurve: "continuous", overflow: "hidden" },
+  lip: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: "#3b3b40" },
   handle: { position: "absolute" },
-  strap: { position: "absolute", borderColor: "#3a3547" },
+  strap: { position: "absolute", borderColor: "#3b3b40" },
 });

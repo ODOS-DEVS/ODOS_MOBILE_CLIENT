@@ -28,9 +28,9 @@ export function CartShopGroup({
   const { store } = group;
   const head = (
     <>
-      <Media source={store?.imageUrl ?? store?.image} name={group.name} width={40} style={styles.logo} />
+      <Media source={store?.imageUrl ?? store?.image} name={group.name} width={26} style={styles.logo} />
       <View style={styles.words}>
-        <Txt variant="heading" numberOfLines={1}>
+        <Txt variant="label" weight="bold" numberOfLines={1}>
           {group.name}
         </Txt>
       </View>
@@ -38,7 +38,7 @@ export function CartShopGroup({
   );
 
   return (
-    <View style={styles.group}>
+    <View style={[styles.group, { borderColor: colors.line }]}>
       {store ? (
         <Press
           sink={0.99}
@@ -48,7 +48,7 @@ export function CartShopGroup({
           style={styles.head}
         >
           {head}
-          <Icon name="chevron-right" size={18} color={colors.muted} />
+          <Icon name="chevron-right" size={16} color={colors.muted} />
         </Press>
       ) : (
         <View style={styles.head}>{head}</View>
@@ -94,7 +94,7 @@ function FreeDelivery({ pkg }: { pkg: DeliveryPackageQuote }) {
   if (!reached && left <= 0) return null;
   return (
     <View style={[styles.free, { backgroundColor: reached ? colors.successSoft : colors.surfaceMuted }]}>
-      <Txt variant="label" color={reached ? "success" : "foreground"} accessibilityLiveRegion="polite">
+      <Txt variant="small" color={reached ? "success" : "foreground"} accessibilityLiveRegion="polite">
         {reached ? "Free delivery from this shop" : `${formatPrice(left)} more here and delivery is free`}
       </Txt>
       {reached ? null : (
@@ -112,12 +112,12 @@ function FreeDelivery({ pkg }: { pkg: DeliveryPackageQuote }) {
 }
 
 const styles = StyleSheet.create({
-  group: { gap: 8 },
-  head: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 },
-  logo: { width: 40, height: 40, borderRadius: 14 },
+  group: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 12, paddingBottom: 6 },
+  head: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46 },
+  logo: { width: 26, height: 26, borderRadius: 13 },
   words: { flex: 1, minWidth: 0 },
   removeAll: { alignSelf: "flex-start", marginTop: 6 },
-  free: { gap: 10, borderRadius: radius.lg, borderCurve: "continuous", padding: 16, marginTop: 4 },
-  track: { height: 8, borderRadius: 4, overflow: "hidden" },
-  fill: { height: 8, borderRadius: 4 },
+  free: { gap: 8, borderRadius: radius.md, padding: 10, marginBottom: 6 },
+  track: { height: 4, borderRadius: 2, overflow: "hidden" },
+  fill: { height: 4, borderRadius: 2 },
 });

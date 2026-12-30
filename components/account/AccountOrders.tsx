@@ -40,10 +40,10 @@ export function AccountOrders({ refreshKey }: { refreshKey: number }) {
       <OrderCard order={live[0]} />
       {others ? (
         <Press onPress={() => router.push("/(root)/screens/profileScreens/orders" as Href)} style={styles.others}>
-          <Txt variant="label" weight="bold">
+          <Txt variant="label">
             {rest}
           </Txt>
-          <Icon name="chevron-right" size={18} />
+          <Icon name="chevron-right" size={15} />
         </Press>
       ) : null}
     </View>
@@ -51,5 +51,5 @@ export function AccountOrders({ refreshKey }: { refreshKey: number }) {
 }
 
 const styles = StyleSheet.create({
-  others: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, minHeight: 48, marginBottom: -8 },
+  others: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, minHeight: 40, marginBottom: -8 },
 });

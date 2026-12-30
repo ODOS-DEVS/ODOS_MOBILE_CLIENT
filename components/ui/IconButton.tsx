@@ -44,7 +44,7 @@ export function IconButton({
     overlay: colors.surface,
     accent: colors.accent,
   }[variant];
-  const ink = selected ? colors.accentInk : variant === "accent" ? colors.accentForeground : colors.foreground;
+  const ink = selected ? colors.accent : variant === "accent" ? colors.accentForeground : colors.foreground;
 
   return (
     <Press
@@ -74,6 +74,6 @@ export function IconButton({
 
 const styles = StyleSheet.create({
   base: { alignItems: "center", justifyContent: "center" },
-  lifted: { boxShadow: "0 2px 10px rgba(23,20,31,0.16)" },
+  lifted: { boxShadow: "0 2px 10px rgba(22,22,24,0.16)" },
   count: { position: "absolute", top: -7, left: 11 },
 });

@@ -38,7 +38,7 @@ export function Chip({
         (onRemove ?? onPress)?.();
       }}
       disabled={disabled}
-      hitSlop={{ top: 4, bottom: 4 }}
+      hitSlop={{ top: 6, bottom: 6 }}
       accessibilityLabel={onRemove ? `Remove ${label}` : count === undefined ? label : `${label}, ${count}`}
       accessibilityState={{ selected, disabled }}
       style={[
@@ -161,15 +161,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    minHeight: 42,
-    minWidth: 48,
-    paddingHorizontal: 16,
+    minHeight: 36,
+    minWidth: 44,
+    paddingHorizontal: 14,
     borderRadius: 999,
   },
   row: { flexGrow: 0, flexShrink: 0 },
   rowContent: { gap: 8, alignItems: "center", paddingVertical: 2 },
   segments: { borderRadius: radius.md + 3, padding: 3 },
   track: { flexDirection: "row" },
-  thumb: { position: "absolute", top: 0, bottom: 0, left: 0, borderRadius: radius.md, boxShadow: "0 1px 3px rgba(23,20,31,0.12)" },
-  segment: { flexGrow: 1, flexBasis: 0, minHeight: 42, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  thumb: { position: "absolute", top: 0, bottom: 0, left: 0, borderRadius: radius.md, boxShadow: "0 1px 3px rgba(22,22,24,0.12)" },
+  segment: { flexGrow: 1, flexBasis: 0, minHeight: 38, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
 });

@@ -34,7 +34,7 @@ const go = (href: string) => router.push(href as Href);
 
 function Rows({ rows, more, onGo = go }: { rows: Row[]; more?: React.ReactNode; onGo?: (href: string) => void }) {
   return (
-    <RowGroup soft>
+    <RowGroup>
       {rows.map((row, index) => (
         <ListRow key={row.href} icon={row.icon} title={row.label} divider={Boolean(more) || index < rows.length - 1} onPress={() => onGo(row.href)} />
       ))}
@@ -55,7 +55,7 @@ export function QuickTiles() {
     { icon: "ticket", label: "Vouchers", href: `${P}/Account/Vouchers` },
   ];
   return (
-    <View style={styles.tiles}>
+    <View style={[styles.tiles, { borderColor: colors.line }]}>
       {tiles.map((tile) => (
         <Press
           key={tile.label}
@@ -65,13 +65,13 @@ export function QuickTiles() {
           }}
           sink={0.93}
           accessibilityLabel={tile.count ? `${tile.label}, ${tile.count} unread` : tile.label}
-          style={[styles.tile, { backgroundColor: colors.surfaceMuted, flexBasis: fontScale > 1.2 ? "40%" : 0 }]}
+          style={[styles.tile, { flexBasis: fontScale > 1.2 ? "40%" : 0 }]}
         >
           <View>
-            <Icon name={tile.icon} size={25} filled={false} strokeWidth={2.2} color={colors.foreground} />
+            <Icon name={tile.icon} size={23} filled={false} color={colors.foreground} />
             <CountBadge count={tile.count ?? 0} style={styles.count} />
           </View>
-          <Txt variant="caption" weight="bold" numberOfLines={1} maxFontSizeMultiplier={1.5}>
+          <Txt variant="caption" numberOfLines={1} maxFontSizeMultiplier={1.5}>
             {tile.label}
           </Txt>
         </Press>
@@ -110,7 +110,7 @@ export function ThemeChoice() {
         value={preference}
         onChange={(next) => void choosePreference(next)}
         options={[
-          { value: "system", label: "Same as phone" },
+          { value: "system", label: "Automatic" },
           { value: "light", label: "Light" },
           { value: "dark", label: "Dark" },
         ]}
@@ -136,7 +136,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
     <Sheet open={open} onClose={onClose} title="Settings">
       <ThemeChoice />
       <Rows rows={SETTINGS} onGo={leave} />
-      <RowGroup soft>
+      <RowGroup>
         <ListRow icon="trash-2" title="Delete account" destructive onPress={() => leave(`${P}/Account/DeleteAccount`)} />
       </RowGroup>
     </Sheet>
@@ -161,9 +161,9 @@ export function LogOutRow() {
 }
 
 const styles = StyleSheet.create({
-  groups: { gap: 12 },
-  tiles: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  tile: { flexGrow: 1, minWidth: 0, minHeight: 88, alignItems: "center", justifyContent: "center", gap: 9, borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 4, paddingVertical: 14 },
+  groups: { gap: 14 },
+  tiles: { flexDirection: "row", flexWrap: "wrap", borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", paddingVertical: 10 },
+  tile: { flexGrow: 1, minWidth: 0, minHeight: 60, alignItems: "center", justifyContent: "center", gap: 7 },
   count: { position: "absolute", top: -7, left: 15 },
   theme: { gap: 10 },
   out: { minHeight: 56, alignItems: "center", justifyContent: "center", gap: 2 },

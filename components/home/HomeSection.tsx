@@ -57,6 +57,6 @@ export function SectionWaiting({ inset, height, label }: { inset: number; height
 }
 
 const styles = StyleSheet.create({
-  section: { marginTop: 40 },
-  block: { marginTop: 18 },
+  section: { marginTop: 26 },
+  block: { marginTop: 12 },
 });

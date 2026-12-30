@@ -16,7 +16,7 @@ export function Rating({ value, count, style }: { value: number; count?: number;
       accessibilityLabel={`Rated ${value.toFixed(1)} out of 5${count ? ` from ${count} ${count === 1 ? "review" : "reviews"}` : ""}`}
       style={[styles.row, style]}
     >
-      <Icon name="star" size={13} color={colors.warning} filled />
+      <Icon name="star" size={13} color={colors.accent} filled />
       <Txt variant="small" weight="medium" tabular>
         {value.toFixed(1)}
       </Txt>

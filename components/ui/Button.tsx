@@ -101,14 +101,14 @@ export function Button({
 }
 
 const styles = StyleSheet.create({
-  base: { alignItems: "center", justifyContent: "center", borderRadius: 18, borderCurve: "continuous", borderWidth: 0 },
-  sm: { minHeight: 40, paddingHorizontal: 16, paddingVertical: 6, borderRadius: 14 },
-  md: { minHeight: 50, paddingHorizontal: 22, paddingVertical: 8 },
-  lg: { minHeight: 58, paddingHorizontal: 26, paddingVertical: 10, borderRadius: 20 },
+  base: { alignItems: "center", justifyContent: "center", borderRadius: 12, borderCurve: "continuous", borderWidth: 0 },
+  sm: { minHeight: 36, paddingHorizontal: 14, paddingVertical: 5, borderRadius: 10 },
+  md: { minHeight: 46, paddingHorizontal: 20, paddingVertical: 8 },
+  lg: { minHeight: 52, paddingHorizontal: 24, paddingVertical: 10, borderRadius: 14 },
   full: { alignSelf: "stretch" },
   face: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, maxWidth: "100%" },
   label: { flexShrink: 1 },
-  large: { fontSize: 16, letterSpacing: -0.3 },
+  large: { fontSize: 15.5, letterSpacing: -0.3 },
   hidden: { opacity: 0 },
   spinner: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
 });

@@ -1,8 +1,6 @@
 import { FilterBar } from "@/components/catalog/FilterBar";
-import { PageBar, PageIntro } from "@/components/catalog/PageIntro";
 import { ProductList } from "@/components/catalog/ProductList";
-import { IconButton } from "@/components/ui";
-import { cloth } from "@/constants/theme";
+import { IconButton, ScreenHeader } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import { useCatalogCategories } from "@/hooks/useCatalog";
 import { useInfiniteCatalogProducts } from "@/hooks/useInfiniteCatalogProducts";
@@ -47,13 +45,11 @@ export function ProductsView({ preset }: { preset?: "new" | "popular" }) {
     categories.find(({ slug }) => slug === filters.category)?.title ??
     (filters.store ? `Products from ${stores.find(({ id }) => id === filters.store)?.title ?? "this store"}` : undefined) ??
     (tag === "new" ? "New arrivals" : tag === "popular" ? "Popular products" : flashEvent ? "Flash sale" : "All products");
-  // A shelf with a character of its own opens on cloth. A plain list gets straight to the products.
-  const colour = tag === "new" ? cloth.sky : tag === "popular" ? cloth.rose : undefined;
   const waiting = pages.isLoading || (pages.isCollecting && !products.length);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <PageBar cloth={colour} actions={<IconButton icon="search" variant="soft" label="Search" onPress={() => router.push("/(root)/screens/search")} />} />
+      <ScreenHeader title={title} subtitle={waiting ? undefined : countWords(products.length, more)} actions={<IconButton icon="search" label="Search" onPress={() => router.push("/(root)/screens/search")} />} />
       <ProductList
         {...pages}
         products={products}
@@ -71,22 +67,14 @@ export function ProductsView({ preset }: { preset?: "new" | "popular" }) {
           action: activeCount(filters) ? { label: "Clear all filters", onPress: () => setChosen({ sort: filters.sort }) } : undefined,
         }}
         header={
-          <>
-            <PageIntro
-              title={title}
-              message={waiting ? "Looking…" : countWords(products.length, more)}
-              inset={horizontalPadding}
-              cloth={colour}
-              photo={colour ? products[0]?.image : undefined}
-            />
-            <FilterBar
-              filters={filters}
-              onChange={setChosen}
-              inset={horizontalPadding}
-              options={{ categories, stores }}
-              resultLabel={showWords(products.length, more)}
-            />
-          </>
+          <FilterBar
+            filters={filters}
+            onChange={setChosen}
+            inset={horizontalPadding}
+            options={{ categories, stores }}
+            resultLabel={showWords(products.length, more)}
+          />
+
         }
       />
     </View>

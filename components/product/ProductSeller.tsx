@@ -18,8 +18,8 @@ export function DeliveryFrom({ amount }: { amount: number | null }) {
   if (amount === null) return null;
   return (
     <View style={styles.delivery}>
-      <Icon name="motorbike" size={20} color={colors.accentInk} />
-      <Txt variant="label">{amount > 0 ? `Delivery from ${formatPrice(amount)} to you` : "Free delivery to you"}</Txt>
+      <Icon name="motorbike" size={17} color={colors.accentInk} />
+      <Txt variant="small">{amount > 0 ? `Delivery from ${formatPrice(amount)} to you` : "Free delivery to you"}</Txt>
     </View>
   );
 }
@@ -36,15 +36,15 @@ export function ProductSeller({ product, store }: { product: CatalogProductItem;
   return (
     <View style={styles.block}>
       {store ? (
-        <View style={[styles.shop, { backgroundColor: colors.surfaceMuted }]}>
+        <View style={[styles.shop, { borderColor: colors.line }]}>
           <Press sink={0.99} onPress={() => openStore(store)} accessibilityLabel={`Sold by ${store.title}`} accessibilityHint="Opens the shop" style={styles.line}>
-            <Media source={store.imageUrl ?? store.image} name={store.title} width={56} style={styles.logo} />
+            <Media source={store.imageUrl ?? store.image} name={store.title} width={44} style={styles.logo} />
             <View style={styles.words}>
               <View style={styles.named}>
-                <Txt variant="subheading" numberOfLines={2} style={styles.name}>
+                <Txt variant="label" weight="bold" numberOfLines={1} style={styles.name}>
                   {store.title}
                 </Txt>
-                {store.verified ? <Icon name="badge-check" size={18} color={colors.accentInk} /> : null}
+                {store.verified ? <Icon name="badge-check" size={15} color={colors.accentInk} /> : null}
               </View>
               {store.rating && !store.isOnVacation ? (
                 <Rating value={store.rating} />
@@ -54,9 +54,8 @@ export function ProductSeller({ product, store }: { product: CatalogProductItem;
                 </Txt>
               ) : null}
             </View>
-            <Icon name="chevron-right" size={20} color={colors.muted} />
           </Press>
-          <Button label="Message the seller" icon="message-circle" onPress={() => message(store)} />
+          <Button size="sm" variant="outline" label="Message" accessibilityLabel={`Message ${store.title}`} icon="message-circle" onPress={() => message(store)} />
         </View>
       ) : null}
       <AssistantEntryButton
@@ -79,9 +78,9 @@ export function ProductSeller({ product, store }: { product: CatalogProductItem;
 const styles = StyleSheet.create({
   delivery: { flexDirection: "row", alignItems: "center", gap: 8 },
   block: { gap: 14 },
-  shop: { borderRadius: radius.xl, borderCurve: "continuous", padding: 16, gap: 16 },
-  line: { flexDirection: "row", alignItems: "center", gap: 14 },
-  logo: { width: 56, height: 56, borderRadius: radius.md },
+  shop: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 12 },
+  line: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
+  logo: { width: 44, height: 44, borderRadius: 22 },
   words: { flex: 1, minWidth: 0, gap: 3 },
   named: { flexDirection: "row", alignItems: "center", gap: 5 },
   name: { flexShrink: 1 },

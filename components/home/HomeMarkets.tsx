@@ -14,13 +14,12 @@ export function HomeMarkets({ config, inset }: HomeSectionProps) {
     <HomeSection
       config={config}
       inset={inset}
-      title="Walk a market"
-      actionLabel="See all"
+      title="Markets"
       onAction={() => router.push("/(root)/screens/market")}
     >
       <Shelf inset={inset}>
         {shown.map((market) => (
-          <MarketCard key={market.id} market={market} width={164} />
+          <MarketCard key={market.id} market={market} width={190} />
         ))}
       </Shelf>
     </HomeSection>

@@ -1,11 +1,7 @@
 import { FilterBar } from "@/components/catalog/FilterBar";
-import { PageBar, PageIntro } from "@/components/catalog/PageIntro";
 import { ProductList } from "@/components/catalog/ProductList";
-import { ProductShelf } from "@/components/home/ProductForms";
-import { Chip, ChipRow, IconButton, SectionHeader } from "@/components/ui";
-import { clothFor } from "@/constants/theme";
+import { Chip, ChipRow, IconButton, ScreenHeader } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
-import { useCatalogProducts } from "@/hooks/useCatalog";
 import { useAisles } from "@/hooks/useStockedCategories";
 import { useInfiniteCatalogProducts } from "@/hooks/useInfiniteCatalogProducts";
 import { countWords, showWords, useFilteredProducts, useFilterStores } from "@/hooks/useProductFilters";
@@ -15,9 +11,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import React, { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-const NEW_IN = 8;
-
-/** One category: what it is, the types inside it, what is new, then all of it. */
+/** One category: the types inside it, then all of it. */
 export default function CategoryScreen() {
   const params = useLocalSearchParams<{ slug: string; title?: string; image?: string; subcategory?: string }>();
   const { colors } = useTheme();
@@ -27,12 +21,9 @@ export default function CategoryScreen() {
   const [type, setType] = useState<string | undefined>(params.subcategory || undefined);
   const [filters, setFilters] = useState<ProductFilters>({});
 
-  // The same cloth and photo as its tile on the wall.
   const place = aisles.findIndex(({ slug }) => slug === params.slug);
   const category = place < 0 ? empty.find(({ slug }) => slug === params.slug) : aisles[place];
-  const cloth = clothFor(params.slug, place < 0 ? undefined : place);
   const title = category?.title ?? params.title ?? "Category";
-  const photo = category?.imageUrl ?? aisles[place]?.productPhoto ?? params.image;
   const types = category?.subcategories ?? [];
   const everything = needsEverything(filters);
 
@@ -45,17 +36,14 @@ export default function CategoryScreen() {
   });
   const onPhone = useMemo(() => ({ ...filters, store: undefined }), [filters]);
   const products = useFilteredProducts(pages.products, onPhone, freeStores);
-  const plain = !type && !activeCount(filters) && !everything;
-  const recent = useCatalogProducts({ category: params.slug, maxAgeDays: 90, limit: NEW_IN });
-  // On a short list the new things are already in view below.
-  const showNew = plain && pages.hasMore && recent.products.length >= 3;
   const waiting = pages.isLoading || (pages.isCollecting && !products.length);
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <PageBar
-        cloth={cloth}
-        actions={<IconButton icon="search" variant="soft" label="Search" onPress={() => router.push("/(root)/screens/search")} />}
+      <ScreenHeader
+        title={title}
+        subtitle={waiting ? undefined : countWords(products.length, pages.hasMore)}
+        actions={<IconButton icon="search" label="Search" onPress={() => router.push("/(root)/screens/search")} />}
       />
       <ProductList
         {...pages}
@@ -90,7 +78,6 @@ export default function CategoryScreen() {
         }
         header={
           <>
-            <PageIntro title={title} message={category?.subtitle} inset={pad} cloth={cloth} photo={photo} />
             {types.length ? (
               <ChipRow inset={pad} style={styles.types}>
                 <Chip label="All" selected={!type} onPress={() => setType(undefined)} />
@@ -99,17 +86,6 @@ export default function CategoryScreen() {
                 ))}
               </ChipRow>
             ) : null}
-            {showNew ? (
-              <View style={styles.recent}>
-                <View style={{ paddingHorizontal: pad }}>
-                  <SectionHeader title="New in" />
-                </View>
-                <ProductShelf products={recent.products} inset={pad} sourceScreen="category_new" />
-              </View>
-            ) : null}
-            <View style={{ paddingHorizontal: pad }}>
-              <SectionHeader title={type ?? `All ${title}`} description={waiting ? undefined : countWords(products.length, pages.hasMore)} />
-            </View>
             <FilterBar
               filters={filters}
               onChange={setFilters}
@@ -126,6 +102,5 @@ export default function CategoryScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  types: { marginBottom: 24 },
-  recent: { marginBottom: 36 },
+  types: { marginTop: 4, marginBottom: 10 },
 });

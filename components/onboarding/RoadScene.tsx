@@ -2,7 +2,7 @@ import { cloth } from "@/constants/theme";
 import React, { useEffect } from "react";
 import { View } from "react-native";
 import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
-import Svg, { Circle, G, Path, Rect } from "react-native-svg";
+import Svg, { G, Path, Rect } from "react-native-svg";
 import type { SceneProps } from "./scene";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -70,7 +70,7 @@ export function RoadScene({ active, still, size }: SceneProps) {
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox="0 0 100 100">
         {/* Blocks of the city. */}
-        <G fill={cloth.indigo.soft} opacity={0.42}>
+        <G fill="#ffffff" opacity={0.2}>
           <Rect x={41} y={8} width={26} height={27} rx={5} />
           <Rect x={72} y={8} width={26} height={27} rx={5} />
           <Rect x={2} y={52} width={17} height={42} rx={5} />
@@ -78,22 +78,21 @@ export function RoadScene({ active, still, size }: SceneProps) {
           <Rect x={46} y={80} width={24} height={15} rx={5} />
           <Rect x={75} y={80} width={23} height={15} rx={5} />
         </G>
-        <Path d={ROAD} stroke="#ffffff" strokeOpacity={0.24} strokeWidth={5.4} strokeLinecap="round" fill="none" />
+        <Path d={ROAD} stroke="#161618" strokeOpacity={0.14} strokeWidth={5.4} strokeLinecap="round" fill="none" />
         <AnimatedPath d={ROAD} stroke="#ffffff" strokeWidth={5.4} strokeLinecap="round" fill="none" strokeDasharray={[length, length]} animatedProps={painted} />
         {/* The shop, under its awning. */}
         <G>
           <Rect x={8} y={9} width={28} height={17} rx={3} fill="#ffffff" />
-          <Path d="M6 5h32l1.6 7.2a3.3 3.3 0 0 1-6.6 0 3.3 3.3 0 0 1-6.6 0 3.3 3.3 0 0 1-6.6 0 3.3 3.3 0 0 1-6.6 0 3.3 3.3 0 0 1-6.6 0Z" fill={cloth.maize.fill} />
-          <Rect x={18} y={17.5} width={8} height={8.5} rx={1.5} fill="#17141f" />
+          <Path d="M6 5h32l1.6 7.2a3.3 3.3 0 0 1-6.6 0 3.3 3.3 0 0 1-6.6 0 3.3 3.3 0 0 1-6.6 0 3.3 3.3 0 0 1-6.6 0 3.3 3.3 0 0 1-6.6 0Z" fill="#161618" />
+          <Rect x={18} y={17.5} width={8} height={8.5} rx={1.5} fill="#161618" />
         </G>
         {/* The door. */}
         <G>
-          <Path d="M14 88 30 76l16 12v8a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3Z" fill={cloth.rose.fill} />
-          <Circle cx={30} cy={90} r={4.6} fill="#17141f" />
+          <Path d="M14 88 30 76l16 12v8a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3Z" fill="#ffffff" />
         </G>
       </Svg>
-      <Animated.View style={[{ position: "absolute", left: size * 0.3 - dot, top: size * 0.84 - dot, width: dot * 2, height: dot * 2, borderRadius: dot, borderWidth: 4, borderColor: cloth.dot.fill }, ring]} />
-      <Animated.View style={[{ position: "absolute", left: 0, top: 0, width: dot, height: dot, borderRadius: dot / 2, backgroundColor: cloth.dot.fill, borderWidth: size * 0.013, borderColor: "#ffffff" }, ride]} />
+      <Animated.View style={[{ position: "absolute", left: size * 0.3 - dot, top: size * 0.84 - dot, width: dot * 2, height: dot * 2, borderRadius: dot, borderWidth: 4, borderColor: "#ffffff" }, ring]} />
+      <Animated.View style={[{ position: "absolute", left: 0, top: 0, width: dot, height: dot, borderRadius: dot / 2, backgroundColor: cloth.dot.fill, borderWidth: size * 0.016, borderColor: "#161618" }, ride]} />
     </View>
   );
 }

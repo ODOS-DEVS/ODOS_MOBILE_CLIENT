@@ -87,10 +87,10 @@ export function SoldBy({ storeId, name, style }: { storeId?: string; name?: stri
   if (!shown) return null;
   return (
     <View style={[styles.seller, style]}>
-      <Txt variant="small" color="muted" numberOfLines={1} style={styles.shrink}>
+      <Txt variant="caption" color="muted" numberOfLines={1} style={styles.shrink}>
         {shown}
       </Txt>
-      {store?.verified ? <Icon name="badge-check" size={14} color={colors.accentInk} /> : null}
+      {store?.verified ? <Icon name="badge-check" size={14} color={colors.muted} /> : null}
     </View>
   );
 }
@@ -111,7 +111,7 @@ export const ProductTile = React.memo(function ProductTile({ product, width, onP
       <Press onPress={onPress} sink={0.98} accessibilityLabel={title} accessibilityHint="Opens the product">
         <Media source={product.image} name={title} width={width} style={styles.photo} />
         {typeof price === "number" ? <Price value={price} compareAt={oldPrice} style={styles.price} /> : null}
-        <Txt variant="label" weight="medium" numberOfLines={2} style={styles.name}>
+        <Txt variant="small" numberOfLines={2} style={styles.name}>
           {title}
         </Txt>
         {hideSeller ? null : <SoldBy storeId={product.storeId} name={product.storeName ?? product.category} style={styles.meta} />}
@@ -130,7 +130,7 @@ export const ProductTile = React.memo(function ProductTile({ product, width, onP
             <Badge label="New" />
           ) : null}
         </View>
-        <View style={styles.corner}>{corner ?? <AddToWishList product={product} />}</View>
+        <View style={styles.corner}>{corner ?? <AddToWishList product={product} size={16} buttonSize={32} />}</View>
         {onPhoto ? (
           <View pointerEvents="none" style={styles.onPhoto}>
             {onPhoto}
@@ -138,7 +138,7 @@ export const ProductTile = React.memo(function ProductTile({ product, width, onP
         ) : null}
         {soldOut || viewOnly ? null : (
           <View style={styles.bag}>
-            <AddToCartBtn item={{ ...product, price: price ?? 0 }} />
+            <AddToCartBtn item={{ ...product, price: price ?? 0 }} iconVariant="overlay" buttonSize={34} />
           </View>
         )}
       </View>
@@ -147,14 +147,14 @@ export const ProductTile = React.memo(function ProductTile({ product, width, onP
 });
 
 const styles = StyleSheet.create({
-  photo: { aspectRatio: 1, borderRadius: radius.xl, borderCurve: "continuous" },
+  photo: { aspectRatio: 1, borderRadius: radius.lg, borderCurve: "continuous" },
   name: { marginTop: 1 },
-  price: { marginTop: 10 },
+  price: { marginTop: 8 },
   meta: { marginTop: 3 },
   seller: { flexDirection: "row", alignItems: "center", gap: 4 },
   shrink: { flexShrink: 1 },
   over: { position: "absolute", top: 0, left: 0, right: 0 },
-  badges: { position: "absolute", top: 8, left: 8, right: 52 },
+  badges: { position: "absolute", top: 6, left: 6, right: 42 },
   corner: { position: "absolute", top: 8, right: 8 },
   bag: { position: "absolute", bottom: 8, right: 8 },
   onPhoto: { position: "absolute", bottom: 8, left: 8, right: 52, flexDirection: "row" },

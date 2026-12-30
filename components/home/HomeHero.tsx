@@ -1,121 +1,119 @@
 import type { HomeSectionProps } from "@/components/home/HomeSection";
-import { Icon, Media, Press, Skeleton, Txt } from "@/components/ui";
-import { clothFor, radius } from "@/constants/theme";
+import { CarouselDots, Media, Press, Skeleton, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
 import { useMerchandisingCampaigns } from "@/hooks/useMerchandisingCampaigns";
-import { useStockedCategories } from "@/hooks/useStockedCategories";
-import { initialsFrom, openCategory } from "@/utils/categoryNavigation";
-import { CAMPAIGN_POSTERS, pinned } from "@/utils/homeRows";
-import { navigateToMerchandisingCampaign } from "@/utils/promoNavigation";
-import React from "react";
-import { StyleSheet, View } from "react-native";
-import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
+import { usePromoBanners } from "@/hooks/usePromoBanners";
+import { trackPromoClick, trackPromoImpression } from "@/services/promoTracking";
+import { navigateFromPromoBanner, navigateToMerchandisingCampaign } from "@/utils/promoNavigation";
+import { router } from "expo-router";
+import React, { useEffect, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
 
-const GAP = 12;
+const GAP = 10;
 const MOST = 6;
 
-type Poster = { key: string; title: string; line: string; photo?: string | null; open: () => void };
+type Banner = { id: string; kind: "banner" | "campaign"; title: string; line?: string | null; action: string; photo?: string | null; open: () => void };
 
-/** One tall poster. Its photo drifts against the swipe, and the next one waits a little smaller. */
-function PosterCard({ poster, index, x, width, height }: { poster: Poster; index: number; x: SharedValue<number>; width: number; height: number }) {
-  const { fill, ink } = clothFor(poster.key, index);
-  const step = width + GAP;
-  const card = useAnimatedStyle(() => {
-    const away = x.value / step - index;
-    return { transform: [{ scale: interpolate(away, [-1, 0, 1], [0.94, 1, 0.94], "clamp") }] };
-  });
-  const drift = useAnimatedStyle(() => ({
-    transform: [{ translateX: interpolate(x.value / step - index, [-1, 0, 1], [-width * 0.09, 0, width * 0.09], "clamp") }],
-  }));
-  return (
-    <Animated.View style={[{ width, height }, card]}>
-      <Press onPress={poster.open} sink={0.98} accessibilityLabel={`${poster.title}. ${poster.line}`} style={[styles.poster, { backgroundColor: fill }]}>
-        <Animated.View style={[styles.photo, { left: -width * 0.1, right: -width * 0.1 }, drift]}>
-          <Media source={poster.photo} name={initialsFrom(poster.title)} width={width * 1.2} style={StyleSheet.absoluteFill} />
-        </Animated.View>
-        <View style={[styles.sign, { backgroundColor: fill }]}>
-          <View style={styles.words}>
-            <Txt variant="title" accessibilityRole="none" numberOfLines={2} maxFontSizeMultiplier={1.25} style={[styles.title, { color: ink }]}>
-              {poster.title}
-            </Txt>
-            <Txt variant="small" numberOfLines={1} maxFontSizeMultiplier={1.25} style={{ color: ink }}>
-              {poster.line}
-            </Txt>
-          </View>
-          <View style={[styles.go, { backgroundColor: ink }]}>
-            <Icon name="arrow-right" size={22} strokeWidth={2.6} color={fill} />
-          </View>
-        </View>
-      </Press>
-    </Animated.View>
-  );
-}
+/** What is on now, one slim banner at a time. They wait to be swiped: nothing moves on its own. */
+export function HomeHero({ config, inset, width, campaigns: withCampaigns, banners: withBanners }: HomeSectionProps & { width: number; campaigns: boolean; banners: boolean }) {
+  const { colors } = useTheme();
+  const { banners } = usePromoBanners();
+  const { campaigns, isLoading } = useMerchandisingCampaigns({ limit: MOST });
+  const [at, setAt] = useState(0);
+  const card = Math.min(width - inset * 2, 560);
+  const height = Math.round(Math.min(card * 0.42, 210));
 
-/** What is on now, then the aisles with the most in them: big enough to stop for. */
-export function HomeHero({ config, inset, width }: HomeSectionProps & { width: number }) {
-  const { categories, isLoading } = useStockedCategories();
-  const { campaigns } = useMerchandisingCampaigns({ limit: 6 });
-  const x = useSharedValue(0);
-  const onScroll = useAnimatedScrollHandler((event) => {
-    x.value = event.contentOffset.x;
-  });
-
-  const card = Math.min(Math.round((width - inset * 2) * 0.86), 380);
-  const height = Math.round(card * 1.22);
   if (isLoading) {
     return (
-      <View style={[styles.row, { paddingHorizontal: inset }]}>
-        <Skeleton width={card} height={height} round={radius.xl} />
-        <Skeleton width={card} height={height} round={radius.xl} />
+      <View style={[styles.section, { paddingHorizontal: inset }]}>
+        <Skeleton width={card} height={height} round={radius.lg} />
       </View>
     );
   }
 
-  const photoOf = (category: (typeof categories)[number]) => category.imageUrl ?? category.productPhoto;
-  const aisles = pinned(categories.filter(photoOf), config.featured, (category) => category.slug);
-  const posters: Poster[] = [
-    ...campaigns
-      .slice(0, CAMPAIGN_POSTERS)
-      .filter((campaign) => campaign.bannerImageUrl)
-      .map((campaign) => ({
-        key: `campaign-${campaign.id}`,
-        title: campaign.title,
-        line: "On now",
-        photo: campaign.bannerImageUrl,
-        open: () => navigateToMerchandisingCampaign(campaign.slug, campaign.title),
-      })),
-    ...aisles.map((category) => ({
-      key: category.id,
-      title: category.title,
-      line: "Shop the aisle",
-      photo: photoOf(category),
-      open: () => openCategory(category),
+  const shown: Banner[] = [
+    ...(withCampaigns ? campaigns : []).map((campaign) => ({
+      id: campaign.id,
+      kind: "campaign" as const,
+      title: campaign.title,
+      line: campaign.subtitle,
+      action: "Shop now",
+      photo: campaign.bannerImageUrl ?? campaign.thumbnailImageUrl,
+      open: () => navigateToMerchandisingCampaign(campaign.slug, campaign.title),
     })),
-  ].slice(0, MOST);
-  if (!posters.length) return null;
+    ...(withBanners ? banners : []).map((banner) => ({
+      id: banner.id,
+      kind: "banner" as const,
+      title: banner.title,
+      line: banner.subtitle,
+      action: banner.ctaLabel,
+      photo: banner.imageUrl,
+      open: () => navigateFromPromoBanner(banner, () => router.push("/(root)/screens/deals")),
+    })),
+  ].slice(0, config.limit ?? MOST);
+  if (!shown.length) return null;
 
   return (
-    <Animated.ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      decelerationRate="fast"
-      snapToInterval={card + GAP}
-      onScroll={onScroll}
-      scrollEventThrottle={16}
-      contentContainerStyle={{ paddingHorizontal: inset, gap: GAP, paddingTop: 8 }}
+    <View style={styles.section}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        decelerationRate="fast"
+        snapToInterval={card + GAP}
+        contentContainerStyle={{ paddingHorizontal: inset, gap: GAP }}
+        onMomentumScrollEnd={(event) => setAt(Math.round(event.nativeEvent.contentOffset.x / (card + GAP)))}
+      >
+        {shown.map((banner) => (
+          <Slide key={`${banner.kind}-${banner.id}`} banner={banner} width={card} height={height} dark={colors.alwaysDark} />
+        ))}
+      </ScrollView>
+      {shown.length > 1 ? <CarouselDots count={shown.length} activeIndex={at} /> : null}
+    </View>
+  );
+}
+
+function Slide({ banner, width, height, dark }: { banner: Banner; width: number; height: number; dark: string }) {
+  const { colors } = useTheme();
+  useEffect(() => {
+    void trackPromoImpression({ entityType: banner.kind, entityId: banner.id, sourceScreen: "home" });
+  }, [banner.id, banner.kind]);
+  return (
+    <Press
+      sink={0.99}
+      onPress={() => {
+        void trackPromoClick({ entityType: banner.kind, entityId: banner.id, sourceScreen: "home" });
+        banner.open();
+      }}
+      accessibilityLabel={[banner.title, banner.line].filter(Boolean).join(". ")}
+      accessibilityHint={banner.action}
+      style={[styles.slide, { width, minHeight: height, backgroundColor: dark }]}
     >
-      {posters.map((poster, index) => (
-        <PosterCard key={poster.key} poster={poster} index={index} x={x} width={card} height={height} />
-      ))}
-    </Animated.ScrollView>
+      <View style={styles.words}>
+        <Txt variant="heading" weight="extrabold" color="onImage" accessibilityRole="none" numberOfLines={2} maxFontSizeMultiplier={1.25} style={styles.title}>
+          {banner.title}
+        </Txt>
+        {banner.line ? (
+          <Txt variant="small" color="onImageMuted" numberOfLines={2} maxFontSizeMultiplier={1.25}>
+            {banner.line}
+          </Txt>
+        ) : null}
+        <View style={[styles.action, { backgroundColor: colors.accent }]}>
+          <Txt variant="caption" weight="bold" color="accentForeground" numberOfLines={1} maxFontSizeMultiplier={1.25}>
+            {banner.action}
+          </Txt>
+        </View>
+      </View>
+      {banner.photo ? <Media source={banner.photo} name={banner.title} width={width * 0.46} style={styles.photo} /> : null}
+    </Press>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: GAP, paddingTop: 8, overflow: "hidden" },
-  poster: { flex: 1, borderRadius: radius.xl, borderCurve: "continuous", overflow: "hidden" },
-  photo: { position: "absolute", top: 0, bottom: 74 },
-  sign: { position: "absolute", left: 0, right: 0, bottom: 0, minHeight: 96, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingVertical: 16, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
-  words: { flex: 1, gap: 2 },
-  title: { fontSize: 26, lineHeight: 30 },
-  go: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  section: { marginTop: 18 },
+  slide: { flexDirection: "row", borderRadius: radius.lg, borderCurve: "continuous", overflow: "hidden" },
+  words: { flex: 1, justifyContent: "center", gap: 3, padding: 16 },
+  title: { fontSize: 18, lineHeight: 23 },
+  action: { alignSelf: "flex-start", borderRadius: 8, paddingHorizontal: 11, paddingVertical: 6, marginTop: 8 },
+  photo: { width: "46%", alignSelf: "stretch" },
 });

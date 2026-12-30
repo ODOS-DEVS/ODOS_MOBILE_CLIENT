@@ -1,87 +1,109 @@
-import { Reveal } from "@/components/brand/Reveal";
+import { ProductTile } from "@/components/cards/ProductTile";
 import { useTabBarContentInsetFromContext } from "@/components/navigation/TabBarMetricsContext";
-import { Chip, ChipRow, EmptyState, ErrorState, Icon, IconButton, Media, Press, Skeleton, Txt, type IconName } from "@/components/ui";
-import { cloth, clothFor, radius } from "@/constants/theme";
+import SearchField from "@/components/search/SearchField";
+import { Button, CardSkeleton, Chip, ChipRow, EmptyState, ErrorState, haptic, Icon, Media, Press, Skeleton, Txt } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
+import { useCatalogProducts } from "@/hooks/useCatalog";
 import { useAisles, type StockedCategory } from "@/hooks/useStockedCategories";
 import { useResponsive } from "@/styles/responsive";
 import { initialsFrom, openCategory } from "@/utils/categoryNavigation";
-import { router, type Href } from "expo-router";
-import React, { useMemo, useState } from "react";
-import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { openProductDetail } from "@/utils/productNavigation";
+import { router } from "expo-router";
+import React, { useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+const RAIL = 88;
 const GAP = 10;
-const BIG = 188;
+/** Enough to show what a department is like. The rest are on its own page. */
+const SHOWN = 12;
 
-const DOORS: { label: string; icon: IconName; to: Href }[] = [
-  { label: "Stores", icon: "store", to: "/(root)/screens/stores/stores" },
-  { label: "Markets", icon: "map-pin", to: "/(root)/screens/market" },
-  { label: "Deals", icon: "badge-percent", to: "/(root)/screens/deals" },
-  { label: "New in", icon: "sparkles", to: "/(root)/screens/new-products" },
-];
-
-/** A piece of the wall. A big one has room to say what is inside. */
-function Tile({ category, index, width, big }: { category: StockedCategory; index: number; width: number; big: boolean }) {
-  const { fill, ink } = clothFor(category.slug, index);
-  const height = big ? BIG : Math.round(Math.min(width * 1.06, 200));
-  const window = Math.round(big ? BIG * 1.02 : height * 0.74);
-  const inside = big ? category.subcategories?.slice(0, 3).join(", ") : undefined;
+/** One department in the list down the side. */
+function Department({ category, selected, onPress }: { category: StockedCategory; selected: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
   return (
     <Press
-      onPress={() => openCategory(category)}
-      sink={0.97}
+      accessibilityRole="tab"
+      accessibilityState={{ selected }}
       accessibilityLabel={category.title}
-      accessibilityHint="Opens the category"
-      style={[styles.tile, { width, height, backgroundColor: fill }]}
+      sink={0.96}
+      onPress={() => {
+        if (selected) return;
+        haptic.tap();
+        onPress();
+      }}
+      style={[styles.department, { backgroundColor: selected ? colors.background : "transparent" }]}
     >
-      <Media
-        source={category.imageUrl ?? category.productPhoto}
-        name={initialsFrom(category.title)}
-        width={window}
-        style={{ position: "absolute", right: -window * 0.14, bottom: -window * 0.16, width: window, height: window, borderRadius: window / 2 }}
-      />
-      <Txt
-        variant={big ? "title" : "subheading"}
-        weight="extrabold"
-        accessibilityRole="none"
-        numberOfLines={big ? 3 : 2}
-        maxFontSizeMultiplier={1.25}
-        style={[big ? styles.bigWords : styles.name, { color: ink }]}
-      >
+      {selected ? <View style={[styles.mark, { backgroundColor: colors.accent }]} /> : null}
+      <Media source={category.imageUrl ?? category.productPhoto} name={initialsFrom(category.title)} width={44} style={styles.round} />
+      <Txt variant="caption" weight={selected ? "bold" : "medium"} color={selected ? "foreground" : "muted"} align="center" numberOfLines={2} maxFontSizeMultiplier={1.2}>
         {category.title}
       </Txt>
-      {inside ? (
-        <Txt variant="small" numberOfLines={3} maxFontSizeMultiplier={1.25} style={[styles.inside, { color: ink }]}>
-          {inside}
-        </Txt>
-      ) : null}
     </Press>
   );
 }
 
-type Row = { key: string; start: number; items: StockedCategory[] };
-
-/** One big, then two rows of small, and again. A lone tile at the end takes the whole row. */
-function layRows(categories: StockedCategory[], columns: number): Row[] {
-  const rows: Row[] = [];
-  let at = 0;
-  while (at < categories.length) {
-    const size = rows.length % 3 === 0 ? 1 : columns;
-    rows.push({ key: categories[at].id, start: at, items: categories.slice(at, at + size) });
-    at += size;
-  }
-  return rows;
+/** What is in the chosen department: its types, then some of its products. */
+function Inside({ category, width }: { category: StockedCategory; width: number }) {
+  const { colors } = useTheme();
+  const { products, isLoading, problem, refresh } = useCatalogProducts({ category: category.slug, limit: SHOWN });
+  const columns = Math.max(2, Math.floor(width / 190));
+  const tile = Math.floor((width - GAP * (columns - 1)) / columns);
+  const types = category.subcategories ?? [];
+  return (
+    <>
+      <Press onPress={() => openCategory(category)} accessibilityRole="link" accessibilityLabel={`See all ${category.title}`} style={styles.title}>
+        <Txt variant="heading" numberOfLines={2} style={styles.grow}>
+          {category.title}
+        </Txt>
+        <Txt variant="label" color="muted">
+          See all
+        </Txt>
+        <Icon name="chevron-right" size={15} color={colors.muted} />
+      </Press>
+      {types.length ? (
+        <ChipRow inset={12} style={styles.kinds}>
+          {types.map((name) => (
+            <Chip
+              key={name}
+              label={name}
+              onPress={() => router.push({ pathname: "/(root)/screens/categories/[slug]", params: { slug: category.slug, title: category.title, subcategory: name } })}
+              style={styles.type}
+            />
+          ))}
+        </ChipRow>
+      ) : null}
+      {problem && !products.length ? (
+        <ErrorState compact error={problem} onRetry={() => void refresh()} />
+      ) : (
+        <View style={styles.grid}>
+          {isLoading
+            ? Array.from({ length: columns * 2 }, (_, index) => <CardSkeleton key={index} width={tile} />)
+            : products.map((product) => (
+                <ProductTile
+                  key={product.id}
+                  product={product}
+                  width={tile}
+                  hideSeller
+                  onPress={() => openProductDetail(product, { sourceScreen: "categories", storeId: product.storeId })}
+                />
+              ))}
+        </View>
+      )}
+      {products.length >= SHOWN ? <Button full variant="outline" label="See all" accessibilityLabel={`See all ${category.title}`} onPress={() => openCategory(category)} /> : null}
+    </>
+  );
 }
 
 export default function CategoriesScreen() {
   const { colors } = useTheme();
-  const { width, horizontalPadding: pad, responsiveColumns: columns } = useResponsive();
+  const { width, horizontalPadding: pad } = useResponsive();
   const bottom = useTabBarContentInsetFromContext();
   const { aisles, empty, isLoading, problem, refresh } = useAisles();
+  const [chosen, setChosen] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const rows = useMemo(() => layRows(aisles, columns), [aisles, columns]);
-  const full = width - pad * 2;
+  const category = aisles.find(({ slug }) => slug === chosen) ?? aisles[0];
+  const room = width - RAIL - 12 - pad;
 
   const pull = async () => {
     setIsRefreshing(true);
@@ -91,89 +113,54 @@ export default function CategoriesScreen() {
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: colors.background }]}>
-      <FlatList
-        data={rows}
-        keyExtractor={(row) => row.key}
-        contentContainerStyle={{ paddingBottom: bottom + 24 }}
-        showsVerticalScrollIndicator={false}
-        renderItem={({ item: row, index }) => {
-          const tile = (full - GAP * (row.items.length - 1)) / row.items.length;
-          const wall = (
-            <View style={[styles.row, { paddingHorizontal: pad }]}>
-              {row.items.map((category, place) => (
-                <Tile key={category.id} category={category} index={row.start + place} width={tile} big={row.items.length === 1} />
-              ))}
-            </View>
-          );
-          return index < 3 ? <Reveal order={index}>{wall}</Reveal> : wall;
-        }}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void pull()} tintColor={colors.muted} />}
-        ListHeaderComponent={
-          <>
-            <View style={[styles.top, { paddingHorizontal: pad }]}>
-              <Txt variant="title" style={styles.grow}>
-                Aisles
-              </Txt>
-              <IconButton icon="search" variant="soft" label="Search" onPress={() => router.push("/(root)/screens/search")} />
-            </View>
-            <ChipRow inset={pad} style={styles.doors}>
-              {DOORS.map(({ label, icon, to }) => (
-                <Chip key={label} label={label} icon={icon} onPress={() => router.push(to)} />
-              ))}
-            </ChipRow>
-          </>
-        }
-        ListEmptyComponent={
-          isLoading ? (
-            <View accessibilityLabel="Loading categories" style={[styles.waiting, { paddingHorizontal: pad }]}>
-              <Skeleton height={BIG} round={radius.xl} />
-              {Array.from({ length: 4 }, (_, index) => (
-                <Skeleton key={index} width={(full - GAP) / 2} height={168} round={radius.xl} />
-              ))}
-            </View>
-          ) : problem ? (
-            <ErrorState error={problem} onRetry={() => void refresh()} />
-          ) : empty.length ? null : (
-            <EmptyState icon="layout-grid" title="No categories yet" message="They will appear here as vendors list their products." />
-          )
-        }
-        ListFooterComponent={
-          isLoading || problem ? null : (
-            <View style={[styles.end, { paddingHorizontal: pad }]}>
-              <Press
-                sink={0.98}
-                onPress={() => router.push("/(root)/screens/services" as Href)}
-                accessibilityLabel="Book a service"
-                style={[styles.services, { backgroundColor: cloth.night.fill }]}
-              >
-                <View style={styles.grow}>
-                  <Txt variant="heading" accessibilityRole="none" style={{ color: cloth.night.ink }}>
-                    Need someone for a job?
-                  </Txt>
-                  <Txt variant="small" style={{ color: cloth.night.ink }}>
-                    Find people to hire, and pay through ODOS.
-                  </Txt>
+      <View style={[styles.search, { paddingHorizontal: pad }]}>
+        <SearchField embedded placeholder="Search products and shops" onPress={() => router.push("/(root)/screens/search")} />
+      </View>
+      {isLoading ? (
+        <View accessibilityLabel="Loading categories" style={[styles.waiting, { paddingHorizontal: pad }]}>
+          <Skeleton height={28} width="60%" />
+          <Skeleton height={320} />
+        </View>
+      ) : problem && !aisles.length ? (
+        <ErrorState error={problem} onRetry={() => void refresh()} />
+      ) : !category ? (
+        <EmptyState icon="layout-grid" title="No categories yet" message="They will appear here as vendors list their products." />
+      ) : (
+        <View style={styles.body}>
+          <ScrollView
+            accessibilityRole="tablist"
+            showsVerticalScrollIndicator={false}
+            style={[styles.rail, { backgroundColor: colors.surfaceMuted }]}
+            contentContainerStyle={{ paddingBottom: bottom }}
+          >
+            {aisles.map((item) => (
+              <Department key={item.id} category={item} selected={item.id === category.id} onPress={() => setChosen(item.slug)} />
+            ))}
+          </ScrollView>
+          <ScrollView
+            // Another department starts at its top.
+            key={category.slug}
+            showsVerticalScrollIndicator={false}
+            style={styles.grow}
+            contentContainerStyle={[styles.inside, { paddingRight: pad, paddingBottom: bottom + 16 }]}
+            refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void pull()} tintColor={colors.muted} />}
+          >
+            <Inside category={category} width={room} />
+            {empty.length && category === aisles[aisles.length - 1] ? (
+              <View style={styles.soon}>
+                <Txt variant="label" accessibilityRole="header">
+                  Waiting for their first seller
+                </Txt>
+                <View style={styles.types}>
+                  {empty.map((item) => (
+                    <Chip key={item.id} label={item.title} onPress={() => openCategory(item)} style={styles.type} />
+                  ))}
                 </View>
-                <View style={[styles.go, { backgroundColor: cloth.maize.fill }]}>
-                  <Icon name="arrow-right" size={22} strokeWidth={2.6} color={cloth.maize.ink} />
-                </View>
-              </Press>
-              {empty.length ? (
-                <View style={styles.soon}>
-                  <Txt variant="subheading" accessibilityRole="header">
-                    Waiting for their first seller
-                  </Txt>
-                  <View style={styles.chips}>
-                    {empty.map((category) => (
-                      <Chip key={category.id} label={category.title} onPress={() => openCategory(category)} />
-                    ))}
-                  </View>
-                </View>
-              ) : null}
-            </View>
-          )
-        }
-      />
+              </View>
+            ) : null}
+          </ScrollView>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -181,18 +168,19 @@ export default function CategoriesScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   grow: { flex: 1 },
-  top: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 12 },
-  doors: { marginTop: 12, marginBottom: 18 },
-  row: { flexDirection: "row", gap: GAP, marginBottom: GAP },
-  tile: { borderRadius: radius.xl, borderCurve: "continuous", overflow: "hidden", padding: 16 },
-  name: { fontSize: 17, lineHeight: 21, letterSpacing: -0.5 },
-  bigWords: { width: "58%" },
-  // Clear of the round photo beside it.
-  inside: { width: "44%", marginTop: 6 },
-  waiting: { flexDirection: "row", flexWrap: "wrap", gap: GAP },
-  end: { gap: 32, marginTop: 14 },
-  services: { flexDirection: "row", alignItems: "center", gap: 14, borderRadius: radius.xl, borderCurve: "continuous", padding: 20 },
-  go: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
-  soon: { gap: 12 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  search: { paddingTop: 6, paddingBottom: 10 },
+  waiting: { gap: 14 },
+  body: { flex: 1, flexDirection: "row" },
+  rail: { width: RAIL, flexGrow: 0, flexShrink: 0 },
+  department: { alignItems: "center", justifyContent: "center", gap: 5, minHeight: 86, paddingHorizontal: 6, paddingVertical: 10 },
+  mark: { position: "absolute", left: 0, top: 24, bottom: 24, width: 3, borderTopRightRadius: 3, borderBottomRightRadius: 3 },
+  round: { width: 44, height: 44, borderRadius: 22 },
+  inside: { gap: 12, paddingLeft: 12, paddingTop: 4 },
+  title: { flexDirection: "row", alignItems: "center", gap: 2, minHeight: 40 },
+  types: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  // Out to the edges of this side of the page.
+  kinds: { marginLeft: -12, marginRight: -20 },
+  type: { minHeight: 32, paddingHorizontal: 11 },
+  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: GAP, rowGap: 16 },
+  soon: { gap: 10, marginTop: 16 },
 });

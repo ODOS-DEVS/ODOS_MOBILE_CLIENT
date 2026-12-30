@@ -1,5 +1,5 @@
 import { BagScene } from "@/components/onboarding/BagScene";
-import { TOUR } from "@/components/onboarding/copy";
+import { TOUR, useGrounds } from "@/components/onboarding/copy";
 import { GoScene } from "@/components/onboarding/GoScene";
 import { PriceScene } from "@/components/onboarding/PriceScene";
 import { RoadScene } from "@/components/onboarding/RoadScene";
@@ -41,12 +41,13 @@ const GUTTER = 28;
 type Frame = { width: number; height: number; top: number; bottom: number; cx: number; cy: number };
 
 /**
- * Four pages of colour. The round button at the foot is the next page, seen
+ * Four pages, orange and plain in turn. The round button at the foot is the next page, seen
  * through a hole its own size: pressing it, or swiping, opens the hole until the
  * page is all there is.
  */
 export default function OnboardingScreen() {
   const router = useRouter();
+  const grounds = useGrounds();
   const { user } = useAuth();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -136,12 +137,13 @@ export default function OnboardingScreen() {
     const k = interpolate(progress.value, [LAST - 0.35, LAST], [0, 1], "clamp");
     return { opacity: k, transform: [{ translateY: (1 - k) * 40 }] };
   });
-  const ink = TOUR[stop].cloth.ink;
+  const { ink, fill } = grounds[TOUR[stop].ground];
+  const bright = fill !== grounds.accent.fill && ink !== "#161618";
 
   return (
     <GestureDetector gesture={swipe}>
-      <View style={[styles.screen, { backgroundColor: TOUR[0].cloth.fill }]}>
-        <StatusBar style={ink === "#ffffff" ? "light" : "dark"} />
+      <View style={[styles.screen, { backgroundColor: grounds.accent.fill }]}>
+        <StatusBar style={bright ? "light" : "dark"} />
         <Page index={0} progress={progress} stop={stop} frame={frame} live={focused} still={reduced} />
         {TOUR.slice(1).map((page, index) => (
           <Porthole key={page.key} index={index + 1} progress={progress} frame={frame}>
@@ -172,7 +174,7 @@ export default function OnboardingScreen() {
             sink={0.9}
             style={[styles.next, { left: frame.cx - BUTTON / 2, top: frame.cy - BUTTON / 2 }]}
           >
-            <Icon name="arrow-right" size={30} strokeWidth={2.6} color={TOUR[Math.min(LAST, stop + 1)].cloth.ink} />
+            <Icon name="arrow-right" size={30} strokeWidth={2.6} color={grounds[TOUR[Math.min(LAST, stop + 1)].ground].ink} />
           </Press>
         </Animated.View>
 
@@ -186,10 +188,10 @@ export default function OnboardingScreen() {
           <Button variant="accent" size="lg" full label="Start looking around" onPress={lookAround} />
           <View style={styles.pair}>
             <Press onPress={createAccount} accessibilityLabel="Sign up" style={styles.quiet}>
-              <Txt variant="label" weight="bold" align="center" color="onImage">Sign up</Txt>
+              <Txt variant="label" weight="bold" align="center">Sign up</Txt>
             </Press>
             <Press onPress={logIn} accessibilityLabel="Log in" style={styles.quiet}>
-              <Txt variant="label" weight="bold" align="center" color="onImage">Log in</Txt>
+              <Txt variant="label" weight="bold" align="center">Log in</Txt>
             </Press>
           </View>
         </Animated.View>
@@ -201,6 +203,7 @@ export default function OnboardingScreen() {
 /** The hole the next page shows through: the button at rest, the whole screen when open. */
 function Porthole({ index, progress, frame, children }: { index: number; progress: SharedValue<number>; frame: Frame; children: React.ReactNode }) {
   const { width, height, cx, cy } = frame;
+  const grounds = useGrounds();
   const far = Math.hypot(cx, cy) + 24;
   const radius = (p: number) => {
     "worklet";
@@ -218,7 +221,7 @@ function Porthole({ index, progress, frame, children }: { index: number; progres
     return { transform: [{ translateX: r - cx }, { translateY: r - cy }] };
   });
   return (
-    <Animated.View style={[styles.hole, { backgroundColor: TOUR[index].cloth.fill }, hole]}>
+    <Animated.View style={[styles.hole, { backgroundColor: grounds[TOUR[index].ground].fill }, hole]}>
       <Animated.View style={[{ position: "absolute", left: 0, top: 0, width, height }, inner]}>{children}</Animated.View>
     </Animated.View>
   );
@@ -227,6 +230,7 @@ function Porthole({ index, progress, frame, children }: { index: number; progres
 function Page({ index, progress, stop, frame, live, still }: { index: number; progress: SharedValue<number>; stop: number; frame: Frame; live: boolean; still: boolean }) {
   const { width, height, top, bottom } = frame;
   const page = TOUR[index];
+  const { ink } = useGrounds()[page.ground];
   const Scene = SCENES[index];
   const current = stop === index;
   // What is left once the words and buttons have their room.
@@ -251,7 +255,7 @@ function Page({ index, progress, stop, frame, live, still }: { index: number; pr
       <View style={styles.scene}>
         <Scene active={current && live} still={still} size={Math.max(160, scene)} />
       </View>
-      <Words title={page.title} body={page.body} ink={page.cloth.ink} current={current} still={still} small={small} />
+      <Words title={page.title} body={page.body} ink={ink} current={current} still={still} small={small} />
     </Animated.View>
   );
 }

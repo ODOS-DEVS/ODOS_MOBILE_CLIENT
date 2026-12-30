@@ -233,7 +233,7 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
             accessibilityRole="alert"
             accessibilityLiveRegion="assertive"
             accessibilityHint="Tap to close"
-            style={[styles.banner, { backgroundColor: isDark ? "#2b2635" : "#17141f" }]}
+            style={[styles.banner, { backgroundColor: isDark ? "#29292d" : "#161618" }]}
           >
             <Icon name={look.icon} size={20} color={look.ink} style={styles.icon} />
             <View style={styles.words}>
@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     paddingHorizontal: 14,
     paddingVertical: 14,
-    boxShadow: "0 8px 28px rgba(23,20,31,0.28)",
+    boxShadow: "0 8px 28px rgba(22,22,24,0.28)",
   },
   icon: { marginTop: 1 },
   words: { flex: 1, gap: 2, justifyContent: "center" },

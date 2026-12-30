@@ -31,7 +31,7 @@ export function SectionHeader({
             <Txt variant="label" color="muted">
               {actionLabel}
             </Txt>
-            <Icon name="chevron-right" size={16} color={colors.muted} />
+            <Icon name="chevron-right" size={15} color={colors.muted} />
           </Press>
         ) : null}
       </View>
@@ -45,8 +45,8 @@ export function SectionHeader({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 3, marginBottom: 16 },
+  wrap: { gap: 3, marginBottom: 12 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16 },
   title: { flex: 1 },
-  action: { flexDirection: "row", alignItems: "center", gap: 2, minHeight: 36 },
+  action: { flexDirection: "row", alignItems: "center", gap: 2, minHeight: 32 },
 });

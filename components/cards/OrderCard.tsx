@@ -1,17 +1,16 @@
-import { OrderPath } from "@/components/orders/OrderPath";
 import { formatMoney } from "@/components/ui/formatMoney";
 import { Icon } from "@/components/ui/Icon";
 import { Media } from "@/components/ui/Media";
 import { Press } from "@/components/ui/Press";
 import { Txt } from "@/components/ui/Txt";
-import { cloth, radius } from "@/constants/theme";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { Order } from "@/hooks/useOrders";
 import { stageOf } from "@/utils/orderArrival";
 import { onDay } from "@/utils/orderDates";
 import { resolveOrderItemImageSource } from "@/utils/orderImages";
 import { isOrderDelivered, isOrderLive, orderStateCopy } from "@/utils/orderState";
-import { isCollect, orderView } from "@/utils/orderView";
+import { orderView } from "@/utils/orderView";
 import { router } from "expo-router";
 import React from "react";
 import { StyleSheet, View } from "react-native";
@@ -26,20 +25,22 @@ function contents(order: Order) {
   return rest.length ? `${first.title} and ${rest.length} more` : first.title;
 }
 
-/** One order in a list: a field of colour while it is on its way, a quiet line once it is over. */
+/** How many steps an order goes through before it arrives. */
+const STEPS = 4;
+
+/** One order in a list: outlined, with how far it has got, while it is on its way; a quiet line once it is over. */
 export default function OrderCard({ order }: { order: Order }) {
   return isOrderLive(order) ? <LiveOrder order={order} /> : <PastOrder order={order} />;
 }
 
 function LiveOrder({ order }: { order: Order }) {
+  const { colors } = useTheme();
   const { packages } = orderView(order);
   const stage = stageOf(order, packages);
-  const { fill, ink } = cloth[stage.cloth];
-  const color = { color: ink };
   const arrived = packages.filter((pkg) => pkg.status === "delivered").length;
   const under = stage.when ?? (arrived ? `${arrived} of ${packages.length} parts have arrived` : stage.detail);
-  const shown = order.items.slice(0, 3);
-  const rest = order.items.length - shown.length;
+  const [first, ...rest] = order.items;
+  const step = stage.step;
 
   return (
     <Press
@@ -47,41 +48,36 @@ function LiveOrder({ order }: { order: Order }) {
       onPress={() => openOrder(order)}
       accessibilityLabel={`${stage.headline}. ${under ?? ""} ${contents(order)}, ${formatMoney(order.total_amount)}`}
       accessibilityHint="Opens the order"
-      style={[styles.live, { backgroundColor: fill }]}
+      style={[styles.live, { borderColor: colors.line }]}
     >
-      <View style={styles.inset}>
-        <View style={styles.photos}>
-          {shown.map((item, index) => (
-            <Media
-              key={item.id ?? index}
-              source={resolveOrderItemImageSource(item)}
-              name={item.title}
-              width={60}
-              style={[styles.photo, { borderColor: fill }, index ? styles.overlap : null]}
-            />
-          ))}
-          {rest > 0 ? (
-            <Txt variant="label" weight="bold" style={[color, styles.rest]}>
-              +{rest}
-            </Txt>
+      <View style={styles.line}>
+        <View>
+          <Media source={first ? resolveOrderItemImageSource(first) : null} name={first?.title ?? "Order"} width={52} style={styles.photo} />
+          {rest.length ? (
+            <View style={[styles.rest, { backgroundColor: colors.foreground, borderColor: colors.background }]}>
+              <Txt variant="caption" weight="bold" color="background" maxFontSizeMultiplier={1.1}>
+                +{rest.length}
+              </Txt>
+            </View>
           ) : null}
-          <View style={styles.grow} />
-          <View style={[styles.go, { backgroundColor: ink }]}>
-            <Icon name="arrow-right" size={20} color={fill} strokeWidth={2.6} />
-          </View>
         </View>
-        <View style={styles.words}>
-          <Txt variant="title" accessibilityRole="text" maxFontSizeMultiplier={1.4} style={color}>
+        <View style={styles.names}>
+          <Txt variant="subheading" numberOfLines={2}>
             {stage.headline}
           </Txt>
-          {under ? (
-            <Txt weight="semibold" style={color}>
-              {under}
-            </Txt>
-          ) : null}
+          <Txt variant="small" color="muted" numberOfLines={2}>
+            {under || contents(order)}
+          </Txt>
         </View>
+        <Icon name="chevron-right" size={18} color={colors.muted} />
       </View>
-      {stage.step === null ? null : <OrderPath step={stage.step} on={stage.cloth} collecting={isCollect(order)} still swing={9} />}
+      {step === null ? null : (
+        <View style={styles.steps}>
+          {Array.from({ length: STEPS }, (_, index) => (
+            <View key={index} style={[styles.step, { backgroundColor: index <= step ? colors.accent : colors.line }]} />
+          ))}
+        </View>
+      )}
     </Press>
   );
 }
@@ -120,15 +116,12 @@ function PastOrder({ order }: { order: Order }) {
 }
 
 const styles = StyleSheet.create({
-  live: { borderRadius: radius.xl, borderCurve: "continuous", overflow: "hidden", paddingTop: 18, paddingBottom: 18, gap: 14 },
-  inset: { paddingHorizontal: 20, gap: 14 },
-  photos: { flexDirection: "row", alignItems: "center" },
-  photo: { width: 60, height: 60, borderRadius: 20, borderWidth: 3 },
-  overlap: { marginLeft: -16 },
-  rest: { marginLeft: 8 },
-  grow: { flex: 1 },
-  go: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  words: { gap: 3 },
+  live: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 12, gap: 12 },
+  line: { flexDirection: "row", alignItems: "center", gap: 12 },
+  photo: { width: 52, height: 52, borderRadius: radius.md },
+  rest: { position: "absolute", right: -6, bottom: -5, borderWidth: 2, borderRadius: 999, paddingHorizontal: 5 },
+  steps: { flexDirection: "row", gap: 4 },
+  step: { flex: 1, height: 4, borderRadius: 2 },
   past: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 84, paddingVertical: 8 },
   thumb: { width: 68, height: 68, borderRadius: radius.md },
   // A second photo's edge, for an order with more than one thing in it.

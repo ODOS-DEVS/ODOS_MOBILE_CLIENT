@@ -34,19 +34,19 @@ export function CartLineRow({
     <SwipeToRemove onRemove={remove}>
       <View style={styles.row}>
         <Press sink={0.97} onPress={open} accessibilityLabel={`Open ${line.title}`}>
-          <Media source={line.image} name={line.title} width={104} style={[styles.photo, line.gone ? styles.faded : null]} />
+          <Media source={line.image} name={line.title} width={76} style={[styles.photo, line.gone ? styles.faded : null]} />
         </Press>
         <View style={styles.words}>
           <View style={styles.top}>
             <Press sink={0.99} onPress={open} accessibilityLabel={line.title} accessibilityHint="Opens the product" style={styles.name}>
-              <Txt variant="subheading" numberOfLines={2}>
+              <Txt variant="label" weight="medium" numberOfLines={2}>
                 {line.title}
               </Txt>
             </Press>
             <IconButton
               icon="trash-2"
               size={36}
-              iconSize={18}
+              iconSize={16}
               label={`Remove ${[line.title, variant].filter(Boolean).join(", ")}`}
               onPress={remove}
               style={styles.remove}
@@ -75,7 +75,7 @@ export function CartLineRow({
             ) : (
               <QuantityStepper size="sm" label={`Quantity of ${line.title}`} value={line.quantity} max={most} onChange={onQuantity} />
             )}
-            <Txt weight="extrabold" tabular align="right" style={styles.price}>
+            <Txt variant="subheading" tabular align="right" style={styles.price}>
               {formatPrice(each * line.quantity)}
             </Txt>
           </View>
@@ -86,8 +86,8 @@ export function CartLineRow({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: 14, paddingVertical: 10 },
-  photo: { width: 104, height: 104, borderRadius: radius.lg },
+  row: { flexDirection: "row", gap: 12, paddingVertical: 10 },
+  photo: { width: 76, height: 76, borderRadius: radius.md },
   faded: { opacity: 0.5 },
   words: { flex: 1, minWidth: 0, gap: 3 },
   top: { flexDirection: "row", alignItems: "flex-start", gap: 4 },

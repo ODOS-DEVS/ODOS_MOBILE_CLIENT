@@ -119,7 +119,7 @@ function Hopper({ index, step }: { index: number; step: number }) {
 
 function Tab({ item, narrow, focused, onPress }: { item: TabItem; narrow: boolean; focused: boolean; onPress: () => void }) {
   const reduced = useReducedMotion();
-  const catcher = useCartCatcher(item.name === "cart");
+  const { ref: catchRef, style: catchStyle } = useCartCatcher(item.name === "cart");
   const rise = useSharedValue(focused ? 1 : 0);
   const down = useSharedValue(0);
   const count = item.count ?? 0;
@@ -150,8 +150,8 @@ function Tab({ item, narrow, focused, onPress }: { item: TabItem; narrow: boolea
       style={styles.tab}
     >
       <Animated.View style={[styles.face, face]}>
-        <Animated.View style={catcher.style}>
-          <View ref={catcher.ref} collapsable={false} style={styles.icon}>
+        <Animated.View style={catchStyle}>
+          <View ref={catchRef} collapsable={false} style={styles.icon}>
             {item.face ? item.face(focused) : <Icon name={item.icon} size={23} color={focused ? INK : INK_QUIET} strokeWidth={focused ? 2.5 : 2} />}
             <CountBadge count={count} style={styles.count} />
           </View>
@@ -172,8 +172,8 @@ function Tab({ item, narrow, focused, onPress }: { item: TabItem; narrow: boolea
 const styles = StyleSheet.create({
   dock: { position: "absolute", left: 0, right: 0, alignItems: "center", paddingHorizontal: 14 },
   bar: { width: "100%", maxWidth: TAB_BAR_MAX_WIDTH, height: TAB_BAR_HEIGHT, paddingHorizontal: 6, borderRadius: 26, borderCurve: "continuous" },
-  barLight: { backgroundColor: "#17141f", boxShadow: "0 14px 34px rgba(23,20,31,0.30)" },
-  barDark: { backgroundColor: "#2b2635", boxShadow: "0 14px 34px rgba(0,0,0,0.55)" },
+  barLight: { backgroundColor: "#161618", boxShadow: "0 14px 34px rgba(22,22,24,0.30)" },
+  barDark: { backgroundColor: "#29292d", boxShadow: "0 14px 34px rgba(0,0,0,0.55)" },
   row: { flex: 1, flexDirection: "row" },
   tab: { flexGrow: 1, flexBasis: 0, minWidth: 0, alignItems: "center", justifyContent: "center" },
   face: { alignItems: "center", gap: 3, maxWidth: "100%" },
