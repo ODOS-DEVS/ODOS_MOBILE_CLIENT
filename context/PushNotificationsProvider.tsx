@@ -214,7 +214,8 @@ export function PushNotificationsProvider({
         return;
       }
 
-      if (!user || !user.allow_notifications || !Device.isDevice) {
+      // A browser has no push address to register.
+      if (Platform.OS === "web" || !user || !user.allow_notifications || !Device.isDevice) {
         return;
       }
 
