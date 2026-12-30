@@ -265,7 +265,7 @@ export async function decideCancellation(accessToken: Token, orderId: string, ap
 
 export async function uploadDispatchPhoto(accessToken: Token, orderId: string, uri: string) {
   const body = new FormData();
-  appendImageToFormData(body, "photo", uri, "dispatch-photo");
+  await appendImageToFormData(body, "photo", uri, "dispatch-photo");
   return toVendorOrder(
     await apiJson<VendorOrderRead>(path(orderId, "/dispatch-photo"), { accessToken, method: "POST", body }),
   );

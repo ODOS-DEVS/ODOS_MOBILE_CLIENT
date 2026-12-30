@@ -150,8 +150,8 @@ export async function updateVendorStore(
   if (input.businessHours) {
     formData.append("business_hours", JSON.stringify(input.businessHours));
   }
-  appendImageToFormData(formData, "logo_image", input.logoImage, "store-logo");
-  appendImageToFormData(formData, "banner_image", input.bannerImage, "store-banner");
+  await appendImageToFormData(formData, "logo_image", input.logoImage, "store-logo");
+  await appendImageToFormData(formData, "banner_image", input.bannerImage, "store-banner");
 
   const response = await fetch(`${API_BASE_URL}/vendor/store`, {
     method: "PATCH",
@@ -165,7 +165,7 @@ export async function updateVendorStore(
 
   const payload = await parseResponse<StoreProfileApi>(response);
   if (!payload) {
-    throw new Error("The store update response was empty.");
+    throw new Error("Your shop didn’t save. Try again.");
   }
   return mapStore(payload);
 }

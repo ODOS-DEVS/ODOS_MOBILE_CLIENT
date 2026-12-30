@@ -178,54 +178,52 @@ export async function createVendorProduct(
   idempotencyKey?: string,
 ) {
   const accessToken = requireAccessToken(session);
+  const formData = new FormData();
+  formData.append("name", input.name);
+  formData.append("description", input.description);
+  formData.append("category", input.category);
+  if (input.categorySlug?.trim()) {
+    formData.append("category_slug", input.categorySlug.trim());
+  }
+  formData.append("price", cedisWire(input.price));
+  if (typeof input.oldPrice === "number" && Number.isFinite(input.oldPrice)) {
+    formData.append("old_price", cedisWire(input.oldPrice));
+  }
+  formData.append("stock", String(input.stock));
+  if (input.subcategory?.trim()) {
+    formData.append("subcategory", input.subcategory.trim());
+  }
+  if (input.imageKey?.trim()) {
+    formData.append("image_key", input.imageKey.trim());
+  }
+  if (input.imageUrl?.trim()) {
+    formData.append("image_url", input.imageUrl.trim());
+  }
+  if (input.placementTags?.length) {
+    formData.append("placement_tags", input.placementTags.join(", "));
+  }
+  if (input.colorOptions?.length) {
+    formData.append("color_options", input.colorOptions.join(", "));
+  }
+  if (input.sizeOptions?.length) {
+    formData.append("size_options", input.sizeOptions.join(", "));
+  }
+  if (input.specifications?.length) {
+    formData.append("specifications", input.specifications.join("\n"));
+  }
+  formData.append("is_returnable", String(input.isReturnable ?? true));
+  if (input.packageSize) formData.append("package_size", input.packageSize);
+  appendNegotiation(formData, input);
+  for (const [index, uri] of (input.imageUris ?? []).entries()) {
+    await appendImageToFormData(formData, "images", uri, `product-image-${index + 1}`);
+  }
   const response = await fetch(`${API_BASE_URL}/vendor/products`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
       ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
     },
-    body: (() => {
-      const formData = new FormData();
-      formData.append("name", input.name);
-      formData.append("description", input.description);
-      formData.append("category", input.category);
-      if (input.categorySlug?.trim()) {
-        formData.append("category_slug", input.categorySlug.trim());
-      }
-      formData.append("price", cedisWire(input.price));
-      if (typeof input.oldPrice === "number" && Number.isFinite(input.oldPrice)) {
-        formData.append("old_price", cedisWire(input.oldPrice));
-      }
-      formData.append("stock", String(input.stock));
-      if (input.subcategory?.trim()) {
-        formData.append("subcategory", input.subcategory.trim());
-      }
-      if (input.imageKey?.trim()) {
-        formData.append("image_key", input.imageKey.trim());
-      }
-      if (input.imageUrl?.trim()) {
-        formData.append("image_url", input.imageUrl.trim());
-      }
-      if (input.placementTags?.length) {
-        formData.append("placement_tags", input.placementTags.join(", "));
-      }
-      if (input.colorOptions?.length) {
-        formData.append("color_options", input.colorOptions.join(", "));
-      }
-      if (input.sizeOptions?.length) {
-        formData.append("size_options", input.sizeOptions.join(", "));
-      }
-      if (input.specifications?.length) {
-        formData.append("specifications", input.specifications.join("\n"));
-      }
-      formData.append("is_returnable", String(input.isReturnable ?? true));
-      if (input.packageSize) formData.append("package_size", input.packageSize);
-      appendNegotiation(formData, input);
-      for (const [index, uri] of (input.imageUris ?? []).entries()) {
-        appendImageToFormData(formData, "images", uri, `product-image-${index + 1}`);
-      }
-      return formData;
-    })(),
+    body: formData,
   });
 
   if (!response.ok) {
@@ -234,7 +232,7 @@ export async function createVendorProduct(
 
   const payload = await parseResponse<VendorProductApi>(response);
   if (!payload) {
-    throw new Error("The product creation response was empty.");
+    throw new Error("The product didn’t save. Try again.");
   }
   return mapProduct(payload);
 }
@@ -308,9 +306,9 @@ export async function updateVendorProduct(
   const kept = photos?.flatMap((photo) => (photo.stored ? [photo.stored] : [])) ?? [];
   if (photos) {
     formData.append("image_urls", kept.join("\n"));
-    photos.forEach((photo, index) => {
-      if (!photo.stored) appendImageToFormData(formData, "images", photo.uri, `product-image-${index + 1}`);
-    });
+    for (const [index, photo] of photos.entries()) {
+      if (!photo.stored) await appendImageToFormData(formData, "images", photo.uri, `product-image-${index + 1}`);
+    }
   }
   const payload = await sendProductPatch(accessToken, productId, formData);
 
