@@ -108,7 +108,7 @@ function Article({ resource, controls }: { resource: ResourceDetail; controls: R
   const audiences = audienceChips(resource.audiences);
 
   const save = () => {
-    if (requireAuth({ title: "Sign in to save guides", message: "Saved videos and guides follow you to any device." })) void controls.toggleSaved();
+    if (requireAuth({ title: "Log in to save guides", message: "Saved videos and guides follow you to any device." })) void controls.toggleSaved();
   };
   const share = () => {
     const url = `${WEBSITE_URL}${resourceHref(resource.slug)}`;

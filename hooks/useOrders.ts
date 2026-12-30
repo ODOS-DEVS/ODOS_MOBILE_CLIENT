@@ -1,6 +1,6 @@
 import { ACCESS_TOKEN_STORAGE_KEY } from "@/constants/auth";
 import { useAuth } from "@/context/AuthContext";
-import { useRealtime } from "@/context/RealtimeContext";
+import { CONNECTION_RESUMED, useRealtime } from "@/context/RealtimeContext";
 import { useScreenIsWatched } from "@/hooks/useDeliveryTracking";
 import { ApiError } from "@/services/apiClient";
 import { ordersService } from "@/services/ordersService";
@@ -23,7 +23,7 @@ function useToken() {
   const { accessToken } = useAuth();
   return useCallback(async () => {
     const token = accessToken || (await SecureStore.getItemAsync(ACCESS_TOKEN_STORAGE_KEY).catch(() => null));
-    if (!token) throw new ApiError("Please sign in again to see your orders.", 401);
+    if (!token) throw new ApiError("Log in again to see your orders.", 401);
     return token;
   }, [accessToken]);
 }
@@ -64,7 +64,7 @@ export function useOrders() {
 
   useEffect(() => {
     if (!userId) return;
-    return subscribe("order.updated", (event) => {
+    const stopUpdates = subscribe("order.updated", (event) => {
       const next = event.payload as Order | undefined;
       if (!next?.id) return;
       setOrders((current) =>
@@ -73,7 +73,15 @@ export function useOrders() {
           : [next, ...current].sort(byNewest),
       );
     });
-  }, [subscribe, userId]);
+    // A rider's step comes without the order.
+    const stopSteps = subscribe("delivery.status_changed", () => void refreshOrders());
+    const stopResumed = subscribe(CONNECTION_RESUMED, () => void refreshOrders());
+    return () => {
+      stopUpdates();
+      stopSteps();
+      stopResumed();
+    };
+  }, [refreshOrders, subscribe, userId]);
 
   const createReturnRequest = useCallback(
     async (orderId: string, payload: ReturnRequestPayload) => {
@@ -168,11 +176,20 @@ export function useOrder(orderId?: string) {
 
   useEffect(() => {
     if (!userId || !orderId) return;
-    return subscribe("order.updated", (event) => {
+    const stopUpdates = subscribe("order.updated", (event) => {
       const next = event.payload as Order | undefined;
       if (next?.id === orderId) accept(next);
     });
-  }, [accept, orderId, subscribe, userId]);
+    const stopSteps = subscribe("delivery.status_changed", (event) => {
+      if ((event.payload as { order_id?: string } | undefined)?.order_id === orderId) void load();
+    });
+    const stopResumed = subscribe(CONNECTION_RESUMED, () => void load());
+    return () => {
+      stopUpdates();
+      stopSteps();
+      stopResumed();
+    };
+  }, [accept, load, orderId, subscribe, userId]);
 
   const pollMs = order
     ? orderPollMs(orderView(order).packages.map((p) => p.delivery?.status), isOrderLive(order))

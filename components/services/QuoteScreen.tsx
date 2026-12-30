@@ -162,7 +162,7 @@ function Quote({
           <Txt variant="subheading" accessibilityRole="header">
             {quotation.serviceTitle ?? service?.title ?? "Request for a price"}
           </Txt>
-          <Txt variant="small" color="muted">{[quotationLabel(quotation.status, viewer), left ? `${left} left to answer` : null].filter(Boolean).join(", ")}</Txt>
+          <Txt variant="small" color="muted">{[quotationLabel(quotation, viewer), left ? `${left} left` : null].filter(Boolean).join(", ")}</Txt>
         </View>
 
         <QuoteThread quotation={quotation} viewer={viewer} open={open} onRemoveFile={open ? (file) => void removeFile(file) : undefined} />

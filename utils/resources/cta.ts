@@ -90,9 +90,9 @@ export function resolveCta(
       state: "needs",
       label: cta.label,
       reason: forSellers
-        ? `This is part of the Seller Centre. Sign in with your vendor account to ${lower(cta.label)}.`
-        : `Sign in to ${lower(cta.label)}.`,
-      action: { label: "Sign in", href: loginHref(returnTo) },
+        ? `This is part of the Seller Centre. Log in with your shop account to ${lower(cta.label)}.`
+        : `Log in to ${lower(cta.label)}.`,
+      action: { label: "Log in", href: loginHref(returnTo) },
     };
   }
 

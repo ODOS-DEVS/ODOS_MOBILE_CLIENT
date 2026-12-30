@@ -3,6 +3,7 @@ import type {
   BookingDraft,
   BookingStatus,
   Party,
+  Quotation,
   QuotationStatus,
   ServiceDetail,
   ServiceLocationMode,
@@ -178,21 +179,20 @@ export function missingBookingField(service: Bookable, draft: BookingDraft, minu
   return draft.preferredDate ? null : "Pick the day you’d like it done.";
 }
 
-const CUSTOMER_QUOTES: Record<QuotationStatus, string> = {
+const CUSTOMER_QUOTES: Record<Exclude<QuotationStatus, "sent">, string> = {
   requested: "Waiting for a price",
-  sent: "Price received",
   accepted: "Accepted",
   declined: "Declined",
   expired: "Expired",
   withdrawn: "Withdrawn by the provider",
 };
-const PROVIDER_QUOTES: Record<QuotationStatus, string> = {
+const PROVIDER_QUOTES: typeof CUSTOMER_QUOTES = {
   ...CUSTOMER_QUOTES,
   requested: "New request",
-  sent: "Quote sent",
   withdrawn: "Withdrawn",
 };
-export const quotationLabel = (status: QuotationStatus, viewer: Party) =>
-  (viewer === "provider" ? PROVIDER_QUOTES : CUSTOMER_QUOTES)[status] ?? "Closed";
+/** Once there is a price, whose turn it is says more than who sent the first one. */
+export const quotationLabel = ({ status, canAccept }: Pick<Quotation, "status" | "canAccept">, viewer: Party) =>
+  status === "sent" ? (canAccept ? "Your turn to answer" : "Waiting for them") : ((viewer === "provider" ? PROVIDER_QUOTES : CUSTOMER_QUOTES)[status] ?? "Closed");
 
 export const isQuotationOpen = (status: QuotationStatus) => status === "requested" || status === "sent";

@@ -12,7 +12,7 @@ export function useLogOut() {
   const logOut = useCallback(async () => {
     const sure = await confirm({
       title: "Log out of ODOS?",
-      message: `${email ? `You’re signed in as ${email}. ` : ""}You can always log back in.`,
+      message: `${email ? `You’re logged in as ${email}. ` : ""}You can always log back in.`,
       confirmLabel: "Log out",
       destructive: true,
     });
@@ -25,7 +25,7 @@ export function useLogOut() {
     const sure = await confirm({
       title: "Log out on all devices?",
       message:
-        "Every phone and browser signed in to your account is logged out at once, including this one. Change your password too if someone else knows it.",
+        "Every phone and browser logged in to your account gets logged out at once, including this one. Change your password too if someone else knows it.",
       confirmLabel: "Log out everywhere",
       destructive: true,
     });

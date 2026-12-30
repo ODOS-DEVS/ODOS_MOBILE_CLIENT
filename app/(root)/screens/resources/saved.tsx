@@ -39,7 +39,7 @@ export default function SavedResourcesScreen() {
     <View style={[styles.page, { backgroundColor: colors.background }]}>
       <ScreenHeader title="Saved and history" onBack={() => goBackOr(router, { fallback: HUB })} />
       {!user && !isHydrating ? (
-        <SignInState icon="bookmark" title="Sign in to save guides" message="Saved videos and guides follow you to any device." />
+        <SignInState icon="bookmark" title="Log in to save guides" message="Saved videos and guides follow you to any device." />
       ) : (
         <>
           <Segmented

@@ -26,7 +26,7 @@ export const QuoteRow = memo(function QuoteRow({ quotation, viewer }: { quotatio
   const left = open ? timeLeft(quotation.expiresAt) : null;
   const yours = isYourTurn(quotation, viewer);
   const who = viewer === "provider" ? (quotation.customerName ?? "A customer") : quotation.reference;
-  const label = open && quotation.status === "sent" ? (quotation.canAccept ? "Your turn to answer" : "Waiting for them") : quotationLabel(quotation.status, viewer);
+  const label = quotationLabel(quotation, viewer);
   const price =
     quotation.quotedAmount !== null ? formatMoney(quotation.quotedAmount) : quotation.budgetAmount !== null ? `Budget ${formatMoney(quotation.budgetAmount)}` : "No price yet";
   const photos = quotation.attachments.length;

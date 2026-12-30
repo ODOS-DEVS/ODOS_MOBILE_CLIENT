@@ -390,7 +390,7 @@ export function useVouchers() {
     async (voucherId: string) => {
       const token = await getAccessToken(accessToken);
       if (!token) {
-        throw new Error("Sign in to save this promotion.");
+        throw new Error("Log in to save this promotion.");
       }
 
       const response = await fetch(`${API_BASE_URL}/vouchers/${encodeURIComponent(voucherId)}/claim`, {
@@ -421,7 +421,7 @@ export function useVouchers() {
   const redeemCode = useCallback(
     async (code: string) => {
       const token = await getAccessToken(accessToken);
-      if (!token) throw new Error("Sign in to save this promotion.");
+      if (!token) throw new Error("Log in to save this promotion.");
       const response = await fetch(`${API_BASE_URL}/vouchers/redeem`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
