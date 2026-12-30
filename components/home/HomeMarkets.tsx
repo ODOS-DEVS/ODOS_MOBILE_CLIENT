@@ -7,7 +7,7 @@ import React from "react";
 
 export function HomeMarkets({ config, inset }: HomeSectionProps) {
   const { markets } = useMarketsWithCounts();
-  const open = markets.filter((market) => market.storeCount > 0);
+  const open = markets.filter((market) => market.stores.length > 0);
   if (!open.length) return null;
   const shown = pinned(open, config.featured, (market) => market.slug).slice(0, Math.min(config.limit ?? MARKETS_SHOWN, MARKETS_SHOWN));
   return (

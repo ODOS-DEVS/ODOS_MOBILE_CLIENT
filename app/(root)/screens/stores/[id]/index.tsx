@@ -1,7 +1,7 @@
 import AssistantEntryButton from "@/components/assistant/AssistantEntryButton";
 import ServiceCard from "@/components/cards/ServiceCard";
 import { PageSection } from "@/components/catalog/PageSection";
-import { PAGE_TABS, PageTabs, PHOTO_HEADER, PhotoHeader, type PageTab } from "@/components/catalog/PhotoHeader";
+import { PAGE_TABS, PageTabs, PhotoHeader, type PageTab } from "@/components/catalog/PhotoHeader";
 import { ProductList } from "@/components/catalog/ProductList";
 import { ProductShelf } from "@/components/home/ProductForms";
 import { ProductPromises } from "@/components/product/ProductSeller";
@@ -9,7 +9,9 @@ import { ReportLink } from "@/components/safety";
 import { StoreAbout } from "@/components/store/StoreAbout";
 import { reviewedProducts, StoreReviews } from "@/components/store/StoreReviews";
 import { StoreShelves, type StoreShelf } from "@/components/store/StoreShelves";
-import { coverHeight, StoreTop, StoreWaiting, type StoreSide } from "@/components/store/StorefrontExperience";
+import { coverHeight } from "@/components/store/PlaceCard";
+import { PlaceWaiting } from "@/components/store/PlaceWaiting";
+import { StoreTop, type StoreSide } from "@/components/store/StorefrontExperience";
 import StoreVouchersStrip from "@/components/store/StoreVouchersStrip";
 import { Button, discountPercent, EmptyState, ErrorState, IconButton, ScreenHeader, SectionHeader } from "@/components/ui";
 import { useProfile } from "@/context/ProfileContext";
@@ -18,6 +20,7 @@ import type { CatalogProductItem } from "@/hooks/useCatalog";
 import { useStore, type StoreItem } from "@/hooks/useCommerce";
 import { useDeliveryPriceFrom } from "@/hooks/useDeliveryQuote";
 import { useInfiniteCatalogProducts } from "@/hooks/useInfiniteCatalogProducts";
+import { usePinnedTabs } from "@/hooks/usePinnedTabs";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { useStoreSections } from "@/hooks/useStoreSections";
 import { useStoreServices } from "@/hooks/useStoreServices";
@@ -28,8 +31,8 @@ import { goBackOr } from "@/utils/navigation";
 import { shareStore } from "@/utils/shareStore";
 import { storefrontLayout } from "@/utils/storefrontLayout";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, StyleSheet, useWindowDimensions, View, type FlatList } from "react-native";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const back = () => goBackOr(router, { fallback: "/(root)/screens/stores/stores" });
@@ -55,16 +58,7 @@ export default function StoreScreen() {
   const [shelf, setShelf] = useState(ALL);
   const { height } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
-  const [scrollY] = useState(() => new Animated.Value(0));
-  const list = useRef<FlatList<CatalogProductItem>>(null);
-  const tabsAt = useRef(Infinity);
-  const [pinned, setPinned] = useState(false);
-  const covered = top + PHOTO_HEADER;
-
-  useEffect(() => {
-    const id = scrollY.addListener(({ value }) => setPinned(value >= tabsAt.current - covered));
-    return () => scrollY.removeListener(id);
-  }, [covered, scrollY]);
+  const { scrollY, listRef, covered, pinned, onTabsLayout, toTabs } = usePinnedTabs<CatalogProductItem>();
 
   // What the card already knew, so the cover and name are there while the rest loads.
   const known = useMemo<StoreItem | null>(() => {
@@ -111,7 +105,7 @@ export default function StoreScreen() {
       </View>
     );
   }
-  if (!store) return <StoreWaiting inset={pad} width={width} onBack={back} />;
+  if (!store) return <PlaceWaiting label="Loading the shop" inset={pad} width={width} onBack={back} />;
 
   const waiting = !loaded || pages.isLoading;
   const layout = storefrontLayout({
@@ -144,7 +138,7 @@ export default function StoreScreen() {
   /** Opens a part of the page and brings its start under the tabs, when they have been passed. */
   const go = (next: StoreSide, bring = pinned) => {
     setPicked(next);
-    if (bring) list.current?.scrollToOffset({ offset: Math.max(0, tabsAt.current - covered), animated: !pinned });
+    if (bring) toTabs(!pinned);
   };
 
   const section = sections.find(({ id }) => id === shelf);
@@ -199,7 +193,7 @@ export default function StoreScreen() {
         {pinned && loaded && sides.length > 1 ? <PageTabs tabs={sides} at={side} onPick={go} /> : null}
       </PhotoHeader>
       <ProductList
-        listRef={list}
+        listRef={listRef}
         scrollY={scrollY}
         products={shopping ? shown : []}
         isLoading={waiting && shopping}
@@ -242,9 +236,7 @@ export default function StoreScreen() {
             {loaded && sides.length > 1 ? (
               <View
                 style={styles.tabs}
-                onLayout={(event) => {
-                  tabsAt.current = event.nativeEvent.layout.y;
-                }}
+                onLayout={onTabsLayout}
               >
                 <PageTabs tabs={sides} at={side} onPick={go} />
               </View>

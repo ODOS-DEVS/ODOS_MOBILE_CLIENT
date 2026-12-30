@@ -1,16 +1,21 @@
-import { useMarkets, useStores, type MarketItem } from "@/hooks/useCommerce";
+import { useMarkets, useStores, type MarketItem, type StoreItem } from "@/hooks/useCommerce";
 import { useMemo } from "react";
 
-export type CountedMarket = MarketItem & { storeCount: number };
+export type CountedMarket = MarketItem & { stores: StoreItem[] };
 
-/** Markets and how many shops trade in each. The API gives the shops their market, not the markets their shops. */
+const NONE: StoreItem[] = [];
+
+/**
+ * Markets, each with the shops trading in it. The API gives the shops their
+ * market, not the markets their shops, and leaves out shops with nothing on sale.
+ */
 export function useMarketsWithCounts() {
   const { markets, isLoading, problem, refresh } = useMarkets();
   const { stores, isLoading: storesLoading, refresh: refreshStores } = useStores({});
   const counted = useMemo<CountedMarket[]>(() => {
-    const counts = new Map<string, number>();
-    for (const { marketSlug } of stores) if (marketSlug) counts.set(marketSlug, (counts.get(marketSlug) ?? 0) + 1);
-    return markets.map((market) => ({ ...market, storeCount: counts.get(market.slug) ?? 0 }));
+    const trading = new Map<string, StoreItem[]>();
+    for (const store of stores) if (store.marketSlug) trading.set(store.marketSlug, [...(trading.get(store.marketSlug) ?? []), store]);
+    return markets.map((market) => ({ ...market, stores: trading.get(market.slug) ?? NONE }));
   }, [markets, stores]);
   return {
     markets: counted,

@@ -1,22 +1,28 @@
-import MarketCard from "@/components/cards/MarketCard";
-import { EmptyState, ErrorState, ScreenHeader, Skeleton } from "@/components/ui";
+import MarketCard, { QuietMarket } from "@/components/cards/MarketCard";
+import { EmptyState, ErrorState, ListRow, RowGroup, ScreenHeader, SectionHeader, Skeleton } from "@/components/ui";
 import { radius } from "@/constants/theme";
+import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useMarketsWithCounts } from "@/hooks/useMarketsWithCounts";
 import { useResponsive } from "@/styles/responsive";
+import { router } from "expo-router";
 import React, { useMemo, useState } from "react";
-import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
-/** Every market, one to a line, or two on a tablet. */
+const GAP = 12;
+
+/** Every market: the ones people sell in by their shops' photos, then the ones still waiting for a shop. */
 export default function MarketsScreen() {
   const { colors } = useTheme();
+  const { user } = useAuth();
   const { width, horizontalPadding: pad, isTablet } = useResponsive();
   const { markets, isLoading, problem, refresh } = useMarketsWithCounts();
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const columns = isTablet ? 2 : 1;
-  const card = Math.floor((width - pad * 2 - GAP * (columns - 1)) / columns);
-  // Markets with someone trading in them come first; the rest are still named.
-  const sorted = useMemo(() => [...markets].sort((a, b) => Number(b.storeCount > 0) - Number(a.storeCount > 0)), [markets]);
+  const room = width - pad * 2;
+  const across = (columns: number) => Math.floor((room - GAP * (columns - 1)) / columns);
+  // The busiest first.
+  const trading = useMemo(() => markets.filter(({ stores }) => stores.length).sort((a, b) => b.stores.length - a.stores.length), [markets]);
+  const quiet = useMemo(() => markets.filter(({ stores }) => !stores.length), [markets]);
 
   const pull = async () => {
     setIsRefreshing(true);
@@ -26,42 +32,62 @@ export default function MarketsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="Markets" subtitle={markets.length ? `${markets.length} ${markets.length === 1 ? "market" : "markets"}` : undefined} />
-      <FlatList
-        key={columns}
-        data={sorted}
-        keyExtractor={(market) => market.id}
-        numColumns={columns}
-        columnWrapperStyle={columns > 1 ? { gap: GAP } : undefined}
-        contentContainerStyle={[styles.list, { paddingHorizontal: pad }]}
-        ItemSeparatorComponent={Space}
+      <ScreenHeader title="Markets" subtitle="Shop your favourite markets from home" />
+      <ScrollView
         showsVerticalScrollIndicator={false}
-        renderItem={({ item }) => <MarketCard market={item} width={card} />}
+        contentContainerStyle={[styles.page, { paddingHorizontal: pad }]}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void pull()} tintColor={colors.muted} />}
-        ListEmptyComponent={
+      >
+        {!markets.length || isLoading ? (
           isLoading ? (
-            <View accessibilityLabel="Loading markets" style={styles.waiting}>
-              {Array.from({ length: 6 }, (_, index) => (
-                <Skeleton key={index} height={90} round={radius.lg} />
+            <View accessibilityLabel="Loading markets" style={styles.grid}>
+              {[0, 1, 2].map((index) => (
+                <Skeleton key={index} height={220} round={radius.lg} />
               ))}
             </View>
           ) : problem ? (
             <ErrorState error={problem} onRetry={() => void refresh()} />
           ) : (
-            <EmptyState icon="store" title="No markets yet" message="They will appear here as vendors join from them." />
+            <EmptyState icon="store" title="No markets yet" message="They will appear here as shops join from them." />
           )
-        }
-      />
+        ) : (
+          <>
+            {trading.length ? (
+              <View style={styles.grid}>
+                {trading.map((market) => (
+                  <MarketCard key={market.id} market={market} width={across(isTablet ? 2 : 1)} />
+                ))}
+              </View>
+            ) : null}
+            {quiet.length ? (
+              <View>
+                <SectionHeader title={trading.length ? "More markets" : "Our markets"} description="Nothing on sale here yet." />
+                <View style={styles.grid}>
+                  {quiet.map((market) => (
+                    <QuietMarket key={market.id} market={market} width={across(isTablet ? 3 : 2)} />
+                  ))}
+                </View>
+              </View>
+            ) : null}
+            {user?.vendorStatus === "approved" ? null : (
+              <RowGroup>
+                <ListRow
+                  icon="store"
+                  title="Do you sell in a market?"
+                  description="Open your shop on ODOS"
+                  onPress={() => router.push(user?.vendorStatus ? "/vendor/application-status" : "/vendor/apply")}
+                />
+              </RowGroup>
+            )}
+          </>
+        )}
+      </ScrollView>
     </View>
   );
 }
 
-const GAP = 12;
-const Space = () => <View style={styles.space} />;
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  list: { paddingTop: 4, paddingBottom: 96 },
-  space: { height: GAP },
-  waiting: { gap: GAP },
+  page: { gap: 26, paddingTop: 4, paddingBottom: 96 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: GAP },
 });
