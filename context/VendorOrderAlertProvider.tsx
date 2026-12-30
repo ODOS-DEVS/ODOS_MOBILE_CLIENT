@@ -154,14 +154,24 @@ export function VendorOrderAlertProvider({ children }: { children: React.ReactNo
     const refresh = () => {
       const store = useVendorOrdersStore.getState();
       void store.refreshSummary(token);
-      void store.load(token, "new");
       void store.load(token, "active");
+      return store.load(token, "new");
     };
-    refresh();
+    // Nobody rang for an order that came while the connection was down. The newest speaks for them all.
+    const catchUp = async () => {
+      const { byId: before, queues } = useVendorOrdersStore.getState();
+      const knewAll = queues.new.loaded && !queues.new.hasMore;
+      await refresh();
+      if (!knewAll) return;
+      const { byId, queues: now } = useVendorOrdersStore.getState();
+      const missed = now.new.ids.filter((id) => !before[id]).pop();
+      if (missed) triggerVendorOrderAlert({ ...vendorOrderAlertToPayload(byId[missed]), kind: "new" });
+    };
+    void refresh();
     const listener = AppState.addEventListener("change", (state) => {
-      if (state === "active") refresh();
+      if (state === "active") void refresh();
     });
-    const stopResumed = subscribe(CONNECTION_RESUMED, refresh);
+    const stopResumed = subscribe(CONNECTION_RESUMED, () => void catchUp());
     return () => {
       listener.remove();
       stopResumed();
