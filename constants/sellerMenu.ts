@@ -64,7 +64,7 @@ export const SELLER_MENU: { label: string; items: SellerMenuItem[] }[] = [
     label: "Business",
     items: [
       { href: "/vendor/wallet", label: "Earnings", icon: "wallet" },
-      { href: "/vendor/store", label: "Store profile", icon: "store" },
+      { href: "/vendor/store", label: "Shop profile", icon: "store" },
       { href: "/vendor/delivery", label: "Delivery", icon: "truck", requires: "products" },
       { href: "/vendor/notifications", label: "Notifications", icon: "bell", count: "notifications", countLabel: "unread" },
       { href: "/vendor/settings", label: "Settings", icon: "settings" },

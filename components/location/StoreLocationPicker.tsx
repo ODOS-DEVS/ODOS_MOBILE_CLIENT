@@ -157,7 +157,7 @@ export default function StoreLocationPicker({
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== "granted") {
-        setLocationError("Allow location access to pin your store, or type the address instead.");
+        setLocationError("Allow location access to pin your shop, or type the address instead.");
         return;
       }
 
@@ -211,8 +211,8 @@ export default function StoreLocationPicker({
       if (!coords) {
         setLocationError(
           looksLikeGhanaGpsCode(query)
-            ? "We couldn’t find that GhanaPost code. Tap “I’m at my store” when you are there."
-            : "We couldn’t find that address. Tap “I’m at my store” when you are there.",
+            ? "We couldn’t find that GhanaPost code. Tap “I’m at my shop” when you are there."
+            : "We couldn’t find that address. Tap “I’m at my shop” when you are there.",
         );
         return;
       }
@@ -256,7 +256,7 @@ export default function StoreLocationPicker({
         <Icon name={hasPin ? "map-pin" : "map"} size={20} color={hasPin ? colors.success : colors.muted} />
         <View style={styles.pinWords}>
           <Txt variant="label" accessibilityLiveRegion="polite">
-            {hasPin ? "Store pinned" : "Store not pinned yet"}
+            {hasPin ? "Shop pinned" : "Shop not pinned yet"}
           </Txt>
           <Txt variant="small" color="muted">
             {hasPin
@@ -267,7 +267,7 @@ export default function StoreLocationPicker({
       </View>
       <View style={styles.buttons}>
         <Button
-          label="I’m at my store"
+          label="I’m at my shop"
           icon="locate-fixed"
           variant="outline"
           loading={isLocating}

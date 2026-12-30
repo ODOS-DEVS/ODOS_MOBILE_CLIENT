@@ -74,7 +74,7 @@ export default function StoreChatScreen() {
 
   const reload = () => void (selling ? loadVendorThreads : loadCustomerThreads)({ silent: true });
   const store = thread?.store;
-  const name = (selling ? thread?.counterpart.name : store?.title) || params.vendorName || (selling ? "Shopper" : "Store");
+  const name = (selling ? thread?.counterpart.name : store?.title) || params.vendorName || (selling ? "Shopper" : "Shop");
 
   return (
     <ConversationFrame>

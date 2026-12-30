@@ -80,7 +80,7 @@ export function StoreStep({ draft, change, problem }: StepProps) {
   return (
     <View>
       <TextField
-        label={shop ? "Store name" : "Trading name"}
+        label={shop ? "Shop name" : "Trading name"}
         value={draft.storeName}
         onChangeText={(storeName) => change({ storeName })}
         maxLength={160}
@@ -89,18 +89,18 @@ export function StoreStep({ draft, change, problem }: StepProps) {
         errorMessage={problem("storeName")}
       />
       <TextField
-        label={shop ? "Store description" : "Short introduction"}
+        label={shop ? "Shop description" : "Short introduction"}
         value={draft.storeDescription}
         onChangeText={(storeDescription) => change({ storeDescription })}
         multiline
         numberOfLines={3}
         maxLength={255}
-        placeholder={shop ? "What shoppers will find in your store" : "One or two lines a customer reads before they contact you"}
+        placeholder={shop ? "What shoppers will find in your shop" : "One or two lines a customer reads before they contact you"}
         errorMessage={problem("storeDescription")}
       />
       <RegionCityFields region={draft.region} city={draft.city} onChange={change} errors={{ region: problem("region"), city: problem("city") }} />
       {shop ? (
-        <Ask label="Preferred market" hint="Shoppers can browse stores by market." error={problem("marketId")}>
+        <Ask label="Preferred market" hint="Shoppers can browse shops by market." error={problem("marketId")}>
           {markets.length ? (
             <View style={styles.chips}>
               {markets.map((market) => (

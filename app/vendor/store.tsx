@@ -87,7 +87,7 @@ export default function VendorStoreScreen() {
   return (
     <SellerScreen>
       {error && !isLoading ? (
-        <ErrorState title="We couldn’t load your store" onRetry={() => void fetchStoreProfile(session)} />
+        <ErrorState title="We couldn’t load your shop" onRetry={() => void fetchStoreProfile(session)} />
       ) : (
         <SellerSkeleton />
       )}
@@ -143,7 +143,7 @@ function StoreProfile({ store, session, part }: { store: ManagedStoreProfile; se
       setSaved(true);
       showSuccessToast("Your shop page is updated");
     } catch (error) {
-      showErrorToast(error instanceof Error ? error.message : "We couldn’t save your store. Try again.");
+      showErrorToast(error instanceof Error ? error.message : "We couldn’t save your shop. Try again.");
     }
   };
 
@@ -187,7 +187,7 @@ function StoreProfile({ store, session, part }: { store: ManagedStoreProfile; se
       { part: "verify", icon: "badge-check", now: { verified: "Verified", pending: "ODOS is checking your certificate", unverified: "Add your business certificate" }[store.verificationStatus] },
     ];
     return (
-      <SellerScreen title="Store profile" footer={footer}>
+      <SellerScreen title="Shop profile" footer={footer}>
         <SellerScroll gap={14}>
           {preview}
           <Button label="Open it as a shopper" icon="eye" variant="outline" full onPress={() => router.push(`/screens/stores/${store.id}` as never)} />
@@ -208,7 +208,7 @@ function StoreProfile({ store, session, part }: { store: ManagedStoreProfile; se
         {part === "about" ? (
           <View>
             <TextField
-              label="Store name"
+              label="Shop name"
               value={form.name}
               onChangeText={(name) => change({ name })}
               errorMessage={errors.name}
@@ -290,7 +290,7 @@ function StoreProfile({ store, session, part }: { store: ManagedStoreProfile; se
               maxLength={255}
             />
             <ToggleRow
-              title="Show these on my store page"
+              title="Show these on my shop page"
               description="Shoppers can always reach you in ODOS chat, which keeps your number private."
               value={form.contactPublic}
               onChange={(contactPublic) => change({ contactPublic })}
@@ -315,7 +315,7 @@ function StoreProfile({ store, session, part }: { store: ManagedStoreProfile; se
               placeholder="Not in a listed market"
               options={marketOptions}
               onChange={(marketId) => change({ marketId })}
-              helperText="Shoppers looking at a market see the stores in it."
+              helperText="Shoppers looking at a market see the shops in it."
             />
           </View>
         ) : null}
@@ -337,7 +337,7 @@ function StoreProfile({ store, session, part }: { store: ManagedStoreProfile; se
           <View>
             <ToggleRow
               title="Close the shop for now"
-              description="Shoppers can still see your store and products, but can’t order."
+              description="Shoppers can still see your shop and products, but can’t order."
               value={Boolean(form.isOnVacation)}
               onChange={(isOnVacation) => change({ isOnVacation })}
               style={styles.flushRow}
@@ -349,7 +349,7 @@ function StoreProfile({ store, session, part }: { store: ManagedStoreProfile; se
                 value={form.vacationMessage}
                 onChangeText={(vacationMessage) => change({ vacationMessage })}
                 placeholder="Back on the 14th. Thanks for your patience."
-                helperText="Shown on your store page while you’re away."
+                helperText="Shown on your shop page while you’re away."
                 maxLength={VACATION_MESSAGE_MAX}
                 multiline
               />

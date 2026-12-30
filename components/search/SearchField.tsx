@@ -26,7 +26,7 @@ type SearchFieldProps = {
 };
 
 export default function SearchField({
-  placeholder = "Search products and stores",
+  placeholder = "Search products and shops",
   value = "",
   onChangeText,
   onPress,

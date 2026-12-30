@@ -14,8 +14,9 @@ export function useMarketsWithCounts() {
   const { stores, isLoading: storesLoading, refresh: refreshStores } = useStores({});
   const counted = useMemo<CountedMarket[]>(() => {
     const trading = new Map<string, StoreItem[]>();
-    for (const store of stores) if (store.marketSlug) trading.set(store.marketSlug, [...(trading.get(store.marketSlug) ?? []), store]);
-    return markets.map((market) => ({ ...market, stores: trading.get(market.slug) ?? NONE }));
+    // By id: a shop can still carry the name its market had before a rename.
+    for (const store of stores) if (store.marketId) trading.set(store.marketId, [...(trading.get(store.marketId) ?? []), store]);
+    return markets.map((market) => ({ ...market, stores: trading.get(market.id) ?? NONE }));
   }, [markets, stores]);
   return {
     markets: counted,

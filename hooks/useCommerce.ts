@@ -18,6 +18,7 @@ export type StoreItem = {
   status?: string;
   category?: string;
   audienceSlugs?: string[];
+  marketId?: string;
   marketSlug?: string;
   imageKey?: string;
   imageUrl?: string;
@@ -78,6 +79,7 @@ export type StoreApiItem = {
   status: string;
   category: string | null;
   audience_slugs?: string[] | null;
+  market_id?: string | null;
   market_slug: string | null;
   image_key: string;
   image_url?: string | null;
@@ -130,6 +132,7 @@ export function mapStore(item: StoreApiItem): StoreItem {
     status: item.status,
     category: item.category ?? undefined,
     audienceSlugs: item.audience_slugs ?? undefined,
+    marketId: item.market_id ?? undefined,
     marketSlug: item.market_slug ?? undefined,
     imageKey: item.image_key || item.image_banner_key || undefined,
     imageUrl: resolvedPrimaryImageUrl,

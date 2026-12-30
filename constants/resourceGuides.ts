@@ -97,7 +97,7 @@ export const RESOURCE_GUIDES: Guide[] = [
       {
         title: "Find something to buy",
         body: [
-          "There are three ways in. Search by product or store name, browse the category tabs, or open Markets to shop a specific seller's storefront.",
+          "There are three ways in. Search by product or shop name, browse the category tabs, or open Markets to shop a specific seller's storefront.",
           "You can browse all of this as a guest. You only need an account once you check out.",
         ],
         action: { label: "Browse markets", href: "/(root)/screens/stores/stores" },
@@ -113,7 +113,7 @@ export const RESOURCE_GUIDES: Guide[] = [
         title: "Add it to your cart",
         body: [
           "Pick your variant and quantity, then add to cart. Not ready to buy? Save it to your wishlist instead and come back later.",
-          "Your cart groups items by store. Each store you buy from becomes its own package with its own delivery, which is why a single order can arrive in more than one drop.",
+          "Your cart groups items by shop. Each shop you buy from becomes its own package with its own delivery, which is why a single order can arrive in more than one drop.",
         ],
         action: { label: "Open cart", href: "/(root)/(tabs)/cart" },
       },
@@ -162,12 +162,12 @@ export const RESOURCE_GUIDES: Guide[] = [
     icon: "search-outline",
     minutes: 3,
     intro:
-      "ODOS carries a lot of stores. These are the different ways to cut through them depending on whether you know exactly what you want or are just looking.",
+      "ODOS carries a lot of shops. These are the different ways to cut through them depending on whether you know exactly what you want or are just looking.",
     steps: [
       {
         title: "Search when you know what you want",
         body: [
-          "The search bar matches product names and store names, so it works whether you are after \"running shoes\" or a shop you have bought from before.",
+          "The search bar matches product names and shop names, so it works whether you are after \"running shoes\" or a shop you have bought from before.",
         ],
         action: { label: "Open search", href: "/(root)/screens/search" },
       },
@@ -179,9 +179,9 @@ export const RESOURCE_GUIDES: Guide[] = [
         action: { label: "Browse categories", href: "/(root)/(tabs)/category" },
       },
       {
-        title: "Shop a specific market or store",
+        title: "Shop a specific market or shop",
         body: [
-          "Markets group sellers the way a physical market does. Open one to see its stores, or open a store to see everything it sells in one place.",
+          "Markets group sellers the way a physical market does. Open one to see its shops, or open a shop to see everything it sells in one place.",
           "There is also a map view if you would rather find sellers by where they actually are.",
         ],
         action: { label: "Open markets", href: "/(root)/screens/stores/stores" },
@@ -448,9 +448,9 @@ export const RESOURCE_GUIDES: Guide[] = [
         ],
       },
       {
-        title: "Multi-store orders",
+        title: "Multi-shop orders",
         body: [
-          "Buying from several stores in one checkout creates one order with several packages. The breakdown on the checkout screen shows what is coming from where.",
+          "Buying from several shops in one checkout creates one order with several packages. The breakdown on the checkout screen shows what is coming from where.",
         ],
         action: { label: "Open cart", href: "/(root)/(tabs)/cart" },
       },
@@ -653,7 +653,7 @@ export const RESOURCE_GUIDES: Guide[] = [
       {
         title: "Ask the seller about their products",
         body: [
-          "Sizing, materials, stock, what a store actually has on the shelf — the seller knows and support does not. Tap Chat on a product or store page to reach them.",
+          "Sizing, materials, stock, what a shop actually has on the shelf — the seller knows and support does not. Tap Chat on a product or shop page to reach them.",
         ],
       },
       {
@@ -815,25 +815,25 @@ export const RESOURCE_GUIDES: Guide[] = [
     icon: "storefront-outline",
     minutes: 4,
     intro:
-      "Any ODOS account can apply to sell. Approval turns on a separate Seller Center for managing your store alongside your normal shopping.",
+      "Any ODOS account can apply to sell. Approval turns on a separate Seller Center for managing your shop alongside your normal shopping.",
     steps: [
       {
         title: "Have your details ready",
         body: [
-          "The application asks for your business name and description, a business contact number, the store name customers will see, and your region and city.",
-          "You also pick the market your store belongs to, which is how buyers browsing that market find you.",
+          "The application asks for your business name and description, a business contact number, the shop name customers will see, and your region and city.",
+          "You also pick the market your shop belongs to, which is how buyers browsing that market find you.",
         ],
       },
       {
         title: "Prepare your images",
         body: [
-          "Three uploads: a store logo, a store banner, and a photo of your shop. These are the first thing a buyer sees, so use clear, well-lit images rather than placeholders you mean to replace later.",
+          "Three uploads: a shop logo, a shop banner, and a photo of your shop. These are the first thing a buyer sees, so use clear, well-lit images rather than placeholders you mean to replace later.",
         ],
       },
       {
         title: "Submit the application",
         body: [
-          "Fill it in and send it. A store description is optional, but it gives buyers a reason to trust a shop they have not bought from before.",
+          "Fill it in and send it. A shop description is optional, but it gives buyers a reason to trust a shop they have not bought from before.",
         ],
         action: { label: "Apply to sell", href: "/vendor/apply", requiresAuth: true },
       },

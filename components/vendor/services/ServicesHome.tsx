@@ -90,7 +90,7 @@ function SwitchOn({ state, onDone }: { state: ProviderState; onDone: (state: Pro
       action={{ label: "Switch services on", loading: busy, onPress: () => void start() }}
     />
   ) : (
-    <EmptyState icon="store" title="Set up your store first" message="You need a store before you can list services." action={{ label: "Set up your store", onPress: () => go("/vendor/store") }} />
+    <EmptyState icon="store" title="Set up your shop first" message="You need a shop before you can list services." action={{ label: "Set up your shop", onPress: () => go("/vendor/store") }} />
   );
 }
 

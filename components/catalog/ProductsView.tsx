@@ -43,7 +43,7 @@ export function ProductsView({ preset }: { preset?: "new" | "popular" }) {
   const title =
     filters.subcategory ??
     categories.find(({ slug }) => slug === filters.category)?.title ??
-    (filters.store ? `Products from ${stores.find(({ id }) => id === filters.store)?.title ?? "this store"}` : undefined) ??
+    (filters.store ? `Products from ${stores.find(({ id }) => id === filters.store)?.title ?? "this shop"}` : undefined) ??
     (tag === "new" ? "New arrivals" : tag === "popular" ? "Popular products" : flashEvent ? "Flash sale" : "All products");
   const waiting = pages.isLoading || (pages.isCollecting && !products.length);
 

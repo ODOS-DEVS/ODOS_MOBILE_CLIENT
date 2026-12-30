@@ -4,7 +4,10 @@ import { buildCatalogProductsUrl, fetchJsonCached, productsStaleTimeMs } from "@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /** The most shops asked at once. The rest are a tap away. */
-const SHOPS = 10;
+const SHOPS = 12;
+
+/** Enough from each shop to fill its row. */
+export const MARKET_TASTE = 20;
 
 /** One from each shop in turn, so no shop buries the others. */
 function deal(shops: CatalogProductItem[][]) {

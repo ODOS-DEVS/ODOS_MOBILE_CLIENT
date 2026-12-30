@@ -74,7 +74,7 @@ export default function VendorApplicationStatusScreen() {
         {application ? (
           <SellerSection title="What you sent" gap={0}>
             <FigureLine label="Business name" value={application.businessName} />
-            <FigureLine label={application.offerings.includes("products") ? "Store name" : "Trading name"} value={application.storeName} />
+            <FigureLine label={application.offerings.includes("products") ? "Shop name" : "Trading name"} value={application.storeName} />
             <FigureLine label="What you do" value={application.offerings.length > 1 ? "Products and services" : application.offerings[0] === "services" ? "Services" : "Products"} />
             <FigureLine label={application.offerings.includes("products") ? "Category" : "Main trade"} value={application.businessCategory} />
             <FigureLine label="Where you are" value={[application.city, application.region].filter(Boolean).join(", ")} />

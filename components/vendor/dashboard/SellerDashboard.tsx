@@ -143,7 +143,7 @@ function Today() {
 
       {store?.isOnVacation || t.isOnVacation ? (
         <RowGroup>
-          <ListRow icon="sun" title="Your store isn’t taking orders" description="Vacation mode is on. Turn it off when you’re back." onPress={() => open("/vendor/store")} />
+          <ListRow icon="sun" title="Your shop isn’t taking orders" description="Vacation mode is on. Turn it off when you’re back." onPress={() => open("/vendor/store")} />
         </RowGroup>
       ) : null}
 
@@ -177,7 +177,7 @@ function Today() {
           ...(products ? [{ icon: "plus", label: "Add product", href: "/vendor/products/new" } as const] : []),
           ...(services ? [{ icon: "wrench", label: "Add service", href: "/vendor/services" } as const] : []),
           ...(products ? [{ icon: "ticket", label: "New voucher", href: "/vendor/vouchers?new=1" } as const] : []),
-          ...(store ? [{ icon: "store", label: "View store", href: `/screens/stores/${store.id}` } as const] : []),
+          ...(store ? [{ icon: "store", label: "View shop", href: `/screens/stores/${store.id}` } as const] : []),
         ]}
       />
 

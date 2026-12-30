@@ -11,7 +11,7 @@ import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
 const GAP = 12;
 
-/** Every market: the ones people sell in by their shops' photos, then the ones still waiting for a shop. */
+/** Every market: the ones people sell in by what is on sale there, then the ones still waiting for a shop. */
 export default function MarketsScreen() {
   const { colors } = useTheme();
   const { user } = useAuth();
@@ -42,7 +42,7 @@ export default function MarketsScreen() {
           isLoading ? (
             <View accessibilityLabel="Loading markets" style={styles.grid}>
               {[0, 1, 2].map((index) => (
-                <Skeleton key={index} height={220} round={radius.lg} />
+                <Skeleton key={index} height={140} round={radius.lg} />
               ))}
             </View>
           ) : problem ? (
@@ -53,7 +53,7 @@ export default function MarketsScreen() {
         ) : (
           <>
             {trading.length ? (
-              <View style={styles.grid}>
+              <View style={[styles.grid, styles.trading]}>
                 {trading.map((market) => (
                   <MarketCard key={market.id} market={market} width={across(isTablet ? 2 : 1)} />
                 ))}
@@ -89,5 +89,6 @@ export default function MarketsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   page: { gap: 26, paddingTop: 4, paddingBottom: 96 },
+  trading: { rowGap: 28 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: GAP },
 });

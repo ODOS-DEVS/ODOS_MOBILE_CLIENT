@@ -34,7 +34,7 @@ export default function VendorChatsScreen() {
         empty={{
           icon: "message-circle",
           title: "No messages yet",
-          message: "When shoppers message your store, the conversation appears here.",
+          message: "When shoppers message your shop, the conversation appears here.",
           action: { label: "Message ODOS", onPress: messageOdos },
         }}
       />

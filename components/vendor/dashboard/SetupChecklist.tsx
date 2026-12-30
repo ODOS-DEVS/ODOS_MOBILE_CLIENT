@@ -14,7 +14,7 @@ export function SetupChecklist({ steps, onHide }: { steps: SetupStep[]; onHide: 
   const done = steps.filter((step) => step.done).length;
   if (!next) return null;
   return (
-    <SellerSection title="Get your store ready">
+    <SellerSection title="Get your shop ready">
       <View>
         <StateCard note={`${done} of ${steps.length} done`} title={next.title} body={next.detail}>
           <StepBar done={done} of={steps.length} label={`${done} of ${steps.length} steps done`} />

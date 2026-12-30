@@ -60,7 +60,7 @@ export default function VendorSectionsScreen() {
       const saved = await changeSection(session.accessToken, section.id, { isActive: !section.isActive });
       sections.setData((now) => now?.map((entry) => (entry.id === saved.id ? saved : entry)));
       setMore(null);
-      showSuccessToast(saved.isActive ? "Shoppers can see it again" : "Hidden from your store page");
+      showSuccessToast(saved.isActive ? "Shoppers can see it again" : "Hidden from your shop page");
     });
   const remove = async (section: StoreSection) => {
     setMore(null);
@@ -96,7 +96,7 @@ export default function VendorSectionsScreen() {
             </View>
           ) : rows.length ? (
             <>
-              <Txt variant="small" color="muted">Rows on your store page, in this order.</Txt>
+              <Txt variant="small" color="muted">Rows on your shop page, in this order.</Txt>
               <View>
                 {rows.map((section) => (
                   <Animated.View key={section.id} layout={calm ? undefined : LinearTransition.duration(220)} style={styles.row}>
@@ -120,7 +120,7 @@ export default function VendorSectionsScreen() {
                   </Animated.View>
                 ))}
               </View>
-              {storeId ? <Button label="See your store page" icon="store" variant="outline" onPress={() => router.push(`/screens/stores/${storeId}` as never)} /> : null}
+              {storeId ? <Button label="See your shop page" icon="store" variant="outline" onPress={() => router.push(`/screens/stores/${storeId}` as never)} /> : null}
             </>
           ) : (
             <EmptyState

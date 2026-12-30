@@ -23,7 +23,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-account-2",
     category: "Get started",
     question: "Do I need an account to shop on ODOS?",
-    answer: ["You can browse stores and products as a guest.", "Sign in to save addresses, track orders, use vouchers, and chat with stores."],
+    answer: ["You can browse shops and products as a guest.", "Sign in to save addresses, track orders, use vouchers, and chat with shops."],
   },
   {
     id: "faq-orders-1",
@@ -31,7 +31,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: "How do I track my order?",
     answer: [
       "Open Orders from your account and choose the order you want.",
-      "You'll see where it is now, the full breakdown, and store chat if you need help. When an ODOS rider is bringing it, you can watch them on the map.",
+      "You'll see where it is now, the full breakdown, and shop chat if you need help. When an ODOS rider is bringing it, you can watch them on the map.",
     ],
   },
   {
@@ -39,8 +39,8 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Orders",
     question: "Can I cancel an order?",
     answer: [
-      "If the store has not started preparing it yet, open the order and choose Cancel order.",
-      "Once a store starts preparing your order, message the store from the order page instead.",
+      "If the shop has not started preparing it yet, open the order and choose Cancel order.",
+      "Once a shop starts preparing your order, message the shop from the order page instead.",
     ],
   },
   {
@@ -106,7 +106,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-returns-1",
     category: "Returns",
     question: "How do I start a return?",
-    answer: ["Open Returns in your account and pick the delivered item.", "Explain the issue and send it. The store or the ODOS team will review your request."],
+    answer: ["Open Returns in your account and pick the delivered item.", "Explain the issue and send it. The shop or the ODOS team will review your request."],
   },
   {
     id: "faq-returns-2",
@@ -120,14 +120,14 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: "faq-markets-1",
     category: "Markets",
-    question: "How do I find stores in my city?",
-    answer: ["Open Market, or search for a store by name.", "Use the category and market filters to narrow down fashion, electronics, beauty and more."],
+    question: "How do I find shops in my city?",
+    answer: ["Open Market, or search for a shop by name.", "Use the category and market filters to narrow down fashion, electronics, beauty and more."],
   },
   {
     id: "faq-markets-2",
     category: "Markets",
-    question: "Can I chat with a store before buying?",
-    answer: ["Yes. Open a product or store page and choose Chat to message the vendor directly.", "Your conversations stay under Chats in your account."],
+    question: "Can I chat with a shop before buying?",
+    answer: ["Yes. Open a product or shop page and choose Chat to message the vendor directly.", "Your conversations stay under Chats in your account."],
   },
 ];
 

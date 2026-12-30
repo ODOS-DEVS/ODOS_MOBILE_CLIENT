@@ -43,7 +43,7 @@ export function CartShopGroup({
         <Press
           sink={0.99}
           accessibilityLabel={group.name}
-          accessibilityHint="Opens the store"
+          accessibilityHint="Opens the shop"
           onPress={() => router.push({ pathname: "/(root)/screens/stores/[id]", params: { id: store.id } })}
           style={styles.head}
         >

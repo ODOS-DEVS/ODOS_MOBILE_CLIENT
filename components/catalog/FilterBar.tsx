@@ -140,7 +140,7 @@ export function FilterBar({ filters, onChange, options, inset, resultLabel }: Pr
           <Choices title="Type" items={types.map((type) => ({ value: type, label: type }))} value={filters.subcategory} onPick={(subcategory) => set({ subcategory })} />
         ) : null}
         {options.stores?.length ? (
-          <Choices title="Store" items={options.stores.map(({ id, title }) => ({ value: id, label: title }))} value={filters.store} onPick={(next) => set({ store: next })} />
+          <Choices title="Shop" items={options.stores.map(({ id, title }) => ({ value: id, label: title }))} value={filters.store} onPick={(next) => set({ store: next })} />
         ) : null}
       </Sheet>
     </View>

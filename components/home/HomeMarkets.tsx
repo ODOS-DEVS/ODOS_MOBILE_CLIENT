@@ -4,6 +4,7 @@ import { useMarketsWithCounts } from "@/hooks/useMarketsWithCounts";
 import { MARKETS_SHOWN, pinned } from "@/utils/homeRows";
 import { router } from "expo-router";
 import React from "react";
+import { StyleSheet, View } from "react-native";
 
 export function HomeMarkets({ config, inset }: HomeSectionProps) {
   const { markets } = useMarketsWithCounts();
@@ -19,9 +20,16 @@ export function HomeMarkets({ config, inset }: HomeSectionProps) {
     >
       <Shelf inset={inset}>
         {shown.map((market) => (
-          <MarketCard key={market.id} market={market} width={252} />
+          <View key={market.id} style={styles.market}>
+            <MarketCard market={market} width={252} />
+          </View>
         ))}
       </Shelf>
     </HomeSection>
   );
 }
+
+const styles = StyleSheet.create({
+  // Their photos sit close together, so the markets need more room between them.
+  market: { marginRight: 12 },
+});
