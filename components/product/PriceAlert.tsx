@@ -1,4 +1,4 @@
-import { formatMoney, ToggleRow } from "@/components/ui";
+import { formatPrice, ToggleRow } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { apiJson } from "@/services/apiClient";
@@ -41,7 +41,7 @@ export function PriceAlert({ productId, price }: { productId: string; price: num
     try {
       const saved = await apiJson<Alert | null>(path, { method: next ? "PUT" : "DELETE", accessToken: accessToken ?? undefined });
       if (next && saved) setAlert(saved);
-      showInfoToast(next ? `We'll tell you if it drops below ${formatMoney(saved?.price_at_subscription ?? price)}` : "Price alert turned off");
+      showInfoToast(next ? `We'll tell you if it drops below ${formatPrice(saved?.price_at_subscription ?? price)}` : "Price alert turned off");
     } catch (error) {
       setAlert(before);
       showErrorToast(problemText(error, "We couldn't change that alert. Check your connection and try again."));
@@ -59,7 +59,8 @@ export function PriceAlert({ productId, price }: { productId: string; price: num
           !signedIn
             ? "Log in to get a notification when it gets cheaper."
             : on
-              ? `We'll tell you if it drops below ${formatMoney(alert?.price_at_subscription ?? price)}`
+              ? // It may have dropped since. Only a price below today's is news now.
+                `We'll tell you if it drops below ${formatPrice(Math.min(alert?.price_at_subscription ?? price, price))}`
               : undefined
         }
         value={on}

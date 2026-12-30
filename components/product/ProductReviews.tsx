@@ -38,7 +38,7 @@ export function ProductReviews({ productId, title, rating, count }: { productId:
         <ErrorState compact error={productReviewsError} title="We couldn't load the reviews" onRetry={() => void refreshProductReviews()} />
       ) : reviews.length === 0 ? (
         <Txt variant="label" weight="regular" color="muted">
-          No reviews yet.
+          No reviews yet. You can write one once yours has arrived.
         </Txt>
       ) : (
         <View style={styles.list}>

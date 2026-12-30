@@ -49,6 +49,12 @@ export const isInGhana = ({ latitude, longitude }: DeliveryPin) =>
 export const pinOf = (place?: { latitude?: number | null; longitude?: number | null } | null): DeliveryPin | null =>
   place?.latitude != null && place.longitude != null ? { latitude: place.latitude, longitude: place.longitude } : null;
 
+/** What to spend at a shop before delivery is free, from its "Free over GH₵600". */
+export function freeDeliveryFrom(badge?: string): number | null {
+  const amount = badge?.match(/^Free over GH₵([\d,.]+)$/)?.[1];
+  return amount ? Number(amount.replace(/,/g, "")) : null;
+}
+
 export type Visit = { names: string[]; fee: number };
 
 /** The packages as knocks on the door: shops near each other come together. */

@@ -6,6 +6,7 @@ import { useTheme } from "@/context/ThemeContext";
 import type { CatalogProductItem } from "@/hooks/useCatalog";
 import type { StoreItem } from "@/hooks/useCommerce";
 import { openSignInFromApp } from "@/utils/authNavigation";
+import { freeDeliveryFrom } from "@/utils/delivery";
 import { router } from "expo-router";
 import React from "react";
 import { StyleSheet, View } from "react-native";
@@ -13,8 +14,25 @@ import { StyleSheet, View } from "react-native";
 const openStore = (store: StoreItem) => router.push({ pathname: "/(root)/screens/stores/[id]", params: { id: store.id } });
 
 /** Getting it, and sending it back: what it costs to bring here once ODOS has said, and where the rules are. */
-export function ProductPromises({ amount, badge, place, paused }: { amount: number | null; badge?: string; /** The shopper's saved town. */ place?: string | null; paused: boolean }) {
-  const free = amount === 0;
+export function ProductPromises({
+  amount,
+  badge,
+  place,
+  paused,
+  total,
+}: {
+  amount: number | null;
+  badge?: string;
+  /** The shopper's saved town. */
+  place?: string | null;
+  paused: boolean;
+  /** What is chosen comes to this much, which may be enough for the shop to bring it free. */
+  total?: number;
+}) {
+  const limit = freeDeliveryFrom(badge);
+  const earned = limit !== null && total !== undefined && total >= limit;
+  const free = amount === 0 || (amount !== null && earned);
+  const offer = !badge || amount === 0 ? null : earned ? `This order is over ${formatPrice(limit)}, so it comes free.` : `${badge}.`;
   return (
     <RowGroup>
       {paused ? null : (
@@ -22,7 +40,7 @@ export function ProductPromises({ amount, badge, place, paused }: { amount: numb
           divider
           icon="motorbike"
           title={amount === null ? "Delivery" : free ? "Free delivery" : `Delivery from ${formatPrice(amount)}`}
-          description={[place ? `To ${place}.` : "Add your address to see the price.", badge && !free ? `${badge}.` : null].filter(Boolean).join(" ")}
+          description={[place ? `To ${place}.` : "Add your address to see the price.", offer].filter(Boolean).join(" ")}
           onPress={() => router.push("/(root)/screens/profileScreens/Account/Addresses")}
         />
       )}
@@ -53,7 +71,7 @@ export function ProductSeller({ product, store }: { product: CatalogProductItem;
             <Media source={store.imageUrl ?? store.image} name={store.title} width={44} style={styles.logo} />
             <View style={styles.words}>
               <View style={styles.named}>
-                <Txt variant="label" weight="bold" numberOfLines={1} style={styles.name}>
+                <Txt variant="label" weight="bold" numberOfLines={2} style={styles.name}>
                   {store.title}
                 </Txt>
                 {store.verified ? <Icon name="badge-check" size={15} color={colors.accentInk} /> : null}

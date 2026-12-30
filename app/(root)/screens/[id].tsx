@@ -116,7 +116,12 @@ function ProductPage({ onRetry }: { onRetry: () => void }) {
           icon="package"
           title="This product is no longer available"
           message="It sold out or the seller took it down. There may be others like it."
-          action={{ label: "Keep shopping", onPress: () => router.replace("/(root)/(tabs)") }}
+          action={
+            givenTitle
+              ? { label: "Find others like it", icon: "search", onPress: () => router.replace({ pathname: "/(root)/screens/search", params: { q: givenTitle } }) }
+              : { label: "Keep shopping", onPress: () => router.replace("/(root)/(tabs)") }
+          }
+          secondary={givenTitle ? { label: "Keep shopping", onPress: () => router.replace("/(root)/(tabs)") } : undefined}
         />
       </View>
     );
@@ -437,7 +442,7 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
                 </View>
 
                 {product.isNegotiable && !soldOut ? <ProductOfferCard offer={offer} note={product.negotiationNote} onMake={makeOffer} /> : null}
-                <ProductPromises amount={deliveryFrom} badge={store?.deliveryBadge} place={selectedAddress?.city} paused={onBreak} />
+                <ProductPromises amount={deliveryFrom} badge={store?.deliveryBadge} place={selectedAddress?.city} paused={onBreak} total={total} />
                 <ProductSeller product={product} store={store} />
 
                 <View onLayout={inPanel("details")} style={styles.part}>

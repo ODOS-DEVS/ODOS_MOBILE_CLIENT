@@ -29,6 +29,19 @@ const NAMED: Record<string, string> = {
   purple: "#9333ea",
   indigo: "#3730a3",
   lavender: "#c4b5fd",
+  lilac: "#c8a2c8",
+  peach: "#f8b88b",
+  coral: "#f87171",
+  burgundy: "#6d1a2d",
+  wine: "#6d1a2d",
+  mustard: "#d4a017",
+  khaki: "#b5a57a",
+  nude: "#e3bc9a",
+  mint: "#a7e3c4",
+  lime: "#a3e635",
+  turquoise: "#2dd4bf",
+  "army green": "#4b5320",
+  "royal blue": "#1d4ed8",
 };
 
 /** Null for a name nobody has a colour for ("Ankara mix"): the name is shown instead of a guess. */
