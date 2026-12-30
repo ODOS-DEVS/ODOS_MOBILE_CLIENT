@@ -72,38 +72,38 @@ const StoreCard = React.memo(function StoreCard({ store, width, distance }: Stor
           </View>
         ) : null}
         {store.logoImage ? (
-          <Media source={store.logoImage} name={title} width={40} style={[styles.logo, { backgroundColor: colors.surface, borderColor: colors.surface }]} />
+          <Media source={store.logoImage} name={title} width={46} style={[styles.logo, { backgroundColor: colors.surface, borderColor: colors.surface }]} />
         ) : null}
       </Media>
       <View style={styles.words}>
-      <View style={styles.nameRow}>
-        <Txt variant="label" weight="bold" numberOfLines={1} style={styles.shrink}>
-          {title}
-        </Txt>
-        {verified ? <Icon name="badge-check" size={14} color={colors.accentInk} strokeWidth={2.25} /> : null}
-      </View>
-      {rated || place ? (
-        <View style={styles.about}>
-          {rated ? (
-            <View style={styles.rating}>
-              <Icon name="star" size={12} color={colors.accent} filled />
-              <Txt variant="caption" weight="bold" tabular>
-                {rating.toFixed(1)}
-              </Txt>
-            </View>
-          ) : null}
-          {place ? (
-            <Txt variant="caption" color="muted" numberOfLines={1} style={styles.shrink}>
-              {place}
-            </Txt>
-          ) : null}
+        <View style={styles.nameRow}>
+          <Txt variant="subheading" numberOfLines={1} style={styles.shrink}>
+            {title}
+          </Txt>
+          {verified ? <Icon name="badge-check" size={14} color={colors.accentInk} strokeWidth={2.25} /> : null}
         </View>
-      ) : null}
-      {delivery ? (
-        <Txt variant="caption" color="muted" numberOfLines={1}>
-          {delivery}
-        </Txt>
-      ) : null}
+        {rated || place ? (
+          <View style={styles.about}>
+            {rated ? (
+              <View style={styles.rating}>
+                <Icon name="star" size={12} color={colors.accent} filled />
+                <Txt variant="small" weight="bold" tabular>
+                  {rating.toFixed(1)}
+                </Txt>
+              </View>
+            ) : null}
+            {place ? (
+              <Txt variant="small" color="muted" numberOfLines={1} style={styles.shrink}>
+                {place}
+              </Txt>
+            ) : null}
+          </View>
+        ) : null}
+        {delivery ? (
+          <Txt variant="small" color="muted" numberOfLines={1}>
+            {delivery}
+          </Txt>
+        ) : null}
       </View>
     </Press>
   );
@@ -112,10 +112,10 @@ const StoreCard = React.memo(function StoreCard({ store, width, distance }: Stor
 const styles = StyleSheet.create({
   shop: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", overflow: "hidden" },
   cover: { aspectRatio: 2 },
-  words: { gap: 2, padding: 10 },
+  words: { gap: 2, padding: 12 },
   rating: { flexDirection: "row", alignItems: "center", gap: 3 },
   closed: { position: "absolute", bottom: 8, right: 8, maxWidth: "86%", borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 4 },
-  logo: { position: "absolute", left: 8, bottom: 8, width: 36, height: 36, borderWidth: 2, borderRadius: 18 },
+  logo: { position: "absolute", left: 10, bottom: 10, width: 46, height: 46, borderWidth: 2, borderRadius: 23 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   shrink: { flexShrink: 1 },
   about: { flexDirection: "row", alignItems: "center", gap: 8 },

@@ -28,9 +28,9 @@ export function HomeStores({ config, inset }: HomeSectionProps) {
       actionLabel="See all"
       onAction={() => router.push("/(root)/screens/stores/stores")}
     >
-      <Shelf inset={inset} gap={10}>
+      <Shelf inset={inset} gap={12}>
         {shown.map(({ store, distance }) => (
-          <StoreCard key={store.id} store={store} distance={distance} width={176} />
+          <StoreCard key={store.id} store={store} distance={distance} width={236} />
         ))}
       </Shelf>
     </HomeSection>

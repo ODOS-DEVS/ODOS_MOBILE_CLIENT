@@ -70,11 +70,11 @@ function Reduction({ product }: { product: CatalogProductItem }) {
 export function HomeDeals({ config, inset }: HomeSectionProps) {
   const { colors } = useTheme();
   const { data, isLoading } = useDealsHub();
-  const { products: onSale } = useHomeProducts("sale");
+  const { reduced: onSale } = useHomeProducts();
   if (isLoading) return <SectionWaiting inset={inset} height={170} label="deals" />;
 
-  const reduced = onSale.filter((product) => offBy(product) > 0);
-  const products = pinned(reduced, config.featured, (product) => product.id).slice(0, config.limit ?? 10);
+  const cheaper = onSale.filter((product) => offBy(product) > 0);
+  const products = pinned(cheaper, config.featured, (product) => product.id).slice(0, config.limit ?? 10);
   const sale = data?.flashEvents?.[0];
   if (!products.length) return null;
   const open = () =>

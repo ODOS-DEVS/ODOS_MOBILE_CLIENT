@@ -5,6 +5,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { useMerchandisingCampaigns } from "@/hooks/useMerchandisingCampaigns";
 import { usePromoBanners } from "@/hooks/usePromoBanners";
 import { trackPromoClick, trackPromoImpression } from "@/services/promoTracking";
+import { HERO_CAMPAIGNS } from "@/utils/homeRows";
 import { navigateFromPromoBanner, navigateToMerchandisingCampaign } from "@/utils/promoNavigation";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -19,7 +20,7 @@ type Banner = { id: string; kind: "banner" | "campaign"; title: string; line?: s
 export function HomeHero({ config, inset, width, campaigns: withCampaigns, banners: withBanners }: HomeSectionProps & { width: number; campaigns: boolean; banners: boolean }) {
   const { colors } = useTheme();
   const { banners } = usePromoBanners();
-  const { campaigns, isLoading } = useMerchandisingCampaigns({ limit: MOST });
+  const { campaigns, isLoading } = useMerchandisingCampaigns({ limit: 8 });
   const [at, setAt] = useState(0);
   const card = Math.min(width - inset * 2, 560);
   const height = Math.round(Math.min(card * 0.42, 210));
@@ -33,7 +34,7 @@ export function HomeHero({ config, inset, width, campaigns: withCampaigns, banne
   }
 
   const shown: Banner[] = [
-    ...(withCampaigns ? campaigns : []).map((campaign) => ({
+    ...(withCampaigns ? campaigns.slice(0, HERO_CAMPAIGNS) : []).map((campaign) => ({
       id: campaign.id,
       kind: "campaign" as const,
       title: campaign.title,

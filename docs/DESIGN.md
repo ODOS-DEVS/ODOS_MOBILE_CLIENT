@@ -1,40 +1,46 @@
 # ODOS app: look, parts and rules
 
-A phone app in its own right. Never port a web page: think of the thumb, one job per screen, things that respond to touch.
-
-## The idea: the dot
-The logo is "odos" and an orange dot. The dot is the app's one character. It gathers the splash into the logo, opens each page of the tour, hops between tabs, flies into the cart. Use it for moments of progress or success (a step reached, a payment landed), never as decoration.
+A modern marketplace app: products soon, everything where people expect it, one accent colour. Calm, dense and exact. The finished examples are Home, Categories, a category's list, the product page, the cart and Account.
 
 ## Colour
-`constants/tokens.json`, light and dark. No hex in screens.
-- White page, deep ink words, soft grey-lilac panels (`surfaceMuted`). No borders to make boxes: a fill or space does it.
-- `accent` is a FILL (orange, with `accentForeground` ink on it). Words or icons in orange use `accentInk`. One accent button per screen: the step forward.
-- `cloth` / `clothFor(name, index)` from `constants/theme`: flat bright fills (maize, rose, sky, dot, leaf, indigo, night), each with its `ink`. For things with an identity (a category, a wallet, a voucher, a level, an empty state). One big field of cloth per screen is strong; six small ones is noise, except in a grid of categories.
-- States keep `success/warning/danger` + `Soft`.
+Orange with white, or orange with near-black. Nothing else.
+- `constants/tokens.json`, light and dark. No hex in screens.
+- The page is `background`. `surfaceMuted` fills controls. `line` outlines groups.
+- `accent` is a FILL with `accentForeground` ink on it: the one step forward on a screen, sale badges, counts, progress. Words and small icons in orange use `accentInk`. `accentSoft` is the quiet orange ground for one highlighted line, such as an offer or a prompt.
+- `success` and `warning` are neutral and orange by design. `danger` (red) is only for errors, deleting and what is sold out.
+- `cloth.dot` and `cloth.night` are for the tour, the splash and small brand marks. Do not use them for panels in the app, and do not add colours by name, category or level.
+- A photo is the only other colour. No photo: `Media` shows quiet initials.
 
 ## Type
-Montserrat. `Txt`: `hero` 40 (one-line moments), `display` 38 (the one number), `title` 30 (page names), `heading` 21, `subheading` 16.5, `body` 15, `label` 14, `small` 13, `caption` 12. Big, tight and extra bold at the top of a page; quiet below it. Sentence case.
+Montserrat. `Txt`: `title` 22 (a tab's own name), `heading` 17 (a section), `subheading` 15.5 (cards, screen headers, prices), `body` 14.5, `label` 13.5, `small` 12.5, `caption` 11.5. `hero` and `display` 30 are for a balance or one finished moment, once per screen at most. Weight and space make the hierarchy, not size. Sentence case.
 
-## Shape
-`radius`: sm 10, md 16, lg 22, xl 28, sheet 32. Photos are the design: large, `lg`/`xl` corners, no outline, no shadow. Only what floats has a shadow. Page margin `useResponsive().horizontalPadding`. Touch 48+. Main buttons 58 high.
+## Shape and space
+`radius`: sm 6, md 10, lg 12, xl 16, sheet 22. Cards and groups: 1px `line`, `lg` corners, 12 to 14 padding, no shadow and no fill. Only what floats has a shadow. Photos `lg`, or `md` when under 90. Sections are 26 apart, a heading 12 above its content, things in a list 14 apart. Page margin `useResponsive().horizontalPadding`. Touch 44+ (a smaller control gets `hitSlop`).
+
+No panel taller than its content needs. No poster, no illustration panel, no card that fills the screen. If a card holds two lines, it is two lines high.
 
 ## Page patterns
-- Tab page: big `title` in the scroll, then content. Pushed page: `ScreenHeader` (round soft back button), its `title` large in the page when the page is a place, small in the header when it is a task.
-- The main action docks in `BottomBar` in thumb reach. Choices open in a `Sheet`, not a new page, unless they need a keyboard and more than two fields.
-- Long forms are short steps. Never a wall of fields.
-- A status page leads with a cloth panel that says in plain words where things stand and what is next.
-- Lists: rows on the page with space between, or one soft `RowGroup`. Not a stack of outlined cards.
-- Empty state: a cloth panel or big type with one clear action. Loading: skeletons in the real shape.
+- Pushed page: `ScreenHeader` with its title (and a count or state as `subtitle`), then straight to the content. No large title repeated in the page.
+- Tab page: `title` or the search field at the top.
+- List page: header, one row of chips, the list. Product lists are `ProductList`; shelves are `ProductShelf`.
+- A status page (order, booking, return): one outlined card with the state in a `heading`, one line on what is next, slim progress in `accent`. Then the action, then details as rows.
+- Choices and settings: `RowGroup` with `ListRow`s, one line each.
+- Forms: short steps, `TextField`s, the button docked in `BottomBar`. Choices open in a `Sheet`.
+- Finished moments (paid, delivered): the ODOS dot or a tick, a `title`, one line, what to do next. Centred, on the plain page.
+- Empty: `EmptyState` with one action. Loading: skeletons in the real shape. Failed: `ErrorState` with retry.
 - Every tab screen ends with `paddingBottom: useTabBarContentInsetFromContext()`.
 
 ## Motion
-Reanimated, with `spring` (`drop`, `settle`, `quick`) from `@/components/ui`. `Reveal order` for a page's 2 to 4 main parts on first arrival, `Pop` for something that lands (both in `components/brand/Reveal`). Never on every card of a list, never looping, except in the tour. `useReducedMotion()` must give the end state. `haptic` on choices and results. `useDotFlight().throwToCart(ref.current)` for anything added to the cart; `useCartCatcher()` for a cart icon on a pushed screen.
+Splash, tour, tab bar and the dot flying to the cart are the brand's moments: leave them. Elsewhere motion only answers a touch or shows a change. No entrance animation on lists or sections. `useReducedMotion()` must give the end state. `haptic` on choices and results.
 
 ## Words
-Short, plain, human. A button says what happens. Errors say what to do next. No "A · B" strings, no ALL CAPS labels, no arrows typed in text, no emoji, no marketing filler, no explaining what is obvious.
+Short, plain, human. Name things as every shopping app does: Shops, Categories, Orders, Campaigns, not "aisles", "stalls" or "walk the shops". A button says what happens. Errors say what to do next. No "A · B" strings, no ALL CAPS, no arrows typed in text, no emoji, no filler.
+
+## Home
+Banner, deals, categories, trending, picks, shops, markets, services, campaigns, new arrivals, then the catalogue. A layout published in the admin replaces that order here and on the website.
 
 ## Parts
-`import { … } from "@/components/ui"`: Txt, Button (primary/accent/outline/ghost/danger; sm/md/lg; full, loading), IconButton (plain/soft/outline/overlay/accent), Press, Icon, TextField, Badge, CountBadge, Chip, ChipRow, Segmented, Sheet, confirm(), ListRow, ToggleRow, RowGroup, Card, Rule, Notice, EmptyState, ErrorState, Skeleton, Money, Price, formatMoney, formatPrice, Rating, QuantityStepper, Media, SectionHeader, ScreenHeader, BottomBar, CarouselDots, ShowMoreButton. `Wordmark`, `Reveal`, `Pop`, `DotFlight` in `@/components/brand`.
+`import { … } from "@/components/ui"`: Txt, Button (primary/accent/outline/ghost/danger; sm/md/lg; full, loading), IconButton (plain/soft/outline/overlay/accent), Press, Icon, TextField, Badge, CountBadge, Chip, ChipRow, Segmented, Sheet, confirm(), ListRow, ToggleRow, RowGroup, Card, Rule, Notice, EmptyState, ErrorState, Skeleton, Money, Price, formatMoney, formatPrice, Rating, QuantityStepper, Media, SectionHeader, ScreenHeader, BottomBar, CarouselDots, ShowMoreButton.
 NativeWind drops `style={({ pressed }) => …}` silently: use `Press`.
 
 ## Sizes

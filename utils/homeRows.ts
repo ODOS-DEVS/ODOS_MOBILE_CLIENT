@@ -27,5 +27,5 @@ export function pinned<T>(items: readonly T[], ids: readonly string[], idOf: (it
   return [...first, ...items.filter((item) => !first.includes(item))];
 }
 
-/** The posters at the top of Home take this many campaigns; the "On now" row starts after them. */
-export const CAMPAIGN_POSTERS = 2;
+/** The banner at the top of Home takes this many campaigns; the "Campaigns" row has the rest. */
+export const HERO_CAMPAIGNS = 1;

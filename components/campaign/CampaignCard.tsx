@@ -29,10 +29,11 @@ export function CampaignFact({ icon, ink, children }: { icon: IconName; ink: str
 
 export const productsWord = (count: number) => `${count} ${count === 1 ? "product" : "products"}`;
 
-/** One shopping event as a poster: its art, then its name and how long it has left on its own colour. */
+/** One shopping event: its picture, its name, and how long it has left. */
 export function CampaignCard({ campaign, width, sourceScreen }: { campaign: MerchandisingCampaignItem; width: number; sourceScreen: string }) {
-  const { fill, ink } = useCampaignInk(campaign);
+  const { colors } = useTheme();
   const timing = campaignTiming(campaign);
+  const facts = [timing?.label, campaign.productCount > 0 ? productsWord(campaign.productCount) : null].filter(Boolean).join(", ");
   return (
     <Press
       sink={0.98}
@@ -40,42 +41,34 @@ export function CampaignCard({ campaign, width, sourceScreen }: { campaign: Merc
         void trackPromoClick({ entityType: "campaign", entityId: campaign.id, sourceScreen });
         navigateToMerchandisingCampaign(campaign.slug, campaign.title);
       }}
-      accessibilityLabel={[campaign.title, timing?.label].filter(Boolean).join(", ")}
+      accessibilityLabel={[campaign.title, facts].filter(Boolean).join(", ")}
       accessibilityHint="Opens the campaign"
-      style={[styles.poster, { width, backgroundColor: fill }]}
+      style={[styles.card, { width, borderColor: colors.line }]}
     >
       <Media source={campaign.bannerImageUrl ?? campaign.thumbnailImageUrl} name={campaign.title} width={width} style={styles.art} />
-      <View style={[styles.sign, { backgroundColor: fill }]}>
-        <Txt variant="title" accessibilityRole="none" numberOfLines={2} maxFontSizeMultiplier={1.3} style={[styles.title, { color: ink }]}>
+      <View style={styles.words}>
+        <Txt variant="subheading" numberOfLines={1}>
           {campaign.title}
         </Txt>
         {campaign.subtitle ? (
-          <Txt variant="label" weight="medium" numberOfLines={2} style={{ color: ink }}>
+          <Txt variant="small" color="muted" numberOfLines={1}>
             {campaign.subtitle}
           </Txt>
         ) : null}
-        <View style={styles.facts}>
-          {timing ? (
-            <CampaignFact icon="clock" ink={ink}>
-              {timing.label}
-            </CampaignFact>
-          ) : null}
-          {campaign.productCount > 0 ? (
-            <CampaignFact icon="package" ink={ink}>
-              {productsWord(campaign.productCount)}
-            </CampaignFact>
-          ) : null}
-        </View>
+        {facts ? (
+          <Txt variant="caption" weight="semibold" color="accentInk" numberOfLines={1} tabular style={styles.facts}>
+            {facts}
+          </Txt>
+        ) : null}
       </View>
     </Press>
   );
 }
 
 const styles = StyleSheet.create({
-  poster: { borderRadius: radius.xl, borderCurve: "continuous", overflow: "hidden" },
-  art: { aspectRatio: 16 / 11 },
-  sign: { flexGrow: 1, gap: 4, marginTop: -radius.xl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderCurve: "continuous", padding: 20 },
-  title: { fontSize: 25, lineHeight: 30 },
-  facts: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 4, marginTop: 6 },
+  card: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", overflow: "hidden" },
+  art: { aspectRatio: 2 },
+  words: { gap: 1, padding: 12 },
+  facts: { marginTop: 4 },
   fact: { flexDirection: "row", alignItems: "center", gap: 6 },
 });

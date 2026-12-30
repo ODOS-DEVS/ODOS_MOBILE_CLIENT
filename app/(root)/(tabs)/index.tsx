@@ -1,26 +1,28 @@
 import { ProductTile } from "@/components/cards/ProductTile";
+import { HomeCampaigns } from "@/components/home/HomeCampaigns";
 import { HomeCategories } from "@/components/home/HomeCategories";
 import { HomeDeals } from "@/components/home/HomeDeals";
+import { HomeFeed } from "@/components/home/HomeFeed";
 import { HomeHero } from "@/components/home/HomeHero";
 import { HomeLinks } from "@/components/home/HomeLinks";
 import { HomeMarkets } from "@/components/home/HomeMarkets";
+import { HomeNewArrivals } from "@/components/home/HomeNewArrivals";
 import { HomeRecentlyViewed } from "@/components/home/HomeRecentlyViewed";
 import { HomeServices } from "@/components/home/HomeServices";
 import { HomeStores } from "@/components/home/HomeStores";
-import { HomeTabs } from "@/components/home/HomeTabs";
 import { HomeHeader } from "@/components/HomeHeader";
 import { useTabBarContentInsetFromContext } from "@/components/navigation/TabBarMetricsContext";
 import { PendingPaymentBanner } from "@/components/payment/PendingPaymentBanner";
 import SearchField from "@/components/search/SearchField";
-import { Button, CardSkeleton, IconButton, Txt } from "@/components/ui";
+import { Button, CardSkeleton, IconButton, SectionHeader } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import type { CatalogProductItem } from "@/hooks/useCatalog";
 import { useHomeLayout } from "@/hooks/useHomeLayout";
-import { HOME_TABS, useHomeProducts, type HomeTab } from "@/hooks/useHomeProducts";
+import { useHomeProducts } from "@/hooks/useHomeProducts";
 import { useHomeRefresh } from "@/hooks/useHomeRefresh";
 import { PRODUCT_CARD_GAP_X, PRODUCT_CARD_GAP_Y, useResponsive } from "@/styles/responsive";
-import type { HomeSectionConfig } from "@/utils/homeLayout";
+import type { HomeSectionConfig, SectionKey } from "@/utils/homeLayout";
 import { openProductDetail } from "@/utils/productNavigation";
 import { router } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
@@ -28,24 +30,29 @@ import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 type Row =
-  | { key: string; kind: "header" | "search" | "links" | "tabs" | "waiting" | "none" | "end" }
+  | { key: string; kind: "header" | "search" | "links" | "more" | "waiting" | "end" }
   | { key: string; kind: "section"; section: HomeSectionConfig }
   | { key: string; kind: "products"; products: CatalogProductItem[] };
 
 /** The search box, which stays while the rest scrolls away. */
 const STUCK = [1];
-/** All three are banners, so they share one row, where the first of them was put. */
-const BANNERS = new Set<string>(["hero", "promo_banners", "campaigns"]);
-/** The tabs at the foot of Home, each switched on by its own section in the admin's layout. */
-const TAB_FOR: Record<HomeTab, string> = { you: "feed", new: "new_arrivals", sale: "deals" };
+/** Banners share one row, where the first of the two was put. */
+const BANNERS = new Set<string>(["hero", "promo_banners"]);
+/** The order on a phone, until an administrator publishes one of their own. Then theirs is used here and on the website. */
+const ORDER: SectionKey[] = ["hero", "promo_banners", "deals", "categories", "feed", "stores", "markets", "services", "campaigns", "new_arrivals", "recently_viewed"];
 
 function Section({ config, inset, width, on }: { config: HomeSectionConfig; inset: number; width: number; on: Set<string> }) {
   const props = { config, inset };
   switch (config.key) {
     case "hero":
     case "promo_banners":
+      return <HomeHero {...props} width={width} campaigns={on.has("hero")} banners={on.has("promo_banners")} />;
     case "campaigns":
-      return <HomeHero {...props} width={width} campaigns={on.has("hero") || on.has("campaigns")} banners={on.has("promo_banners")} />;
+      return <HomeCampaigns {...props} width={width} afterHero={on.has("hero")} />;
+    case "feed":
+      return <HomeFeed {...props} width={width} />;
+    case "new_arrivals":
+      return <HomeNewArrivals {...props} />;
     case "categories":
       return <HomeCategories {...props} />;
     case "deals":
@@ -71,13 +78,14 @@ export default function Home() {
   const { layout, refresh: refreshLayout } = useHomeLayout();
   const refreshSections = useHomeRefresh();
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [chosen, setChosen] = useState<HomeTab>("you");
 
-  const enabled = useMemo(() => layout.sections.filter((section) => section.enabled), [layout]);
+  const enabled = useMemo(() => {
+    const sections = layout.sections.filter((section) => section.enabled);
+    if (!layout.isDefault) return sections;
+    return ORDER.flatMap((key) => sections.filter((section) => section.key === key));
+  }, [layout]);
   const on = useMemo(() => new Set<string>(enabled.map((section) => section.key)), [enabled]);
-  const tabs = useMemo(() => HOME_TABS.filter(({ key }) => on.has(TAB_FOR[key])), [on]);
-  const tab = tabs.some(({ key }) => key === chosen) ? chosen : tabs[0]?.key;
-  const { products, isLoading } = useHomeProducts(tab ?? "you");
+  const { products, isLoading } = useHomeProducts();
   const tile = Math.floor((width - pad * 2 - PRODUCT_CARD_GAP_X * (columns - 1)) / columns);
 
   const rows = useMemo<Row[]>(() => {
@@ -88,15 +96,14 @@ export default function Home() {
       { key: "links", kind: "links" },
       ...top.map((section) => ({ key: section.key, kind: "section" as const, section })),
     ];
-    if (!tab) return list;
-    list.push({ key: "tabs", kind: "tabs" });
-    if (!products.length) return [...list, isLoading ? { key: "waiting", kind: "waiting" } : { key: "none", kind: "none" }];
+    if (!products.length) return isLoading ? [...list, { key: "more", kind: "more" }, { key: "waiting", kind: "waiting" }] : list;
+    list.push({ key: "more", kind: "more" });
     for (let at = 0; at < products.length; at += columns) {
-      list.push({ key: `${tab}-${products[at].id}`, kind: "products", products: products.slice(at, at + columns) });
+      list.push({ key: products[at].id, kind: "products", products: products.slice(at, at + columns) });
     }
     list.push({ key: "end", kind: "end" });
     return list;
-  }, [columns, enabled, isLoading, products, tab]);
+  }, [columns, enabled, isLoading, products]);
 
   const refresh = async () => {
     setIsRefreshing(true);
@@ -133,8 +140,12 @@ export default function Home() {
           return <HomeLinks inset={pad} />;
         case "section":
           return <Section config={item.section} inset={pad} width={width} on={on} />;
-        case "tabs":
-          return tab ? <HomeTabs tabs={tabs} value={tab} onChange={setChosen} inset={pad} /> : null;
+        case "more":
+          return (
+            <View style={[styles.more, { paddingHorizontal: pad }]}>
+              <SectionHeader title="More to explore" />
+            </View>
+          );
         case "waiting":
           return (
             <View accessibilityLabel="Loading products" style={[styles.products, styles.waiting, { paddingHorizontal: pad }]}>
@@ -142,12 +153,6 @@ export default function Home() {
                 <CardSkeleton key={index} width={tile} />
               ))}
             </View>
-          );
-        case "none":
-          return (
-            <Txt color="muted" align="center" style={styles.none}>
-              {tab === "sale" ? "Nothing is reduced right now." : "Nothing here yet. Check back soon."}
-            </Txt>
           );
         case "end":
           return (
@@ -163,14 +168,14 @@ export default function Home() {
                   key={product.id}
                   product={product}
                   width={tile}
-                  onPress={() => openProductDetail(product, { sourceScreen: `home_${tab}`, storeId: product.storeId })}
+                  onPress={() => openProductDetail(product, { sourceScreen: "home_more", storeId: product.storeId })}
                 />
               ))}
             </View>
           );
       }
     },
-    [colors.background, columns, on, pad, tab, tabs, tile, width],
+    [colors.background, columns, on, pad, tile, width],
   );
 
   return (
@@ -199,5 +204,5 @@ const styles = StyleSheet.create({
   ask: { position: "absolute", top: 7 },
   products: { flexDirection: "row", gap: PRODUCT_CARD_GAP_X, marginBottom: PRODUCT_CARD_GAP_Y },
   waiting: { flexWrap: "wrap" },
-  none: { paddingVertical: 40, paddingHorizontal: 32 },
+  more: { marginTop: 28 },
 });

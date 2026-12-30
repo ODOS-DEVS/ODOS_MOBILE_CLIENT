@@ -19,7 +19,7 @@ export function HomeMarkets({ config, inset }: HomeSectionProps) {
     >
       <Shelf inset={inset}>
         {shown.map((market) => (
-          <MarketCard key={market.id} market={market} width={190} />
+          <MarketCard key={market.id} market={market} width={252} />
         ))}
       </Shelf>
     </HomeSection>
