@@ -1,4 +1,5 @@
 import type { BadgeTone } from "@/components/ui/Badge";
+import type { VendorReturn } from "@/services/vendorMoneyService";
 
 /** Nothing left to decide. Everything else is waiting on the shop. */
 const RESOLVED = new Set(["rejected", "refunded", "exchanged"]);
@@ -30,7 +31,7 @@ export type ReturnAction = {
 const APPROVE: ReturnAction = {
   status: "approved",
   label: "Approve",
-  confirm: { title: "Approve this return?", message: "We ask the customer to send the item back. You refund them once you have it." },
+  confirm: { title: "Approve this return?", message: "We ask the customer to send the item back. Nothing is paid back until you have it." },
 };
 const DECLINE: ReturnAction = {
   status: "rejected",
@@ -41,33 +42,40 @@ const DECLINE: ReturnAction = {
 const RECEIVE: ReturnAction = {
   status: "received",
   label: "Mark item received",
-  confirm: { title: "Item received?", message: "Confirm the item is back with you. You can refund the customer after this." },
+  confirm: { title: "Item received?", message: "Only confirm once the item is in your hands. The customer is told." },
 };
 const REFUND: ReturnAction = {
   status: "refunded",
   label: "Refund the customer",
-  confirm: {
-    title: "Refund this return?",
-    message:
-      "The amount comes out of your earnings. Refunds above the limit for shops are settled by ODOS instead. You’ll be told if this is one.",
-  },
+  confirm: { title: "Refund this return?", message: "The amount comes out of your earnings." },
 };
 
-/** Waiting on the shop, not on the customer to send the item back. */
-export const vendorReturnNeedsShop = (status: string) => status === "requested" || status === "under_review" || status === "received";
+type Standing = Pick<VendorReturn, "status" | "requestType" | "odosSettles">;
+
+/** Waiting on the shop, not on the customer to send the item back or on ODOS to pay. */
+export const vendorReturnNeedsShop = ({ status, odosSettles }: Standing) =>
+  status === "requested" || status === "under_review" || (status === "received" && !odosSettles);
 
 /** What answering does, said before the buttons. */
-export function vendorReturnNext(status: string): string {
-  if (status === "received") return "You have the item back. The refund comes out of your earnings.";
-  if (status === "approved" || status === "awaiting_return") return "The customer is sending the item back. Check it when it arrives, then refund them.";
-  return "If you approve, the customer sends the item back. You refund them once you have it.";
+export function vendorReturnNext({ status, requestType, odosSettles }: Standing): string {
+  const exchange = requestType === "exchange";
+  if (status === "received") {
+    if (exchange) return "You have the item back. Send the customer the new one, then message ODOS so we can close the exchange.";
+    return odosSettles
+      ? "You have the item back. A refund this size is settled by ODOS, so there’s nothing more for you to do."
+      : "You have the item back. The refund comes out of your earnings.";
+  }
+  if (status === "approved" || status === "awaiting_return") {
+    return `The customer is sending the item back. Check it when it arrives, then ${exchange ? "send the new one" : odosSettles ? "ODOS refunds them" : "refund them"}.`;
+  }
+  return `If you approve, the customer sends the item back. ${exchange ? "You send the new one" : odosSettles ? "ODOS refunds them" : "You refund them"} once you have it.`;
 }
 
 /**
  * What the shop may do next, in the order the server allows. A refund is only offered once
  * the item is back: the server refuses to pay out for goods nobody has.
  */
-export function vendorReturnActions(status: string): ReturnAction[] {
+export function vendorReturnActions({ status, requestType, odosSettles }: Standing): ReturnAction[] {
   switch (status) {
     case "requested":
       return [APPROVE, { status: "under_review", label: "Look into it first" }, DECLINE];
@@ -77,7 +85,8 @@ export function vendorReturnActions(status: string): ReturnAction[] {
     case "awaiting_return":
       return [RECEIVE, DECLINE];
     case "received":
-      return [REFUND];
+      if (odosSettles) return [];
+      return [requestType === "exchange" ? { ...REFUND, label: "Refund instead" } : REFUND];
     default:
       return [];
   }

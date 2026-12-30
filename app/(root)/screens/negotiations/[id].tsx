@@ -54,6 +54,7 @@ export default function NegotiationScreen() {
   const [doing, setDoing] = useState<Doing | null>(null);
   const [isCountering, setIsCountering] = useState(false);
   const signedIn = Boolean(user);
+  const userId = user?.id;
   // A read that was asked before a change must not put the old state back.
   const turn = useRef(0);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -66,10 +67,14 @@ export default function NegotiationScreen() {
       if (mine !== turn.current) return;
       setNegotiation(next);
       setError(null);
+      const last = next.latestOffer;
+      const sentByMe = last?.status === "pending" && last.actorRole === (next.customerUserId === userId ? "customer" : "vendor");
+      // The offer went through although its answer was lost, or the talk ended meanwhile.
+      if (sentByMe || next.status !== "open") setIsCountering(false);
     } catch (problem) {
       if (mine === turn.current) setError(problem);
     }
-  }, [accessToken, id, signedIn]);
+  }, [accessToken, id, signedIn, userId]);
 
   useFocusEffect(
     useCallback(() => {

@@ -20,7 +20,7 @@ export function useSellerCounts(): Record<SellerCountKey, number> {
   const work = useSellerQuery(offerings?.includes("services") ? "service-work" : null, getServiceWork);
   return {
     orders: openOrders,
-    returns: (returns.data ?? []).filter((entry) => vendorReturnNeedsShop(entry.status)).length,
+    returns: (returns.data ?? []).filter(vendorReturnNeedsShop).length,
     chats: vendorThreads.reduce((sum, thread) => sum + thread.unreadCount, 0),
     lowStock: totals.data?.lowStockCount ?? 0,
     notifications: unreadCount,

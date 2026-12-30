@@ -115,7 +115,7 @@ function Today() {
       { label: "Customers asking to cancel", count: s?.cancellationRequests ?? 0, icon: "circle-x", href: "/vendor/orders", tone: "warning" },
       { label: "Bookings to answer", count: answer, icon: "calendar-clock", href: "/vendor/bookings", tone: "warning" },
       { label: "Quotes to price", count: quotes, icon: "message-square", href: "/vendor/bookings?queue=quotes", tone: "warning" },
-      { label: "Returns to deal with", count: returns.data?.filter((entry) => vendorReturnNeedsShop(entry.status)).length ?? 0, icon: "rotate-ccw", href: "/vendor/returns", tone: "warning" },
+      { label: "Returns to deal with", count: returns.data?.filter(vendorReturnNeedsShop).length ?? 0, icon: "rotate-ccw", href: "/vendor/returns", tone: "warning" },
       { label: "Out of stock", count: products ? t.outOfStockCount : 0, icon: "package-x", href: "/vendor/inventory?show=out", tone: "danger" },
       { label: "Running low", count: products ? t.lowStockCount : 0, icon: "triangle-alert", href: "/vendor/inventory?show=low" },
       { label: "Service listings to fix", count: w?.listings.filter((listing) => listing.status === "rejected").length ?? 0, icon: "wrench", href: "/vendor/services", tone: "warning" },

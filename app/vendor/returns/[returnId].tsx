@@ -1,4 +1,4 @@
-import { Badge, Button, confirm, EmptyState, ErrorState, formatMoney, haptic, ListRow, Media, Press, RowGroup, TextField, Txt } from "@/components/ui";
+import { Badge, Button, confirm, EmptyState, ErrorState, formatMoney, haptic, ListRow, Media, Notice, Press, RowGroup, TextField, Txt } from "@/components/ui";
 import { Line, Panel } from "@/components/vendor/orders/Panel";
 import { PhotoViewer } from "@/components/vendor/returns/PhotoViewer";
 import { SellerScreen, SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
@@ -12,10 +12,13 @@ import { ApiError } from "@/services/apiClient";
 import { getVendorReturn, updateVendorReturn } from "@/services/vendorMoneyService";
 import { resolveApiMediaUrl } from "@/utils/media";
 import { shortDay } from "@/utils/shortDate";
-import { vendorReturnActions, vendorReturnLook, vendorReturnNext, type ReturnAction } from "@/utils/vendorReturns";
+import { vendorReturnActions, vendorReturnIsOpen, vendorReturnLook, vendorReturnNext, type ReturnAction } from "@/utils/vendorReturns";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
+
+const messageOdos = () =>
+  router.push({ pathname: "/screens/support/chat", params: { subject: "Closing an exchange", fallback: "/vendor/returns" } } as never);
 
 export default function VendorReturnScreen() {
   const { returnId } = useLocalSearchParams<{ returnId?: string }>();
@@ -32,6 +35,7 @@ function Return({ id }: { id: string }) {
   const { showToast } = useToast();
   const query = useSellerQuery(id ? `return:${id}` : null, (token) => getVendorReturn(token, id));
   const [note, setNote] = useState("");
+  const [noReason, setNoReason] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [photo, setPhoto] = useState<number | null>(null);
   const item = query.data;
@@ -55,14 +59,20 @@ function Return({ id }: { id: string }) {
   }
 
   const look = vendorReturnLook(item.status);
-  const actions = vendorReturnActions(item.status);
+  const actions = vendorReturnActions(item);
   const photos = item.photos.map((url) => resolveApiMediaUrl(url)).filter((url): url is string => Boolean(url));
 
   const apply = async (action: ReturnAction) => {
+    if (action.status === "rejected" && !note.trim()) {
+      haptic.error();
+      setNoReason(true);
+      return;
+    }
     if (action.confirm) {
       const agreed = await confirm({ ...action.confirm, confirmLabel: action.label, destructive: action.destructive });
       if (!agreed) return;
     }
+    setNoReason(false);
     setSaving(action.status);
     try {
       const next = await updateVendorReturn(accessToken, item.id, action.status, note);
@@ -72,6 +82,8 @@ function Return({ id }: { id: string }) {
       showToast(`Return marked ${vendorReturnLook(next.status).label.toLowerCase()}`, "success");
     } catch (error) {
       showToast(messageOf(error, "We couldn’t update this return. Try again."), "error");
+      // It may have gone through with the answer lost, so show where it stands.
+      void query.refresh();
     } finally {
       setSaving(null);
     }
@@ -120,16 +132,20 @@ function Return({ id }: { id: string }) {
       {actions.length > 0 ? (
         <Panel title="Your decision">
           <Txt variant="label" weight="regular" color="muted">
-            {vendorReturnNext(item.status)}
+            {vendorReturnNext(item)}
           </Txt>
           <TextField
             label="Note to the customer"
             hint="Optional"
             value={note}
-            onChangeText={setNote}
+            onChangeText={(text) => {
+              setNote(text);
+              setNoReason(false);
+            }}
             multiline
             maxLength={1000}
-            helperText="Saved with whichever decision you take."
+            helperText="They read it with your answer. Declining needs a reason."
+            errorMessage={noReason ? "Tell the customer why you’re declining." : undefined}
             containerStyle={styles.flush}
           />
           {/* The step forward on its own line, the other answers under it. */}
@@ -149,6 +165,10 @@ function Return({ id }: { id: string }) {
           </View>
         </Panel>
       ) : null}
+      {actions.length === 0 && vendorReturnIsOpen(item.status) ? <Notice message={vendorReturnNext(item)} style={styles.waiting} /> : null}
+      {item.status === "received" && item.requestType === "exchange" ? (
+        <Button full variant="outline" icon="headphones" label="Message ODOS" onPress={messageOdos} style={styles.waiting} />
+      ) : null}
       <PhotoViewer photos={photos} start={photo} onClose={() => setPhoto(null)} />
     </SellerScroll>
   );
@@ -165,4 +185,5 @@ const styles = StyleSheet.create({
   first: { width: "100%" },
   other: { flexGrow: 1, flexBasis: "40%" },
   flush: { marginBottom: 0 },
+  waiting: { marginTop: 16 },
 });

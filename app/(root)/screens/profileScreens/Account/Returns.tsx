@@ -226,7 +226,7 @@ function RequestCard({ line, request }: { line: Line; request: ReturnRequest }) 
         </Txt>
         {request.admin_note ? (
           <Txt variant="small" weight="semibold">
-            ODOS says: {request.admin_note}
+            They wrote: {request.admin_note}
           </Txt>
         ) : null}
       </View>

@@ -19,6 +19,8 @@ export type VendorReturn = {
   photos: string[];
   note: string | null;
   refundAmount: number | null;
+  /** Too large for a shop to pay back itself. */
+  odosSettles: boolean;
   createdAt: string;
 };
 
@@ -37,6 +39,7 @@ type ReturnRead = {
   evidence_image_urls?: string[] | null;
   admin_note?: string | null;
   refund_amount?: number | null;
+  odos_settles?: boolean;
   created_at: string;
 };
 
@@ -55,6 +58,7 @@ const toReturn = (read: ReturnRead): VendorReturn => ({
   photos: read.evidence_image_urls ?? [],
   note: read.admin_note?.trim() || null,
   refundAmount: read.refund_amount ?? null,
+  odosSettles: read.odos_settles ?? false,
   createdAt: read.created_at,
 });
 
