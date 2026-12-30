@@ -87,7 +87,15 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     setCart(lines);
   }, []);
 
-  useEffect(() => onPhoneHandedOver(() => change(() => readSavedLines(readDevice(CART_KEY)).map(withPicture))), [change]);
+  useEffect(
+    () =>
+      onPhoneHandedOver(() => {
+        const held = readDevice(CART_KEY);
+        // A phone that never held a cart stays that way, or the one kept on the server is not brought over below.
+        if (held !== null) change(() => readSavedLines(held).map(withPicture));
+      }),
+    [change],
+  );
 
   const refreshCart = useCallback(async () => {
     const ids = [...new Set(cartRef.current.map((line) => line.id))];
