@@ -52,6 +52,7 @@ export function AcceptQuoteSheet({
   const modes = service?.locationModes ?? [];
   const place = quotation.locationMode ?? (modes.length === 1 ? modes[0] : null);
   const needsAddress = viewer === "customer" && place === "customer";
+  const lacksAddress = needsAddress && !address.trim();
   const asksAddress = needsAddress || (viewer === "customer" && !place && modes.includes("customer"));
 
   const accept = async () => {
@@ -63,8 +64,11 @@ export function AcceptQuoteSheet({
       haptic.success();
     } catch (error) {
       haptic.error();
-      setStartAt(null);
-      free.reload();
+      // Only a refusal can mean the time has gone. A dropped connection keeps it, ready to try again.
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+        setStartAt(null);
+        free.reload();
+      }
       setProblem(problemText(error, "We couldn’t accept that. Check your connection and try again."));
     } finally {
       setBusy(false);
@@ -80,9 +84,9 @@ export function AcceptQuoteSheet({
         <Button
           full
           variant="accent"
-          label={startAt && day ? `Accept for ${dayLabel(day)}, ${timeLabel(startAt)}` : "Pick a time to accept"}
+          label={!startAt || !day ? "Pick a time to accept" : lacksAddress ? "Add your address to accept" : `Accept for ${dayLabel(day)}, ${timeLabel(startAt)}`}
           loading={busy}
-          disabled={!startAt || (needsAddress && !address.trim())}
+          disabled={!startAt || lacksAddress}
           onPress={() => void accept()}
         />
       }

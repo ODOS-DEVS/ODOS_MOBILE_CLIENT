@@ -224,7 +224,7 @@ function Quote({
       ) : null}
 
       <OfferSheet key={quotation.offers.length} open={sheet === "offer"} onClose={() => setSheet(null)} quotation={quotation} viewer={viewer} onSend={offer} />
-      <AcceptQuoteSheet open={sheet === "accept"} onClose={() => setSheet(null)} quotation={quotation} viewer={viewer} onAccept={accept} />
+      <AcceptQuoteSheet open={sheet === "accept" && canAccept} onClose={() => setSheet(null)} quotation={quotation} viewer={viewer} onAccept={accept} />
       <PhotoSourceSheet open={sheet === "files"} onClose={() => setSheet(null)} title="Add photos or files" certificate limit={Math.max(1, room)} onPicked={(files) => void addFiles(files)} />
     </View>
   );
