@@ -17,11 +17,14 @@ import { fetchServiceCategories } from "@/services/serviceMarketplaceService";
 import { useVendorStore } from "@/stores/vendorStore";
 import { useResponsive } from "@/styles/responsive";
 import type { VendorApplication } from "@/types/vendor";
-import { applicationForm, draftFrom, forgetApplication, keepApplication, keptApplication, missingFrom, newDraft, sells, stepsFor, type ApplicationDraft, type StepId } from "@/utils/sellerApplication";
+import { applicationForm, draftFrom, forgetApplication, keepApplication, keptApplication, missingFrom, newDraft, sells, stepsFor, type ApplicationDraft, type Missing, type StepId } from "@/utils/sellerApplication";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeInRight, FadeInLeft } from "react-native-reanimated";
+
+/** For the middle of a sentence. "Ghana Card" keeps its capitals. */
+const named = ({ field, label }: Missing) => (field === "ghanaCard" ? label : label.charAt(0).toLowerCase() + label.slice(1));
 
 /** The application a page at a time, so no page asks for more than a phone screen holds. */
 export function ApplicationForm({ previous }: { previous: VendorApplication | null }) {
@@ -63,7 +66,7 @@ export function ApplicationForm({ previous }: { previous: VendorApplication | nu
   }, [draft, sent, start, stepId, userId]);
   // Only what isn't kept on the phone can be lost by leaving.
   const unkept = Boolean(draft.certificate || draft.logo?.file || draft.banner?.file || draft.shopPhoto?.file || draft.portfolio.some((photo) => photo.file) || draft.ghanaCard !== start.ghanaCard || draft.address !== start.address);
-  useUnsavedGuard(unkept && !sent, "Your answers are kept on this phone, but you’ll need to add your address, photos, certificate and Ghana Card number again.");
+  useUnsavedGuard(unkept && !sent, "Your answers are kept on this phone, but you’ll need to add your phone number, address, photos, certificate and Ghana Card number again.");
 
   useEffect(() => {
     if (!sent) return;
@@ -83,11 +86,12 @@ export function ApplicationForm({ previous }: { previous: VendorApplication | nu
   useStepBack(at > 0, goBack);
 
   const next = () => {
-    if (missing.some((entry) => entry.step === step.id)) {
+    const here = missing.filter((entry) => entry.step === step.id);
+    if (here.length) {
       haptic.warning();
       setTried((now) => new Set(now).add(step.id));
-      const count = missing.filter((entry) => entry.step === step.id).length;
-      showErrorToast(count === 1 ? "One thing on this page still needs an answer." : `${count} things on this page still need an answer.`);
+      // Named when it is only one, which may be scrolled out of sight.
+      showErrorToast(here.length === 1 ? `Still needed: ${named(here[0])}.` : `${here.length} things on this page still need an answer.`);
       return;
     }
     go(steps[at + 1].id, false);
@@ -117,7 +121,7 @@ export function ApplicationForm({ previous }: { previous: VendorApplication | nu
     change: (patch) => setDraft((now) => ({ ...now, ...patch })),
     problem: (field) => {
       const entry = missing.find((item) => item.field === field);
-      return entry && tried.has(entry.step) ? `Needed: ${entry.label.charAt(0).toLowerCase()}${entry.label.slice(1)}.` : undefined;
+      return entry && tried.has(entry.step) ? `Needed: ${named(entry)}.` : undefined;
     },
   };
 
@@ -131,7 +135,7 @@ export function ApplicationForm({ previous }: { previous: VendorApplication | nu
         <SellerScroll key={step.id} gap={20}>
           <Animated.View entering={calm ? undefined : (back ? FadeInLeft : FadeInRight).duration(220)} style={styles.step}>
             <Txt variant="heading">{step.title}</Txt>
-            {kept && step.id === kept.step && !unkept ? <Notice message="Welcome back. We kept your answers, but not your address, Ghana Card number or photos, so add those again." /> : null}
+            {kept && step.id === kept.step && !unkept ? <Notice message="Welcome back. We kept your answers, but not your phone number, address, Ghana Card number or photos, so check those again." /> : null}
             {step.id === "kind" ? <KindStep {...props} servicesOpen={trades.data?.length !== 0} /> : null}
             {step.id === "business" ? <BusinessStep {...props} categories={categories} /> : null}
             {step.id === "store" ? <StoreStep {...props} /> : null}

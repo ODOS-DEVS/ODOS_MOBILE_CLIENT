@@ -186,6 +186,9 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.medium,
     // Under 16 the browser zooms into the field.
     fontSize: 16,
+    // The box around it already shows the focus; a browser would draw a second one inside.
+    outlineStyle: "solid",
+    outlineWidth: 0,
   },
   inputMultiline: { minHeight: 90, paddingVertical: 0 },
   eye: { marginRight: -8 },

@@ -27,7 +27,7 @@ const RULES = [
     title: "What is kept, without your name",
     body: "Orders, payments and wallet records, because sellers and tax rules need them. Reviews you wrote stay up.",
   },
-  { title: "What must be settled first", body: "Orders on their way, open returns and money still in your wallet." },
+  { title: "What must be settled first", body: "Orders on their way, open returns, service bookings and money still in your wallet." },
 ];
 
 /** For people who log in with Google or Apple, who have no password to give. */

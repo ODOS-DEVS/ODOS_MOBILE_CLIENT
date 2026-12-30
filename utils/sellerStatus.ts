@@ -9,7 +9,7 @@ export function sellerStatusCopy(status: VendorStatus, { reason, submittedAt }: 
   const dated = when && !Number.isNaN(when.getTime()) ? ` from ${when.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}` : "";
   switch (status) {
     case "approved":
-      return { label: "Approved", tone: "success", icon: "store", title: "Your store is open", body: "You can list products, take orders and withdraw your earnings." };
+      return { label: "Approved", tone: "success", icon: "store", title: "Your shop is open", body: "You can list products, take orders and withdraw your earnings." };
     case "pending":
     case "under_review":
       return {
@@ -34,12 +34,12 @@ export function sellerStatusCopy(status: VendorStatus, { reason, submittedAt }: 
         label: "Suspended",
         tone: "danger",
         icon: "lock",
-        title: "Your vendor account is suspended",
+        title: "Your seller account is suspended",
         body: reason
-          ? "Your store is closed and you can’t take new orders while this lasts."
-          : "Your store is closed and you can’t take new orders while this lasts. Contact support and we will explain why and what it takes to reopen.",
+          ? "Your shop is closed and you can’t take new orders while this lasts."
+          : "Your shop is closed and you can’t take new orders while this lasts. Contact support and we will explain why and what it takes to reopen.",
       };
     default:
-      return { label: "Not applied", tone: "neutral", icon: "store", title: "Start selling on ODOS", body: "Apply for a vendor account to open your store, list products and take orders." };
+      return { label: "Not applied", tone: "neutral", icon: "store", title: "Start selling on ODOS", body: "Apply for a seller account to open your shop, list products and take orders." };
   }
 }

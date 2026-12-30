@@ -86,7 +86,13 @@ export function passwordRejectionReason(value: string): string | null {
   return null;
 }
 
-/** What to show under the field before anything is typed. */
-export const PASSWORD_HELPER_TEXT =
-  `At least ${PASSWORD_MIN} characters. Under ${PASSWORD_PASSPHRASE_LENGTH}, ` +
-  `include a capital, a number and a symbol.`;
+/** The rules one by one, to tick off while someone types. Length alone is enough from twelve on. */
+export function passwordChecks(value: string): { label: string; met: boolean }[] {
+  const long = value.length >= PASSWORD_PASSPHRASE_LENGTH;
+  return [
+    { label: `At least ${PASSWORD_MIN} characters`, met: value.length >= PASSWORD_MIN },
+    { label: "A capital and a small letter", met: long || (/[a-z]/.test(value) && /[A-Z]/.test(value)) },
+    { label: "A number", met: long || /[0-9]/.test(value) },
+    { label: "A symbol, such as ! or #", met: long || /[^a-zA-Z0-9]/.test(value) },
+  ];
+}

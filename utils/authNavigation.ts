@@ -39,7 +39,7 @@ export const AUTH_ONBOARDING_HREF = "/(root)/(auth)/onboarding" as Href;
 
 type AuthRouteParams = {
   email?: string;
-  mode?: "password-reset";
+  mode?: "password-reset" | "sign-up";
 };
 
 function replaceWithParams(
@@ -140,8 +140,9 @@ export function openForgotPassword(
   replaceWithParams(router, AUTH_FORGOT_PASSWORD_HREF, params);
 }
 
-export function goToEmailVerification(router: RouterLike, email: string) {
-  replaceWithParams(router, AUTH_VERIFICATION_HREF, { email });
+/** `mode` says where a wrong address is put right: an account just made has nothing to log in to. */
+export function goToEmailVerification(router: RouterLike, email: string, mode?: "sign-up") {
+  replaceWithParams(router, AUTH_VERIFICATION_HREF, mode ? { email, mode } : { email });
 }
 
 export function goToPasswordResetVerification(router: RouterLike, email: string) {

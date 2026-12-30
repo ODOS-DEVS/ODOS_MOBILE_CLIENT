@@ -4,15 +4,21 @@ export class ApiError extends Error {
   status: number;
   detail: unknown;
   code: string | null;
+  /** What was wrong with each field, when the API says. */
+  issues: unknown;
 
-  constructor(message: string, status: number, detail?: unknown, code?: string | null) {
+  constructor(message: string, status: number, detail?: unknown, code?: string | null, issues?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.detail = detail ?? message;
     this.code = code ?? null;
+    this.issues = issues ?? null;
   }
 }
+
+/** The API puts this in front of the reasons it words itself. */
+export const withoutPrefix = (message: string) => message.replace(/^Value error, /, "");
 
 /** Normalize FastAPI `detail` (string | validation array | object) into a user-facing message. */
 export function formatApiDetail(detail: unknown, fallback = "Something went wrong."): string {
@@ -27,13 +33,13 @@ export function formatApiDetail(detail: unknown, fallback = "Something went wron
   }
 
   if (typeof detail === "string" && detail.trim()) {
-    return detail.trim();
+    return withoutPrefix(detail.trim());
   }
 
   if (Array.isArray(detail) && detail.length > 0) {
     const first = detail[0];
     if (first && typeof first === "object" && typeof (first as { msg?: unknown }).msg === "string") {
-      return (first as { msg: string }).msg;
+      return withoutPrefix((first as { msg: string }).msg);
     }
   }
 
@@ -125,9 +131,13 @@ export async function apiFetch(path: string, options: ApiFetchOptions = {}) {
   });
 
   if (!response.ok) {
-    const payload = (await response.clone().json().catch(() => null)) as { code?: unknown; detail?: unknown } | null;
+    const payload = (await response.clone().json().catch(() => null)) as {
+      code?: unknown;
+      detail?: unknown;
+      errors?: unknown;
+    } | null;
     const message = await parseApiErrorMessage(response);
-    throw new ApiError(message, response.status, payload?.detail, reasonCode(payload, response));
+    throw new ApiError(message, response.status, payload?.detail, reasonCode(payload, response), payload?.errors);
   }
 
   return response;

@@ -1,4 +1,4 @@
-export const MIN_BIRTH_YEAR = 1940;
+export const MIN_BIRTH_YEAR = 1920;
 
 export const MONTH_LABELS = [
   "January",

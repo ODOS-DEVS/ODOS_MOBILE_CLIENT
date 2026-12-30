@@ -14,12 +14,12 @@ type AuthConsentCheckboxProps = {
   error?: string;
 };
 
-const LEGAL = "/(root)/screens/profileScreens/helpAndSupport/LegalPolicy" as Href;
+const LEGAL = "/(root)/screens/profileScreens/helpAndSupport/LegalPolicy";
 
 export default function AuthConsentCheckbox({ checked, onToggle, error }: AuthConsentCheckboxProps) {
   const { colors } = useTheme();
-  const link = (label: string) => (
-    <Txt variant="label" weight="semibold" accessibilityRole="link" onPress={() => router.push(LEGAL)} style={styles.link}>
+  const link = (label: string, doc: "terms" | "privacy") => (
+    <Txt variant="label" weight="semibold" accessibilityRole="link" onPress={() => router.push(`${LEGAL}?doc=${doc}` as Href)} style={styles.link}>
       {label}
     </Txt>
   );
@@ -34,7 +34,7 @@ export default function AuthConsentCheckbox({ checked, onToggle, error }: AuthCo
           }}
           sink={0.9}
           accessibilityRole="checkbox"
-          accessibilityLabel="I agree to the Terms of Use and Privacy Policy"
+          accessibilityLabel="I agree to the Terms of Service and Privacy Policy"
           accessibilityState={{ checked }}
           accessibilityHint={error}
           style={styles.target}
@@ -52,7 +52,7 @@ export default function AuthConsentCheckbox({ checked, onToggle, error }: AuthCo
           </View>
         </Press>
         <Txt variant="label" weight="regular" onPress={() => onToggle(!checked)} style={styles.words}>
-          I agree to the {link("Terms of Use")} and {link("Privacy Policy")}.
+          I agree to the {link("Terms of Service", "terms")} and {link("Privacy Policy", "privacy")}.
         </Txt>
       </View>
       {error ? (

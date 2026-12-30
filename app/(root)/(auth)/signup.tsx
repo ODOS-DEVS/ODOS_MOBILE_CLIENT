@@ -4,10 +4,11 @@ import AuthField, { emailField, emailProblem } from "@/components/auth/AuthField
 import AuthGoogleSignInBlock from "@/components/auth/AuthGoogleSignInBlock";
 import { AskLink } from "@/components/auth/AuthLinks";
 import AuthScreenLayout from "@/components/auth/AuthScreenLayout";
+import NewPasswordField from "@/components/auth/NewPasswordField";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { haptic } from "@/components/ui/haptics";
-import { PASSWORD_HELPER_TEXT, passwordRejectionReason } from "@/constants/password";
+import { passwordRejectionReason } from "@/constants/password";
 import { useAuth } from "@/context/AuthContext";
 import { useAuthScreenRedirect } from "@/hooks/useAuthScreenRedirect";
 import { useBlockBackNavigation } from "@/hooks/useBlockBackNavigation";
@@ -17,7 +18,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useRef, useState } from "react";
 import { BackHandler, StyleSheet, View, useWindowDimensions, type TextInputInstance } from "react-native";
 
-type Errors = Partial<Record<"firstName" | "lastName" | "email" | "password" | "confirm" | "consent" | "general", string>>;
+type Errors = Partial<Record<"firstName" | "lastName" | "email" | "password" | "consent" | "general", string>>;
 
 /** Asked first: who they are. The password has a screen to itself. */
 const WHO = ["firstName", "lastName", "email", "consent"] as const;
@@ -36,7 +37,6 @@ export default function SignUpScreen() {
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
   const [consented, setConsented] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
 
@@ -44,7 +44,6 @@ export default function SignUpScreen() {
   const lastNameRef = useRef<TextInputInstance>(null);
   const emailRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
-  const confirmRef = useRef<TextInputInstance>(null);
 
   const say = (next: Errors) => setErrors((now) => ({ ...now, ...next }));
   const edit = (set: (text: string) => void, field: keyof Errors) => (text: string) => {
@@ -94,14 +93,11 @@ export default function SignUpScreen() {
 
   const handleSignUp = async () => {
     if (isSigningUp) return;
-    const found: Errors = {
-      password: passwordRejectionReason(password) ?? "",
-      confirm: !confirm ? "Type the password again." : confirm !== password ? "The passwords don’t match." : "",
-    };
-    setErrors(found);
-    if (found.password || found.confirm) {
+    const refused = passwordRejectionReason(password) ?? "";
+    setErrors({ password: refused });
+    if (refused) {
       haptic.error();
-      (found.password ? passwordRef : confirmRef).current?.focus();
+      passwordRef.current?.focus();
       return;
     }
 
@@ -109,7 +105,7 @@ export default function SignUpScreen() {
     const result = await signUp({ fullName: buildFullName({ firstName, lastName, otherNames: "" }), email, password });
     if (result.success) {
       // The account is made. Logging in waits for the code that was just emailed.
-      goToEmailVerification(router, address);
+      goToEmailVerification(router, address, "sign-up");
       return;
     }
 
@@ -133,7 +129,7 @@ export default function SignUpScreen() {
       <AuthScreenLayout
         key="password"
         title="Pick a password"
-        subtitle="Last step. Make it one only you know."
+        subtitle="Last step. Tap the eye to check what you typed."
         onBack={toWho}
         action={
           <>
@@ -144,44 +140,18 @@ export default function SignUpScreen() {
       >
         {/* Beside the password, so the phone saves the two together. */}
         <AuthField {...emailField} value={email.trim().toLowerCase()} editable={false} containerStyle={styles.field} />
-        <AuthField
+        <NewPasswordField
           ref={passwordRef}
           autoFocus
           label="Password"
-          secureTextEntry
           value={password}
           onChangeText={(text) => {
             setPassword(text);
             // Once it has been refused, say so until it is fixed and not only on the next try.
             say({ password: errors.password ? passwordRejectionReason(text) ?? "" : "", general: "" });
           }}
-          onBlur={() => password && say({ password: passwordRejectionReason(password) ?? "" })}
           errorMessage={errors.password}
-          helperText={PASSWORD_HELPER_TEXT}
-          autoCapitalize="none"
-          autoCorrect={false}
-          textContentType="newPassword"
-          autoComplete="new-password"
-          returnKeyType="next"
-          submitBehavior="submit"
-          onSubmitEditing={() => confirmRef.current?.focus()}
-          containerStyle={styles.field}
-        />
-        <AuthField
-          ref={confirmRef}
-          label="Confirm password"
-          secureTextEntry
-          value={confirm}
-          onChangeText={edit(setConfirm, "confirm")}
-          onBlur={() => confirm && say({ confirm: confirm === password ? "" : "The passwords don’t match." })}
-          errorMessage={errors.confirm}
-          autoCapitalize="none"
-          autoCorrect={false}
-          textContentType="newPassword"
-          autoComplete="new-password"
-          returnKeyType="go"
           onSubmitEditing={() => void handleSignUp()}
-          containerStyle={styles.last}
         />
       </AuthScreenLayout>
     );
@@ -226,6 +196,7 @@ export default function SignUpScreen() {
           onChangeText={edit(setFirstName, "firstName")}
           errorMessage={errors.firstName}
           autoCapitalize="words"
+          maxLength={59}
           autoCorrect={false}
           textContentType="givenName"
           autoComplete="given-name"
@@ -241,6 +212,7 @@ export default function SignUpScreen() {
           onChangeText={edit(setLastName, "lastName")}
           errorMessage={errors.lastName}
           autoCapitalize="words"
+          maxLength={59}
           autoCorrect={false}
           textContentType="familyName"
           autoComplete="family-name"
@@ -277,5 +249,4 @@ const styles = StyleSheet.create({
   names: { flexDirection: "row", gap: 12, marginBottom: 14 },
   half: { flex: 1, marginBottom: 0 },
   field: { marginBottom: 14 },
-  last: { marginBottom: 6 },
 });

@@ -113,6 +113,7 @@ export function AddMethodSheet({ open, onClose, onSaved }: { open: boolean; onCl
             onSendCode={async () => {
               const sent = await verification.handleSendCode();
               if (sent.success) showInfoToast("We sent a verification code");
+              return sent.success;
             }}
             onVerify={async (code) => {
               await verification.handleVerify(code);

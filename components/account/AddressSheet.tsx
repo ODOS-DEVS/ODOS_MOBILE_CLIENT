@@ -196,9 +196,7 @@ function AddressForm({ address, onSaved }: { address: Address | null; onSaved: (
             onChangeText={(phone) => set({ phone: formatPhoneInput(phone) })}
             fieldError={errors.phone}
             verification={verification}
-            onSendCode={async () => {
-              await verification.handleSendCode();
-            }}
+            onSendCode={async () => (await verification.handleSendCode()).success}
             onVerify={async (code) => {
               const result = await verification.handleVerify(code);
               if (result.success) haptic.success();

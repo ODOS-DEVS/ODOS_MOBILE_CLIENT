@@ -6,6 +6,7 @@ import { BottomBar, Button, Chip, haptic, Notice, TextField, Txt } from "@/compo
 import { RegionCityFields } from "@/components/vendor/RegionCityFields";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { usePhoneVerification } from "@/hooks/usePhoneVerification";
 import type { AuthFieldErrors, AuthUser, ProfileUpdatePayload } from "@/types/auth";
 import { useResponsive } from "@/styles/responsive";
@@ -46,13 +47,14 @@ function changesOf(before: Draft, now: Draft): ProfileUpdatePayload {
 
 export function ProfileForm({ user }: { user: AuthUser }) {
   const { updateProfile, isUpdatingProfile } = useAuth();
-  const { showSuccessToast } = useToast();
+  const { showSuccessToast, showErrorToast } = useToast();
   const insets = useSafeAreaInsets();
   const { horizontalPadding } = useResponsive();
   const [draft, setDraft] = useState(() => draftOf(user));
   const [errors, setErrors] = useState<AuthFieldErrors & { firstName?: string; lastName?: string }>({});
   const change = changesOf(draftOf(user), draft);
   const changed = Object.keys(change).length > 0;
+  useUnsavedGuard(changed, "The changes to your details aren’t saved yet.");
 
   const set = (next: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...next }));
@@ -60,10 +62,11 @@ export function ProfileForm({ user }: { user: AuthUser }) {
   };
 
   const save = async () => {
-    const names = validateNameParts(draft);
+    const names = change.fullName === undefined ? null : validateNameParts(draft);
     if (names) {
       setErrors(names);
       haptic.error();
+      showErrorToast(names.firstName ?? names.lastName ?? "");
       return;
     }
     const result = await updateProfile(change);
@@ -73,7 +76,11 @@ export function ProfileForm({ user }: { user: AuthUser }) {
       return;
     }
     haptic.error();
-    setErrors({ ...result.fieldErrors, firstName: result.fieldErrors?.fullName });
+    const told = result.fieldErrors;
+    setErrors({ ...told, firstName: told?.fullName, general: told?.general ?? told?.dateOfBirth ?? told?.gender });
+    // The field may be scrolled out of sight.
+    const reason = told && Object.values(told).find(Boolean);
+    if (reason) showErrorToast(reason);
   };
 
   return (
@@ -153,9 +160,9 @@ function PhoneField({ user }: { user: AuthUser }) {
         const problem = validateGhanaPhone(phone);
         if (problem) {
           setError(problem);
-          return;
+          return false;
         }
-        await verification.handleSendCode();
+        return (await verification.handleSendCode()).success;
       }}
       onVerify={async (code) => {
         const result = await verification.handleVerify(code);

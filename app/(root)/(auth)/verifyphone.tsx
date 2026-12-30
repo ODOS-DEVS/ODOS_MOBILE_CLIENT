@@ -120,7 +120,7 @@ export default function VerifyPhoneScreen() {
   return (
     <AuthScreenLayout
       title="Verify your phone"
-      subtitle="This is optional. A verified number lets vendors and riders reach you about a delivery."
+      subtitle="This is optional. A verified number lets shops and riders reach you about a delivery."
       action={
         <>
           <Notice tone="danger" message={verificationError} style={styles.below} />
@@ -135,7 +135,7 @@ export default function VerifyPhoneScreen() {
         placeholder="024 123 4567"
         value={formatTyping(phone)}
         onChangeText={(text) => {
-          setPhone(formatPhoneInput(text.replace(/^\s*(\+|00)?\s*233\s*0?/, "0")));
+          setPhone(formatPhoneInput(text));
           setPhoneError("");
           setVerificationError("");
         }}

@@ -9,6 +9,7 @@ import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useMarkets } from "@/hooks/useCommerce";
 import { formatGhanaCard, ghanaCardError, visibleGhanaCardDigits } from "@/utils/ghanaCard";
+import { formatPhoneInput } from "@/utils/phone";
 import { sells, serves, WAYS_TO_SELL, type Missing, type StepId } from "@/utils/sellerApplication";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -69,7 +70,7 @@ export function BusinessStep({ draft, change, problem, categories }: StepProps &
         helperText="Only ODOS reads this."
         errorMessage={problem("description")}
       />
-      <TextField label="Phone number" value={draft.phone} onChangeText={(phone) => change({ phone })} keyboardType="phone-pad" maxLength={20} placeholder="024 123 4568" errorMessage={problem("phone")} />
+      <TextField label="Phone number" value={draft.phone} onChangeText={(text) => change({ phone: formatPhoneInput(text) })} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" maxLength={24} placeholder="024 123 4568" errorMessage={problem("phone")} />
     </View>
   );
 }

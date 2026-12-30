@@ -2,6 +2,7 @@ import type { BusinessOffering } from "@/types/store";
 import type { VendorApplication } from "@/types/vendor";
 import { readDevice, writeDevice } from "@/utils/deviceStorage";
 import { GHANA_CARD_DIGITS, formatGhanaCard, isCompleteGhanaCard } from "@/utils/ghanaCard";
+import { normalizeGhanaPhone } from "@/utils/phone";
 import { appendPickedFile, type PickedFile } from "@/utils/sellerFiles";
 
 export type Photo = { uri: string; file?: PickedFile };
@@ -41,7 +42,7 @@ export const WAYS_TO_SELL = [
     offerings: ["products"],
     icon: "store",
     label: "Sell products",
-    description: "I sell physical or digital products through an ODOS store.",
+    description: "I sell physical or digital products through an ODOS shop.",
     examples: "Fashion, electronics, furniture, beauty products, groceries",
   },
   {
@@ -147,7 +148,7 @@ export const stepsFor = (draft: ApplicationDraft): { id: StepId; title: string }
   { id: "business", title: "Tell us about your business" },
   { id: "store", title: sells(draft) ? "What will shoppers see?" : "What will customers see?" },
   ...(serves(draft) ? [{ id: "work" as const, title: "About the work you do" }] : []),
-  ...(hasAddress(draft) ? [{ id: "place" as const, title: sells(draft) ? "Where is your store?" : "Where customers find you" }] : []),
+  ...(hasAddress(draft) ? [{ id: "place" as const, title: sells(draft) ? "Where is your shop?" : "Where customers find you" }] : []),
   { id: "verify", title: "Show us it’s you" },
   { id: "look", title: "Give it a face" },
 ];
@@ -164,9 +165,9 @@ export function missingFrom(draft: ApplicationDraft): Missing[] {
   need(words(draft.businessName), "business", "businessName", "Business name");
   if (sells(draft)) need(Boolean(draft.category), "business", "category", "Business category");
   need(words(draft.description, DESCRIPTION_MIN), "business", "description", `What your business does, in at least ${DESCRIPTION_MIN} characters`);
-  need(draft.phone.replace(/\D/g, "").length >= 9, "business", "phone", "Phone number");
-  need(words(draft.storeName), "store", "storeName", sells(draft) ? "Store name" : "Trading name");
-  need(words(draft.storeDescription), "store", "storeDescription", sells(draft) ? "Store description" : "Short introduction");
+  need(normalizeGhanaPhone(draft.phone) !== null, "business", "phone", "A 10-digit phone number");
+  need(words(draft.storeName), "store", "storeName", sells(draft) ? "Shop name" : "Trading name");
+  need(words(draft.storeDescription), "store", "storeDescription", sells(draft) ? "Shop description" : "Short introduction");
   need(words(draft.region), "store", "region", "Region");
   need(words(draft.city), "store", "city", "City or town");
   if (sells(draft)) need(Boolean(draft.marketId), "store", "marketId", "Preferred market");

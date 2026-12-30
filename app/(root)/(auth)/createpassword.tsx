@@ -1,9 +1,10 @@
-import AuthField from "@/components/auth/AuthField";
 import { AskLink } from "@/components/auth/AuthLinks";
 import AuthScreenLayout from "@/components/auth/AuthScreenLayout";
+import NewPasswordField from "@/components/auth/NewPasswordField";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
-import { PASSWORD_HELPER_TEXT, passwordRejectionReason } from "@/constants/password";
+import { haptic } from "@/components/ui/haptics";
+import { passwordRejectionReason } from "@/constants/password";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { useBlockBackNavigation } from "@/hooks/useBlockBackNavigation";
@@ -24,12 +25,9 @@ export default function CreatePasswordScreen() {
   const [state, setState] = useState<"looking" | "ready" | "expired">(token && email ? "ready" : "looking");
   const [changed, setChanged] = useState(false);
   const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
   const [passwordError, setPasswordError] = useState("");
-  const [confirmError, setConfirmError] = useState("");
   const [generalError, setGeneralError] = useState("");
   const passwordRef = useRef<TextInputInstance>(null);
-  const confirmRef = useRef<TextInputInstance>(null);
 
   // Going back to the login screen underneath counts as a step back, so the
   // block has to be lifted first.
@@ -59,12 +57,11 @@ export default function CreatePasswordScreen() {
   const save = async () => {
     if (isResettingPassword) return;
     const badPassword = passwordRejectionReason(password) ?? "";
-    const badConfirm = !confirm ? "Type the password again." : confirm !== password ? "The passwords don’t match." : "";
     setPasswordError(badPassword);
-    setConfirmError(badConfirm);
     setGeneralError("");
-    if (badPassword || badConfirm) {
-      (badPassword ? passwordRef : confirmRef).current?.focus();
+    if (badPassword) {
+      haptic.error();
+      passwordRef.current?.focus();
       return;
     }
     if (!email || !token) {
@@ -98,7 +95,7 @@ export default function CreatePasswordScreen() {
   return (
     <AuthScreenLayout
       title="Set a new password"
-      subtitle="Code accepted. Choose a password you haven’t used on ODOS before."
+      subtitle="Code accepted. Choose one that’s different from your old password."
       onBack={startAgain}
       action={
         <>
@@ -115,43 +112,16 @@ export default function CreatePasswordScreen() {
       }
       footer={generalError ? <AskLink label="Start the reset again" onPress={startAgain} /> : null}
     >
-      <AuthField
+      <NewPasswordField
         ref={passwordRef}
         label="New password"
-        secureTextEntry
         value={password}
         onChangeText={(text) => {
           setPassword(text);
           setPasswordError(passwordError ? passwordRejectionReason(text) ?? "" : "");
           setGeneralError("");
         }}
-        onBlur={() => password && setPasswordError(passwordRejectionReason(password) ?? "")}
         errorMessage={passwordError}
-        helperText={PASSWORD_HELPER_TEXT}
-        autoCapitalize="none"
-        autoCorrect={false}
-        textContentType="newPassword"
-        autoComplete="new-password"
-        returnKeyType="next"
-        submitBehavior="submit"
-        onSubmitEditing={() => confirmRef.current?.focus()}
-      />
-      <AuthField
-        ref={confirmRef}
-        label="Confirm new password"
-        secureTextEntry
-        value={confirm}
-        onChangeText={(text) => {
-          setConfirm(text);
-          setConfirmError("");
-          setGeneralError("");
-        }}
-        errorMessage={confirmError}
-        autoCapitalize="none"
-        autoCorrect={false}
-        textContentType="newPassword"
-        autoComplete="new-password"
-        returnKeyType="go"
         onSubmitEditing={() => void save()}
       />
     </AuthScreenLayout>

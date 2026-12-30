@@ -37,7 +37,7 @@ export default function VendorApplyScreen() {
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
       <ScreenHeader title="Sell on ODOS" />
-      {user || isHydrating ? <SellerSkeleton /> : <SignInState icon="store" title="Log in to start selling" message="Your store runs from your ODOS account, so you apply from there." />}
+      {user || isHydrating ? <SellerSkeleton /> : <SignInState icon="store" title="Log in to start selling" message="Your shop runs from your ODOS account, so you apply from there." />}
     </View>
   );
 }

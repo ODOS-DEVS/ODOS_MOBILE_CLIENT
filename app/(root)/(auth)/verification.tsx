@@ -9,7 +9,7 @@ import { haptic } from "@/components/ui/haptics";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { useBlockBackNavigation } from "@/hooks/useBlockBackNavigation";
-import { exitAuthToHome, goToCreatePassword, goToSignIn, openForgotPassword } from "@/utils/authNavigation";
+import { exitAuthToHome, goToCreatePassword, goToSignIn, goToSignUp, openForgotPassword } from "@/utils/authNavigation";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -37,6 +37,7 @@ export default function VerificationScreen() {
   useBlockBackNavigation(true);
 
   const resetting = only(params.mode) === "password-reset";
+  const signingUp = only(params.mode) === "sign-up";
   const email = only(params.email) || user?.email || "";
 
   const [code, setCode] = useState(emptyCode);
@@ -126,7 +127,8 @@ export default function VerificationScreen() {
     }
     void (async () => {
       if (user) await signOut();
-      goToSignIn(router);
+      if (signingUp) goToSignUp(router);
+      else goToSignIn(router);
     })();
   };
 
@@ -142,7 +144,7 @@ export default function VerificationScreen() {
         }
       >
         <Txt color="muted">
-          Verifying your phone number is optional. It lets vendors and riders reach you about a delivery.
+          Verifying your phone number is optional. It lets shops and riders reach you about a delivery.
         </Txt>
       </AuthScreenLayout>
     );
@@ -169,7 +171,7 @@ export default function VerificationScreen() {
           loading={checking}
         />
       }
-      footer={<AskLink ask="Wrong email?" label="Go back" onPress={changeEmail} />}
+      footer={<AskLink ask="Wrong email?" label={signingUp ? "Start again" : "Go back"} onPress={changeEmail} />}
     >
       <OtpCodeInput
         value={code}

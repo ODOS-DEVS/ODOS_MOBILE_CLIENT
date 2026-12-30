@@ -28,7 +28,8 @@ export default function PhoneVerificationField({
   onChangeText: (value: string) => void;
   fieldError?: string;
   verification: PhoneVerificationState;
-  onSendCode: () => void | Promise<void>;
+  /** Whether a code went out. The wait before another starts only then. */
+  onSendCode: () => Promise<boolean>;
   onVerify: (code: string) => void | Promise<void>;
   verifiedTitle?: string;
 }) {
@@ -44,7 +45,7 @@ export default function PhoneVerificationField({
         keyboardType="phone-pad"
         textContentType="telephoneNumber"
         autoComplete="tel"
-        maxLength={16}
+        maxLength={24}
         onChangeText={(next) => {
           onChangeText(next);
           verification.setVerificationError("");
@@ -75,7 +76,8 @@ function CodeStep({
   onVerify,
 }: {
   verification: PhoneVerificationState;
-  onSendCode: () => void | Promise<void>;
+  /** Whether a code went out. The wait before another starts only then. */
+  onSendCode: () => Promise<boolean>;
   onVerify: (code: string) => void | Promise<void>;
 }) {
   const { codeSent, isSendingCode, isVerifying, verificationError, setVerificationError } = verification;
@@ -84,8 +86,7 @@ function CodeStep({
 
   const send = async () => {
     setCode(noDigits());
-    await onSendCode();
-    restart(45);
+    if (await onSendCode()) restart(45);
   };
 
   return (
