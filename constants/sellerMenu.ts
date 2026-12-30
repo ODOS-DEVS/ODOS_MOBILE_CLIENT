@@ -48,7 +48,7 @@ export const SELLER_MENU: { label: string; items: SellerMenuItem[] }[] = [
       { href: "/vendor/vouchers", label: "Vouchers", icon: "ticket", requires: "products" },
       { href: "/vendor/campaigns", label: "Campaigns", icon: "megaphone", requires: "products" },
       { href: "/vendor/flash-sales", label: "Flash sales", icon: "zap", requires: "products" },
-      { href: "/vendor/sections", label: "Storefront", icon: "layout-grid", requires: "products" },
+      { href: "/vendor/sections", label: "Shop sections", icon: "layout-grid", requires: "products" },
     ],
   },
   {
@@ -57,7 +57,7 @@ export const SELLER_MENU: { label: string; items: SellerMenuItem[] }[] = [
       { href: "/vendor/customers", label: "Customers", icon: "users", requires: "products" },
       { href: "/vendor/chats", label: "Messages", icon: "message-square", count: "chats", countLabel: "unread" },
       { href: "/vendor/reviews", label: "Reviews", icon: "star" },
-      { href: "/screens/negotiations", label: "Negotiations", icon: "handshake", requires: "products" },
+      { href: "/screens/negotiations?role=vendor", label: "Offers", icon: "handshake", requires: "products" },
     ],
   },
   {

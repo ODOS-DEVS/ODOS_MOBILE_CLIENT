@@ -73,7 +73,7 @@ export default function VendorSettingsScreen() {
         </SellerSection>
         <SellerSection title="Your business">
           <RowGroup>
-            <ListRow icon="store" title="Shop page" description="Name, photos, hours and contacts" divider onPress={() => go("/vendor/store")} />
+            <ListRow icon="store" title="Shop profile" description="Name, photos, hours and contacts" divider onPress={() => go("/vendor/store")} />
             <ListRow icon="file-text" title="Your application" divider onPress={() => go("/vendor/application-status")} />
             <ListRow icon="user" title={user.full_name} description="Your own details and password, the same as when you shop" divider onPress={() => go("/(root)/screens/profileScreens/CustomerProfile")} />
             <ListRow

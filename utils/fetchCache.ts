@@ -67,7 +67,7 @@ function delay(ms: number) {
 }
 
 const NETWORK_ERROR_PATTERN =
-  /network request failed|failed to fetch|timed out|timeout|aborted/i;
+  /couldn’t reach ODOS|network request failed|failed to fetch|timed out|timeout|aborted/i;
 
 function isRetryableFetchError(error: unknown): boolean {
   if (error instanceof CachedFetchError) {

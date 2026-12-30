@@ -83,7 +83,7 @@ export default function VendorSectionsScreen() {
   const at = more ? (rows ?? []).findIndex((entry) => entry.id === more.id) : -1;
 
   return (
-    <SellerScreen title="Storefront" requires="products" actions={<IconButton icon="plus" label="New section" onPress={() => setAdding(true)} />}>
+    <SellerScreen title="Shop sections" requires="products" actions={<IconButton icon="plus" label="New section" onPress={() => setAdding(true)} />}>
       {sections.error && !rows ? (
         <ErrorState error={sections.error} onRetry={() => void sections.refresh()} />
       ) : (
