@@ -2,6 +2,7 @@ import StoreCard from "@/components/cards/StoreCard";
 import { PageSection } from "@/components/catalog/PageSection";
 import { Shelf } from "@/components/home/HomeSection";
 import { useTabBarContentInsetFromContext } from "@/components/navigation/TabBarMetricsContext";
+import { UnreachedState } from "@/components/orders/SignInState";
 import { Button, confirm, EmptyState, ErrorState, haptic, Icon, IconButton, RowSkeleton, ScreenHeader, Txt } from "@/components/ui";
 import { mustChoose, SavedItem } from "@/components/wishlist/SavedItem";
 import { radius } from "@/constants/theme";
@@ -40,7 +41,7 @@ const toLine = (product: CatalogProductItem) => ({
 
 export default function SavedItemsScreen() {
   const { colors } = useTheme();
-  const { user } = useAuth();
+  const { accessToken, isUnreached } = useAuth();
   const { horizontalPadding: pad } = useResponsive();
   const bottom = useTabBarContentInsetFromContext();
   const { showSuccessToast, showToast } = useToast();
@@ -121,7 +122,7 @@ export default function SavedItemsScreen() {
         ListHeaderComponent={
           count ? (
             <View style={[styles.top, { paddingHorizontal: pad }]}>
-              {user ? null : (
+              {accessToken ? null : (
                 <Txt variant="small" color="muted">
                   Saved on this phone only. Log in to keep them everywhere.
                 </Txt>
@@ -134,10 +135,10 @@ export default function SavedItemsScreen() {
                   </Txt>
                 </View>
               ) : null}
-              {ready.length > 1 || !user ? (
+              {ready.length > 1 || !accessToken ? (
                 <View style={styles.actions}>
                   {ready.length > 1 ? <Button label={`Add ${itemsWord(ready.length)} to cart`} icon="shopping-bag" variant="outline" style={styles.grow} onPress={() => void add(ready)} /> : null}
-                  {user ? null : <Button label="Log in" variant="outline" style={styles.grow} onPress={() => openSignInFromApp(router)} />}
+                  {accessToken ? null : <Button label="Log in" variant="outline" style={styles.grow} onPress={() => openSignInFromApp(router)} />}
                 </View>
               ) : null}
             </View>
@@ -150,6 +151,8 @@ export default function SavedItemsScreen() {
               <RowSkeleton />
               <RowSkeleton />
             </View>
+          ) : isUnreached ? (
+            <UnreachedState />
           ) : wishlistProblem ? (
             <ErrorState error={wishlistProblem} onRetry={() => void refreshWishlist()} />
           ) : (
@@ -158,7 +161,7 @@ export default function SavedItemsScreen() {
               title="Nothing saved yet"
               message="Tap the heart on any product to keep it here for later."
               action={{ label: "Browse products", onPress: () => router.push("/(root)/screens/products") }}
-              secondary={user ? undefined : { label: "Log in to see items you saved before", onPress: () => openSignInFromApp(router) }}
+              secondary={accessToken ? undefined : { label: "Log in to see items you saved before", onPress: () => openSignInFromApp(router) }}
             />
           )
         }

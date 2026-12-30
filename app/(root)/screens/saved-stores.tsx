@@ -1,17 +1,17 @@
 import StoreCard from "@/components/cards/StoreCard";
+import { SignInState } from "@/components/orders/SignInState";
 import { CardSkeleton, EmptyState, ErrorState, ScreenHeader } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useSavedStores } from "@/hooks/useSavedStores";
 import { PRODUCT_CARD_GAP_X, useResponsive } from "@/styles/responsive";
-import { openSignInFromApp } from "@/utils/authNavigation";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 
 export default function SavedStoresScreen() {
   const { colors } = useTheme();
-  const { user } = useAuth();
+  const { user, isHydrating } = useAuth();
   const { width, horizontalPadding: pad, isTablet } = useResponsive();
   const { stores, isLoading, problem, refresh } = useSavedStores();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -40,15 +40,14 @@ export default function SavedStoresScreen() {
         renderItem={({ item }) => <StoreCard store={item} width={card} ratio={WIDE} />}
         refreshControl={user ? <RefreshControl refreshing={isRefreshing} onRefresh={() => void pull()} tintColor={colors.muted} /> : undefined}
         ListEmptyComponent={
-          !user ? (
-            <EmptyState
+          !user && !isHydrating ? (
+            <SignInState
               icon="bookmark-outline"
               title="Log in to see your saved shops"
               message="They follow your account, so they are there on any phone or computer you log in from."
-              action={{ label: "Log in", onPress: () => openSignInFromApp(router) }}
               secondary={{ label: "Browse shops", onPress: () => router.push("/(root)/screens/stores/stores") }}
             />
-          ) : isLoading ? (
+          ) : isLoading || isHydrating ? (
             <View accessibilityLabel="Loading saved shops" style={styles.waiting}>
               {Array.from({ length: columns * 2 }, (_, index) => (
                 <CardSkeleton key={index} width={card} ratio={WIDE} />

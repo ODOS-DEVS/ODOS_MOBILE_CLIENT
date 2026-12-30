@@ -145,17 +145,19 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
 
 /** The very end of the page, for both sides of the app. */
 export function LogOutRow() {
-  const { user } = useAuth();
+  const { user, accessToken } = useAuth();
   const { logOut } = useLogOut();
-  if (!user) return null;
+  if (!accessToken) return null;
   return (
     <Press onPress={() => void logOut()} accessibilityLabel="Log out" style={styles.out}>
       <Txt variant="label" weight="bold">
         Log out
       </Txt>
-      <Txt variant="small" color="muted" numberOfLines={1}>
-        {user.email}
-      </Txt>
+      {user ? (
+        <Txt variant="small" color="muted" numberOfLines={1}>
+          {user.email}
+        </Txt>
+      ) : null}
     </Press>
   );
 }

@@ -1,4 +1,6 @@
+import { confirm } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
+import { useToast } from "@/context/ToastContext";
 import { openSignInFromApp, openSignUpFromApp } from "@/utils/authNavigation";
 import { useRouter, type Href } from "expo-router";
 import { useCallback } from "react";
@@ -14,17 +16,29 @@ type RequireAuthOptions = {
 };
 
 export function useRequireAuth() {
-  const { user, isHydrating } = useAuth();
+  const { user, isHydrating, isUnreached, refreshCurrentUser } = useAuth();
+  const { showInfoToast } = useToast();
   const router = useRouter();
 
   const requireAuth = useCallback(
     (options?: RequireAuthOptions) => {
+      if (user) {
+        return true;
+      }
+
       if (isHydrating) {
+        showInfoToast("Still opening your account. Try again in a moment.");
         return false;
       }
 
-      if (user) {
-        return true;
+      if (isUnreached) {
+        void confirm({
+          title: "Can’t reach ODOS",
+          message: "You’re still logged in. Check your connection and try again.",
+          confirmLabel: "Try again",
+          cancelLabel: "Not now",
+        }).then((again) => (again ? refreshCurrentUser() : null));
+        return false;
       }
 
       // The browser build has no dialog with three answers.
@@ -56,7 +70,7 @@ export function useRequireAuth() {
 
       return false;
     },
-    [isHydrating, router, user],
+    [isHydrating, isUnreached, refreshCurrentUser, router, showInfoToast, user],
   );
 
   return { requireAuth, user, isHydrating };

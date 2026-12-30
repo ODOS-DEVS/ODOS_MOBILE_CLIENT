@@ -24,6 +24,10 @@ export type { AuthResult, AuthUser } from "@/types/auth";
 installApiGuard();
 
 const REFRESH_EVERY_MS = 3 * 60_000;
+/** Sooner while it isn’t known who is logged in, because every account page is waiting for it. */
+const ASK_AGAIN_MS = 15_000;
+/** A slow answer still counts when it comes. The screens stop waiting for it here. */
+const HYDRATE_WITHIN_MS = 10_000;
 const OFFLINE = "We couldn’t reach ODOS just then. Check your connection and try again.";
 
 type Job =
@@ -49,6 +53,8 @@ type AuthContextType = {
   accessToken: string | null;
   user: AuthUser | null;
   isHydrating: boolean;
+  /** Logged in, but ODOS can’t be asked who they are and this phone doesn’t remember. Never offer them a login. */
+  isUnreached: boolean;
   isRefreshingSession: boolean;
   isSigningIn: boolean;
   isSigningInWithGoogle: boolean;
@@ -209,7 +215,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       await sync(stored).catch(() => undefined);
     };
+    const enough = setTimeout(() => setIsHydrating(false), HYDRATE_WITHIN_MS);
     void open().finally(() => {
+      clearTimeout(enough);
       launching.current = false;
       setIsHydrating(false);
       // One the server hasn't heard about yet, from before the app was closed.
@@ -217,6 +225,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }, [clear, sync]);
 
+  const isKnown = Boolean(user);
   useEffect(() => {
     if (!accessToken) return;
     const refresh = () => {
@@ -225,12 +234,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const listener = AppState.addEventListener("change", (state) => {
       if (state === "active") refresh();
     });
-    const timer = setInterval(refresh, REFRESH_EVERY_MS);
+    const timer = setInterval(refresh, isKnown ? REFRESH_EVERY_MS : ASK_AGAIN_MS);
     return () => {
       listener.remove();
       clearInterval(timer);
     };
-  }, [accessToken, sync]);
+  }, [accessToken, isKnown, sync]);
 
   const signIn = useCallback(
     ({ email, password }: LoginPayload) =>
@@ -451,6 +460,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       accessToken,
       user,
       isHydrating,
+      isUnreached: Boolean(accessToken) && !user && !isHydrating,
       isRefreshingSession: Boolean(busy.refresh),
       isSigningIn: Boolean(busy.logIn),
       isSigningInWithGoogle: Boolean(busy.google),

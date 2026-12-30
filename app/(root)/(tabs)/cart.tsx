@@ -1,6 +1,7 @@
 import { CartShopGroup } from "@/components/cart/CartShopGroup";
 import { UndoBar } from "@/components/cart/UndoBar";
 import { useTabBarMetricsContext } from "@/components/navigation/TabBarMetricsContext";
+import { UnreachedState } from "@/components/orders/SignInState";
 import { PendingPaymentBanner } from "@/components/payment/PendingPaymentBanner";
 import { BottomBar, Button, CardSkeleton, EmptyState, formatPrice, haptic, Icon, Notice, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
@@ -27,7 +28,7 @@ export default function CartScreen() {
   const { horizontalPadding } = useResponsive();
   const insets = useSafeAreaInsets();
   const { barTotalHeight } = useTabBarMetricsContext();
-  const { user } = useAuth();
+  const { user, isHydrating, isUnreached } = useAuth();
   const { requireAuth } = useRequireAuth();
   const { selectedAddress } = useProfile();
   const { cart, cartItemCount, isSyncingCart, cartLoadError, refreshCart, setQuantity, removeItem, restoreItem } = useCart();
@@ -124,10 +125,12 @@ export default function CartScreen() {
         </View>
         <PendingPaymentBanner />
         {cart.length === 0 ? (
-          isSyncingCart && user ? (
+          (isSyncingCart && user) || isHydrating ? (
             <View accessibilityLabel="Loading your cart" style={styles.loading}>
               <CardSkeleton />
             </View>
+          ) : isUnreached ? (
+            <UnreachedState />
           ) : (
             <EmptyState
               icon="shopping-bag"

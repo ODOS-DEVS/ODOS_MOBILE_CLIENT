@@ -1,3 +1,4 @@
+import { SignInState } from "@/components/orders/SignInState";
 import { EmptyState, ErrorState, formatPrice, IconButton, Media, Press, RowGroup, RowSkeleton, ScreenHeader, Segmented, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
@@ -5,7 +6,6 @@ import { useTheme } from "@/context/ThemeContext";
 import { usePriceAlert, usePriceAlerts, useSavedSearches } from "@/hooks/useShopperAlerts";
 import { useResponsive } from "@/styles/responsive";
 import type { PriceAlert, SavedSearch } from "@/types/shopperAlerts";
-import { openSignInFromApp } from "@/utils/authNavigation";
 import { openProductDetail } from "@/utils/productNavigation";
 import { describeFilters, savedSearchRoute, savedSearchTitle } from "@/utils/savedSearch";
 import { router, type Href } from "expo-router";
@@ -86,7 +86,7 @@ function AlertRow({ alert, divider }: { alert: PriceAlert; divider: boolean }) {
 /** Two things ODOS watches for a shopper, kept together because both end in a notification. */
 export default function SavedSearchesScreen() {
   const { colors } = useTheme();
-  const { user } = useAuth();
+  const { user, isHydrating } = useAuth();
   const { horizontalPadding: pad } = useResponsive();
   const searches = useSavedSearches();
   const alerts = usePriceAlerts();
@@ -106,12 +106,11 @@ export default function SavedSearchesScreen() {
         contentContainerStyle={styles.page}
         refreshControl={user ? <RefreshControl refreshing={isRefreshing} onRefresh={() => void pull()} tintColor={colors.muted} /> : undefined}
       >
-        {!user ? (
-          <EmptyState
+        {!user && !isHydrating ? (
+          <SignInState
             icon="bookmark-outline"
             title="Log in to see your saved searches"
             message="Saved searches and price alerts belong to your account, so they reach you on any device."
-            action={{ label: "Log in", onPress: () => openSignInFromApp(router) }}
           />
         ) : (
           <View style={[styles.lists, { paddingHorizontal: pad }]}>

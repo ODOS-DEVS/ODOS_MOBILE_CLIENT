@@ -34,7 +34,7 @@ function AccountFace({ focused }: { focused: boolean }) {
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, accessToken } = useAuth();
   const { cartItemCount } = useCart();
   const { unreadCount } = useChatInbox();
   const { showToast } = useToast();
@@ -76,7 +76,7 @@ export default function TabsLayout() {
 
   const account: TabItem = {
     name: "profile",
-    title: selling ? "Business" : user ? "Account" : "Log in",
+    title: selling ? "Business" : accessToken ? "Account" : "Log in",
     icon: "user",
     face: user?.avatar_url ? (focused) => <AccountFace focused={focused} /> : undefined,
     // Chats open from this page, so their count sits on its tab.

@@ -2,6 +2,7 @@ import { AccountIdentity, GuestIdentity, SellOnOdos, SideSwitch } from "@/compon
 import { AccountMenu, LogOutRow, QuickTiles, SettingsSheet, ThemeChoice } from "@/components/account/AccountMenu";
 import { AccountMoney } from "@/components/account/AccountMoney";
 import { AccountOrders } from "@/components/account/AccountOrders";
+import { UnreachedState } from "@/components/orders/SignInState";
 import { AppReviewPrompt } from "@/components/app-review/AppReviewPrompt";
 import { useTabBarContentInsetFromContext } from "@/components/navigation/TabBarMetricsContext";
 import { ListRow, RowGroup, Skeleton } from "@/components/ui";
@@ -29,7 +30,7 @@ export default function AccountScreen() {
   const insets = useSafeAreaInsets();
   const bottom = useTabBarContentInsetFromContext();
   const { horizontalPadding } = useResponsive();
-  const { user, isHydrating, refreshCurrentUser } = useAuth();
+  const { user, isHydrating, isUnreached, refreshCurrentUser } = useAuth();
   const { refreshProfileData } = useProfile();
   const { session } = useVendorSession();
   const { isApprovedVendor } = useVendorQuickAccess();
@@ -100,12 +101,13 @@ export default function AccountScreen() {
             </View>
           ) : (
             <>
-              <GuestIdentity />
+              {isUnreached ? <UnreachedState /> : <GuestIdentity />}
               <RowGroup>
                 <ListRow divider icon="life-buoy" title="Help" onPress={open(`${HELP}/GetHelp`)} />
                 <ListRow icon="file-text" title="Terms and policies" onPress={open(`${HELP}/LegalPolicy`)} />
               </RowGroup>
               <ThemeChoice />
+              <LogOutRow />
             </>
           )}
         </View>

@@ -51,7 +51,7 @@ function useLoaded<T>(key: string | null, load: () => Promise<T>): Loaded<T> {
 /** Whose copy it is: the server picks some things by the reader. */
 function useReader() {
   const { accessToken, user, isHydrating } = useAuth();
-  return { accessToken: accessToken ?? null, who: user?.id ?? "guest", ready: !isHydrating, signedIn: Boolean(user) };
+  return { accessToken: accessToken ?? null, who: user?.id ?? "guest", ready: !isHydrating, signedIn: Boolean(accessToken) };
 }
 
 export type Library = { home: ResourceHome; items: ResourceSummary[] };

@@ -1,10 +1,9 @@
 import { formatPrice, ToggleRow } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { apiJson } from "@/services/apiClient";
-import { openSignInFromApp } from "@/utils/authNavigation";
 import { problemText } from "@/utils/problemText";
-import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -12,7 +11,7 @@ type Alert = { active: boolean; price_at_subscription: number | null };
 
 /** Tells the shopper when this gets cheaper. */
 export function PriceAlert({ productId, price }: { productId: string; price: number }) {
-  const router = useRouter();
+  const { requireAuth } = useRequireAuth();
   const { user, accessToken } = useAuth();
   const { showErrorToast, showInfoToast } = useToast();
   const [alert, setAlert] = useState<Alert | null>(null);
@@ -31,10 +30,7 @@ export function PriceAlert({ productId, price }: { productId: string; price: num
   }, [accessToken, path, signedIn]);
 
   const change = async (next: boolean) => {
-    if (!signedIn) {
-      openSignInFromApp(router);
-      return;
-    }
+    if (!requireAuth({ title: "Log in to set price alerts", message: "We’ll send you a notification when it gets cheaper." })) return;
     const before = alert;
     setAlert({ active: next, price_at_subscription: next ? price : null });
     setIsSaving(true);
@@ -56,7 +52,7 @@ export function PriceAlert({ productId, price }: { productId: string; price: num
       <ToggleRow
         title="Tell me if the price drops"
         description={
-          !signedIn
+          !accessToken
             ? "Log in to get a notification when it gets cheaper."
             : on
               ? // It may have dropped since. Only a price below today's is news now.

@@ -50,7 +50,7 @@ export default function BookServiceScreen() {
 
 function BookingForm({ service, firstPackage }: { service: ServiceDetail; firstPackage: string | null }) {
   const { colors } = useTheme();
-  const { accessToken, user } = useAuth();
+  const { accessToken } = useAuth();
   const { requireAuth } = useRequireAuth();
   const { showSuccessToast } = useToast();
   const { horizontalPadding } = useResponsive();
@@ -173,7 +173,7 @@ function BookingForm({ service, firstPackage }: { service: ServiceDetail; firstP
   const window = TIME_WINDOWS.find((option) => option.value === part)?.label.toLowerCase();
   const when = timed ? (day && start ? `${dayLabel(day)}, ${timeLabel(start)}` : null) : day ? `${dayLabel(day)}, ${window}` : null;
   const place = [mode === "customer" ? address.trim() : placeLabel(mode), mode === "customer" ? town.trim() : null].filter(Boolean).join(", ");
-  const confirmLabel = !user ? "Log in to book" : !instant ? "Send request" : upfront ? "Book and pay" : "Book";
+  const confirmLabel = !accessToken ? "Log in to book" : !instant ? "Send request" : upfront ? "Book and pay" : "Book";
 
   return (
     <StepFrame

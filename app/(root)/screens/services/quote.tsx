@@ -42,7 +42,7 @@ export default function AskForQuoteScreen() {
 }
 
 function QuoteForm({ service, firstPackage }: { service: ServiceDetail; firstPackage: string | null }) {
-  const { accessToken, user } = useAuth();
+  const { accessToken } = useAuth();
   const { requireAuth } = useRequireAuth();
   const { showSuccessToast, showErrorToast } = useToast();
   const { horizontalPadding } = useResponsive();
@@ -134,7 +134,7 @@ function QuoteForm({ service, firstPackage }: { service: ServiceDetail; firstPac
         at < STEPS - 1 ? (
           <Button full label="Next" disabled={onBreak.away} onPress={next} style={styles.fill} />
         ) : (
-          <Button full variant="accent" label={user ? "Send my request" : "Log in to send"} loading={sending} disabled={Boolean(badBudget)} onPress={() => void send()} style={styles.fill} />
+          <Button full variant="accent" label={accessToken ? "Send my request" : "Log in to send"} loading={sending} disabled={Boolean(badBudget)} onPress={() => void send()} style={styles.fill} />
         )
       }
     >

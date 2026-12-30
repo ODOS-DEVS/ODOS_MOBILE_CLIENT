@@ -1,11 +1,10 @@
 import AssistantEntryButton from "@/components/assistant/AssistantEntryButton";
 import { Button, formatPrice, Icon, ListRow, Media, Press, Rating, RowGroup, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
-import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import type { CatalogProductItem } from "@/hooks/useCatalog";
 import type { StoreItem } from "@/hooks/useCommerce";
-import { openSignInFromApp } from "@/utils/authNavigation";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { freeDeliveryFrom } from "@/utils/delivery";
 import { router } from "expo-router";
 import React from "react";
@@ -57,12 +56,12 @@ export function ProductPromises({
 
 /** Who sells it, and who to ask about it. */
 export function ProductSeller({ product, store }: { product: CatalogProductItem; store: StoreItem | null }) {
-  const { user } = useAuth();
+  const { requireAuth } = useRequireAuth();
   const { colors } = useTheme();
-  const message = (shop: StoreItem) =>
-    user
-      ? router.push({ pathname: "/(root)/screens/productDetails/chat/[vendorId]", params: { vendorId: shop.id, vendorName: shop.title } })
-      : openSignInFromApp(router);
+  const message = (shop: StoreItem) => {
+    if (!requireAuth({ title: "Log in to chat", message: `Messages with ${shop.title} are kept in your account.` })) return;
+    router.push({ pathname: "/(root)/screens/productDetails/chat/[vendorId]", params: { vendorId: shop.id, vendorName: shop.title } });
+  };
 
   return (
     <View style={styles.block}>

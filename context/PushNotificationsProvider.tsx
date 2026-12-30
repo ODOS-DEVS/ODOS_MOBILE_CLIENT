@@ -284,7 +284,7 @@ export function PushNotificationsProvider({
   // Logged out. The server forgets this phone's push address when it ends the
   // key, so all that is left here is what the phone itself would still show.
   useEffect(() => {
-    if (user || isHydrating) {
+    if (accessToken || isHydrating) {
       return;
     }
 
@@ -298,7 +298,7 @@ export function PushNotificationsProvider({
     void import("expo-notifications")
       .then((Notifications) => Notifications.cancelAllScheduledNotificationsAsync())
       .catch(() => undefined);
-  }, [isExpoGo, isHydrating, user]);
+  }, [accessToken, isExpoGo, isHydrating]);
 
   return <>{children}</>;
 }
