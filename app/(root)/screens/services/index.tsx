@@ -121,7 +121,7 @@ function Services({ given }: { given: Params }) {
         <EmptyState
           icon="wrench"
           title="Services aren’t open yet"
-          message="The ODOS services marketplace isn’t available right now. In the meantime you can shop products from local vendors."
+          message="The ODOS services marketplace isn’t available right now. In the meantime you can buy products from local shops."
           action={{ label: "Browse products", onPress: () => router.replace("/(root)/(tabs)") }}
         />
       </View>

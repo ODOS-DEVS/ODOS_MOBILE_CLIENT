@@ -106,7 +106,7 @@ export default function CampaignScreen() {
             : {
                 icon: "package-search",
                 title: "Nothing in this campaign yet",
-                message: "Vendors are still adding products to it.",
+                message: "Shops are still adding products to it.",
                 action: { label: "See all deals", onPress: () => router.push("/(root)/screens/deals") },
               }
         }

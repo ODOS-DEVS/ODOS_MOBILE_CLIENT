@@ -66,13 +66,13 @@ export default function CategoryScreen() {
               ? {
                   icon: "package-search",
                   title: `No ${type} in ${title} right now`,
-                  message: "No vendor has listed under this type yet. Try another type, or see everything in this category.",
+                  message: "No shop has listed under this type yet. Try another type, or see everything in this category.",
                   action: { label: `See all ${title}`, onPress: () => setType(undefined) },
                 }
               : {
                   icon: "package-search",
                   title: `Nothing in ${title} yet`,
-                  message: "No vendor has listed in this category so far.",
+                  message: "No shop has listed in this category so far.",
                   action: { label: "All categories", onPress: () => router.navigate("/(root)/(tabs)/category") },
                 }
         }

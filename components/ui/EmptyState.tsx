@@ -2,7 +2,8 @@ import { Button, type ButtonVariant } from "@/components/ui/Button";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { Txt } from "@/components/ui/Txt";
 import { useTheme } from "@/context/ThemeContext";
-import { classifyFetchError, type FetchErrorKind } from "@/utils/fetchCache";
+import { classifyFetchError, isGone, type FetchErrorKind } from "@/utils/fetchCache";
+import { router } from "expo-router";
 import React from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
@@ -48,7 +49,19 @@ const COPY: Record<FetchErrorKind, { title: string; message: string }> = {
   unknown: { title: "We couldn’t load this", message: "Something went wrong while loading this. Try again." },
 };
 
-/** A request that failed, and a way to run it again. */
+/** A page whose shop, campaign or booking is no longer there: an old link, or something taken down. */
+export function GoneState({ title = "This isn’t on ODOS any more" }: { title?: string }) {
+  return (
+    <EmptyState
+      icon="search"
+      title={title}
+      message="It may have been taken down, or the link is an old one."
+      action={{ label: "Go to Home", onPress: () => router.replace("/(root)/(tabs)") }}
+    />
+  );
+}
+
+/** A request that failed, and a way to run it again. A whole page that is gone says so instead. */
 export function ErrorState({
   error,
   title,
@@ -67,6 +80,7 @@ export function ErrorState({
   compact?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  if (!compact && isGone(error)) return <GoneState />;
   const copy = COPY[classifyFetchError(error)];
   return (
     <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={style}>

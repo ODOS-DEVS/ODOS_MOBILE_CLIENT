@@ -29,8 +29,8 @@ export function useSaveStore(store: StoreItem | null) {
   const toggle = useCallback(async () => {
     if (!store || isSaving) return;
     const allowed = requireAuth({
-      title: "Log in to save stores",
-      message: "Saved stores follow your account, so they are there on any phone or computer you log in from.",
+      title: "Log in to save shops",
+      message: "Saved shops follow your account, so they are there on any phone or computer you log in from.",
     });
     if (!allowed || !accessToken) return;
 

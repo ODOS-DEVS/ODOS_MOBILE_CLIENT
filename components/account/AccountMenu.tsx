@@ -22,7 +22,7 @@ const LATER: Row[] = [
 const MORE: Row[] = [
   { icon: "handshake", label: "Price offers", href: `${S}/negotiations` },
   { icon: "file-text", label: "Quotes for services", href: `${S}/services/quotes` },
-  { icon: "store", label: "Saved stores", href: `${S}/saved-stores` },
+  { icon: "store", label: "Saved shops", href: `${S}/saved-stores` },
   { icon: "bell-ring", label: "Saved searches and price alerts", href: `${S}/saved-searches` },
 ];
 const MINE: Row[] = [

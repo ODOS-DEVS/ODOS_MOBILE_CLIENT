@@ -63,7 +63,7 @@ export function ProductsView({ preset }: { preset?: "new" | "popular" }) {
         empty={{
           icon: "search-x",
           title: activeCount(filters) ? "Nothing matches those filters" : "No products here yet",
-          message: activeCount(filters) ? "Take a filter off to see more." : "Vendors add products every day. Check back soon.",
+          message: activeCount(filters) ? "Take a filter off to see more." : "Shops add products every day. Check back soon.",
           action: activeCount(filters) ? { label: "Clear all filters", onPress: () => setChosen({ sort: filters.sort }) } : undefined,
         }}
         header={

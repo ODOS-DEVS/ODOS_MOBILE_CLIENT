@@ -100,6 +100,11 @@ export function classifyFetchError(error: unknown): FetchErrorKind {
   return "unknown";
 }
 
+/** ODOS answered that there is no such thing, so asking again cannot help. */
+export function isGone(error: unknown): boolean {
+  return error instanceof Error && "status" in error && [400, 404, 410, 422].includes(Number(error.status));
+}
+
 async function fetchOnce<T>(url: string, init?: RequestInit): Promise<T> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);

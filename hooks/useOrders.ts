@@ -6,6 +6,7 @@ import { ApiError } from "@/services/apiClient";
 import { ordersService } from "@/services/ordersService";
 import type { Order, ReturnRequestPayload } from "@/types/order";
 import { orderPollMs } from "@/utils/deliveryStatus";
+import { isGone } from "@/utils/fetchCache";
 import { isOrderLive } from "@/utils/orderState";
 import { orderView, withDeliveries } from "@/utils/orderView";
 import * as SecureStore from "expo-secure-store";
@@ -133,7 +134,7 @@ export function useOrder(orderId?: string) {
     } catch (error) {
       // The order already on screen stays, with its code: the signal often goes just when it's needed.
       if (turn === latest.current) {
-        setOrderErrorKind(error instanceof ApiError && error.status === 404 ? "not_found" : "network");
+        setOrderErrorKind(isGone(error) ? "not_found" : "network");
       }
       return null;
     } finally {

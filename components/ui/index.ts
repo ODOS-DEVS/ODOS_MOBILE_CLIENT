@@ -7,7 +7,7 @@ export { CarouselDots } from "./CarouselDots";
 export { Chip, ChipRow, Segmented, type SegmentOption } from "./Chip";
 export { confirm } from "./confirm";
 export { CountBadge } from "./CountBadge";
-export { EmptyState, ErrorState, type EmptyStateProps } from "./EmptyState";
+export { EmptyState, ErrorState, GoneState, type EmptyStateProps } from "./EmptyState";
 export { Glass } from "./Glass";
 export { haptic } from "./haptics";
 export { Icon, type IconName } from "./Icon";

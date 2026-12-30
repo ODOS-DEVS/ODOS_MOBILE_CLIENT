@@ -19,7 +19,7 @@ const SWITCHES: Switch[] = [
     seller: true,
   },
   { key: "discountNotifications", saved: (user) => user.discount_notifications, title: "Deals and vouchers", description: "Sales and limited-time offers" },
-  { key: "storeNotifications", saved: (user) => user.store_notifications, title: "Store messages", description: "Chats and store updates" },
+  { key: "storeNotifications", saved: (user) => user.store_notifications, title: "Shop messages", description: "Chats and shop updates" },
   { key: "systemNotifications", saved: (user) => user.system_notifications, title: "System updates", description: "Security and account notices" },
   { key: "locationNotifications", saved: (user) => user.location_notifications, title: "Location alerts", description: "Delivery and location reminders" },
   { key: "locationUpdates", saved: (user) => user.location_updates, title: "Live location updates", description: "Smoother delivery tracking when enabled" },

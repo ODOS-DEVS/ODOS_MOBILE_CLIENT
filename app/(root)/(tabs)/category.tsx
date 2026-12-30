@@ -148,7 +148,7 @@ export default function CategoriesScreen() {
       ) : problem && !aisles.length ? (
         <ErrorState error={problem} onRetry={() => void refresh()} />
       ) : !category ? (
-        <EmptyState icon="layout-grid" title="No categories yet" message="They will appear here as vendors list their products." />
+        <EmptyState icon="layout-grid" title="No categories yet" message="They will appear here as shops list their products." />
       ) : (
         <View style={styles.body}>
           {folded ? null : (
