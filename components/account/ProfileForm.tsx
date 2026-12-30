@@ -69,6 +69,7 @@ export function ProfileForm({ user }: { user: AuthUser }) {
       showErrorToast(names.firstName ?? names.lastName ?? "");
       return;
     }
+    setErrors({});
     const result = await updateProfile(change);
     if (result.success) {
       haptic.success();

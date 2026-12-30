@@ -103,6 +103,8 @@ function AddressForm({ open, address, onClose, onSaved }: { open: boolean; addre
     if (wrong >= 0) {
       haptic.error();
       setStep(wrong);
+      // The last step is long, and its field may be out of sight below the button.
+      setProblem(wrong === STEPS.length - 1 ? found.gpsCode ?? "" : "");
     }
     return wrong;
   };

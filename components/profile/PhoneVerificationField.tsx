@@ -50,7 +50,8 @@ export default function PhoneVerificationField({
           onChangeText(next);
           verification.setVerificationError("");
         }}
-        errorMessage={fieldError}
+        // What was asked for has been done, whatever the form last said.
+        errorMessage={proved ? undefined : fieldError}
         hint={
           proved ? (
             <View style={styles.proved}>
@@ -89,6 +90,12 @@ function CodeStep({
     if (await onSendCode()) restart(45);
   };
 
+  const check = async (digits: string) => {
+    await onVerify(digits);
+    // A right code takes this step away. A wrong one leaves empty boxes to try again in.
+    setCode(noDigits());
+  };
+
   return (
     <View style={styles.step}>
       {codeSent ? (
@@ -100,7 +107,7 @@ function CodeStep({
               setCode(next);
               setVerificationError("");
             }}
-            onComplete={(digits) => void onVerify(digits)}
+            onComplete={(digits) => void check(digits)}
             compact
             autoFocus
             source="sms"

@@ -30,7 +30,7 @@ export default function CartScreen() {
   const { barTotalHeight } = useTabBarMetricsContext();
   const { user, isHydrating, isUnreached } = useAuth();
   const { requireAuth } = useRequireAuth();
-  const { selectedAddress } = useProfile();
+  const { selectedAddress, checkoutVoucherCode } = useProfile();
   const { cart, cartItemCount, isSyncingCart, cartLoadError, refreshCart, setQuantity, removeItem, restoreItem } = useCart();
   const { stores, isLoading: storesLoading, error: storesError, refresh: refreshStores } = useStores({});
   const [removed, setRemoved] = useState<Removed | null>(null);
@@ -179,6 +179,10 @@ export default function CartScreen() {
               block ? (
                 <Txt variant="small" color="warning" accessibilityLiveRegion="polite">
                   {block}
+                </Txt>
+              ) : checkoutVoucherCode ? (
+                <Txt variant="small" color="muted">
+                  {`${checkoutVoucherCode} is applied at checkout.`}
                 </Txt>
               ) : null
             }
