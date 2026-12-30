@@ -3,7 +3,7 @@ import { duration, ease, useReducedMotion, useAnimatedValue } from "@/components
 import { Txt } from "@/components/ui/Txt";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
@@ -19,6 +19,32 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const DOUBLE_TAP_MS = 400;
+
+/**
+ * An iPhone refuses to show a sheet while the one before it is still sliding away, and
+ * never tries again. So one that opens as another closes waits for it. Sheets inside a
+ * sheet are its own children and don't wait for it.
+ */
+const closing = new Map<string, Set<string>>();
+const ParentSheet = createContext("");
+const RETRY_MS = 40;
+
+function whenClear(parent: string, id: string, go: () => void) {
+  let timer = setTimeout(function check() {
+    const others = [...(closing.get(parent) ?? [])].some((other) => other !== id);
+    if (others) timer = setTimeout(check, RETRY_MS);
+    else go();
+  }, 0);
+  return () => clearTimeout(timer);
+}
+
+function markClosing(parent: string, id: string, now: boolean) {
+  const ids = closing.get(parent) ?? new Set<string>();
+  if (now) ids.add(id);
+  else ids.delete(id);
+  if (ids.size) closing.set(parent, ids);
+  else closing.delete(parent);
+}
 
 export type SheetProps = {
   open: boolean;
@@ -41,9 +67,10 @@ export function Sheet({ open, onClose, title, description, children, footer, scr
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const reduced = useReducedMotion();
+  const id = useId();
+  const parent = useContext(ParentSheet);
   // Stays mounted until it has slid away.
-  const [mounted, setMounted] = useState(open);
-  if (open && !mounted) setMounted(true);
+  const [mounted, setMounted] = useState(false);
   const shown = useAnimatedValue(0);
   const pull = useAnimatedValue(0);
   const close = useRef(onClose);
@@ -53,6 +80,13 @@ export function Sheet({ open, onClose, title, description, children, footer, scr
   });
 
   useEffect(() => {
+    if (open && !mounted) return whenClear(parent, id, () => setMounted(true));
+    markClosing(parent, id, mounted && !open);
+    return () => markClosing(parent, id, false);
+  }, [id, mounted, open, parent]);
+
+  useEffect(() => {
+    if (!mounted) return;
     if (open) {
       pull.setValue(0);
       openedAt.current = Date.now();
@@ -65,7 +99,7 @@ export function Sheet({ open, onClose, title, description, children, footer, scr
     }).start(({ finished }) => {
       if (finished && !open) setMounted(false);
     });
-  }, [open, pull, reduced, shown]);
+  }, [mounted, open, pull, reduced, shown]);
 
   const pan = useMemo(
     () =>
@@ -94,58 +128,60 @@ export function Sheet({ open, onClose, title, description, children, footer, scr
   const safeBottom = Math.max(insets.bottom, 12);
 
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.backdrop, opacity: shown }]}>
-          <Pressable style={styles.fill} onPress={tapOutside} accessibilityRole="button" accessibilityLabel="Close" />
-        </Animated.View>
-        <Animated.View
-          accessibilityViewIsModal
-          onAccessibilityEscape={onClose}
-          style={[
-            styles.panel,
-            {
-              backgroundColor: colors.surface,
-              maxHeight: height * 0.88,
-              transform: [
-                { translateY: Animated.add(pull, shown.interpolate({ inputRange: [0, 1], outputRange: [height * 0.6, 0] })) },
-              ],
-            },
-          ]}
-        >
-          <View {...pan.panHandlers} style={[styles.header]}>
-            <View style={[styles.grabber, { backgroundColor: colors.line }]} />
-            <View style={styles.titleRow}>
-              <View style={styles.titles}>
-                <Txt variant="heading">
-                  {title}
-                </Txt>
-                {description ? (
-                  <Txt variant="small" color="muted">
-                    {description}
+    <ParentSheet.Provider value={id}>
+      <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+        <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.backdrop, opacity: shown }]}>
+            <Pressable style={styles.fill} onPress={tapOutside} accessibilityRole="button" accessibilityLabel="Close" />
+          </Animated.View>
+          <Animated.View
+            accessibilityViewIsModal
+            onAccessibilityEscape={onClose}
+            style={[
+              styles.panel,
+              {
+                backgroundColor: colors.surface,
+                maxHeight: height * 0.88,
+                transform: [
+                  { translateY: Animated.add(pull, shown.interpolate({ inputRange: [0, 1], outputRange: [height * 0.6, 0] })) },
+                ],
+              },
+            ]}
+          >
+            <View {...pan.panHandlers} style={[styles.header]}>
+              <View style={[styles.grabber, { backgroundColor: colors.line }]} />
+              <View style={styles.titleRow}>
+                <View style={styles.titles}>
+                  <Txt variant="heading">
+                    {title}
                   </Txt>
-                ) : null}
+                  {description ? (
+                    <Txt variant="small" color="muted">
+                      {description}
+                    </Txt>
+                  ) : null}
+                </View>
+                <IconButton icon="x" variant="soft" size={40} label="Close" onPress={onClose} />
               </View>
-              <IconButton icon="x" variant="soft" size={40} label="Close" onPress={onClose} />
             </View>
-          </View>
-          {scroll ? (
-            <ScrollView
-              style={styles.shrink}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={[styles.body, { paddingBottom: footer ? 20 : safeBottom + 12 }]}
-            >
-              {children}
-            </ScrollView>
-          ) : (
-            <View style={styles.shrink}>{children}</View>
-          )}
-          {footer ? (
-            <View style={[styles.footer, { paddingBottom: safeBottom }]}>{footer}</View>
-          ) : null}
-        </Animated.View>
-      </KeyboardAvoidingView>
-    </Modal>
+            {scroll ? (
+              <ScrollView
+                style={styles.shrink}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={[styles.body, { paddingBottom: footer ? 20 : safeBottom + 12 }]}
+              >
+                {children}
+              </ScrollView>
+            ) : (
+              <View style={styles.shrink}>{children}</View>
+            )}
+            {footer ? (
+              <View style={[styles.footer, { paddingBottom: safeBottom }]}>{footer}</View>
+            ) : null}
+          </Animated.View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </ParentSheet.Provider>
   );
 }
 
