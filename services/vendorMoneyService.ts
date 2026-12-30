@@ -163,6 +163,8 @@ export type Earnings = {
   /** 0.05 is 5%. */
   commissionRate: number;
   payout: { method: PayoutMethod; name: string; accountMasked: string; provider: string | null } | null;
+  /** Sales on hold with a day set, soonest first. */
+  releases: { orderId: string; orderNumber: string; amount: number; at: string }[];
   entries: WalletEntry[];
   withdrawals: Withdrawal[];
 };
@@ -181,6 +183,7 @@ type WalletRead = {
   payout_account_name?: string | null;
   payout_account_number_masked?: string | null;
   payout_provider?: string | null;
+  upcoming_releases?: { order_id: string; order_number: string; amount: number; release_at: string }[];
   recent_transactions?: {
     id: string;
     kind?: string;
@@ -226,6 +229,12 @@ function toEarnings(read: WalletRead): Earnings {
             provider: read.payout_provider ?? null,
           }
         : null,
+    releases: (read.upcoming_releases ?? []).map((release) => ({
+      orderId: release.order_id,
+      orderNumber: release.order_number,
+      amount: release.amount,
+      at: release.release_at,
+    })),
     entries: (read.recent_transactions ?? []).map((entry) => ({
       id: entry.id,
       kind: entry.kind ?? "",

@@ -264,39 +264,46 @@ export async function updateVendorProduct(
   const accessToken = requireAccessToken(session);
   const { negotiation, photos } = changes;
 
-  if (negotiation?.reset) {
-    const off = new FormData();
-    off.append("is_negotiable", "false");
-    await sendProductPatch(accessToken, productId, off);
-  }
-
+  // A blank is read as "leave alone", so anything emptied is named in this list instead.
+  const cleared: string[] = [];
   const formData = new FormData();
   if (changes.name !== undefined) formData.append("name", changes.name);
   if (changes.description !== undefined) formData.append("description", changes.description);
   if (changes.category !== undefined) {
     formData.append("category", changes.category);
     if (changes.categorySlug) formData.append("category_slug", changes.categorySlug);
-    formData.append("subcategory", changes.subcategory ?? "");
+    if (changes.subcategory) formData.append("subcategory", changes.subcategory);
+    else cleared.push("subcategory");
   }
   if (changes.price !== undefined) {
     formData.append("price", cedisWire(changes.price));
-    // Blank means "leave alone" here, so no discount is sent as the price itself.
+    // No discount is sent as the price itself.
     formData.append("old_price", cedisWire(changes.oldPrice ?? changes.price));
   }
   if (changes.stock !== undefined) formData.append("stock", String(changes.stock));
-  if (changes.colorOptions) formData.append("color_options", changes.colorOptions.join(", "));
-  if (changes.sizeOptions) formData.append("size_options", changes.sizeOptions.join(", "));
-  if (changes.specifications) formData.append("specifications", changes.specifications.join("\n"));
+  const lists = [
+    ["color_options", changes.colorOptions, ", "],
+    ["size_options", changes.sizeOptions, ", "],
+    ["specifications", changes.specifications, "\n"],
+  ] as const;
+  for (const [field, list, separator] of lists) {
+    if (list?.length) formData.append(field, list.join(separator));
+    else if (list) cleared.push(field);
+  }
   if (changes.isReturnable !== undefined) formData.append("is_returnable", String(changes.isReturnable));
   if (changes.packageSize) formData.append("package_size", changes.packageSize);
   if (negotiation) {
     formData.append("is_negotiable", String(negotiation.on));
     if (negotiation.on) {
       if (negotiation.floor != null) formData.append("min_acceptable_price", cedisWire(negotiation.floor));
+      else cleared.push("min_acceptable_price");
       if (negotiation.maxQuantity != null) formData.append("negotiation_max_quantity", String(negotiation.maxQuantity));
+      else cleared.push("negotiation_max_quantity");
       if (negotiation.note) formData.append("negotiation_note", negotiation.note);
+      else cleared.push("negotiation_note");
     }
   }
+  if (cleared.length) formData.append("clear", cleared.join(","));
 
   const kept = photos?.flatMap((photo) => (photo.stored ? [photo.stored] : [])) ?? [];
   if (photos) {

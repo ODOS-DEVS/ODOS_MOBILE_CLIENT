@@ -98,7 +98,7 @@ export default function VendorNotificationsScreen() {
             <EmptyState
               icon="bell"
               title={show === "unread" ? "Nothing unread" : "No seller notifications yet"}
-              message={show === "unread" ? "You’re all caught up." : "Order, payout and stock alerts for your store will appear here."}
+              message={show === "unread" ? "You’re all caught up." : "Order, payout and stock alerts for your shop will appear here."}
             />
           )
         }

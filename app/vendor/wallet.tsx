@@ -10,7 +10,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { getEarnings, type Earnings } from "@/services/vendorMoneyService";
 import { useStoreStore } from "@/stores/storeStore";
-import { accountEnding, comingReleases, WITHDRAWAL_MINIMUM } from "@/utils/earnings";
+import { accountEnding, WITHDRAWAL_MINIMUM } from "@/utils/earnings";
 import { shortDay } from "@/utils/shortDate";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -40,7 +40,7 @@ export default function VendorEarningsScreen() {
   const unverified = Boolean(shop && shop.verificationStatus !== "verified");
   const waiting = shop?.verificationStatus === "pending";
   const enough = earnings.withdrawable >= WITHDRAWAL_MINIMUM;
-  const next = comingReleases(earnings.entries, earnings.holdDays)[0];
+  const next = earnings.releases[0];
 
   return (
     <SellerScreen
@@ -157,7 +157,7 @@ function Loading() {
 /** When each sale is released, and how a sale becomes money in hand. */
 function HoldDetails({ earnings }: { earnings: Earnings }) {
   const { colors } = useTheme();
-  const releases = earnings.held > 0 ? comingReleases(earnings.entries, earnings.holdDays) : [];
+  const releases = earnings.releases;
   const steps: { icon: IconName; title: string; body: string }[] = [
     { icon: "package-check", title: "The order is delivered", body: "Your share goes on hold." },
     {
@@ -172,7 +172,7 @@ function HoldDetails({ earnings }: { earnings: Earnings }) {
       {releases.length ? (
         <View>
           {releases.map((release, index) => (
-            <FigureLine key={release.id} label={`${release.title.replace(/^Order #| settled$/g, "")}, ${shortDay(release.at)}`} value={formatMoney(release.amount)} last={index === releases.length - 1} />
+            <FigureLine key={release.orderId} label={`${release.orderNumber}, ${shortDay(release.at)}`} value={formatMoney(release.amount)} last={index === releases.length - 1} />
           ))}
           <Txt variant="small" color="muted">
             An order waits longer if it is being returned, or if part of it hasn’t arrived.

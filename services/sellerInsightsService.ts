@@ -28,7 +28,7 @@ export async function getSellerTotals(accessToken: Token): Promise<SellerTotals>
   const read = await apiJson<Record<string, unknown>>("/vendor/dashboard", { accessToken });
   const number = (key: string) => (typeof read[key] === "number" ? (read[key] as number) : 0);
   return {
-    storeName: typeof read.store_name === "string" ? read.store_name : "Your store",
+    storeName: typeof read.store_name === "string" ? read.store_name : "Your shop",
     totalProducts: number("total_products"),
     activeProducts: number("active_products"),
     pendingOrders: number("pending_orders"),

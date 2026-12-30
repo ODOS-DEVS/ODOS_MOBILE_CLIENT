@@ -66,7 +66,7 @@ export default function VendorSectionsScreen() {
     setMore(null);
     const sure = await confirm({
       title: `Delete ${section.title}?`,
-      message: "The section disappears from your storefront. The products in it stay in your catalogue.",
+      message: "The section disappears from your shop page. The products in it stay in your catalogue.",
       confirmLabel: "Delete",
       destructive: true,
     });
@@ -126,7 +126,7 @@ export default function VendorSectionsScreen() {
             <EmptyState
               icon="layout-grid"
               title="No sections yet"
-              message="Without sections your storefront shows one long product list. Add a few to group what you sell."
+              message="Without sections your shop page shows one long product list. Add a few to group what you sell."
               action={{ label: "Add a section", onPress: () => setAdding(true) }}
             />
           )}

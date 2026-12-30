@@ -27,13 +27,13 @@ export function setupSteps({ store, offerings, productCount, serviceCount, payou
     {
       id: "branding",
       title: "Add your logo and banner",
-      detail: "Shoppers recognise a store by its logo.",
+      detail: "Shoppers recognise a shop by its logo.",
       done: Boolean(store.logoImage && store.bannerImage),
       href: "/vendor/store",
     },
     {
       id: "description",
-      title: "Describe your store",
+      title: "Describe your shop",
       detail: "A few sentences on what you sell or do, and where.",
       done: (store.description ?? "").trim().length >= DESCRIPTION_MIN,
       href: "/vendor/store",
@@ -41,7 +41,7 @@ export function setupSteps({ store, offerings, productCount, serviceCount, payou
     products && {
       id: "product",
       title: "List your first product",
-      detail: "Clear photos, a price and stock. Your store is empty until one is live.",
+      detail: "Clear photos, a price and stock. Your shop is empty until one is live.",
       done: productCount > 0,
       href: "/vendor/products/new",
     },

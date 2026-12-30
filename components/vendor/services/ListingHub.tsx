@@ -29,7 +29,7 @@ function standingOf(status: ServiceStatus, todo: string[]): { title: string; bod
     case "paused":
       return { title: "Paused", body: "Shoppers can’t see it. Bookings you already have carry on." };
     case "archived":
-      return { title: "Archived", body: "It’s off your storefront and kept here in case you want it again." };
+      return { title: "Archived", body: "It’s off your shop page and kept here in case you want it again." };
     default:
       return { title: todo.length ? `${todo.length} ${todo.length === 1 ? "thing" : "things"} left` : "Ready to send", body: left || "Send it to ODOS and it goes live once it’s checked." };
   }
@@ -125,7 +125,7 @@ export function ListingHub({ serviceId }: { serviceId: string }) {
 
   const archive = async () => {
     if (!accessToken) return;
-    const agreed = await confirm({ title: "Archive this service?", message: "It leaves your storefront and stays here in case you want it again. Bookings you already have carry on.", confirmLabel: "Archive", destructive: true });
+    const agreed = await confirm({ title: "Archive this service?", message: "It leaves your shop page and stays here in case you want it again. Bookings you already have carry on.", confirmLabel: "Archive", destructive: true });
     if (!agreed) return;
     try {
       await setServiceStatus(accessToken, service.id, "archived");

@@ -130,7 +130,7 @@ export type VendorProductChanges = {
   specifications?: string[];
   isReturnable?: boolean;
   packageSize?: PackageSize;
-  negotiation?: { on: boolean; floor?: number; maxQuantity?: number; note?: string; reset: boolean };
+  negotiation?: { on: boolean; floor?: number; maxQuantity?: number; note?: string };
   /** The whole gallery in order, saved and new. */
   photos?: { uri: string; stored?: string }[];
 };

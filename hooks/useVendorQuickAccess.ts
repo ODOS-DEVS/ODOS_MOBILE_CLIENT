@@ -27,7 +27,7 @@ export function useVendorQuickAccess() {
   const storeLabel =
     vendorDashboardStats?.storeName?.trim() ||
     vendorApplication?.storeName?.trim() ||
-    "Your store";
+    "Your shop";
 
   const openDashboard = useCallback(() => {
     router.push("/vendor/dashboard" as any);

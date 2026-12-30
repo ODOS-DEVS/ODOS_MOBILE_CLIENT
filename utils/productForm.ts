@@ -5,6 +5,11 @@ export const PRODUCT_PHOTOS_MAX = 10;
 export const PRODUCT_NAME_MAX = 255;
 export const PRODUCT_DESCRIPTION_MAX = 1000;
 const OPTIONS_MAX = 255;
+/** The server's limits. */
+const COLOR_MAX = 80;
+const SIZE_MAX = 40;
+const SPEC_MAX = 255;
+export const STOCK_MAX = 999_999;
 const SPECS_MAX = 3000;
 
 /**
@@ -135,18 +140,14 @@ export function readProductDraft(
     errors.compareAt = "This has to be higher than the price for a discount to show.";
   }
   if (!/^\d+$/.test(draft.stock.trim())) errors.stock = "Enter how many you have. Use 0 if there are none.";
+  else if (Number(draft.stock) > STOCK_MAX) errors.stock = "The most you can enter is 999,999.";
 
-  if (draft.colors.join(", ").length > OPTIONS_MAX) errors.colors = "That is too many colours. Remove a few.";
-  if (draft.sizes.join(", ").length > OPTIONS_MAX) errors.sizes = "That is too many sizes. Remove a few.";
-  if (specifications.join("\n").length > SPECS_MAX) errors.specifications = "Shorten the details to 3,000 characters.";
-
-  // The API keeps the old list when it is sent an empty one, so an emptied list
-  // would come back. Say so here rather than let the save look as if it worked.
-  if (saved?.colorOptions?.length && draft.colors.length === 0) errors.colors = "Keep at least one colour. ODOS can’t remove the last one yet.";
-  if (saved?.sizeOptions?.length && draft.sizes.length === 0) errors.sizes = "Keep at least one size. ODOS can’t remove the last one yet.";
-  if (saved?.specifications?.length && specifications.length === 0) {
-    errors.specifications = "Keep at least one line. ODOS can’t remove the last one yet.";
-  }
+  if (draft.colors.some((color) => color.length > COLOR_MAX)) errors.colors = "One of these colours is too long. Shorten it to 80 characters.";
+  else if (draft.colors.join(", ").length > OPTIONS_MAX) errors.colors = "That is too many colours. Remove a few.";
+  if (draft.sizes.some((size) => size.length > SIZE_MAX)) errors.sizes = "One of these sizes is too long. Shorten it to 40 characters.";
+  else if (draft.sizes.join(", ").length > OPTIONS_MAX) errors.sizes = "That is too many sizes. Remove a few.";
+  if (specifications.some((line) => line.length > SPEC_MAX)) errors.specifications = "One line is too long. Keep each to 255 characters.";
+  else if (specifications.join("\n").length > SPECS_MAX) errors.specifications = "Shorten the details to 3,000 characters.";
 
   if (draft.isNegotiable) {
     if (floor.problem) errors.floor = floor.problem;
@@ -155,9 +156,6 @@ export function readProductDraft(
     }
     const most = draft.maxQuantity.trim();
     if (most && !(Number(most) >= 1 && Number(most) <= 99)) errors.maxQuantity = "Enter a number from 1 to 99, or leave it blank.";
-    if (saved?.isNegotiable && saved.negotiationNote && !draft.note.trim()) {
-      errors.note = "ODOS can’t remove a saved note yet. Change it instead.";
-    }
   }
 
   return {
@@ -224,12 +222,6 @@ export function productChanges(saved: VendorProduct, draft: ProductDraft, input:
       floor: input.minAcceptablePrice,
       maxQuantity: input.negotiationMaxQuantity,
       note: input.negotiationNote,
-      // A floor or a cap can only be taken away by turning offers off and on again.
-      reset:
-        draft.isNegotiable &&
-        Boolean(saved.isNegotiable) &&
-        ((saved.minAcceptablePrice != null && input.minAcceptablePrice == null) ||
-          (saved.negotiationMaxQuantity != null && input.negotiationMaxQuantity == null)),
     };
   }
   if (!same(draft.photos.map((photo) => photo.uri), before.photos.map((photo) => photo.uri))) {

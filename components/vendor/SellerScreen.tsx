@@ -48,7 +48,7 @@ export function SellerScreen({ title, subtitle, actions, requires, tab = false, 
   let body: React.ReactNode = null;
   if (hasVendorAccess) body = refused ? <NotOffered requires={requires!} /> : children;
   else if (isCheckingVendorAccess) body = <SellerSkeleton />;
-  else if (!user) body = <SignInState icon="store" title="Log in to open your store" message="Your store runs from your ODOS account." />;
+  else if (!user) body = <SignInState icon="store" title="Log in to open your shop" message="Your shop runs from your ODOS account." />;
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>

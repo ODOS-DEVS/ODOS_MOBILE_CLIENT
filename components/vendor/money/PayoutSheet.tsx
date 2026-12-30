@@ -6,6 +6,7 @@ import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { listPayoutInstitutions, savePayoutDetails, type Earnings, type PayoutMethod } from "@/services/vendorMoneyService";
 import { accountEnding } from "@/utils/earnings";
+import { normalizeGhanaPhone } from "@/utils/phone";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -40,7 +41,9 @@ export function PayoutSheet({
   const problems = {
     provider: chosen ? undefined : momo ? "Choose the mobile money network." : "Choose the bank.",
     name: name.trim().length < 2 ? "Enter the name on the account." : undefined,
-    number: number.replace(/\D/g, "").length < 4 ? "Enter the full number." : undefined,
+    number: momo
+      ? /^0[25]/.test(normalizeGhanaPhone(number) ?? "") ? undefined : "Enter the full number, such as 024 123 4567."
+      : /^\d{6,20}$/.test(number.replace(/[\s-]/g, "")) ? undefined : "Enter the full account number.",
   };
   const shown = tried ? problems : { provider: undefined, name: undefined, number: undefined };
 
@@ -49,7 +52,7 @@ export function PayoutSheet({
     if (problems.provider || problems.name || problems.number) return;
     setSaving(true);
     try {
-      onSaved(await savePayoutDetails(accessToken, { method, name, number: number.replace(/\s/g, ""), provider: chosen }));
+      onSaved(await savePayoutDetails(accessToken, { method, name, number: momo ? (normalizeGhanaPhone(number) ?? number) : number.replace(/[\s-]/g, ""), provider: chosen }));
       showToast("Payout details saved", "success");
       setNumber("");
       setTried(false);
@@ -74,6 +77,8 @@ export function PayoutSheet({
         onChange={(next) => {
           setMethod(next);
           setProvider("");
+          setNumber("");
+          setTried(false);
         }}
         options={[
           { value: "mobile_money", label: "Mobile money" },

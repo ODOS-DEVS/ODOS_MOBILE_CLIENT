@@ -38,6 +38,7 @@ const PART_OF: Partial<Record<keyof StoreProfileForm, Part>> = {
   description: "about",
   category: "about",
   email: "contact",
+  phone: "contact",
   whatsappUrl: "contact",
   region: "place",
   city: "place",
@@ -262,6 +263,7 @@ function StoreProfile({ store, session, part }: { store: ManagedStoreProfile; se
               icon="phone"
               value={form.phone}
               onChangeText={(phone) => change({ phone })}
+              errorMessage={errors.phone}
               helperText="Use a shop number, not your personal one, if you plan to show it."
               keyboardType="phone-pad"
               maxLength={30}

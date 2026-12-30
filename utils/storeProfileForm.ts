@@ -1,5 +1,6 @@
 import type { ManagedStoreProfile, ManagedStoreUpdateInput } from "@/types/store";
 import { hasStoreCoordinates } from "@/utils/location";
+import { extractPhoneDigits } from "@/utils/phone";
 import { normalizeStoreSocialLinks, normalizeWhatsappUrl } from "@/utils/social";
 import type { BusinessHoursMap } from "@/utils/storeHours";
 
@@ -72,7 +73,7 @@ const LINK_HELP: Record<StoreLinkField, string> = {
   facebookUrl: "Enter your Facebook page name or link.",
   tiktokUrl: "Enter your TikTok name or link.",
   twitterUrl: "Enter your X name or link.",
-  websiteUrl: "Enter a web address, such as yourstore.com.",
+  websiteUrl: "Enter a web address, such as yourshop.com.",
   whatsappUrl: "Enter your WhatsApp number or wa.me link.",
 };
 
@@ -99,7 +100,7 @@ export function readStoreProfileForm(
   const errors: StoreProfileErrors = {};
   const description = form.description.trim();
 
-  if (form.name.trim().length < STORE_NAME_MIN) errors.name = "Your store name needs at least 2 characters.";
+  if (form.name.trim().length < STORE_NAME_MIN) errors.name = "Your shop name needs at least 2 characters.";
   if (description.length < STORE_DESCRIPTION_MIN) {
     errors.description = "The description needs at least 12 characters.";
   } else if (description.length > STORE_DESCRIPTION_MAX) {
@@ -111,8 +112,12 @@ export function readStoreProfileForm(
   if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
     errors.email = "Enter a full email address, or leave this empty.";
   }
+  // A landline or a number abroad is fine for a shop; one already saved is left alone.
+  const phone = form.phone.trim();
+  if (phone !== (store.phone ?? "").trim() && phone && !/^\+?[\d\s()/,;-]+$/.test(phone)) errors.phone = "Use digits only in the phone number.";
+  else if (phone !== (store.phone ?? "").trim() && phone && extractPhoneDigits(phone).length < 9) errors.phone = "Enter the full phone number, or leave this empty.";
   if (form.latitude != null && !hasStoreCoordinates(form.latitude, form.longitude)) {
-    errors.location = "Pin your store again, or clear the pin.";
+    errors.location = "Pin your shop again, or clear the pin.";
   }
 
   const links = {} as Record<StoreLinkField, string>;
