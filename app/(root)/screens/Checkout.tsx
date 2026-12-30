@@ -1,9 +1,10 @@
-import { CheckoutAddress } from "@/components/checkout/CheckoutAddress";
 import { CheckoutPayment } from "@/components/checkout/CheckoutPayment";
+import { CheckoutPlace } from "@/components/checkout/CheckoutPlace";
 import { CheckoutProblemSheet } from "@/components/checkout/CheckoutProblemSheet";
-import { CheckoutSpeed, deliveryPrice } from "@/components/checkout/CheckoutSpeed";
+import { CheckoutSpeed } from "@/components/checkout/CheckoutSpeed";
 import { CheckoutVoucherField } from "@/components/checkout/CheckoutVoucherField";
 import { LineRow } from "@/components/checkout/LineRow";
+import { PinSheet } from "@/components/checkout/PinSheet";
 import { useCheckoutLines } from "@/components/checkout/useCheckoutLines";
 import { useCheckoutVoucher } from "@/components/checkout/useCheckoutVoucher";
 import { useDeliverTo } from "@/components/checkout/useDeliverTo";
@@ -14,27 +15,31 @@ import { SignInState } from "@/components/orders/SignInState";
 import {
   BottomBar,
   Button,
-  Card,
   confirm,
   EmptyState,
   formatMoney,
   haptic,
   Icon,
+  Media,
   Notice,
+  Press,
   QuantityStepper,
   ScreenHeader,
+  Sheet,
   Skeleton,
   Txt,
 } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useProfile } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useBlockBackNavigation } from "@/hooks/useBlockBackNavigation";
+import { useStore } from "@/hooks/useCommerce";
 import { useDeliveryQuote } from "@/hooks/useDeliveryQuote";
 import { useDeliveryStore } from "@/stores/deliveryStore";
 import { useResponsive } from "@/styles/responsive";
-import { cartCount, cartSubtotal, lineProblem, maxQuantity, roundMoney, toOrderItems, type CartLineInput } from "@/utils/cartLines";
+import { cartCount, cartSubtotal, lineProblem, maxQuantity, roundMoney, toOrderItems, type CartLine, type CartLineInput } from "@/utils/cartLines";
 import { payWays } from "@/utils/checkoutPayment";
 import { describeCheckoutProblem, type CheckoutProblem } from "@/utils/checkoutProblem";
 import { resolveActiveDeliveryMethod } from "@/utils/delivery";
@@ -43,6 +48,10 @@ import { paymentUnavailableReason, preselectPaymentMethod } from "@/utils/paymen
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useMemo, useRef, useState } from "react";
 import { StyleSheet, View, type ScrollViewInstance } from "react-native";
+
+/** Up to this many are simply listed; more become a row of photos that opens. */
+const FEW = 2;
+const PHOTOS = 4;
 
 type Params = {
   mode?: string;
@@ -98,9 +107,11 @@ function CheckoutFrame({ children }: { children?: React.ReactNode }) {
       <ScreenHeader title="Checkout" />
       {children ?? (
         <View accessibilityLabel="Loading checkout" style={styles.loading}>
-          <Skeleton height={150} />
-          <Skeleton height={130} />
-          <Skeleton height={190} />
+          <Skeleton width="60%" height={27} />
+          <Skeleton height={80} />
+          <Skeleton width="60%" height={27} style={styles.next} />
+          <Skeleton height={72} />
+          <Skeleton height={72} />
         </View>
       )}
     </View>
@@ -121,6 +132,8 @@ function CheckoutForm() {
   const { selectedMethodId, setSelectedMethodId } = useDeliveryStore();
   const { place, isPlacing } = usePlaceOrder();
   const [notes, setNotes] = useState("");
+  const [isPinning, setIsPinning] = useState(false);
+  const [isListing, setIsListing] = useState(false);
   const [refusal, setRefusal] = useState<{ problem: CheckoutProblem; unsure: boolean } | null>(null);
   // Backing out half way would leave someone unsure whether they had paid.
   useBlockBackNavigation(isPlacing);
@@ -131,12 +144,18 @@ function CheckoutForm() {
     region,
     city: deliverTo.to.city.trim() || null,
     method: selectedMethodId,
+    pin: deliverTo.pin,
     enabled: isReady && !isLoadingProfileData,
   });
   const quote = delivery.quote;
   const method = quote ? resolveActiveDeliveryMethod(quote.options, selectedMethodId) : selectedMethodId;
   const chosenSpeed = quote?.options.find((option) => option.id === method && option.available);
-  const shipping = delivery.isCurrent && chosenSpeed ? chosenSpeed.amount : null;
+  const collecting = method === "collect";
+  // Delivery is priced by distance, so until the door is on the map there is no price to pay.
+  const needsPin = Boolean(quote?.needsPin) && !collecting;
+  const shipping = delivery.isCurrent && chosenSpeed && !needsPin ? chosenSpeed.amount : null;
+  // Collecting is only offered when everything comes from one shop.
+  const { store: shop } = useStore({ storeId: collecting ? (lines[0]?.storeId ?? undefined) : undefined });
 
   const subtotal = cartSubtotal(lines);
   const voucher = useCheckoutVoucher(lines, shipping, isReady);
@@ -186,10 +205,11 @@ function CheckoutForm() {
 
   const pay = async () => {
     if (!priced || shipping === null || !paying || paying.problem) return;
-    if (!deliverTo.isComplete || !region) {
+    const goesTo = collecting ? (matchGhanaRegion(shop?.region ?? "") ?? region ?? "Greater Accra") : region;
+    if (!(collecting ? deliverTo.canCollect : deliverTo.canDeliver) || !goesTo) {
       deliverTo.revealErrors();
       scroll.current?.scrollTo({ y: 0, animated: true });
-      showErrorToast("Finish the delivery address first.");
+      showErrorToast(collecting ? "Tell us who will collect it." : "Finish the address first.");
       return;
     }
     if (
@@ -202,8 +222,8 @@ function CheckoutForm() {
     ) {
       return;
     }
-    const { to } = deliverTo;
-    void deliverTo.keepForNextTime().then((kept) => {
+    const { to, pin } = deliverTo;
+    if (!collecting) void deliverTo.keepForNextTime().then((kept) => {
       if (!kept) showErrorToast("We couldn't save that address. You can add it from your account.");
     });
     const refused = await place({
@@ -212,15 +232,19 @@ function CheckoutForm() {
       subtotal_amount: subtotal,
       shipping_amount: shipping,
       delivery_method: method,
+      ...(quote?.byDistance ? { delivery_pricing: "distance" as const } : null),
       discount_amount: voucher.discount,
       total_amount: total,
       voucher_code: voucher.preview?.code ?? null,
       address_full_name: to.fullName.trim(),
       address_phone: to.phone.trim(),
-      address_street: to.street.trim(),
-      address_city: to.city.trim(),
-      address_region: region,
-      delivery_instructions: notes.trim() || null,
+      // An order that is collected carries the shop's own address.
+      address_street: collecting ? shop?.address?.trim() || "Collect from the shop" : to.street.trim(),
+      address_city: collecting ? shop?.city?.trim() || goesTo : to.city.trim(),
+      address_region: goesTo,
+      address_latitude: collecting ? null : (pin?.latitude ?? null),
+      address_longitude: collecting ? null : (pin?.longitude ?? null),
+      delivery_instructions: (!collecting && notes.trim()) || null,
       payment_type: paying.kind,
       payment_label: paying.label,
       payment_network: paying.saved?.network ?? null,
@@ -230,8 +254,30 @@ function CheckoutForm() {
     if (refused) refuse(refused);
   };
 
-  const vendors = new Set(lines.map((line) => line.storeId ?? "")).size;
   const saving = lines.reduce((sum, line) => sum + (line.price - (line.negotiatedUnitPrice ?? line.price)) * line.quantity, 0);
+
+  const lineRow = (line: CartLine) => {
+    const problem = lineProblem(line);
+    return (
+      <LineRow key={line.key} line={line}>
+        {problem || line.toChoose ? (
+          <Txt variant="small" color="warning">
+            {problem ?? line.toChoose}
+          </Txt>
+        ) : null}
+        {buyNow ? (
+          <QuantityStepper
+            size="sm"
+            label={`Quantity of ${line.title}`}
+            value={line.quantity}
+            max={maxQuantity(line)}
+            onChange={(next) => basket.setQuantity(line.key, next)}
+            style={styles.stepper}
+          />
+        ) : null}
+      </LineRow>
+    );
+  };
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -247,50 +293,38 @@ function CheckoutForm() {
             title="We couldn't check the latest prices"
             message="ODOS checks them again before you pay, so you won't be charged a price you haven't seen."
             action={<Button label="Try again" size="sm" variant="outline" onPress={() => void basket.refresh()} style={styles.inline} />}
-            style={styles.notice}
           />
         ) : null}
 
-        <CheckoutAddress state={deliverTo} notes={notes} onNotes={setNotes} />
-        <CheckoutSpeed state={delivery} method={method} onChange={setSelectedMethodId} />
+        <CheckoutPlace state={deliverTo} collecting={collecting} notes={notes} onNotes={setNotes} onMark={() => setIsPinning(true)} />
+        <CheckoutSpeed state={delivery} method={method} onChange={setSelectedMethodId} onMark={() => setIsPinning(true)} />
         <CheckoutPayment ways={ways} chosen={ways.find((way) => way.id === paying?.id)} onChoose={setCheckoutPaymentId} />
 
-        <Card style={styles.summary}>
-          <Txt variant="heading">Order summary</Txt>
-          <View style={styles.lines}>
-            {lines.map((line) => {
-              const problem = lineProblem(line);
-              return (
-                <LineRow key={line.key} line={line}>
-                  {problem || line.toChoose ? (
-                    <Txt variant="small" weight="medium" color="warning">
-                      {problem ?? line.toChoose}
-                    </Txt>
-                  ) : null}
-                  {buyNow ? (
-                    <QuantityStepper
-                      size="sm"
-                      label={`Quantity of ${line.title}`}
-                      value={line.quantity}
-                      max={maxQuantity(line)}
-                      onChange={(next) => basket.setQuantity(line.key, next)}
-                      style={styles.stepper}
-                    />
-                  ) : null}
-                </LineRow>
-              );
-            })}
-          </View>
+        <View style={styles.block}>
+          <Txt variant="heading">{`${cartCount(lines)} ${cartCount(lines) === 1 ? "item" : "items"}`}</Txt>
+          {buyNow || lines.length <= FEW || blocked ? (
+            <View style={styles.lines}>{lines.map(lineRow)}</View>
+          ) : (
+            <Press sink={0.98} onPress={() => setIsListing(true)} accessibilityLabel="See everything in this order" style={styles.photos}>
+              {lines.slice(0, PHOTOS).map((line) => (
+                <Media key={line.key} source={line.image} name={line.title} width={64} style={styles.photo} />
+              ))}
+              {lines.length > PHOTOS ? (
+                <View style={[styles.photo, styles.more, { backgroundColor: colors.surfaceMuted }]}>
+                  <Txt variant="label">+{lines.length - PHOTOS}</Txt>
+                </View>
+              ) : null}
+            </Press>
+          )}
           <CheckoutVoucherField voucher={voucher} />
           <Figures
             rows={[
-              { label: `Items (${cartCount(lines)})`, value: formatMoney(subtotal) },
+              { label: "Items", value: formatMoney(subtotal) },
               voucher.discount > 0 && { label: "Discount", value: `−${formatMoney(voucher.discount)}`, tone: "success" },
               {
-                label: vendors > 1 ? `Delivery from ${vendors} vendors` : "Delivery",
-                value: shipping !== null ? deliveryPrice(shipping) : delivery.failed ? "No price yet" : "Calculating…",
+                label: collecting ? "Collecting it yourself" : "Delivery",
+                value: shipping !== null ? (shipping > 0 ? formatMoney(shipping) : "Free") : needsPin ? "After you mark your place" : delivery.failed ? "No price yet" : "Calculating…",
               },
-              { label: shipping === null ? "Total, before delivery" : "Total", value: formatMoney(total), total: true },
             ]}
           />
           {saving > 0 ? (
@@ -298,35 +332,45 @@ function CheckoutForm() {
               Your agreed price saves you {formatMoney(saving)}.
             </Txt>
           ) : null}
-        </Card>
+        </View>
       </KeyboardAwareScrollView>
 
       <BottomBar
         note={
-          <View style={styles.barNote}>
+          <View style={styles.total}>
             <View style={styles.promise}>
-              <Icon name="lock" size={14} color={colors.muted} />
-              <Txt variant="small" color={blocked || paying?.problem ? "warning" : "muted"} style={styles.shrink} accessibilityLiveRegion="polite">
-                {blocked
-                  ? `${blocked.title}: ${(lineProblem(blocked) ?? blocked.toChoose ?? "").toLowerCase()}`
-                  : paying?.problem
-                    ? "Your wallet is short for this order"
-                    : delivery.failed
-                      ? "You can pay once delivery has a price"
-                      : fromWallet
-                        ? "Paid straight from your ODOS wallet"
-                        : "You'll confirm on the provider's secure page"}
+              <Txt variant="label" color="muted">
+                {shipping === null ? "Before delivery" : "Total"}
               </Txt>
+              <View style={styles.secure}>
+                <Icon name="lock" size={13} color={colors.muted} />
+                <Txt variant="caption" color={blocked || paying?.problem ? "warning" : "muted"} style={styles.shrink} accessibilityLiveRegion="polite">
+                  {blocked
+                    ? `${blocked.title}: ${(lineProblem(blocked) ?? blocked.toChoose ?? "").toLowerCase()}`
+                    : paying?.problem
+                      ? "Your wallet is short for this order"
+                      : delivery.failed
+                        ? "You can pay once delivery has a price"
+                        : fromWallet
+                          ? "From your ODOS wallet"
+                          : "Secure page"}
+                </Txt>
+              </View>
             </View>
+            <Txt variant="title" accessibilityRole="text" tabular numberOfLines={1} adjustsFontSizeToFit style={styles.shrink}>
+              {formatMoney(total)}
+            </Txt>
           </View>
         }
       >
         {blocked && !buyNow ? (
           <Button label="Review cart" size="lg" onPress={review} style={styles.pay} />
+        ) : needsPin && delivery.isCurrent ? (
+          <Button label="Mark my place" icon="map-pin" variant="accent" size="lg" onPress={() => setIsPinning(true)} style={styles.pay} />
         ) : (
           <Button
-            label={priced ? `${fromWallet ? "Pay from wallet" : "Pay"} ${formatMoney(total)}` : "Pay"}
-            accessibilityLabel={isPlacing ? (fromWallet ? "Placing order" : "Starting payment") : undefined}
+            label="Pay now"
+            accessibilityLabel={isPlacing ? (fromWallet ? "Placing order" : "Starting payment") : priced ? `Pay ${formatMoney(total)}` : undefined}
             variant="accent"
             size="lg"
             loading={isPlacing || (!priced && !delivery.failed)}
@@ -337,6 +381,10 @@ function CheckoutForm() {
         )}
       </BottomBar>
 
+      <PinSheet open={isPinning} onClose={() => setIsPinning(false)} pin={deliverTo.pin} to={deliverTo.to} onPin={deliverTo.setPin} />
+      <Sheet open={isListing} onClose={() => setIsListing(false)} title="In this order">
+        <View style={styles.lines}>{lines.map(lineRow)}</View>
+      </Sheet>
       <CheckoutProblemSheet
         problem={refusal?.problem ?? null}
         unsure={refusal?.unsure}
@@ -354,14 +402,18 @@ function CheckoutForm() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   loading: { padding: 20, gap: 16 },
-  content: { paddingTop: 12, paddingBottom: 28, width: "100%", maxWidth: 720, alignSelf: "center" },
-  notice: { marginBottom: 20 },
+  content: { gap: 36, paddingTop: 12, paddingBottom: 32, width: "100%", maxWidth: 720, alignSelf: "center" },
+  next: { marginTop: 20 },
   inline: { alignSelf: "flex-start", marginTop: 8 },
-  summary: { gap: 18 },
+  block: { gap: 18 },
   lines: { gap: 14 },
+  photos: { flexDirection: "row", gap: 8 },
+  photo: { width: 64, height: 64, borderRadius: radius.md },
+  more: { alignItems: "center", justifyContent: "center" },
   stepper: { marginTop: 6 },
-  barNote: { flexDirection: "row", alignItems: "center" },
-  promise: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6 },
+  total: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 4 },
+  promise: { flex: 1, minWidth: 0 },
+  secure: { flexDirection: "row", alignItems: "center", gap: 5 },
   shrink: { flexShrink: 1 },
   pay: { flex: 1 },
 });

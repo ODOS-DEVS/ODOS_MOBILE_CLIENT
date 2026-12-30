@@ -27,7 +27,6 @@ export function AtAGlance({ service }: { service: ServiceDetail }) {
   const { colors } = useTheme();
   const places = service.locationModes.map((mode) => PLACE[mode]).filter(Boolean);
   const areas = service.serviceAreas.length ? `Covers ${service.serviceAreas.slice(0, 3).join(", ")}` : null;
-  const held = service.paymentTiming === "upfront";
   const terms = cancellationTermsText({ freeHours: service.cancellationFreeHours, feePercent: service.cancellationFeePercent });
   const facts: Fact[] = [
     ...(places.length || areas
@@ -45,24 +44,17 @@ export function AtAGlance({ service }: { service: ServiceDetail }) {
       : []),
     { icon: "calendar-clock", title: "Earliest start", text: notice(service.leadTimeHours), more: `Book up to ${service.maxAdvanceDays} days ahead` },
     { icon: "rotate-ccw", title: "If plans change", text: terms ?? "Full refund if you cancel" },
-    {
-      icon: "shield-check",
-      title: "Payment",
-      text: held ? "Held by ODOS until you’re happy" : "Nothing to pay upfront",
-      more: held ? "The provider is paid when you confirm" : null,
-    },
   ];
 
   return (
-    <View style={{ borderTopWidth: 1, borderTopColor: colors.line }}>
+    <View style={styles.facts}>
       {facts.map((fact) => (
-        <View key={fact.title} accessible accessibilityLabel={[fact.title, fact.text, fact.more].filter(Boolean).join(". ")} style={[styles.fact, { borderBottomColor: colors.line }]}>
-          <Icon name={fact.icon} size={20} color={colors.muted} style={styles.icon} />
+        <View key={fact.title} accessible accessibilityLabel={[fact.title, fact.text, fact.more].filter(Boolean).join(". ")} style={styles.fact}>
+          <View style={[styles.icon, { backgroundColor: colors.surfaceMuted }]}>
+            <Icon name={fact.icon} size={20} strokeWidth={2.1} color={colors.foreground} />
+          </View>
           <View style={styles.words}>
-            <Txt variant="small" color="muted">
-              {fact.title}
-            </Txt>
-            <Txt variant="label">{fact.text}</Txt>
+            <Txt weight="semibold">{fact.text}</Txt>
             {fact.more ? (
               <Txt variant="small" color="muted">
                 {fact.more}
@@ -76,7 +68,8 @@ export function AtAGlance({ service }: { service: ServiceDetail }) {
 }
 
 const styles = StyleSheet.create({
-  fact: { flexDirection: "row", gap: 14, paddingVertical: 12, borderBottomWidth: 1 },
-  icon: { marginTop: 2 },
+  facts: { gap: 16 },
+  fact: { flexDirection: "row", alignItems: "center", gap: 14 },
+  icon: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   words: { flex: 1 },
 });

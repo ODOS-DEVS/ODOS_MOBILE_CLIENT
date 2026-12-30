@@ -78,9 +78,9 @@ function Return({ id }: { id: string }) {
   return (
     <SellerScroll gap={0} isRefreshing={query.isRefreshing} onRefresh={() => void query.refresh()}>
       <View style={styles.head}>
-        <Media source={resolveApiMediaUrl(item.productImageUrl)} name={item.productTitle} width={76} style={styles.photo} />
+        <Media source={resolveApiMediaUrl(item.productImageUrl)} name={item.productTitle} width={104} style={styles.photo} />
         <View style={styles.words}>
-          <Txt variant="subheading">{item.productTitle}</Txt>
+          <Txt variant="heading">{item.productTitle}</Txt>
           <Txt variant="label" weight="regular" color="muted" tabular>
             Quantity {item.quantity}
           </Txt>
@@ -90,7 +90,7 @@ function Return({ id }: { id: string }) {
 
       <Panel title={item.requestType === "exchange" ? "Exchange request" : "Refund request"}>
         <View style={styles.reason}>
-          <Txt weight="medium">{item.reason}</Txt>
+          <Txt variant="subheading">{item.reason}</Txt>
           {item.details ? <Txt>{item.details}</Txt> : null}
         </View>
         {photos.length > 0 ? (
@@ -106,7 +106,7 @@ function Return({ id }: { id: string }) {
         <Line label="Asked on" value={shortDay(item.createdAt) ?? ""} />
         {item.refundAmount !== null ? <Line label="Refund amount" value={formatMoney(item.refundAmount)} /> : null}
         {item.note ? <Line label="Note on file" value={item.note} /> : null}
-        <RowGroup>
+        <RowGroup soft>
           <ListRow
             icon="receipt-text"
             title={`Order ${item.orderNumber}`}
@@ -147,8 +147,8 @@ function Return({ id }: { id: string }) {
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: "row", gap: 14, paddingBottom: 20 },
-  photo: { width: 76, height: 76, borderRadius: radius.md },
+  head: { flexDirection: "row", alignItems: "center", gap: 16, paddingBottom: 20 },
+  photo: { width: 104, height: 104, borderRadius: radius.lg },
   words: { flex: 1, minWidth: 0, gap: 4, alignItems: "flex-start" },
   reason: { gap: 4 },
   photos: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

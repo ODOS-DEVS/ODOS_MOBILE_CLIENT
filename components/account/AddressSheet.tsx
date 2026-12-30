@@ -1,9 +1,10 @@
 import { AddressPin, type Pin } from "@/components/account/AddressPin";
-import { Button, haptic, Notice, Rule, Sheet, TextField, ToggleRow } from "@/components/ui";
+import { Button, Chip, haptic, Notice, Press, Sheet, TextField, ToggleRow, Txt } from "@/components/ui";
 import PhoneVerificationField from "@/components/profile/PhoneVerificationField";
 import { RegionCityFields } from "@/components/vendor/RegionCityFields";
 import { useAuth } from "@/context/AuthContext";
 import { useProfile, type Address } from "@/context/ProfileContext";
+import { useTheme } from "@/context/ThemeContext";
 import { usePhoneVerification } from "@/hooks/usePhoneVerification";
 import { addressProblems, type AddressDraft, type AddressErrors } from "@/utils/addressForm";
 import { matchGhanaRegion } from "@/utils/ghanaLocations";
@@ -12,6 +13,14 @@ import { formatPhoneInput } from "@/utils/phone";
 import { problemText } from "@/utils/problemText";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
+
+/** Three short steps, and the fields that can be wrong in each. */
+const STEPS: { name: string; fields: (keyof AddressDraft)[] }[] = [
+  { name: "Where", fields: ["region", "city", "street"] },
+  { name: "Who", fields: ["fullName", "phone"] },
+  { name: "Extras", fields: ["label", "area", "houseNumber", "landmark", "gpsCode", "deliveryInstructions"] },
+];
+const LABELS = ["Home", "Work", "Family"];
 
 const text = (value?: string | null) => value?.trim() || null;
 
@@ -59,6 +68,9 @@ function AddressForm({ address, onSaved }: { address: Address | null; onSaved: (
   // The pin says one place and the words may now say another. Whoever moved them decides.
   const [pinInDoubt, setPinInDoubt] = useState(false);
   const [main, setMain] = useState(address?.isDefault ?? addresses.length === 0);
+  const [step, setStep] = useState(0);
+  // Someone changing an address may go straight to the part that is wrong.
+  const [reached, setReached] = useState(address ? STEPS.length - 1 : 0);
   const [errors, setErrors] = useState<AddressErrors>({});
   const [problem, setProblem] = useState("");
   const [saving, setSaving] = useState(false);
@@ -76,17 +88,36 @@ function AddressForm({ address, onSaved }: { address: Address | null; onSaved: (
     if (pin && ("street" in next || "city" in next || "region" in next)) setPinInDoubt(true);
   };
 
-  const save = async () => {
+  const goTo = (next: number) => {
+    setStep(next);
+    setReached((far) => Math.max(far, next));
+    setProblem("");
+  };
+
+  /** The first of the steps up to `last` with something wrong in it, or -1. */
+  const firstWrong = (last: number) => {
     const found = addressProblems(draft);
     if (!found.phone && !verification.isVerified) found.phone = "Verify this number first, with the code we text you.";
-    setErrors(found);
-    if (Object.keys(found).length) {
+    const wrong = STEPS.findIndex(({ fields }, index) => index <= last && fields.some((field) => found[field]));
+    const fields = wrong < 0 ? [] : STEPS[wrong].fields;
+    setErrors(Object.fromEntries(fields.flatMap((field) => (found[field] ? [[field, found[field]]] : []))));
+    if (wrong >= 0) {
       haptic.error();
-      // The field itself may be scrolled out of sight.
-      setProblem(Object.values(found)[0]);
-      return;
+      setStep(wrong);
     }
+    return wrong;
+  };
+
+  const next = () => {
+    if (firstWrong(step) >= 0) return;
+    haptic.tap();
+    goTo(step + 1);
+  };
+
+  const save = async () => {
+    if (firstWrong(STEPS.length - 1) >= 0) return;
     if (pin && pinInDoubt) {
+      goTo(STEPS.length - 1);
       setProblem("Say whether the pin is still right.");
       return;
     }
@@ -122,101 +153,150 @@ function AddressForm({ address, onSaved }: { address: Address | null; onSaved: (
     }
   };
 
+  const last = step === STEPS.length - 1;
   return (
     <View>
-      <TextField label="Label" placeholder="Home, Office…" value={draft.label} onChangeText={(label) => set({ label })} maxLength={80} />
-      <TextField
-        label="Full name"
-        value={draft.fullName}
-        onChangeText={(fullName) => set({ fullName })}
-        autoCapitalize="words"
-        autoComplete="name"
-        textContentType="name"
-        errorMessage={errors.fullName}
-      />
-      <PhoneVerificationField
-        value={draft.phone}
-        onChangeText={(phone) => set({ phone: formatPhoneInput(phone) })}
-        fieldError={errors.phone}
-        verification={verification}
-        onSendCode={async () => {
-          await verification.handleSendCode();
-        }}
-        onVerify={async (code) => {
-          const result = await verification.handleVerify(code);
-          if (result.success) haptic.success();
-        }}
-      />
-      <RegionCityFields region={draft.region} city={draft.city} onChange={set} errors={errors} />
-      <TextField
-        label="Street address"
-        value={draft.street}
-        onChangeText={(street) => set({ street })}
-        autoComplete="street-address"
-        textContentType="streetAddressLine1"
-        maxLength={255}
-        errorMessage={errors.street}
-      />
-      <TextField
-        label="Landmark"
-        helperText="How a rider will actually find you."
-        placeholder="eg. Opposite the filling station"
-        value={draft.landmark}
-        onChangeText={(landmark) => set({ landmark })}
-        maxLength={255}
-      />
-      <TextField label="Area or neighbourhood" hint="Optional" placeholder="eg. East Legon" value={draft.area} onChangeText={(area) => set({ area })} maxLength={120} />
-      <TextField label="House or building number" hint="Optional" placeholder="eg. 12B" value={draft.houseNumber} onChangeText={(houseNumber) => set({ houseNumber })} maxLength={40} />
-      <TextField
-        label="GhanaPost GPS"
-        hint="Optional"
-        placeholder="eg. GA-143-2301"
-        value={draft.gpsCode}
-        onChangeText={(gpsCode) => set({ gpsCode })}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        errorMessage={errors.gpsCode}
-      />
-      <TextField
-        label="Delivery instructions"
-        hint="Optional"
-        placeholder="eg. Call on arrival, blue gate"
-        value={draft.deliveryInstructions}
-        onChangeText={(deliveryInstructions) => set({ deliveryInstructions })}
-        multiline
-        maxLength={500}
-      />
-      <AddressPin
-        pin={pin}
-        inDoubt={pinInDoubt}
-        onChange={(next) => {
-          setPin(next);
-          setPinInDoubt(false);
-          setProblem("");
-        }}
-        onKeep={() => {
-          setPinInDoubt(false);
-          setProblem("");
-        }}
-      />
-      <Rule style={styles.rule} />
-      <ToggleRow
-        title="Use as my default"
-        description={address?.isDefault ? "To change it, make another address your default" : "Chosen for you at checkout"}
-        value={main}
-        disabled={address?.isDefault}
-        onChange={setMain}
-        style={styles.flush}
-      />
+      <Steps at={step} reached={reached} onGo={goTo} />
+      {step === 0 ? (
+        <>
+          <RegionCityFields region={draft.region} city={draft.city} onChange={set} errors={errors} />
+          <TextField
+            label="Street"
+            value={draft.street}
+            onChangeText={(street) => set({ street })}
+            autoComplete="street-address"
+            textContentType="streetAddressLine1"
+            maxLength={255}
+            errorMessage={errors.street}
+          />
+          <TextField
+            label="What is it near?"
+            helperText="How a rider will actually find you."
+            placeholder="eg. Opposite the filling station"
+            value={draft.landmark}
+            onChangeText={(landmark) => set({ landmark })}
+            maxLength={255}
+          />
+        </>
+      ) : step === 1 ? (
+        <>
+          <TextField
+            label="Who is it for?"
+            placeholder="Full name"
+            value={draft.fullName}
+            onChangeText={(fullName) => set({ fullName })}
+            autoCapitalize="words"
+            autoComplete="name"
+            textContentType="name"
+            errorMessage={errors.fullName}
+          />
+          <PhoneVerificationField
+            label="Number the rider can call"
+            value={draft.phone}
+            onChangeText={(phone) => set({ phone: formatPhoneInput(phone) })}
+            fieldError={errors.phone}
+            verification={verification}
+            onSendCode={async () => {
+              await verification.handleSendCode();
+            }}
+            onVerify={async (code) => {
+              const result = await verification.handleVerify(code);
+              if (result.success) haptic.success();
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <TextField label="Name this place" placeholder="Home" value={draft.label} onChangeText={(label) => set({ label })} maxLength={80} containerStyle={styles.name} />
+          <View style={styles.labels}>
+            {LABELS.map((label) => (
+              <Chip key={label} label={label} selected={draft.label === label} onPress={() => set({ label })} />
+            ))}
+          </View>
+          <AddressPin
+            pin={pin}
+            inDoubt={pinInDoubt}
+            onChange={(moved) => {
+              setPin(moved);
+              setPinInDoubt(false);
+              setProblem("");
+            }}
+            onKeep={() => {
+              setPinInDoubt(false);
+              setProblem("");
+            }}
+          />
+          <TextField label="Area" hint="Optional" placeholder="eg. East Legon" value={draft.area} onChangeText={(area) => set({ area })} maxLength={120} />
+          <TextField label="House number" hint="Optional" placeholder="eg. 12B" value={draft.houseNumber} onChangeText={(houseNumber) => set({ houseNumber })} maxLength={40} />
+          <TextField
+            label="GhanaPost GPS"
+            hint="Optional"
+            placeholder="eg. GA-143-2301"
+            value={draft.gpsCode}
+            onChangeText={(gpsCode) => set({ gpsCode })}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            errorMessage={errors.gpsCode}
+          />
+          <TextField
+            label="Note for the rider"
+            hint="Optional"
+            placeholder="eg. Call on arrival, blue gate"
+            value={draft.deliveryInstructions}
+            onChangeText={(deliveryInstructions) => set({ deliveryInstructions })}
+            multiline
+            maxLength={500}
+          />
+          <ToggleRow
+            title="Choose it first at checkout"
+            description={address?.isDefault ? "To change it, choose another address first" : undefined}
+            value={main}
+            disabled={address?.isDefault}
+            onChange={setMain}
+            style={styles.flush}
+          />
+        </>
+      )}
       <Notice tone="danger" message={problem} style={styles.problem} />
-      <Button size="lg" full label="Save address" loading={saving} onPress={() => void save()} style={styles.save} />
+      {last ? null : <Button size="lg" full label="Next" onPress={next} style={styles.save} />}
+      {last || address ? (
+        <Button size="lg" full variant={last ? "primary" : "ghost"} label={address ? "Save changes" : "Save address"} loading={saving} onPress={() => void save()} style={styles.save} />
+      ) : null}
+    </View>
+  );
+}
+
+/** Which step this is, and the way back to one already done. */
+function Steps({ at, reached, onGo }: { at: number; reached: number; onGo: (step: number) => void }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.steps}>
+      {STEPS.map(({ name }, index) => (
+        <Press
+          key={name}
+          onPress={() => onGo(index)}
+          disabled={index > reached}
+          accessibilityLabel={`Step ${index + 1} of ${STEPS.length}, ${name}`}
+          accessibilityState={{ selected: index === at, disabled: index > reached }}
+          style={styles.step}
+        >
+          <View style={[styles.bar, { backgroundColor: index === at ? colors.accent : index <= reached ? colors.foreground : colors.line }]} />
+          <Txt variant="label" weight={index === at ? "bold" : "medium"} color={index === at ? "foreground" : "muted"}>
+            {name}
+          </Txt>
+        </Press>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  rule: { marginTop: 20 },
+  steps: { flexDirection: "row", gap: 8, marginBottom: 18 },
+  step: { flex: 1, minHeight: 48, justifyContent: "center", gap: 8 },
+  bar: { height: 6, borderRadius: 3 },
+  name: { marginBottom: 10 },
+  labels: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 22 },
   flush: { paddingHorizontal: 0 },
   problem: { marginTop: 8 },
-  save: { marginTop: 16 },
+  save: { marginTop: 10 },
 });

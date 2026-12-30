@@ -89,9 +89,9 @@ export function HoursPage({ serviceId }: { serviceId: string }) {
             const windows = rules.map((rule, at) => ({ rule, at })).filter(({ rule }) => rule.weekday === weekday);
             const open = windows.length > 0;
             return (
-              <View key={name} style={[styles.day, { borderBottomColor: colors.line }]}>
+              <View key={name} style={[styles.day, { backgroundColor: open ? colors.surfaceMuted : colors.background }]}>
                 <View style={styles.row}>
-                  <Txt weight="medium" style={styles.fill}>
+                  <Txt weight="bold" color={open ? "foreground" : "muted"} style={styles.fill}>
                     {name}
                   </Txt>
                   <Txt variant="small" color="muted">
@@ -116,9 +116,9 @@ export function HoursPage({ serviceId }: { serviceId: string }) {
                         key={edge}
                         onPress={() => setPicking({ at, edge })}
                         accessibilityLabel={`${name}, ${edge === "startTime" ? "opens" : "closes"} ${formatTimeLabel(rule[edge])}`}
-                        style={[styles.time, { borderColor: rule.startTime >= rule.endTime ? colors.danger : colors.line, backgroundColor: colors.surface }]}
+                        style={[styles.time, { backgroundColor: rule.startTime >= rule.endTime ? colors.dangerSoft : colors.background }]}
                       >
-                        <Txt variant="label" tabular style={styles.fill}>
+                        <Txt weight="bold" tabular style={styles.fill}>
                           {formatTimeLabel(rule[edge])}
                         </Txt>
                         <Icon name="chevron-down" size={16} color={colors.muted} />
@@ -228,7 +228,7 @@ function DayOff({ serviceId }: { serviceId: string }) {
       {closed.data?.length ? (
         <View accessibilityLabel="Closed days">
           {closed.data.map((one) => (
-            <View key={one.id} style={[styles.closed, { borderTopColor: colors.line }]}>
+            <View key={one.id} style={styles.closed}>
               <View style={styles.fill}>
                 <Txt weight="medium">{onDay(one.day)}</Txt>
                 {one.note || one.everyService ? (
@@ -256,12 +256,12 @@ function DayOff({ serviceId }: { serviceId: string }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   flush: { marginBottom: 0 },
-  day: { borderBottomWidth: 1, paddingVertical: 4 },
+  day: { borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 16, paddingVertical: 4, marginBottom: 6 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 50 },
   window: { flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 8 },
-  time: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 48, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 12 },
+  time: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 54, borderRadius: radius.md, borderCurve: "continuous", paddingHorizontal: 14 },
   start: { alignSelf: "flex-start" },
-  closed: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, borderTopWidth: 1, paddingVertical: 6 },
+  closed: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, paddingVertical: 6 },
   copy: { alignSelf: "flex-start", marginTop: 14 },
-  option: { flexDirection: "row", alignItems: "center", height: ROW, paddingHorizontal: 20 },
+  option: { flexDirection: "row", alignItems: "center", height: ROW, paddingHorizontal: 24 },
 });

@@ -1,9 +1,10 @@
-import { bookingWhen } from "@/components/services/BookingFacts";
+import { bookingAddress, bookingWhen } from "@/components/services/BookingFacts";
 import { DateTile } from "@/components/services/DateTile";
-import { Badge, Button, formatMoney, IconButton, Press, Txt } from "@/components/ui";
+import { openDirections } from "@/components/services/QuickActions";
+import { Button, Card, formatMoney, IconButton, Press, Txt } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import type { Booking, BookingStatus } from "@/types/service";
-import { BOOKING_ACTION_LABELS, bookingStatusLabel, bookingTone, isBookingOpen, providerNextStep } from "@/utils/serviceBookings";
+import { BOOKING_ACTION_LABELS, bookingStatusLabel, isBookingOpen, providerActions, providerNextStep } from "@/utils/serviceBookings";
 import React, { memo } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -15,6 +16,7 @@ export const ProviderBookingRow = memo(function ProviderBookingRow({
   onOpen,
   onMove,
   onAssign,
+  onRefuse,
 }: {
   booking: Booking;
   now: number;
@@ -22,96 +24,110 @@ export const ProviderBookingRow = memo(function ProviderBookingRow({
   onOpen: (booking: Booking) => void;
   onMove: (booking: Booking, to: BookingStatus) => void;
   onAssign: (booking: Booking) => void;
+  onRefuse: (booking: Booking) => void;
 }) {
   const { colors } = useTheme();
+  // An outline button is the colour of the card it stands on.
+  const lifted = { backgroundColor: colors.background };
   const open = isBookingOpen(booking.status);
   const ended = ["cancelled", "declined", "expired"].includes(booking.status);
   const next = providerNextStep(booking, now);
   const when = bookingWhen(booking);
   const title = booking.serviceTitle ?? `Booking ${booking.bookingNumber}`;
-  const where = [booking.locationAddress, booking.locationCity].filter(Boolean).join(", ");
+  const where = bookingAddress(booking);
   const status = bookingStatusLabel(booking.status, "provider");
-  return (
-    <View style={[styles.row, { borderBottomColor: colors.line }]}>
-      <Press
-        sink={0.99}
-        onPress={() => onOpen(booking)}
-        accessibilityLabel={[title, booking.packageTitle, booking.customerName, when.text, where, status].filter(Boolean).join(", ")}
-        accessibilityHint="Opens the booking"
-        style={styles.main}
-      >
-        <DateTile booking={booking} muted={ended} />
-        <View style={styles.words}>
-          <Txt weight="semibold" numberOfLines={2}>
-            {title}
+  const asking = providerActions(booking).includes("declined");
+  const working = open && !asking && booking.status !== "disputed" && !booking.isSelfBooking;
+
+  const body = (
+    <Press
+      sink={0.99}
+      onPress={() => onOpen(booking)}
+      accessibilityLabel={[title, booking.packageTitle, booking.customerName, when.text, where, status].filter(Boolean).join(", ")}
+      accessibilityHint="Opens the booking"
+      style={styles.main}
+    >
+      <DateTile booking={booking} viewer="provider" />
+      <View style={styles.words}>
+        <Txt variant="small" color="muted" numberOfLines={1}>
+          {open ? (when.asked ? `${when.text}, as they asked` : when.text) : status}
+        </Txt>
+        <Txt weight="bold" numberOfLines={2}>
+          {booking.packageTitle ? `${title}, ${booking.packageTitle}` : title}
+        </Txt>
+        <Txt variant="small" color="muted" numberOfLines={2}>
+          {[booking.customerName ?? booking.bookingNumber, where].filter(Boolean).join(", ")}
+        </Txt>
+      </View>
+      {!ended ? (
+        <View>
+          <Txt weight="bold" tabular align="right">
+            {formatMoney(booking.providerNetAmount ?? booking.totalAmount)}
           </Txt>
-          {booking.packageTitle ? (
-            <Txt variant="label" weight="regular" numberOfLines={1}>
-              {booking.packageTitle}
-            </Txt>
-          ) : null}
-          <Txt variant="small" color="muted" numberOfLines={1}>
-            {booking.customerName ?? booking.bookingNumber}
+          <Txt variant="caption" color="muted" align="right">
+            {booking.providerNetAmount !== null ? "to you" : "they pay"}
           </Txt>
-          <Txt variant="small" color="muted">
-            {when.asked ? `${when.text}, as they asked` : when.text}
-          </Txt>
-          {where ? (
-            <Txt variant="small" color="muted" numberOfLines={2}>
-              {where}
-            </Txt>
-          ) : null}
-          {booking.customerNote && open ? (
-            <Txt variant="small" numberOfLines={2} style={styles.note}>
-              {`“${booking.customerNote}”`}
-            </Txt>
-          ) : null}
-          <View style={styles.badges}>
-            <Badge label={status} tone={bookingTone(booking.status, "provider")} />
-            {booking.assignedMember && open ? <Badge icon="user" label={booking.assignedMember.fullName} /> : null}
-          </View>
-          {booking.isSelfBooking && open ? (
-            <Txt variant="small" color="muted">
-              Made from your own account, so there is nothing to accept.
-            </Txt>
-          ) : null}
         </View>
-      </Press>
-      <View style={styles.foot}>
-        <View style={styles.pay}>
-          {!ended ? (
+      ) : null}
+    </Press>
+  );
+  if (!open) return <View style={styles.closed}>{body}</View>;
+
+  return (
+    <Card style={styles.card}>
+      {body}
+      {booking.customerNote ? (
+        <Txt variant="label" weight="regular" numberOfLines={3}>
+          {`“${booking.customerNote}”`}
+        </Txt>
+      ) : null}
+      {booking.isSelfBooking ? (
+        <Txt variant="small" color="muted">
+          Made from your own account, so there is nothing to accept.
+        </Txt>
+      ) : (
+        <View style={styles.foot}>
+          {asking ? <Button variant="outline" label="Decline" onPress={() => onRefuse(booking)} accessibilityLabel={`Decline, ${title}`} style={[styles.fill, lifted]} /> : null}
+          {working ? (
             <>
-              <Txt weight="semibold" tabular numberOfLines={1}>
-                {formatMoney(booking.providerNetAmount ?? booking.totalAmount)}
-              </Txt>
-              <Txt variant="caption" color="muted">
-                {booking.providerNetAmount !== null ? "to you" : "customer pays"}
-              </Txt>
+              <Button
+                variant="outline"
+                icon="users"
+                label={booking.assignedMember?.fullName.split(" ")[0] ?? "Who’s going?"}
+                onPress={() => onAssign(booking)}
+                accessibilityLabel={`Who is going to ${title}. ${booking.assignedMember?.fullName ?? "Not decided yet"}`}
+                style={[next ? null : styles.fill, lifted]}
+              />
+              {where && booking.locationMode === "customer" ? <IconButton icon="navigation" variant="outline" label={`Directions to ${where}`} onPress={() => void openDirections(where)} style={lifted} /> : null}
             </>
           ) : null}
+          {next ? (
+            <Button
+              label={next === "pending_payment" || next === "confirmed" ? "Accept" : BOOKING_ACTION_LABELS[next]!}
+              loading={busy}
+              onPress={() => onMove(booking, next)}
+              accessibilityLabel={`${BOOKING_ACTION_LABELS[next]}, ${title}`}
+              style={styles.fill}
+            />
+          ) : booking.status === "pending_payment" ? (
+            <Txt variant="label" color="muted" style={styles.wait}>
+              Waiting for them to pay
+            </Txt>
+          ) : booking.status === "disputed" ? (
+            <Button variant="outline" label="See the problem" onPress={() => onOpen(booking)} style={[styles.fill, lifted]} />
+          ) : null}
         </View>
-        {open && booking.status !== "disputed" && !booking.isSelfBooking ? <IconButton icon="users" variant="soft" label={`Who is going to ${title}`} onPress={() => onAssign(booking)} /> : null}
-        {next ? (
-          <Button
-            label={next === "pending_payment" || next === "confirmed" ? "Accept" : BOOKING_ACTION_LABELS[next]!}
-            loading={busy}
-            onPress={() => onMove(booking, next)}
-            accessibilityLabel={`${BOOKING_ACTION_LABELS[next]}, ${title}`}
-            style={styles.step}
-          />
-        ) : null}
-      </View>
-    </View>
+      )}
+    </Card>
   );
 });
 
 const styles = StyleSheet.create({
-  row: { paddingVertical: 16, borderBottomWidth: 1, gap: 12 },
-  main: { flexDirection: "row", alignItems: "flex-start", gap: 14 },
+  card: { gap: 14, padding: 14, marginBottom: 12 },
+  closed: { paddingVertical: 10 },
+  main: { flexDirection: "row", alignItems: "center", gap: 14 },
   words: { flex: 1, minWidth: 0, gap: 1 },
-  note: { marginTop: 6 },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
-  foot: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 8 },
-  pay: { flexGrow: 1, flexShrink: 1 },
-  step: { paddingHorizontal: 16 },
+  foot: { flexDirection: "row", alignItems: "center", gap: 8 },
+  fill: { flexGrow: 1, flexShrink: 1, paddingHorizontal: 14 },
+  wait: { flexShrink: 1, marginLeft: 6 },
 });

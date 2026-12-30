@@ -4,9 +4,8 @@ import type { TrackedRoute } from "@/types/tracking";
 import type { DeliveryAudience } from "@/utils/deliveryStatus";
 import { describeTrack, type LiveView } from "@/utils/liveTracking";
 import { useResponsive } from "@/styles/responsive";
-import { router } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import { Animated, Pressable, StyleSheet, View } from "react-native";
+import { Animated, StyleSheet, View } from "react-native";
 import { DeliverySteps } from "./DeliverySteps";
 import { JourneyLine } from "./JourneyLine";
 import { LiveMap } from "./LiveMap";
@@ -41,7 +40,7 @@ function useSettledRoute(route: TrackedRoute | null): TrackedRoute | null {
 }
 
 /** The step in words. When it changes the new words rise into place; the time under them just updates. */
-function Headline({ view }: { view: LiveView }) {
+export function LiveHeadline({ view }: { view: LiveView }) {
   const reduced = useReducedMotion();
   const [shown] = useState(() => new Animated.Value(1));
   const said = useRef(view.headline);
@@ -56,12 +55,12 @@ function Headline({ view }: { view: LiveView }) {
     <View style={styles.headline}>
       <Animated.View style={{ opacity: shown, transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }}>
         {/* Only the step is announced. The arrival time changes every few seconds and would talk over everything. */}
-        <Txt variant="heading" weight="bold" accessibilityLiveRegion="polite" style={styles.step}>
+        <Txt variant="heading" weight="extrabold" accessibilityLiveRegion="polite" style={styles.step}>
           {view.headline}
         </Txt>
       </Animated.View>
       {view.detail ? (
-        <Txt weight="medium" color={view.stale ? "warning" : "accentInk"} tabular>
+        <Txt variant="subheading" color={view.stale ? "warning" : "accentInk"} tabular>
           {view.detail}
         </Txt>
       ) : null}
@@ -74,7 +73,7 @@ function Headline({ view }: { view: LiveView }) {
   );
 }
 
-export type LiveDeliveryProps = {
+type LiveInput = {
   audience: DeliveryAudience;
   /** The order's own copy of the step, used until tracking answers. */
   status: string;
@@ -83,27 +82,10 @@ export type LiveDeliveryProps = {
   tracking: TrackingState;
   rider: { name: string | null; phone: string | null; vehicleType: string | null; detail?: string | null };
   storeName: string;
-  /** Usually a `HandoverCode`. A function gets the live step, which is ahead of the order's. */
-  code?: React.ReactNode | ((status: string) => React.ReactNode);
-  /** Actions under the rider, such as "Change rider". */
-  children?: React.ReactNode;
 };
 
-/**
- * A rider on the move, for the shopper's order and the seller's: the map, where the rider is in
- * words, the handover code, and who they are. Spans the full width; it brings its own margins.
- */
-export function LiveDelivery({
-  audience,
-  status: orderStatus,
-  etaMinutes,
-  tracking: { track: latest, fetchedAt },
-  rider,
-  storeName,
-  code,
-  children,
-}: LiveDeliveryProps) {
-  const { height, horizontalPadding } = useResponsive();
+/** A rider on the move: what to say, where the pins go, and a buzz when they arrive. */
+export function useLiveDelivery({ audience, status: orderStatus, etaMinutes, tracking: { track: latest, fetchedAt }, rider, storeName }: LiveInput) {
   const now = useNow(15_000, fetchedAt);
   const route = useSettledRoute(latest?.route ?? null);
   const track = latest && { ...latest, route };
@@ -111,55 +93,66 @@ export function LiveDelivery({
   const name = rider.name ?? track?.rider?.firstName ?? null;
   const vehicleType = rider.vehicleType ?? track?.rider?.vehicleType ?? null;
   const view = describeTrack({ status, audience, track, riderName: name, storeName, etaMinutes, fetchedAt, now });
-  const position = view.showMap ? (track?.rider?.position ?? null) : null;
-  const shownCode = typeof code === "function" ? code(status) : code;
 
   // Felt as well as seen, for a phone lying face up on the table.
   const felt = useRef(status);
   useEffect(() => {
     if (felt.current === status) return;
+    const first = !felt.current;
     felt.current = status;
+    if (first) return;
     if (status === (audience === "shopper" ? "arrived_at_customer" : "arrived_at_pickup")) haptic.success();
   }, [audience, status]);
 
+  const position = view.showMap ? (track?.rider?.position ?? null) : null;
+  const map =
+    track && position
+      ? {
+          label: `Live map of ${name ?? "the rider"}. The details are in the text after it.`,
+          rider: position,
+          heading: track.rider?.heading ?? null,
+          vehicleType,
+          stale: view.stale,
+          shop: track.shop,
+          home: track.home,
+          target: view.target,
+          route,
+        }
+      : null;
+  return { view, map, status, track, person: { name, vehicleType, rating: track?.rider?.rating ?? null, phone: rider.phone, detail: rider.detail } };
+}
+
+/**
+ * A rider on the move, as a block in the seller's order: the map, where the rider is in words, the
+ * handover code, and who they are. Spans the full width; it brings its own margins.
+ */
+export function LiveDelivery({
+  code,
+  children,
+  ...input
+}: LiveInput & {
+  /** Usually a `HandoverCode`. It gets the live step, which is ahead of the order's. */
+  code?: (status: string) => React.ReactNode;
+  /** Actions under the rider, such as "Change rider". */
+  children?: React.ReactNode;
+}) {
+  const { height, horizontalPadding } = useResponsive();
+  const { view, map, status, track, person } = useLiveDelivery(input);
   return (
     <View accessibilityLabel="Live delivery">
-      {track && position ? (
-        <LiveMap
-          height={Math.round(Math.min(360, Math.max(168, height * 0.34)))}
-          label={`Live map of ${name ?? "the rider"}. The details are in the text after it.`}
-          rider={position}
-          heading={track.rider?.heading ?? null}
-          vehicleType={vehicleType}
-          stale={view.stale}
-          shop={track.shop}
-          home={track.home}
-          target={view.target}
-          route={route}
-          caption={<Headline view={view} />}
-        />
-      ) : null}
+      {map ? <LiveMap height={Math.round(Math.min(360, Math.max(168, height * 0.34)))} {...map} caption={<LiveHeadline view={view} />} /> : null}
       <View style={[styles.body, { paddingHorizontal: horizontalPadding }]}>
-        {position ? null : <JourneyLine status={status} vehicleType={vehicleType} />}
-        <Headline view={view} />
-        {shownCode}
-        {name || rider.phone ? (
-          <RiderRow name={name} vehicleType={vehicleType} rating={track?.rider?.rating ?? null} phone={rider.phone} detail={rider.detail} />
-        ) : null}
-        {view.note ? <Txt variant="label" weight="regular">{view.note}</Txt> : null}
-        {view.suggestPin ? (
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push("/(root)/screens/profileScreens/Account/Addresses")}
-            style={styles.link}
-          >
-            <Txt variant="label" color="accentInk">
-              Add a map pin to your address for next time
-            </Txt>
-          </Pressable>
+        {map ? null : <JourneyLine status={status} vehicleType={person.vehicleType} />}
+        <LiveHeadline view={view} />
+        {code?.(status)}
+        {person.name || person.phone ? <RiderRow {...person} /> : null}
+        {view.note ? (
+          <Txt variant="label" weight="regular">
+            {view.note}
+          </Txt>
         ) : null}
         {children}
-        {track && track.timeline.length > 0 ? (
+        {track?.timeline.length ? (
           <>
             <Rule />
             <DeliverySteps events={track.timeline} />
@@ -173,6 +166,5 @@ export function LiveDelivery({
 const styles = StyleSheet.create({
   body: { paddingTop: 16, paddingBottom: 20, gap: 16 },
   headline: { gap: 2 },
-  step: { fontSize: 22, lineHeight: 28 },
-  link: { minHeight: 48, justifyContent: "center" },
+  step: { fontSize: 26, lineHeight: 31, letterSpacing: -0.9 },
 });

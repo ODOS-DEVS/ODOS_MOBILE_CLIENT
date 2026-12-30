@@ -2,7 +2,8 @@ import { CartShopGroup } from "@/components/cart/CartShopGroup";
 import { UndoBar } from "@/components/cart/UndoBar";
 import { useTabBarMetricsContext } from "@/components/navigation/TabBarMetricsContext";
 import { PendingPaymentBanner } from "@/components/payment/PendingPaymentBanner";
-import { BottomBar, Button, CardSkeleton, EmptyState, formatMoney, haptic, Notice, ScreenHeader, Txt } from "@/components/ui";
+import { BottomBar, Button, CardSkeleton, formatPrice, haptic, Icon, Notice, Txt } from "@/components/ui";
+import { cloth, radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useCart, type CartItem } from "@/context/CartContext";
 import { useProfile } from "@/context/ProfileContext";
@@ -12,16 +13,19 @@ import { useDeliveryQuote } from "@/hooks/useDeliveryQuote";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { useResponsive } from "@/styles/responsive";
 import { cartSubtotal, groupLines, lineProblem } from "@/utils/cartLines";
+import { pinOf, visitsOf } from "@/utils/delivery";
 import { matchGhanaRegion } from "@/utils/ghanaLocations";
 import { router, useFocusEffect } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type Removed = { items: { line: CartItem; index: number }[]; message: string };
 
 export default function CartScreen() {
   const { colors } = useTheme();
   const { horizontalPadding } = useResponsive();
+  const insets = useSafeAreaInsets();
   const { barTotalHeight } = useTabBarMetricsContext();
   const { user } = useAuth();
   const { requireAuth } = useRequireAuth();
@@ -53,9 +57,12 @@ export default function CartScreen() {
     lines: sellable,
     region: selectedAddress ? matchGhanaRegion(selectedAddress.region) : null,
     city: selectedAddress?.city || null,
+    pin: pinOf(selectedAddress),
   });
   const quote = delivery.isCurrent ? delivery.quote : null;
-  const shipping = quote?.shippingAmount ?? null;
+  // Without a place on the map there is no true price yet; checkout asks for it.
+  const shipping = quote && !quote.needsPin ? quote.shippingAmount : null;
+  const visits = quote ? visitsOf(quote.packages) : [];
   const total = cartSubtotal(sellable) + (shipping ?? 0);
   const stuck = orderable.filter((line) => lineProblem(line) || line.toChoose);
 
@@ -78,8 +85,8 @@ export default function CartScreen() {
   const block =
     closed.length > 0
       ? closed.length === 1
-        ? "One shop in your cart isn't taking orders. Remove its items to continue."
-        : `${closed.length} shops in your cart aren't taking orders. Remove their items to continue.`
+        ? "One shop isn't taking orders. Remove its items to go on."
+        : `${closed.length} shops aren't taking orders. Remove their items to go on.`
       : stuck.length > 0
         ? stuck.length === 1
           ? "One item needs a change before you can check out."
@@ -90,13 +97,8 @@ export default function CartScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader
-        back={false}
-        title="Cart"
-        subtitle={cartItemCount > 0 ? `${cartItemCount} ${cartItemCount === 1 ? "item" : "items"} from ${groups.length} ${groups.length === 1 ? "shop" : "shops"}` : undefined}
-      />
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding }, cart.length === 0 ? { paddingBottom: barTotalHeight } : null]}
+        contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, paddingTop: insets.top + 12 }, cart.length === 0 ? { paddingBottom: barTotalHeight } : null]}
         refreshControl={
           <RefreshControl
             refreshing={isPulling}
@@ -108,6 +110,14 @@ export default function CartScreen() {
           />
         }
       >
+        <View>
+          <Txt variant="title">Your cart</Txt>
+          {cartItemCount > 0 ? (
+            <Txt variant="label" color="muted">
+              {`${cartItemCount} ${cartItemCount === 1 ? "item" : "items"} from ${groups.length} ${groups.length === 1 ? "shop" : "shops"}`}
+            </Txt>
+          ) : null}
+        </View>
         <PendingPaymentBanner />
         {cart.length === 0 ? (
           isSyncingCart && user ? (
@@ -115,12 +125,13 @@ export default function CartScreen() {
               <CardSkeleton />
             </View>
           ) : (
-            <EmptyState
-              icon="shopping-bag"
-              title="Your cart is empty"
-              message="Add items from any store. You can mix vendors and check out once."
-              action={{ label: "Browse products", onPress: () => router.push("/(root)/screens/products") }}
-            />
+            <View style={[styles.empty, { backgroundColor: cloth.maize.fill }]}>
+              <Txt variant="hero" style={{ color: cloth.maize.ink }}>
+                Nothing in the bag yet
+              </Txt>
+              <Txt style={{ color: cloth.maize.ink }}>Fill it from as many shops as you like and pay once.</Txt>
+              <Button size="lg" label="Go shopping" onPress={() => router.push("/(root)/screens/products")} style={styles.shop} />
+            </View>
           )
         ) : (
           <>
@@ -136,17 +147,19 @@ export default function CartScreen() {
                 key={group.storeId ?? "unknown"}
                 group={group}
                 pkg={quote?.packages.find((pkg) => pkg.storeId === group.storeId)}
-                delivery={delivery.failed ? "Shown at checkout" : "Calculating…"}
                 onQuantity={setQuantity}
                 onRemove={(key) => remove([key], `Removed ${group.lines.find((line) => line.key === key)?.title ?? "item"}`)}
                 onRemoveAll={() => remove(group.lines.map((line) => line.key), `Removed everything from ${group.name}`)}
               />
             ))}
-            <Txt variant="small" color="muted" align="center">
-              {selectedAddress && shipping !== null
-                ? `Delivery to ${selectedAddress.city}. You can change the address at checkout.`
-                : "You pay once. Each vendor delivers their own package."}
-            </Txt>
+            {visits.length > 0 && groups.length > 1 ? (
+              <View style={[styles.visits, { backgroundColor: colors.surfaceMuted }]}>
+                <Icon name="motorbike" size={22} color={colors.foreground} />
+                <Txt variant="label" style={styles.words}>
+                  {visits.length === 1 ? "These shops are near each other, so everything comes in one visit." : `Your order comes in ${visits.length} visits, because the shops are far apart.`}
+                </Txt>
+              </View>
+            ) : null}
           </>
         )}
       </ScrollView>
@@ -164,15 +177,18 @@ export default function CartScreen() {
               ) : null
             }
           >
-            <View style={styles.total}>
-              <Txt variant="small" color="muted">
-                {shipping === null ? "Total, before delivery" : "Total"}
-              </Txt>
-              <Txt variant="subheading" tabular numberOfLines={1} adjustsFontSizeToFit>
-                {formatMoney(total)}
-              </Txt>
+            {/* A long total pushes the button to the next line: it is never cut. */}
+            <View style={styles.pay}>
+              <View style={styles.total}>
+                <Txt variant="small" color="muted">
+                  {shipping === null ? "Before delivery" : shipping > 0 ? `With ${formatPrice(shipping)} delivery` : "Delivery is free"}
+                </Txt>
+                <Txt variant="heading" weight="extrabold" accessibilityRole="text" tabular>
+                  {formatPrice(total)}
+                </Txt>
+              </View>
+              <Button size="lg" variant="accent" label="Checkout" disabled={Boolean(block) || sellable.length === 0} onPress={checkout} style={styles.go} />
             </View>
-            <Button size="lg" variant="accent" label="Checkout" disabled={Boolean(block) || sellable.length === 0} onPress={checkout} style={styles.go} />
           </BottomBar>
         </View>
       ) : bar ? (
@@ -184,10 +200,15 @@ export default function CartScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { flexGrow: 1, gap: 14, paddingTop: 4, paddingBottom: 24, width: "100%", maxWidth: 720, alignSelf: "center" },
+  content: { flexGrow: 1, gap: 30, paddingBottom: 28, width: "100%", maxWidth: 720, alignSelf: "center" },
+  empty: { borderRadius: radius.xl, borderCurve: "continuous", padding: 26, paddingTop: 90, gap: 12 },
+  shop: { alignSelf: "flex-start", marginTop: 12 },
+  visits: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: radius.lg, borderCurve: "continuous", padding: 16 },
+  words: { flex: 1 },
   loading: { paddingTop: 8 },
   retry: { alignSelf: "flex-start", marginTop: 6 },
   bar: { paddingBottom: 12 },
-  total: { flex: 1, minWidth: 0 },
-  go: { minWidth: 150 },
+  pay: { flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 },
+  total: { flexGrow: 1, maxWidth: "100%" },
+  go: { flexGrow: 1, minWidth: 130, paddingHorizontal: 10 },
 });

@@ -19,7 +19,7 @@ export function MeetProvider({ service }: { service: ServiceDetail }) {
 
   return (
     <View style={styles.wrap}>
-      <SectionHeader title={`Meet ${provider.name}`} description={provider.headline ?? undefined} style={styles.head} />
+      <SectionHeader title="Who you’re booking" description={provider.headline ?? undefined} style={styles.head} />
       <Txt>
         {provider.bio ??
           `${provider.name} offers ${service.title} on ODOS${provider.city ? ` from ${provider.city}` : ""}. Ask them anything before you book. Messages are free.`}
@@ -67,14 +67,14 @@ export function Team({ storeId }: { storeId: string }) {
   if (!team.length) return null;
   return (
     <View style={styles.list}>
-      <Txt variant="subheading" accessibilityRole="header">
+      <Txt variant="heading">
         Who does the work
       </Txt>
       {team.map((person) => (
         <View key={person.id} style={styles.person}>
-          <Media source={person.avatarUrl} name={person.fullName} width={44} style={styles.face} />
+          <Media source={person.avatarUrl} name={person.fullName} width={56} style={styles.face} />
           <View style={styles.fill}>
-            <Txt variant="label">{person.fullName}</Txt>
+            <Txt weight="semibold">{person.fullName}</Txt>
             {person.roleTitle || person.specialties.length ? (
               <Txt variant="small" color="muted">
                 {person.roleTitle ?? person.specialties.join(", ")}
@@ -90,11 +90,11 @@ export function Team({ storeId }: { storeId: string }) {
 const styles = StyleSheet.create({
   wrap: { gap: 14 },
   head: { marginBottom: 0 },
-  list: { gap: 10 },
+  list: { gap: 14 },
   line: { flexDirection: "row", gap: 10 },
   fill: { flex: 1 },
   fact: { flexDirection: "row", justifyContent: "space-between", gap: 20 },
   person: { flexDirection: "row", alignItems: "center", gap: 12 },
-  face: { width: 44, height: 44, borderRadius: 22 },
+  face: { width: 56, height: 56, borderRadius: 28 },
   visit: { alignSelf: "flex-start" },
 });

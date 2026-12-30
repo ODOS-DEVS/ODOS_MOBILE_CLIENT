@@ -36,6 +36,8 @@ export type DeliveryTrack = {
   route: TrackedRoute | null;
   etaMinutes: number | null;
   etaAt: string | null;
+  /** On a rider's round: the doors before this one. While it is a number their position is hidden. */
+  stopsBefore: number | null;
   timeline: TrackedEvent[];
   /** The API's clock when it answered; the seller's endpoint doesn't send one. */
   serverTime: string | null;
@@ -73,6 +75,7 @@ export type TrackRead = {
   route?: TrackRouteRead | null;
   eta_minutes?: number | null;
   eta_at?: string | null;
+  stops_before?: number | null;
   timeline?: { status: string; label: string; at: string }[] | null;
 };
 

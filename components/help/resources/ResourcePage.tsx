@@ -196,8 +196,8 @@ function Article({ resource, controls }: { resource: ResourceDetail; controls: R
       {resource.related.length ? (
         <View>
           <SectionHeader title="Related" style={styles.related} />
-          {resource.related.map((entry, index) => (
-            <ResourceRow key={entry.id} resource={entry} divider={index < resource.related.length - 1} />
+          {resource.related.map((entry) => (
+            <ResourceRow key={entry.id} resource={entry} />
           ))}
         </View>
       ) : null}

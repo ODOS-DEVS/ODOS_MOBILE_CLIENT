@@ -1,5 +1,6 @@
 import { Badge, EmptyState, ErrorState, formatMoney, Notice, Press, Segmented, Txt, type BadgeTone } from "@/components/ui";
 import { SellerScreen, SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { listVendorRefunds, type VendorRefund } from "@/services/vendorMoneyService";
@@ -41,7 +42,7 @@ function Refunds() {
 
   return (
     <SellerScroll gap={14} isRefreshing={query.isRefreshing} onRefresh={() => void query.refresh()}>
-      <Notice message="You are paid when an order is delivered, so a cancelled order was never paid to you. ODOS refunds the customer from the payment it still holds. Nothing here comes out of your earnings." />
+      <Notice message="ODOS refunds the customer from the payment it still holds. Nothing here comes out of your earnings." />
       <Segmented
         value={filter}
         onChange={setFilter}
@@ -57,7 +58,7 @@ function Refunds() {
           message="When a customer cancels a paid order, it shows here so you know why it left your orders."
         />
       ) : (
-        <View>
+        <View style={styles.rows}>
           {rows.map((refund) => (
             <RefundRow key={refund.id} refund={refund} />
           ))}
@@ -75,13 +76,13 @@ function RefundRow({ refund }: { refund: VendorRefund }) {
       sink={0.99}
       onPress={() => router.push({ pathname: "/vendor/orders/[orderId]", params: { orderId: refund.orderId } })}
       accessibilityLabel={`Order ${refund.orderNumber}, ${formatMoney(refund.amount)}, ${look.label}`}
-      style={[styles.row, { borderBottomColor: colors.line }]}
+      style={[styles.row, { backgroundColor: colors.surfaceMuted }]}
     >
       <View style={styles.top}>
         <Txt weight="semibold" style={styles.words}>
           Order {refund.orderNumber}
         </Txt>
-        <Txt weight="semibold" tabular>
+        <Txt variant="subheading" tabular>
           {formatMoney(refund.amount)}
         </Txt>
       </View>
@@ -91,15 +92,16 @@ function RefundRow({ refund }: { refund: VendorRefund }) {
       {refund.reasonNote ? <Txt variant="label" weight="regular">“{refund.reasonNote}”</Txt> : null}
       <View style={styles.badges}>
         <Badge label={look.label} tone={look.tone} />
-        {refund.wholeOrder ? <Badge label="Whole order" /> : null}
+        {refund.wholeOrder ? <Txt variant="small" color="muted">Whole order</Txt> : null}
       </View>
     </Press>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { gap: 5, paddingVertical: 16, borderBottomWidth: 1 },
+  rows: { gap: 10 },
+  row: { gap: 5, padding: 18, borderRadius: radius.lg, borderCurve: "continuous" },
   top: { flexDirection: "row", gap: 12 },
   words: { flex: 1 },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 3 },
+  badges: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 3 },
 });

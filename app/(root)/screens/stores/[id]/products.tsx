@@ -1,9 +1,9 @@
 import { FilterBar } from "@/components/catalog/FilterBar";
-import { PageIntro } from "@/components/catalog/PageIntro";
+import { PageBar, PageIntro } from "@/components/catalog/PageIntro";
 import { ProductList } from "@/components/catalog/ProductList";
 import SearchField from "@/components/search/SearchField";
-import { Chip, ChipRow, Media, ScreenHeader } from "@/components/ui";
-import { radius } from "@/constants/theme";
+import { Chip, ChipRow } from "@/components/ui";
+import { clothFor } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useStore } from "@/hooks/useCommerce";
 import { useInfiniteCatalogProducts } from "@/hooks/useInfiniteCatalogProducts";
@@ -22,7 +22,7 @@ const NO_STORES: ReadonlySet<string> = new Set();
 export default function StoreProductsScreen() {
   const params = useLocalSearchParams<{ id: string; title?: string; sectionId?: string; categorySlug?: string }>();
   const { colors } = useTheme();
-  const { width, horizontalPadding: pad } = useResponsive();
+  const { horizontalPadding: pad } = useResponsive();
   const { store } = useStore({ storeId: params.id });
   const [sectionId, setSectionId] = useState(params.sectionId || undefined);
   const [query, setQuery] = useState("");
@@ -47,6 +47,7 @@ export default function StoreProductsScreen() {
   const more = !onShelf && pages.hasMore;
   const waiting = onShelf ? sectionsLoading : pages.isLoading || (pages.isCollecting && !products.length);
   const storeName = store?.title ?? params.title ?? "This store";
+  const cloth = clothFor(store?.id ?? params.id);
   const narrowed = Boolean(words) || activeCount(filters) > 0;
 
   const categories = useMemo(() => {
@@ -57,7 +58,7 @@ export default function StoreProductsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader title={storeName} />
+      <PageBar cloth={cloth} />
       <ProductList
         hideSeller
         viewOnly={store?.isOnVacation}
@@ -100,15 +101,12 @@ export default function StoreProductsScreen() {
         }
         header={
           <>
-            {section?.coverUrl ? (
-              <View style={{ paddingHorizontal: pad }}>
-                <Media source={section.coverUrl} name={section.title} width={width - pad * 2} style={styles.cover} />
-              </View>
-            ) : null}
             <PageIntro
-              title={section?.title ?? "All products"}
+              title={section?.title ?? storeName}
               message={section?.description ?? (waiting ? "Looking…" : countWords(products.length, more))}
               inset={pad}
+              cloth={cloth}
+              photo={section?.coverUrl}
             />
             <View style={[styles.search, { paddingHorizontal: pad }]}>
               <SearchField embedded value={query} onChangeText={setQuery} placeholder={`Search ${section?.title ?? storeName}`} />
@@ -137,7 +135,6 @@ export default function StoreProductsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  cover: { aspectRatio: 5 / 2, borderRadius: radius.lg },
   search: { marginBottom: 12 },
-  shelves: { marginBottom: 8 },
+  shelves: { marginBottom: 10 },
 });

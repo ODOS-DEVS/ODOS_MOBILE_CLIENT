@@ -106,7 +106,7 @@ export function SelectField({
           contentContainerStyle={styles.list}
           ListEmptyComponent={
             <Txt color="muted" align="center" style={styles.empty}>
-              {loading ? "Loading…" : emptyMessage}
+              {loading ? "Loading" : emptyMessage}
             </Txt>
           }
           renderItem={({ item }) => {
@@ -140,11 +140,11 @@ export function SelectField({
 const styles = StyleSheet.create({
   wrap: { gap: 6, marginBottom: 16 },
   label: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  box: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 50, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 14 },
+  box: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, borderWidth: 2, borderCurve: "continuous", borderRadius: radius.md, paddingHorizontal: 16 },
   value: { flex: 1, minWidth: 0 },
-  search: { paddingHorizontal: 20, paddingTop: 14 },
+  search: { paddingHorizontal: 24, paddingTop: 14 },
   flush: { marginBottom: 0 },
   list: { paddingVertical: 8, paddingBottom: 32 },
   empty: { paddingVertical: 32, paddingHorizontal: 20 },
-  option: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 50, paddingHorizontal: 20, paddingVertical: 8 },
+  option: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 54, paddingHorizontal: 24, paddingVertical: 8 },
 });

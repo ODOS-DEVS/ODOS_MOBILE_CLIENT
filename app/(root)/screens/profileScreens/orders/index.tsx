@@ -8,27 +8,21 @@ import { useResponsive } from "@/styles/responsive";
 import type { Order } from "@/types/order";
 import { goBackOr } from "@/utils/navigation";
 import { isOrderClosed, isOrderDelivered, isOrderLive } from "@/utils/orderState";
-import { orderView } from "@/utils/orderView";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import React, { useMemo, useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const VIEWS = {
-  all: { label: "All", keep: () => true, empty: "No orders yet", hint: "What you buy shows up here, with its delivery." },
-  active: { label: "In progress", keep: isOrderLive, empty: "Nothing in progress", hint: "Orders on their way to you show up here." },
-  delivered: { label: "Delivered", keep: isOrderDelivered, empty: "No delivered orders yet", hint: "Once an order arrives, you can review or return it here." },
-  cancelled: { label: "Cancelled", keep: isOrderClosed, empty: "No cancelled orders", hint: "Orders that were cancelled or never paid show up here." },
-} as const satisfies Record<string, { label: string; keep: (order: Order) => boolean; empty: string; hint: string }>;
-type ViewName = keyof typeof VIEWS;
-const NAMES = Object.keys(VIEWS) as ViewName[];
+const PAST = {
+  all: { label: "All", keep: (order: Order) => !isOrderLive(order) },
+  delivered: { label: "Delivered", keep: isOrderDelivered },
+  cancelled: { label: "Cancelled", keep: isOrderClosed },
+} as const;
+type PastName = keyof typeof PAST;
+const NAMES = Object.keys(PAST) as PastName[];
 
-/** Notifications and other screens link here with `tab`; "processing" is what older links say. */
-const asked = (tab?: string): ViewName =>
-  tab === "processing" ? "active" : NAMES.includes(tab as ViewName) ? (tab as ViewName) : "all";
-
-const openOrder = (order: Order) =>
-  router.push({ pathname: "/(root)/screens/profileScreens/orders/[orderId]", params: { orderId: order.id } });
+/** Notifications and other screens link here with `tab`. What is on its way is always on top. */
+const asked = (tab?: string): PastName => (NAMES.includes(tab as PastName) ? (tab as PastName) : "all");
 
 export default function OrdersScreen() {
   const { colors } = useTheme();
@@ -36,11 +30,13 @@ export default function OrdersScreen() {
   const { horizontalPadding } = useResponsive();
   const insets = useSafeAreaInsets();
   const { tab } = useLocalSearchParams<{ tab?: string }>();
-  const [view, setView] = useState<ViewName>(() => asked(tab));
+  const [show, setShow] = useState<PastName>(() => asked(tab));
   const [pulled, setPulled] = useState(false);
   const { orders, isLoadingOrders, ordersError, refreshOrders } = useOrders();
 
-  const shown = useMemo(() => orders.filter(VIEWS[view].keep), [orders, view]);
+  const live = useMemo(() => orders.filter(isOrderLive), [orders]);
+  const past = useMemo(() => orders.filter(PAST[show].keep), [orders, show]);
+  const bothKinds = orders.some(isOrderDelivered) && orders.some(isOrderClosed);
   const refresh = async () => {
     setPulled(true);
     await refreshOrders();
@@ -49,75 +45,71 @@ export default function OrdersScreen() {
 
   let body: React.ReactNode;
   if (!user && !isHydrating) {
-    body = <SignInState icon="package" title="Log in to see your orders" message="Track every delivery, get receipts and start returns from your account." />;
+    body = <SignInState icon="package" title="Log in to see your orders" message="Follow every delivery, get receipts and start returns from your account." />;
   } else if (!orders.length && (isLoadingOrders || !user)) {
     body = (
-      <View style={[styles.list, { paddingHorizontal: horizontalPadding }]} accessible accessibilityLabel="Loading your orders">
-        {[0, 1, 2].map((key) => (
-          <Skeleton key={key} height={142} />
-        ))}
+      <View style={[styles.loading, { paddingHorizontal: horizontalPadding }]} accessible accessibilityLabel="Loading your orders">
+        <Skeleton height={36} />
+        <Skeleton height={236} />
+        <Skeleton height={236} />
       </View>
     );
   } else if (!orders.length && ordersError) {
     body = <ErrorState title="We couldn't load your orders" message="Check your connection and try again." onRetry={() => void refresh()} retrying={pulled} />;
   } else {
     body = (
-      <>
-        <ChipRow inset={horizontalPadding} style={styles.views}>
-          {NAMES.map((name) => (
-            <Chip key={name} label={VIEWS[name].label} selected={view === name} onPress={() => setView(name)} />
-          ))}
-        </ChipRow>
-        <FlatList
-          // A new view starts at its top.
-          key={view}
-          data={shown}
-          keyExtractor={(order) => order.id}
-          renderItem={({ item }) => (
-            <OrderCard
-              order={item}
-              onPress={() => openOrder(item)}
-              onTrack={orderView(item).status === "out_for_delivery" && isOrderLive(item) ? () => openOrder(item) : undefined}
-            />
-          )}
-          contentContainerStyle={[styles.list, { paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 24 }]}
-          initialNumToRender={6}
-          windowSize={7}
-          refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void refresh()} tintColor={colors.muted} />}
-          ListHeaderComponent={
-            ordersError ? (
+      <FlatList
+        data={past}
+        keyExtractor={(order) => order.id}
+        renderItem={({ item }) => <OrderCard order={item} />}
+        contentContainerStyle={{ paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 32 }}
+        initialNumToRender={8}
+        windowSize={7}
+        refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void refresh()} tintColor={colors.muted} />}
+        ListHeaderComponent={
+          <View style={styles.head}>
+            <Txt variant="title">Your orders</Txt>
+            {ordersError ? (
               <Notice
                 tone="warning"
                 message="We couldn't refresh your orders, so these may be out of date."
                 action={<Button size="sm" variant="outline" label="Try again" loading={isLoadingOrders} onPress={() => void refreshOrders()} style={styles.retry} />}
               />
-            ) : undefined
-          }
-          ListEmptyComponent={
+            ) : null}
+            {live.map((order) => (
+              <OrderCard key={order.id} order={order} />
+            ))}
+            {live.length && live.length < orders.length ? (
+              <Txt variant="heading" style={styles.before}>
+                Before
+              </Txt>
+            ) : null}
+            {bothKinds ? (
+              <ChipRow inset={0} style={styles.chips}>
+                {NAMES.map((name) => (
+                  <Chip key={name} label={PAST[name].label} selected={show === name} onPress={() => setShow(name)} />
+                ))}
+              </ChipRow>
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={
+          orders.length ? undefined : (
             <EmptyState
               icon="package"
-              title={VIEWS[view].empty}
-              message={VIEWS[view].hint}
-              action={
-                orders.length
-                  ? { label: "See all orders", onPress: () => setView("all"), variant: "outline" }
-                  : { label: "Start shopping", onPress: () => router.push("/(root)/(tabs)/category" as Href) }
-              }
+              title="No orders yet"
+              message="What you buy shows up here, and you can follow it to your door."
+              action={{ label: "Start shopping", onPress: () => router.push("/(root)/(tabs)/category" as Href) }}
             />
-          }
-        />
-      </>
+          )
+        }
+      />
     );
   }
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="Your orders" onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" as Href })} />
-      {user ? (
-        <Txt variant="label" weight="regular" color="muted" style={{ paddingHorizontal: horizontalPadding }}>
-          Track each vendor&apos;s package from one place.
-        </Txt>
-      ) : null}
+      <ScreenHeader onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" as Href })} />
       {body}
     </View>
   );
@@ -125,7 +117,9 @@ export default function OrdersScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  views: { flexGrow: 0, flexShrink: 0, marginTop: 12 },
-  list: { gap: 12, paddingTop: 16 },
+  loading: { gap: 14, paddingTop: 8 },
+  head: { gap: 14, paddingTop: 4, paddingBottom: 8 },
+  before: { marginTop: 18 },
+  chips: { flexGrow: 0 },
   retry: { alignSelf: "flex-start", marginTop: 8 },
 });

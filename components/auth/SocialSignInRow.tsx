@@ -1,7 +1,6 @@
 import { Icon } from "@/components/ui/Icon";
 import { Press } from "@/components/ui/Press";
 import { Txt } from "@/components/ui/Txt";
-import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import React from "react";
 import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
@@ -40,7 +39,7 @@ export default function SocialSignInRow({
         sink={0.985}
         accessibilityLabel="Continue with Google"
         accessibilityState={{ disabled: off, busy: googleLoading }}
-        style={[styles.button, { backgroundColor: colors.surface, borderColor: colors.line }]}
+        style={[styles.button, { backgroundColor: colors.surfaceMuted }]}
       >
         {googleLoading ? (
           <ActivityIndicator size="small" color={colors.foreground} />
@@ -62,7 +61,7 @@ export default function SocialSignInRow({
           accessibilityLabel="Continue with Apple"
           accessibilityState={{ disabled: off, busy: appleLoading }}
           // Apple asks for black on light and white on dark, which ink on paper already is.
-          style={[styles.button, { backgroundColor: colors.foreground, borderColor: colors.foreground }]}
+          style={[styles.button, { backgroundColor: colors.foreground }]}
         >
           {appleLoading ? (
             <ActivityIndicator size="small" color={colors.background} />
@@ -83,9 +82,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
-    minHeight: 50,
-    borderWidth: 1,
-    borderRadius: radius.md,
+    minHeight: 56,
+    borderRadius: 18,
+    borderCurve: "continuous",
     paddingHorizontal: 16,
   },
   google: { width: 20, height: 20 },

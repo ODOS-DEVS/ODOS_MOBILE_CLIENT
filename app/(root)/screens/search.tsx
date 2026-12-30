@@ -5,7 +5,7 @@ import { SearchStart, SearchSuggestions } from "@/components/search/SearchSugges
 import { IconButton } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import { searchHistory } from "@/hooks/deviceLists";
-import { useStockedCategories } from "@/hooks/useStockedCategories";
+import { useSpeechInput } from "@/hooks/useSpeechInput";
 import { useResponsive } from "@/styles/responsive";
 import { goBackOr } from "@/utils/navigation";
 import { filtersFromRoute, type ProductFilters } from "@/utils/productFilters";
@@ -15,13 +15,13 @@ import React, { useState } from "react";
 import { Keyboard, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-/** Type for suggestions; send the words for results. The box keeps them both ways. */
+/** Type or say it for suggestions; send the words for results. The box keeps them both ways. */
 export default function SearchScreen({ asTab = false }: { asTab?: boolean }) {
   const params = useLocalSearchParams<Record<string, string>>();
   const { colors } = useTheme();
   const { horizontalPadding: pad } = useResponsive();
   const bottom = useOptionalTabBarContentInset();
-  const { categories } = useStockedCategories();
+  const speech = useSpeechInput();
   // Links from the website say `q`; older ones in this app say `query`.
   const asked = asTab ? "" : normaliseQuery(params.q ?? params.query);
   const [typed, setTyped] = useState(asked);
@@ -40,12 +40,17 @@ export default function SearchScreen({ asTab = false }: { asTab?: boolean }) {
     }
   };
 
+  const listen = () => {
+    if (speech.isListening) speech.stopListening();
+    else void speech.startListening(search);
+  };
+
   const showingResults = Boolean(query) && normaliseQuery(typed) === query;
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View style={[styles.bar, { paddingRight: pad, paddingLeft: asTab ? pad : 4 }]}>
-        {asTab ? null : <IconButton icon="arrow-left" label="Back" onPress={() => goBackOr(router, { fallback: "/(root)/(tabs)" })} />}
+      <View style={[styles.bar, { paddingRight: pad, paddingLeft: asTab ? pad : 12 }]}>
+        {asTab ? null : <IconButton icon="arrow-left" variant="soft" label="Back" onPress={() => goBackOr(router, { fallback: "/(root)/(tabs)" })} />}
         <View style={styles.box}>
           <SearchField
             embedded
@@ -53,9 +58,19 @@ export default function SearchScreen({ asTab = false }: { asTab?: boolean }) {
             onChangeText={setTyped}
             onSubmit={() => search(typed)}
             autoFocus={!asTab && !asked}
-            placeholder="Search products, services and stores"
+            placeholder={speech.isListening ? "Listening…" : "What are you looking for?"}
           />
         </View>
+        {speech.isSupported && !typed ? (
+          <IconButton
+            icon={speech.isListening ? "stop" : "mic"}
+            variant={speech.isListening ? "accent" : "soft"}
+            size={56}
+            iconSize={22}
+            label={speech.isListening ? "Stop listening" : "Search by voice"}
+            onPress={listen}
+          />
+        ) : null}
       </View>
       {showingResults ? (
         <SearchResults key={query} query={query} filters={filters} onFilters={setFilters} onSearch={search} />
@@ -63,9 +78,10 @@ export default function SearchScreen({ asTab = false }: { asTab?: boolean }) {
         <ScrollView
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          contentContainerStyle={{ paddingHorizontal: pad, paddingTop: 8, paddingBottom: bottom + 88 }}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: bottom + 48 }}
         >
-          {typed.trim() ? <SearchSuggestions typed={typed} onSearch={search} /> : <SearchStart categories={categories} onSearch={search} />}
+          {typed.trim() ? <SearchSuggestions typed={typed} inset={pad} onSearch={search} /> : <SearchStart inset={pad} onSearch={search} />}
         </ScrollView>
       )}
     </SafeAreaView>
@@ -74,6 +90,6 @@ export default function SearchScreen({ asTab = false }: { asTab?: boolean }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  bar: { flexDirection: "row", alignItems: "center", gap: 2, paddingTop: 4, paddingBottom: 8 },
+  bar: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 6, paddingBottom: 8 },
   box: { flex: 1 },
 });

@@ -98,9 +98,7 @@ export function ThreadList({
         </>
       }
       ListEmptyComponent={<EmptyState compact icon="search" title="No conversation matches" message="Try a store’s name, or a word from the message." />}
-      renderItem={({ item, index }) => (
-        <ThreadRow thread={item} selling={selling} divider={index < found.length - 1} onPress={() => openThread(item, selling)} />
-      )}
+      renderItem={({ item }) => <ThreadRow thread={item} selling={selling} onPress={() => openThread(item, selling)} />}
     />
   );
 }

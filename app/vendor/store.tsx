@@ -1,10 +1,9 @@
 import StoreLocationPicker from "@/components/location/StoreLocationPicker";
 import StoreSocialLinksEditor from "@/components/store/StoreSocialLinksEditor";
-import { BottomBar, Chip, ErrorState, IconButton, Notice, TextField, ToggleRow, Txt } from "@/components/ui";
+import { BottomBar, Button, Chip, ErrorState, ListRow, TextField, ToggleRow, Txt, type IconName } from "@/components/ui";
 import { RegionCityFields } from "@/components/vendor/RegionCityFields";
 import { SelectField } from "@/components/vendor/SelectField";
 import { SaveButton, SellerScreen, SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
-import { SellerSection } from "@/components/vendor/SellerSection";
 import { StoreBrandingFields } from "@/components/vendor/StoreBrandingFields";
 import StoreHoursEditor from "@/components/vendor/StoreHoursEditor";
 import { StoreVerificationCard } from "@/components/vendor/StoreVerificationCard";
@@ -26,11 +25,53 @@ import {
   type StoreProfileErrors,
   type StoreProfileForm,
 } from "@/utils/storeProfileForm";
-import { router } from "expo-router";
+import { computeStoreOpenStatus, formatTimeLabel, type BusinessHoursMap } from "@/utils/storeHours";
+import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+type Part = "about" | "contact" | "place" | "hours" | "links" | "break" | "verify";
+
+/** Which page puts each answer right. */
+const PART_OF: Partial<Record<keyof StoreProfileForm, Part>> = {
+  name: "about",
+  description: "about",
+  category: "about",
+  email: "contact",
+  whatsappUrl: "contact",
+  region: "place",
+  city: "place",
+  location: "place",
+  businessHours: "hours",
+  instagramUrl: "links",
+  facebookUrl: "links",
+  tiktokUrl: "links",
+  twitterUrl: "links",
+  websiteUrl: "links",
+};
+
+const TITLES: Record<Part, string> = {
+  about: "Name and story",
+  contact: "How to reach you",
+  place: "Where you are",
+  hours: "Opening hours",
+  links: "Your other pages",
+  break: "Take a break",
+  verify: "Verification",
+};
+
+const openPart = (part: Part) => router.push({ pathname: "/vendor/store", params: { part } } as never);
+
+/** "Open until 5:00 PM", or when it opens next. The preview says it as the shop page does. */
+function hoursLine(hours: BusinessHoursMap | null | undefined) {
+  const status = computeStoreOpenStatus(hours);
+  if (!status) return null;
+  return status.label.replace(" · Closes ", " until ").replace(" · Opens ", ". Opens ");
+}
+
+/** The shop page as shoppers see it, with one short page for each part of it (`?part=`). */
 export default function VendorStoreScreen() {
+  const { part } = useLocalSearchParams<{ part?: Part }>();
   const { session } = useVendorSession();
   const store = useStoreStore((state) => state.storeProfile);
   const error = useStoreStore((state) => state.error);
@@ -42,9 +83,9 @@ export default function VendorStoreScreen() {
     if (session.accessToken) void fetchStoreProfile(session);
   }, [fetchStoreProfile, session]);
 
-  if (store) return <StoreProfile key={store.id} store={store} session={session} />;
+  if (store) return <StoreProfile key={store.id} store={store} session={session} part={part && part in TITLES ? part : undefined} />;
   return (
-    <SellerScreen title="Store profile">
+    <SellerScreen>
       {error && !isLoading ? (
         <ErrorState title="We couldn’t load your store" onRetry={() => void fetchStoreProfile(session)} />
       ) : (
@@ -54,7 +95,7 @@ export default function VendorStoreScreen() {
   );
 }
 
-function StoreProfile({ store, session }: { store: ManagedStoreProfile; session: VendorSessionContext }) {
+function StoreProfile({ store, session, part }: { store: ManagedStoreProfile; session: VendorSessionContext; part?: Part }) {
   const { showSuccessToast, showErrorToast } = useToast();
   const updateStoreProfile = useStoreStore((state) => state.updateStoreProfile);
   const saving = useStoreStore((state) => state.isSavingStore);
@@ -76,20 +117,31 @@ function StoreProfile({ store, session }: { store: ManagedStoreProfile; session:
     });
   };
 
-  useUnsavedGuard(dirty, "Your changes to the store profile will be lost.");
+  useUnsavedGuard(dirty, "Your changes to your shop page will be lost.");
+  // Leaving waits for the guard to see there is nothing left to save.
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (!saved || !part) return;
+    if (router.canGoBack()) router.back();
+    else router.replace("/vendor/store" as never);
+  }, [part, saved]);
 
   const save = async () => {
     const { errors: problems, input } = readStoreProfileForm(form, store);
     setErrors(problems);
-    const first = Object.values(problems)[0];
+    const [field, first] = Object.entries(problems)[0] ?? [];
     if (first) {
       showErrorToast(first);
+      // The whole page is saved at once, so what is missing may be on another part.
+      const needs = PART_OF[field as keyof StoreProfileForm];
+      if (needs && needs !== part) openPart(needs);
       return;
     }
     try {
       await updateStoreProfile(session, input);
       setEdits({});
-      showSuccessToast("Store profile saved");
+      setSaved(true);
+      showSuccessToast("Your shop page is updated");
     } catch (error) {
       showErrorToast(error instanceof Error ? error.message : "We couldn’t save your store. Try again.");
     }
@@ -104,42 +156,58 @@ function StoreProfile({ store, session }: { store: ManagedStoreProfile; session:
     [markets],
   );
 
+  const place = [form.city, form.region].filter((entry, index, all) => entry && all.indexOf(entry) === index).join(", ");
+  const today = hoursLine(form.businessHours);
+  const linked = [form.instagramUrl, form.facebookUrl, form.tiktokUrl, form.twitterUrl, form.websiteUrl].filter(Boolean).length;
+  const preview = (
+    <StoreBrandingFields
+      name={form.name}
+      logo={form.logoImage || store.logoImage || ""}
+      banner={form.bannerImage || store.bannerImage || ""}
+      onPick={(which, uri) => change(which === "logo" ? { logoImage: uri } : { bannerImage: uri })}
+      description={form.description}
+      facts={[[form.category, place].filter(Boolean).join(", "), form.isOnVacation ? null : today, form.contactPublic ? [form.phone, form.email].filter(Boolean).join(", ") : null]}
+      note={form.isOnVacation ? form.vacationMessage.trim() || "On a break, not taking orders" : null}
+    />
+  );
+  const footer = dirty ? (
+    <BottomBar>
+      <SaveButton label="Save" saving={saving} onPress={() => void save()} />
+    </BottomBar>
+  ) : null;
+
+  if (!part) {
+    const rows: { part: Part; icon: IconName; now: string }[] = [
+      { part: "about", icon: "store", now: form.category || "Say what you sell" },
+      { part: "contact", icon: "phone", now: form.phone ? `${form.phone}, ${form.contactPublic ? "shown to shoppers" : "kept private"}` : "No phone number yet" },
+      { part: "place", icon: "map-pin", now: form.location || place || "Add your address" },
+      { part: "hours", icon: "clock", now: today ?? "Not set yet" },
+      { part: "links", icon: "link", now: linked ? `${linked} added` : "Instagram, TikTok, your website" },
+      { part: "break", icon: "calendar-off", now: form.isOnVacation ? "On. Shoppers can’t order" : "Close the shop for a while" },
+      { part: "verify", icon: "badge-check", now: { verified: "Verified", pending: "ODOS is checking your certificate", unverified: "Add your business certificate" }[store.verificationStatus] },
+    ];
+    return (
+      <SellerScreen footer={footer}>
+        <SellerScroll gap={20}>
+          <Txt variant="title">Your shop page</Txt>
+          {preview}
+          <Button label="Open it as a shopper" icon="eye" variant="outline" full onPress={() => router.push(`/screens/stores/${store.id}` as never)} />
+          <View style={styles.rows}>
+            {rows.map((row) => (
+              <ListRow key={row.part} icon={row.icon} title={TITLES[row.part]} description={row.now} onPress={() => openPart(row.part)} />
+            ))}
+          </View>
+        </SellerScroll>
+      </SellerScreen>
+    );
+  }
+
   return (
-    <SellerScreen
-      title="Store profile"
-      subtitle="Changes go live as soon as you save"
-      actions={
-        <IconButton
-          icon="external-link"
-          label="View my store"
-          onPress={() => router.push(`/screens/stores/${store.id}` as never)}
-        />
-      }
-      footer={
-        dirty ? (
-          <BottomBar>
-            <SaveButton label="Save store profile" saving={saving} onPress={() => void save()} />
-          </BottomBar>
-        ) : null
-      }
-    >
-      <SellerScroll>
-        {form.isOnVacation ? (
-          <Notice
-            tone="warning"
-            title={store.isOnVacation ? "Vacation mode is on" : "Vacation mode goes on when you save"}
-            message="Shoppers can see your store and products, but can’t order until you turn it off."
-          />
-        ) : null}
-
-        <StoreBrandingFields
-          name={form.name}
-          logo={form.logoImage || store.logoImage || ""}
-          banner={form.bannerImage || store.bannerImage || ""}
-          onPick={(which, uri) => change(which === "logo" ? { logoImage: uri } : { bannerImage: uri })}
-        />
-
-        <SellerSection title="Business details">
+    <SellerScreen footer={footer}>
+      <SellerScroll gap={20}>
+        <Txt variant="title">{TITLES[part]}</Txt>
+        {part === "about" || part === "contact" || part === "break" ? preview : null}
+        {part === "about" ? (
           <View>
             <TextField
               label="Store name"
@@ -188,9 +256,8 @@ function StoreProfile({ store, session }: { store: ManagedStoreProfile; session:
               })}
             </View>
           </View>
-        </SellerSection>
-
-        <SellerSection title="Contact details">
+        ) : null}
+        {part === "contact" ? (
           <View>
             <TextField
               label="Business phone"
@@ -226,15 +293,14 @@ function StoreProfile({ store, session }: { store: ManagedStoreProfile; session:
             />
             <ToggleRow
               title="Show these on my store page"
-              description="Off until you turn it on. Shoppers can always reach you through ODOS chat, which keeps your number private."
+              description="Shoppers can always reach you in ODOS chat, which keeps your number private."
               value={form.contactPublic}
               onChange={(contactPublic) => change({ contactPublic })}
               style={styles.flushRow}
             />
           </View>
-        </SellerSection>
-
-        <SellerSection title="Where you are">
+        ) : null}
+        {part === "place" ? (
           <View>
             <RegionCityFields region={form.region} city={form.city} onChange={change} errors={errors} />
             <StoreLocationPicker
@@ -254,28 +320,25 @@ function StoreProfile({ store, session }: { store: ManagedStoreProfile; session:
               helperText="Shoppers looking at a market see the stores in it."
             />
           </View>
-        </SellerSection>
-
-        <SellerSection
-          title="Opening hours"
-          description={form.businessHours ? undefined : "Not set yet. Change a day to set them, and shoppers see when you are open."}
-        >
-          <StoreHoursEditor value={form.businessHours ?? DEFAULT_HOURS} onChange={(businessHours) => change({ businessHours })} />
-          {errors.businessHours ? (
-            <Txt variant="small" color="danger">
-              {errors.businessHours}
-            </Txt>
-          ) : null}
-        </SellerSection>
-
-        <SellerSection title="Links" description="Your pages elsewhere. A name or a full link both work.">
+        ) : null}
+        {part === "hours" ? (
+          <View style={styles.hours}>
+            <Txt color="muted">{form.businessHours ? weekLine(form.businessHours) : "Not set yet. Change a day to set them."}</Txt>
+            <StoreHoursEditor value={form.businessHours ?? DEFAULT_HOURS} onChange={(businessHours) => change({ businessHours })} />
+            {errors.businessHours ? (
+              <Txt variant="small" color="danger">
+                {errors.businessHours}
+              </Txt>
+            ) : null}
+          </View>
+        ) : null}
+        {part === "links" ? (
           <StoreSocialLinksEditor value={form} errors={errors} onChange={(key, text) => change({ [key]: text })} />
-        </SellerSection>
-
-        <SellerSection title="Availability">
+        ) : null}
+        {part === "break" ? (
           <View>
             <ToggleRow
-              title="Vacation mode"
+              title="Close the shop for now"
               description="Shoppers can still see your store and products, but can’t order."
               value={Boolean(form.isOnVacation)}
               onChange={(isOnVacation) => change({ isOnVacation })}
@@ -294,15 +357,24 @@ function StoreProfile({ store, session }: { store: ManagedStoreProfile; session:
               />
             ) : null}
           </View>
-        </SellerSection>
-
-        <StoreVerificationCard store={store} session={session} />
+        ) : null}
+        {part === "verify" ? <StoreVerificationCard store={store} session={session} /> : null}
       </SellerScroll>
     </SellerScreen>
   );
 }
 
+/** "Open 6 days a week, 8:00 AM to 6:00 PM." */
+function weekLine(hours: BusinessHoursMap) {
+  const open = Object.values(hours).filter((day) => !day.closed);
+  if (!open.length) return "Closed all week.";
+  const same = open.every((day) => day.open === open[0].open && day.close === open[0].close);
+  return `Open ${open.length === 7 ? "every day" : `${open.length} ${open.length === 1 ? "day" : "days"} a week`}${same ? `, ${formatTimeLabel(open[0].open)} to ${formatTimeLabel(open[0].close)}` : ""}.`;
+}
+
 const styles = StyleSheet.create({
+  rows: { marginHorizontal: -16 },
+  hours: { gap: 12 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
   flushRow: { paddingHorizontal: 0 },
 });

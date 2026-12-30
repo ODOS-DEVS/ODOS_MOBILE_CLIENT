@@ -84,6 +84,9 @@ export type ManagedStoreUpdateInput = {
   contactPublic: boolean;
 };
 
+/** Once packed: fits a backpack, a delivery box, or needs a car. Decides which rider can carry it. */
+export type PackageSize = "small" | "medium" | "large";
+
 export type VendorProductInput = {
   name: string;
   description: string;
@@ -103,6 +106,7 @@ export type VendorProductInput = {
   sizeOptions?: string[];
   specifications?: string[];
   isReturnable?: boolean;
+  packageSize?: PackageSize;
   isNegotiable?: boolean;
   /** The seller's private floor. Never shown to shoppers. */
   minAcceptablePrice?: number;
@@ -125,6 +129,7 @@ export type VendorProductChanges = {
   sizeOptions?: string[];
   specifications?: string[];
   isReturnable?: boolean;
+  packageSize?: PackageSize;
   negotiation?: { on: boolean; floor?: number; maxQuantity?: number; note?: string; reset: boolean };
   /** The whole gallery in order, saved and new. */
   photos?: { uri: string; stored?: string }[];

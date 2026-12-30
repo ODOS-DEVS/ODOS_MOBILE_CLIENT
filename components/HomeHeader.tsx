@@ -3,6 +3,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Txt } from "@/components/ui/Txt";
 import { useAuth } from "@/context/AuthContext";
 import { useWishlist } from "@/context/WishlistContext";
+import { useChatInbox } from "@/hooks/useChatInbox";
 import { useActivityFeed } from "@/hooks/useActivityFeed";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { useResponsive } from "@/styles/responsive";
@@ -20,6 +21,7 @@ export const HomeHeader = () => {
   const { user } = useAuth();
   const { wishlist } = useWishlist();
   const { unreadCount } = useActivityFeed();
+  const { unreadCount: unreadMessages } = useChatInbox();
   const { requireAuth } = useRequireAuth();
 
   const firstName = user?.full_name?.trim().split(/\s+/)[0];
@@ -34,6 +36,17 @@ export const HomeHeader = () => {
         label="Saved items"
         count={wishlist.length}
         onPress={() => router.push("/(root)/(tabs)/wishlist")}
+      />
+      <IconButton
+        icon="message-circle"
+        variant="soft"
+        label="Messages"
+        count={user ? unreadMessages : 0}
+        onPress={() => {
+          if (requireAuth({ title: "Log in to see messages", message: "Your chats with shops are kept in your account." })) {
+            router.push("/(root)/screens/profileScreens/Account/Chats");
+          }
+        }}
       />
       <IconButton
         icon="bell"
@@ -61,7 +74,7 @@ export const HomeHeader = () => {
 };
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56 },
+  row: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 56 },
   logo: { flex: 1 },
   hello: { marginTop: 10, marginBottom: 8 },
 });

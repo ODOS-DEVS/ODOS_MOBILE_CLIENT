@@ -1,7 +1,7 @@
 import { AddressCard } from "@/components/account/AddressCard";
 import { AddressSheet } from "@/components/account/AddressSheet";
 import { SignInState } from "@/components/orders/SignInState";
-import { BottomBar, Button, confirm, EmptyState, ErrorState, ScreenHeader, Skeleton } from "@/components/ui";
+import { BottomBar, Button, confirm, duration, EmptyState, ErrorState, ListRow, RowGroup, ScreenHeader, Sheet, Skeleton, Txt } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useProfile, type Address } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -25,6 +25,8 @@ export default function AddressesScreen() {
   const { fromCheckout } = useLocalSearchParams<{ fromCheckout?: string }>();
   const choosing = fromCheckout === "1";
   const [editing, setEditing] = useState<Address | "new" | null>(null);
+  const [more, setMore] = useState<Address | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pulling, setPulling] = useState(false);
 
@@ -77,20 +79,27 @@ export default function AddressesScreen() {
     );
   }
 
+  /** iOS drops whatever opens while a sheet is still sliding away. */
+  const after = (next: (address: Address) => void) => () => {
+    setMoreOpen(false);
+    if (more) setTimeout(() => next(more), duration.sheet);
+  };
   const add = () => setEditing("new");
   return (
     <View style={page}>
-      <ScreenHeader title={title} />
+      <ScreenHeader />
       <ScrollView
         style={styles.page}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: 8, paddingHorizontal: horizontalPadding, paddingBottom: 24 }}
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={refresh} tintColor={colors.muted} colors={[colors.accent]} />}
       >
         <View style={styles.column}>
+          <Txt variant="title">{choosing ? "Where should it go?" : "Your places"}</Txt>
           {isHydrating || isLoadingProfileData ? (
             <View accessibilityLabel="Loading your addresses" style={styles.column}>
-              <Skeleton height={190} />
-              <Skeleton height={190} />
+              <Skeleton height={176} round={28} />
+              <Skeleton height={176} round={28} />
             </View>
           ) : addresses.length ? (
             addresses.map((address) => (
@@ -100,15 +109,10 @@ export default function AddressesScreen() {
                 busy={busyId === address.id}
                 onUse={choosing ? () => choose(address.id) : undefined}
                 onEdit={() => setEditing(address)}
-                onMakeDefault={() =>
-                  void run(
-                    address.id,
-                    () => profile.setDefaultAddress(address.id),
-                    "Default address updated",
-                    "We couldn’t update your default address.",
-                  )
-                }
-                onRemove={() => void remove(address)}
+                onMore={() => {
+                  setMore(address);
+                  setMoreOpen(true);
+                }}
               />
             ))
           ) : profileDataError ? (
@@ -128,6 +132,21 @@ export default function AddressesScreen() {
           <Button size="lg" icon="plus" label="Add a new address" onPress={add} style={styles.page} />
         </BottomBar>
       ) : null}
+      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title={more?.label ?? "Address"} description={more ? [more.street, more.city].filter(Boolean).join(", ") : undefined}>
+        <RowGroup soft>
+          <ListRow divider icon="pencil" title="Change it" trailing={false} onPress={after(setEditing)} />
+          {more?.isDefault ? null : (
+            <ListRow
+              divider
+              icon="circle-check"
+              title="Choose it first at checkout"
+              trailing={false}
+              onPress={after((address) => void run(address.id, () => profile.setDefaultAddress(address.id), `${address.label ?? "That address"} is chosen first now`, "We couldn’t update your default address."))}
+            />
+          )}
+          <ListRow icon="trash-2" title="Remove" destructive trailing={false} onPress={after((address) => void remove(address))} />
+        </RowGroup>
+      </Sheet>
       <AddressSheet
         open={editing !== null}
         address={editing === "new" ? null : editing}

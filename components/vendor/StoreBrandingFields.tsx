@@ -1,6 +1,7 @@
+import { Awning } from "@/components/brand/Awning";
 import { Icon, Media, Press, Txt } from "@/components/ui";
 import { PhotoSourceSheet } from "@/components/vendor/PhotoSourceSheet";
-import { radius } from "@/constants/theme";
+import { clothFor, radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { PickedFile } from "@/utils/sellerFiles";
 import React, { useState } from "react";
@@ -8,63 +9,79 @@ import { StyleSheet, View } from "react-native";
 
 type Which = "logo" | "banner";
 
-/** The logo and cover as they sit on the store page. Tap either to change it. */
+/** The top of the shop's page as shoppers will see it. It follows the form, and tapping a photo changes it. */
 export function StoreBrandingFields({
   name,
   logo,
   banner,
   onPick,
+  description,
+  facts = [],
+  note,
 }: {
   name: string;
   logo: string;
   banner: string;
   onPick: (which: Which, uri: string, file: PickedFile) => void;
+  description?: string;
+  /** Short lines under the name: what it sells, where it is, when it is open. */
+  facts?: (string | null | undefined)[];
+  /** Said to shoppers in place of the hours, such as being away. */
+  note?: string | null;
 }) {
   const { colors } = useTheme();
   const [picking, setPicking] = useState<Which | null>(null);
-  const cover = (
-    <View style={[styles.change, { backgroundColor: colors.scrim }]}>
-      <Icon name="camera" size={18} color={colors.onImage} />
-    </View>
-  );
+  const [width, setWidth] = useState(0);
+  const { fill, ink } = clothFor(name || "Shop");
+  const shown = facts.filter(Boolean);
 
   return (
-    <View>
+    <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={[styles.page, { backgroundColor: colors.surfaceMuted }]}>
       <Press
         onPress={() => setPicking("banner")}
         sink={0.99}
-        accessibilityLabel={banner ? "Change the cover banner" : "Add a cover banner"}
-        style={[styles.banner, { backgroundColor: colors.surfaceMuted, borderColor: colors.line }]}
+        accessibilityLabel={banner ? "Change the cover photo" : "Add a cover photo"}
+        style={[styles.banner, { backgroundColor: fill }]}
       >
-        {banner ? (
-          <Media source={banner} name={name} style={StyleSheet.absoluteFill} />
-        ) : (
-          <View style={styles.empty}>
-            <Icon name="image" size={22} color={colors.muted} />
-            <Txt variant="label" color="muted">
-              Add a cover banner
-            </Txt>
-          </View>
-        )}
-        {banner ? <View style={styles.bannerChange}>{cover}</View> : null}
+        {banner ? <Media source={banner} name={name} style={StyleSheet.absoluteFill} /> : null}
+        {!banner && width ? <Awning width={width} fill={fill} /> : null}
+        <View style={[styles.pill, { backgroundColor: banner ? colors.surface : ink }]}>
+          <Icon name="camera" size={16} color={banner ? colors.foreground : fill} />
+          <Txt variant="caption" weight="bold" style={{ color: banner ? colors.foreground : fill }}>
+            {banner ? "Change cover" : "Add a cover"}
+          </Txt>
+        </View>
       </Press>
-      <View style={styles.logoRow}>
+      <View style={styles.body}>
         <Press
           onPress={() => setPicking("logo")}
           accessibilityLabel={logo ? "Change the logo" : "Add a logo"}
-          style={[styles.logo, { borderColor: colors.background, backgroundColor: colors.surfaceMuted }]}
+          style={[styles.logo, { borderColor: colors.surfaceMuted, backgroundColor: colors.surfaceMuted }]}
         >
-          <Media source={logo || null} name={name || "Store"} style={styles.logoPhoto} />
-          <View style={styles.logoChange}>{cover}</View>
+          <Media source={logo || null} name={name || "Shop"} style={styles.logoPhoto} />
+          <View style={[styles.logoChange, { backgroundColor: colors.foreground, borderColor: colors.surfaceMuted }]}>
+            <Icon name="camera" size={14} color={colors.background} />
+          </View>
         </Press>
-        <Txt variant="small" color="muted" style={styles.words}>
-          Shoppers know a store by its logo. Use a clear one, and a wide photo for the cover.
+        <Txt variant="heading" accessibilityRole="none">
+          {name.trim() || "Your shop’s name"}
         </Txt>
+        {shown.length ? (
+          <Txt variant="small" color="muted">
+            {shown.join("\n")}
+          </Txt>
+        ) : null}
+        {description?.trim() ? <Txt variant="label" weight="regular">{description.trim()}</Txt> : null}
+        {note ? (
+          <Txt variant="label" color="warning">
+            {note}
+          </Txt>
+        ) : null}
       </View>
       <PhotoSourceSheet
         open={picking !== null}
         onClose={() => setPicking(null)}
-        title={picking === "logo" ? "Store logo" : "Cover banner"}
+        title={picking === "logo" ? "Your logo" : "Your cover photo"}
         aspect={picking === "logo" ? [1, 1] : [3, 1]}
         onPicked={([photo]) => picking && onPick(picking, photo.uri, photo)}
       />
@@ -73,13 +90,11 @@ export function StoreBrandingFields({
 }
 
 const styles = StyleSheet.create({
-  banner: { aspectRatio: 3, borderRadius: radius.lg, borderWidth: 1, overflow: "hidden" },
-  empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 6 },
-  bannerChange: { position: "absolute", right: 10, top: 10 },
-  change: { width: 32, height: 32, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
-  logoRow: { flexDirection: "row", alignItems: "flex-start", gap: 14, marginTop: -28, paddingLeft: 14 },
-  logo: { width: 84, height: 84, borderRadius: radius.lg, borderWidth: 3 },
-  logoPhoto: { flex: 1, borderRadius: radius.lg - 3, overflow: "hidden" },
-  logoChange: { position: "absolute", right: -8, bottom: -8 },
-  words: { flex: 1, paddingTop: 36 },
+  page: { borderRadius: radius.xl, borderCurve: "continuous", overflow: "hidden" },
+  banner: { aspectRatio: 2.4, overflow: "hidden" },
+  pill: { position: "absolute", right: 12, bottom: 12, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 34, borderRadius: radius.full, paddingHorizontal: 12 },
+  body: { paddingHorizontal: 18, paddingBottom: 20, gap: 4 },
+  logo: { width: 88, height: 88, borderRadius: radius.lg, borderWidth: 4, marginTop: -48, marginLeft: -4, marginBottom: 6 },
+  logoPhoto: { flex: 1, borderRadius: radius.lg - 4, overflow: "hidden" },
+  logoChange: { position: "absolute", right: -10, bottom: -6, width: 32, height: 32, borderRadius: 16, borderWidth: 3, alignItems: "center", justifyContent: "center" },
 });

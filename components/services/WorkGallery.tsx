@@ -32,7 +32,7 @@ export function WorkGallery({ items, providerName, inset, seen }: { items: Galle
     <View style={styles.wrap}>
       <View style={{ paddingHorizontal: inset }}>
         <SectionHeader
-          title="Gallery"
+          title="Their work"
           description={jobs ? `${jobs} finished ${jobs === 1 ? "job" : "jobs"} by ${providerName}. Open one to see the whole story.` : `Photos from ${providerName}.`}
           style={styles.head}
         />
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 18 },
   half: { width: "48.5%" },
   wide: { width: "100%" },
-  photo: { borderRadius: radius.lg },
+  photo: { borderRadius: radius.xl, borderCurve: "continuous" },
   badge: { position: "absolute", left: 8, bottom: 8 },
   words: { marginTop: 8 },
   facts: { flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 4 },

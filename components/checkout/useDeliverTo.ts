@@ -1,6 +1,7 @@
 import { useAuth } from "@/context/AuthContext";
 import { useProfile, type Address } from "@/context/ProfileContext";
 import { usePhoneVerification } from "@/hooks/usePhoneVerification";
+import { pinOf, type DeliveryPin } from "@/utils/delivery";
 import { matchGhanaRegion } from "@/utils/ghanaLocations";
 import { validateGhanaPhone } from "@/utils/phone";
 import { useState } from "react";
@@ -10,10 +11,10 @@ export type DeliverToErrors = Partial<Record<keyof DeliverTo, string>>;
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** Where this order goes: a saved address, or one typed for this order alone. */
+/** Where this order goes: a saved address, or one typed for this order alone. Each keeps its own pin. */
 export function useDeliverTo() {
   const { user } = useAuth();
-  const { addresses, selectedAddress, setCheckoutAddressId, addAddress } = useProfile();
+  const { addresses, selectedAddress, setCheckoutAddressId, addAddress, updateAddress } = useProfile();
   const [elsewhere, setElsewhere] = useState(false);
   const [typed, setTyped] = useState<DeliverTo>(() => ({
     fullName: user?.full_name ?? "",
@@ -22,6 +23,9 @@ export function useDeliverTo() {
     city: "",
     region: "",
   }));
+  const [typedPin, setTypedPin] = useState<DeliveryPin | null>(null);
+  /** Pins placed here for saved addresses, by address, in case saving one fails. */
+  const [placed, setPlaced] = useState<Record<string, DeliveryPin>>({});
   const [keep, setKeep] = useState(true);
   const [showErrors, setShowErrors] = useState(false);
   // An address can only be saved against a phone proved by text message, so it is only offered then.
@@ -33,6 +37,7 @@ export function useDeliverTo() {
   if (!to.fullName.trim()) errors.fullName = "Enter who it is for";
   const phoneProblem = to.phone.trim() ? validateGhanaPhone(to.phone) : "Enter a phone number";
   if (phoneProblem) errors.phone = phoneProblem;
+  const canCollect = Object.keys(errors).length === 0;
   if (!to.street.trim()) errors.street = "Enter the street or a landmark";
   if (!matchGhanaRegion(to.region)) errors.region = "Choose a region";
   if (!to.city.trim()) errors.city = "Choose a city or town";
@@ -41,7 +46,9 @@ export function useDeliverTo() {
     to,
     saved,
     addresses,
-    isComplete: Object.keys(errors).length === 0,
+    /** Fetching it from the shop needs only a name and a number. */
+    canCollect,
+    canDeliver: Object.keys(errors).length === 0,
     /** Shown once Pay has been pressed, not while someone is still typing. */
     errors: showErrors ? errors : {},
     revealErrors: () => setShowErrors(true),
@@ -51,7 +58,18 @@ export function useDeliverTo() {
     },
     chooseElsewhere: () => setElsewhere(true),
     typed,
-    change: (next: Partial<DeliverTo>) => setTyped((current) => ({ ...current, ...next })),
+    change: (next: Partial<DeliverTo>) => {
+      setTyped((current) => ({ ...current, ...next }));
+      // Another town: the pin is somewhere else now.
+      if ("city" in next || "region" in next) setTypedPin(null);
+    },
+    pin: saved ? (placed[saved.id] ?? pinOf(saved)) : typedPin,
+    /** Kept with a saved address, so it is only ever asked for once. */
+    setPin: (pin: DeliveryPin) => {
+      if (!saved) return setTypedPin(pin);
+      setPlaced((current) => ({ ...current, [saved.id]: pin }));
+      updateAddress(saved.id, pin).catch(() => undefined);
+    },
     keep,
     setKeep,
     canKeep,
@@ -59,7 +77,7 @@ export function useDeliverTo() {
     keepForNextTime: async () => {
       if (saved || !keep || !canKeep) return true;
       if (addresses.some((address) => same(address.street, typed.street) && same(address.city, typed.city))) return true;
-      const id = await addAddress({ ...typed, label: typed.city.trim(), isDefault: addresses.length === 0 }).catch(() => null);
+      const id = await addAddress({ ...typed, ...typedPin, label: typed.city.trim(), isDefault: addresses.length === 0 }).catch(() => null);
       return Boolean(id);
     },
   };

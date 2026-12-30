@@ -1,5 +1,6 @@
 import type { Order } from "@/types/order";
 import {
+  isCollect,
   orderView,
   packageIsBack,
   packageIsGoingBack,
@@ -162,7 +163,9 @@ export function orderStateCopy(order: Order): OrderStateCopy {
   }
 
   if (status === "delivered" || status === "completed") {
-    return { label: "Delivered", detail: "This order has been delivered.", tone: "good" };
+    return isCollect(order)
+      ? { label: "Collected", detail: "You've collected this order.", tone: "good" }
+      : { label: "Delivered", detail: "This order has been delivered.", tone: "good" };
   }
 
   const { status: stage, packages } = orderView(order);
@@ -187,6 +190,7 @@ const LIVE_DETAIL: Record<FulfilmentStatus, string> = {
   pending: "Your payment is confirmed. The seller has the order and hasn't accepted it yet.",
   confirmed: "The seller has accepted your order and will start preparing it.",
   preparing: "The seller is packing your order now.",
+  ready_to_collect: "Your order is packed and waiting for you at the shop.",
   out_for_delivery: "Your order has left the seller and is on its way to you.",
   rescheduled: "This delivery is waiting to go out again. The shop will be in touch about a new time.",
   delivered: "This order has been delivered.",
@@ -266,8 +270,8 @@ export function cancellability(order: Order): Cancellability {
       return {
         can: false,
         reason: (order.items ?? []).some((item) => item.is_returnable !== false)
-          ? "This order has been delivered. To send something back, use \"Return or refund\" next to the item."
-          : "This order has been delivered. The seller doesn't accept returns for these items. Contact support if something is wrong.",
+          ? "To send something back, use \"Return or refund\" next to the item."
+          : "The seller doesn't accept returns for these items. Contact support if something is wrong.",
         requiresReview: false,
       };
     }

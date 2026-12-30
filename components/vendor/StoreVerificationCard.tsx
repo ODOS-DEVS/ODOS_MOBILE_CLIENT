@@ -1,11 +1,14 @@
-import { Button, Card, Icon, Txt, type IconName } from "@/components/ui";
+import { Button, Icon, Txt } from "@/components/ui";
+import { ClothPanel } from "@/components/vendor/ClothPanel";
 import { PhotoSourceSheet } from "@/components/vendor/PhotoSourceSheet";
+import type { ClothName } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { uploadBusinessCertificate } from "@/services/storeService";
 import { useStoreStore } from "@/stores/storeStore";
 import type { ManagedStoreProfile } from "@/types/store";
 import type { VendorSessionContext } from "@/types/vendor";
+import { longDay } from "@/utils/sellerFigures";
 import type { PickedFile } from "@/utils/sellerFiles";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -40,53 +43,46 @@ export function StoreVerificationCard({ store, session }: { store: ManagedStoreP
     }
   };
 
-  const look: Record<typeof status, { icon: IconName; ink: string; title: string; text: string; button: string }> = {
+  const look: Record<typeof status, { tone: ClothName; title: string; text: string; button: string }> = {
     verified: {
-      icon: "badge-check",
-      ink: colors.success,
-      title: "Verified business",
-      text: `Shoppers see the verified badge on your shop.${
-        store.verifiedAt
-          ? ` Confirmed ${new Date(store.verifiedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.`
-          : ""
-      } You keep the badge while we read a newer certificate.`,
+      tone: "leaf",
+      title: "You’re verified",
+      text: `Shoppers see the badge on your shop.${store.verifiedAt ? ` Confirmed ${longDay(store.verifiedAt)}.` : ""} You keep it while we read a newer certificate.`,
       button: "Replace the certificate",
     },
     pending: {
-      icon: "clock",
-      ink: colors.warning,
-      title: "Certificate under review",
-      text: "We have your certificate and someone is reading it. There is nothing else to do. We’ll email you either way.",
+      tone: "maize",
+      title: "We’re reading your certificate",
+      text: "There is nothing else to do. We’ll email you either way.",
       button: "Replace the certificate",
     },
     unverified: {
-      icon: "shield-check",
-      ink: colors.muted,
-      title: "Get your shop verified",
-      text: "Upload your business certificate and we’ll check it. Verified shops carry a badge shoppers can see.",
+      tone: "sky",
+      title: "Get the badge shoppers trust",
+      text: "Send a photo or PDF of your business certificate and we’ll check it.",
       button: "Upload certificate",
     },
   };
-  const { icon, ink, title, text, button } = look[status];
+  const { tone, title, text, button } = look[status];
 
   return (
-    <Card style={styles.card}>
-      <View style={styles.head}>
-        <Icon name={icon} size={24} color={ink} />
-        <View style={styles.words}>
-          <Txt variant="subheading">{title}</Txt>
-          <Txt variant="label" weight="regular" color="muted">
-            {text}
-          </Txt>
-        </View>
-      </View>
+    <View style={styles.wrap}>
+      <ClothPanel tone={tone} title={title} body={text} />
+      <Button
+        label={button}
+        icon="upload"
+        size="lg"
+        variant={status === "unverified" ? "accent" : "outline"}
+        loading={uploading}
+        onPress={() => setPicking(true)}
+      />
       {status === "unverified" ? (
         <View style={styles.limits}>
-          <Txt variant="label">Until you’re verified</Txt>
+          <Txt variant="subheading">Until you’re verified</Txt>
           {LIMITS.map((limit) => (
             <View key={limit} style={styles.limit}>
-              <Icon name="minus" size={16} color={colors.muted} style={styles.mark} />
-              <Txt variant="small" color="muted" style={styles.words}>
+              <Icon name="minus" size={18} color={colors.muted} style={styles.mark} />
+              <Txt variant="label" weight="regular" style={styles.words}>
                 {limit}
               </Txt>
             </View>
@@ -96,14 +92,6 @@ export function StoreVerificationCard({ store, session }: { store: ManagedStoreP
           </Txt>
         </View>
       ) : null}
-      <Button
-        label={button}
-        icon="upload"
-        variant={status === "unverified" ? "primary" : "outline"}
-        loading={uploading}
-        onPress={() => setPicking(true)}
-        style={styles.button}
-      />
       <PhotoSourceSheet
         open={picking}
         onClose={() => setPicking(false)}
@@ -111,16 +99,14 @@ export function StoreVerificationCard({ store, session }: { store: ManagedStoreP
         certificate
         onPicked={([file]) => void upload(file)}
       />
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 14 },
-  head: { flexDirection: "row", gap: 12 },
-  words: { flex: 1, gap: 4 },
-  limits: { gap: 8, paddingLeft: 36 },
-  limit: { flexDirection: "row", gap: 8 },
-  mark: { marginTop: 2 },
-  button: { alignSelf: "flex-start" },
+  wrap: { gap: 16 },
+  words: { flex: 1 },
+  limits: { gap: 10, paddingTop: 8 },
+  limit: { flexDirection: "row", gap: 10 },
+  mark: { marginTop: 1 },
 });

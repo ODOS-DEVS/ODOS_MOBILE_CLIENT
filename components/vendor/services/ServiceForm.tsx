@@ -1,4 +1,5 @@
-import { BottomBar, Notice, TextField, Txt } from "@/components/ui";
+import { StepDots, useStepBack } from "@/components/services/StepFrame";
+import { BottomBar, Button, Chip, ChipRow, Notice, TextField, Txt } from "@/components/ui";
 import { CedisField } from "@/components/vendor/CedisField";
 import { BigChoice } from "@/components/vendor/application/parts";
 import { SaveButton, SellerScreen, SellerScroll } from "@/components/vendor/SellerScreen";
@@ -10,6 +11,7 @@ import { useServiceCategories } from "@/hooks/useServices";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { createService, updateService } from "@/services/vendorServicesService";
+import { useResponsive } from "@/styles/responsive";
 import type { ServiceDetail } from "@/types/service";
 import { cancellationTermsText } from "@/utils/bookingTerms";
 import { BOOKING_TYPES, hasNoPrice, newCreateKey, PAYMENT_TIMINGS, PRICING_MODELS } from "@/utils/ownServices";
@@ -20,15 +22,25 @@ import { DURATION_CHOICES, formatDuration } from "@/utils/serviceDuration";
 import { listingEditTriggersReview, serviceDraft, serviceInput, serviceProblems, withPricing, type ServiceDraft } from "@/utils/serviceForm";
 import { groupTrades } from "@/utils/serviceTrades";
 import { router } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 const NO_LENGTH = "none";
+
+/** The form a part at a time: one after another for a new listing, any of them for one that exists. */
+const PARTS = [
+  { tab: "The work", problems: ["title", "categoryId"] },
+  { tab: "Price", problems: ["price"] },
+  { tab: "Booking", problems: ["leadTime", "advance"] },
+  { tab: "Where", problems: [] },
+  { tab: "Cancelling", problems: ["cancel"] },
+];
 
 /** What a listing says and how it is booked. Its packages, photos and hours have their own pages. */
 export function ServiceForm({ service }: { service?: ServiceDetail }) {
   const { accessToken, user } = useVendorSession();
   const { showSuccessToast } = useToast();
+  const { horizontalPadding } = useResponsive();
   const { categories, isLoading: tradesLoading } = useServiceCategories();
   const [start] = useState(() => serviceDraft(service));
   const [draft, setDraft] = useState(start);
@@ -37,6 +49,14 @@ export function ServiceForm({ service }: { service?: ServiceDetail }) {
   const [refusal, setRefusal] = useState<string | null>(null);
   const [savedAs, setSavedAs] = useState<string | null>(null);
   const [createKey] = useState(newCreateKey);
+  const [part, setPart] = useState(0);
+  const last = part === PARTS.length - 1;
+  const back = useCallback(() => {
+    setRefusal(null);
+    setPart((now) => Math.max(0, now - 1));
+  }, []);
+  // An existing listing's parts are tabs, so back leaves the page.
+  useStepBack(service ? 0 : part, back);
   const change = (patch: Partial<ServiceDraft>) => setDraft((now) => ({ ...now, ...patch }));
 
   useUnsavedGuard(draft !== start && !savedAs, service ? "Your changes to this service will be lost." : "This service hasn’t been created yet.");
@@ -48,7 +68,8 @@ export function ServiceForm({ service }: { service?: ServiceDetail }) {
   }, [savedAs, service]);
 
   const problems = serviceProblems(draft);
-  const wrong = tried ? problems : {};
+  const wrong: typeof problems = tried ? problems : {};
+  const problemIn = (at: number) => Object.entries(problems).find(([key]) => PARTS[at].problems.includes(key))?.[1];
   const review = Boolean(service) && listingEditTriggersReview(service!.status, start, draft);
   const shown = service?.status === "active" || service?.status === "paused";
   const quoted = draft.pricingModel === "quote" || draft.pricingModel === "consultation";
@@ -70,7 +91,10 @@ export function ServiceForm({ service }: { service?: ServiceDetail }) {
     setRefusal(null);
     const first = Object.values(problems)[0];
     if (first || !accessToken) {
-      if (first) setRefusal(first);
+      if (first) {
+        setRefusal(first);
+        setPart(Math.max(0, PARTS.findIndex((_, at) => problemIn(at))));
+      }
       return;
     }
     setSaving(true);
@@ -87,74 +111,99 @@ export function ServiceForm({ service }: { service?: ServiceDetail }) {
     }
   };
 
+  const next = () => {
+    const why = problemIn(part);
+    setTried(Boolean(why));
+    setRefusal(why ?? null);
+    if (!why) setPart(part + 1);
+  };
+
   return (
     <SellerScreen
       title={service ? "Edit service" : "New service"}
+      subtitle={service ? undefined : PARTS[part].tab}
+      onBack={!service && part ? back : undefined}
+      actions={service ? undefined : <StepDots count={PARTS.length} at={part} />}
       footer={
         <BottomBar note={refusal ? <Notice tone="danger" message={refusal} /> : undefined}>
-          <SaveButton label={review ? "Save and send for review" : service ? "Save changes" : "Create service"} saving={saving} onPress={() => void save()} />
+          {!service && !last ? (
+            <Button full size="lg" label="Next" onPress={next} style={styles.fill} />
+          ) : (
+            <SaveButton label={review ? "Save and send for review" : service ? "Save changes" : "Create service"} saving={saving} onPress={() => void save()} />
+          )}
         </BottomBar>
       }
     >
-      <SellerScroll gap={36}>
-        <SellerSection title="The work" gap={18}>
-          <TextField label="Service name" value={draft.title} onChangeText={(title) => change({ title })} maxLength={255} placeholder="Knotless braids" errorMessage={wrong.title} containerStyle={styles.field} />
-          <SelectField label="Trade" value={draft.categoryId} placeholder="Choose your trade" options={trades} loading={tradesLoading} onChange={(categoryId) => change({ categoryId })} errorMessage={wrong.categoryId} />
-          <TextField
-            label="Short summary"
-            hint="Optional"
-            value={draft.summary}
-            onChangeText={(summary) => change({ summary })}
-            maxLength={300}
-            helperText="One line, shown under the name."
-            containerStyle={styles.field}
-          />
-          <TextField label="Full description" hint="Optional" value={draft.description} onChangeText={(description) => change({ description })} multiline numberOfLines={5} placeholder="What you do, how you work, and what makes it worth it." containerStyle={styles.field} />
-          <TextField
-            label="What you need from the customer"
-            hint="Optional"
-            value={draft.requirementsNote}
-            onChangeText={(requirementsNote) => change({ requirementsNote })}
-            multiline
-            numberOfLines={2}
-            placeholder="Hair washed and blow-dried"
-            containerStyle={styles.field}
-          />
-        </SellerSection>
-
-        <SellerSection title="How do you charge?" gap={10}>
-          {PRICING_MODELS.map((model) => (
-            <BigChoice key={model.value} title={model.label} description={model.description} selected={draft.pricingModel === model.value} onPress={() => change(withPricing(draft, model.value))} />
+      {service ? (
+        <ChipRow inset={horizontalPadding} style={styles.tabs}>
+          {PARTS.map((item, at) => (
+            <Chip key={item.tab} label={item.tab} selected={part === at} onPress={() => setPart(at)} />
           ))}
-          {hasNoPrice(draft.pricingModel) ? (
-            draft.pricingModel === "package" ? (
-              <Txt variant="small" color="muted">
-                You add the packages next, each with its own price.
-              </Txt>
-            ) : null
-          ) : (
-            <CedisField
-              label={draft.pricingModel === "hourly" ? "Hourly rate" : draft.pricingModel === "starting_at" ? "Starting price" : "Price"}
-              value={draft.price}
-              onChangeText={(price) => change({ price })}
-              placeholder="200"
-              errorMessage={wrong.price}
-              containerStyle={styles.price}
+        </ChipRow>
+      ) : null}
+      <SellerScroll key={part} gap={36}>
+        {part === 0 ? (
+          <SellerSection title="What do you do?" gap={18}>
+            <TextField label="Service name" value={draft.title} onChangeText={(title) => change({ title })} maxLength={255} placeholder="Knotless braids" errorMessage={wrong.title} containerStyle={styles.field} />
+            <SelectField label="Trade" value={draft.categoryId} placeholder="Choose your trade" options={trades} loading={tradesLoading} onChange={(categoryId) => change({ categoryId })} errorMessage={wrong.categoryId} />
+            <TextField
+              label="Short summary"
+              hint="Optional"
+              value={draft.summary}
+              onChangeText={(summary) => change({ summary })}
+              maxLength={300}
+              helperText="One line, shown under the name."
+              containerStyle={styles.field}
             />
-          )}
-          <View style={styles.length}>
-            <SelectField
-              label="How long does it usually take?"
-              value={draft.duration || NO_LENGTH}
-              placeholder="Choose"
-              options={lengths}
-              onChange={(value) => change({ duration: value === NO_LENGTH ? "" : value })}
-              helperText="Customers are offered the free times this fits into."
+            <TextField label="Full description" hint="Optional" value={draft.description} onChangeText={(description) => change({ description })} multiline numberOfLines={5} placeholder="What you do, how you work, and what makes it worth it." containerStyle={styles.field} />
+            <TextField
+              label="What you need from the customer"
+              hint="Optional"
+              value={draft.requirementsNote}
+              onChangeText={(requirementsNote) => change({ requirementsNote })}
+              multiline
+              numberOfLines={2}
+              placeholder="Hair washed and blow-dried"
+              containerStyle={styles.field}
             />
-          </View>
-        </SellerSection>
+          </SellerSection>
+        ) : null}
 
-        {quoted ? null : (
+        {part === 1 ? (
+          <SellerSection title="How do you charge?" gap={10}>
+            {PRICING_MODELS.map((model) => (
+              <BigChoice key={model.value} title={model.label} description={model.description} selected={draft.pricingModel === model.value} onPress={() => change(withPricing(draft, model.value))} />
+            ))}
+            {hasNoPrice(draft.pricingModel) ? (
+              draft.pricingModel === "package" ? (
+                <Txt variant="small" color="muted">
+                  You add the packages next, each with its own price.
+                </Txt>
+              ) : null
+            ) : (
+              <CedisField
+                label={draft.pricingModel === "hourly" ? "Hourly rate" : draft.pricingModel === "starting_at" ? "Starting price" : "Price"}
+                value={draft.price}
+                onChangeText={(price) => change({ price })}
+                placeholder="200"
+                errorMessage={wrong.price}
+                containerStyle={styles.price}
+              />
+            )}
+            <View style={styles.length}>
+              <SelectField
+                label="How long does it usually take?"
+                value={draft.duration || NO_LENGTH}
+                placeholder="Choose"
+                options={lengths}
+                onChange={(value) => change({ duration: value === NO_LENGTH ? "" : value })}
+                helperText="Customers are offered the free times this fits into."
+              />
+            </View>
+          </SellerSection>
+        ) : null}
+
+        {part !== 2 || quoted ? null : (
           <>
             <SellerSection title="How do customers book?" gap={10}>
               {BOOKING_TYPES.map((type) => (
@@ -172,56 +221,62 @@ export function ServiceForm({ service }: { service?: ServiceDetail }) {
           </>
         )}
 
-        <SellerSection title="Where do you work?" gap={10}>
-          {WORK_PLACES.map((place) => {
-            const selected = draft.locationModes.includes(place.value);
-            return (
-              <BigChoice
-                key={place.value}
-                many
-                title={place.label}
-                description={place.hint}
-                selected={selected}
-                onPress={() => change({ locationModes: selected ? draft.locationModes.filter((mode) => mode !== place.value) : [...draft.locationModes, place.value] })}
-              />
-            );
-          })}
-          <View style={styles.length}>
-            <ListField label="Areas you cover" optional help="Towns, suburbs or neighbourhoods. Add one at a time." placeholder="Madina" values={draft.serviceAreas} most={40} onChange={(serviceAreas) => change({ serviceAreas })} />
-          </View>
-        </SellerSection>
+        {part === 3 ? (
+          <SellerSection title="Where do you work?" gap={10}>
+            {WORK_PLACES.map((place) => {
+              const selected = draft.locationModes.includes(place.value);
+              return (
+                <BigChoice
+                  key={place.value}
+                  many
+                  title={place.label}
+                  description={place.hint}
+                  selected={selected}
+                  onPress={() => change({ locationModes: selected ? draft.locationModes.filter((mode) => mode !== place.value) : [...draft.locationModes, place.value] })}
+                />
+              );
+            })}
+            <View style={styles.length}>
+              <ListField label="Areas you cover" optional help="Towns, suburbs or neighbourhoods. Add one at a time." placeholder="Madina" values={draft.serviceAreas} most={40} onChange={(serviceAreas) => change({ serviceAreas })} />
+            </View>
+          </SellerSection>
+        ) : null}
 
-        <SellerSection title="Notice" description="So nobody books you for an hour from now, or for next year." gap={14}>
-          <View style={styles.pair}>
-            <TextField label="Hours of notice" value={draft.leadTime} onChangeText={(text) => change({ leadTime: text.replace(/\D/g, "").slice(0, 3) })} keyboardType="number-pad" placeholder="2" errorMessage={wrong.leadTime} containerStyle={styles.half} />
-            <TextField label="Days ahead" value={draft.advance} onChangeText={(text) => change({ advance: text.replace(/\D/g, "").slice(0, 3) })} keyboardType="number-pad" placeholder="60" errorMessage={wrong.advance} containerStyle={styles.half} />
-          </View>
-        </SellerSection>
+        {part === 2 ? (
+          <SellerSection title="How much notice?" description="So nobody books you for an hour from now, or for next year." gap={14}>
+            <View style={styles.pair}>
+              <TextField label="Hours of notice" value={draft.leadTime} onChangeText={(text) => change({ leadTime: text.replace(/\D/g, "").slice(0, 3) })} keyboardType="number-pad" placeholder="2" errorMessage={wrong.leadTime} containerStyle={styles.half} />
+              <TextField label="Days ahead" value={draft.advance} onChangeText={(text) => change({ advance: text.replace(/\D/g, "").slice(0, 3) })} keyboardType="number-pad" placeholder="60" errorMessage={wrong.advance} containerStyle={styles.half} />
+            </View>
+          </SellerSection>
+        ) : null}
 
-        <SellerSection title="If a customer cancels" description="Leave both empty and customers who cancel always get everything back." gap={14}>
-          <View style={styles.pair}>
-            <TextField label="Free until, hours before" value={draft.freeHours} onChangeText={(text) => change({ freeHours: text.replace(/\D/g, "").slice(0, 3) })} keyboardType="number-pad" placeholder="24" containerStyle={styles.half} />
-            <TextField label="You keep after that, %" value={draft.feePercent} onChangeText={(text) => change({ feePercent: text.replace(/\D/g, "").slice(0, 3) })} keyboardType="number-pad" placeholder="50" containerStyle={styles.half} />
-          </View>
-          {wrong.cancel ? (
-            <Txt variant="small" color="danger" accessibilityLiveRegion="polite">
-              {wrong.cancel}
-            </Txt>
-          ) : cancelText ? (
-            <Txt variant="small" color="muted">
-              {cancelText}
-            </Txt>
-          ) : null}
-          <TextField
-            label="Anything to add about cancelling"
-            hint="Optional"
-            value={draft.cancellationPolicy}
-            onChangeText={(cancellationPolicy) => change({ cancellationPolicy })}
-            multiline
-            numberOfLines={2}
-            containerStyle={styles.field}
-          />
-        </SellerSection>
+        {part === 4 ? (
+          <SellerSection title="If a customer cancels" description="Leave both empty and customers who cancel always get everything back." gap={14}>
+            <View style={styles.pair}>
+              <TextField label="Free until, hours before" value={draft.freeHours} onChangeText={(text) => change({ freeHours: text.replace(/\D/g, "").slice(0, 3) })} keyboardType="number-pad" placeholder="24" containerStyle={styles.half} />
+              <TextField label="You keep after that, %" value={draft.feePercent} onChangeText={(text) => change({ feePercent: text.replace(/\D/g, "").slice(0, 3) })} keyboardType="number-pad" placeholder="50" containerStyle={styles.half} />
+            </View>
+            {wrong.cancel ? (
+              <Txt variant="small" color="danger" accessibilityLiveRegion="polite">
+                {wrong.cancel}
+              </Txt>
+            ) : cancelText ? (
+              <Txt variant="small" color="muted">
+                {cancelText}
+              </Txt>
+            ) : null}
+            <TextField
+              label="Anything to add about cancelling"
+              hint="Optional"
+              value={draft.cancellationPolicy}
+              onChangeText={(cancellationPolicy) => change({ cancellationPolicy })}
+              multiline
+              numberOfLines={2}
+              containerStyle={styles.field}
+            />
+          </SellerSection>
+        ) : null}
 
         {shown ? (
           <Notice
@@ -239,6 +294,8 @@ export function ServiceForm({ service }: { service?: ServiceDetail }) {
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  tabs: { paddingBottom: 8 },
   field: { marginBottom: 0 },
   price: { marginBottom: 0, marginTop: 10 },
   length: { marginTop: 10 },

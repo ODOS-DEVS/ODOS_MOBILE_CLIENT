@@ -106,8 +106,8 @@ export function GuidePage({ guide, onBack }: { guide: Guide; onBack: () => void 
         {related.length ? (
           <View>
             <SectionHeader title="Related" style={styles.related} />
-            {related.map((entry, index) => (
-              <GuideRow key={entry.slug} guide={entry} isRead={isRead(entry.slug)} divider={index < related.length - 1} />
+            {related.map((entry) => (
+              <GuideRow key={entry.slug} guide={entry} isRead={isRead(entry.slug)} />
             ))}
           </View>
         ) : null}

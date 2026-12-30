@@ -1,71 +1,128 @@
-import { formatMoney, Media, Rule, Txt } from "@/components/ui";
+import { Badge, formatMoney, haptic, Icon, Media, Press, Txt } from "@/components/ui";
+import { Pop } from "@/components/brand/Reveal";
 import { radius } from "@/constants/theme";
-import type { VendorOrder } from "@/types/vendorOrder";
+import { useTheme } from "@/context/ThemeContext";
+import type { VendorOrder, VendorOrderLine } from "@/types/vendorOrder";
 import { resolveApiMediaUrl } from "@/utils/media";
 import { deliveryOnPayout, odosRiderEarnsIt, shopReceives } from "@/utils/shopPayout";
-import { lineOptions } from "@/utils/vendorOrderFulfillment";
-import React from "react";
+import { isCollect, lineOptions } from "@/utils/vendorOrderFulfillment";
+import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Line, Panel } from "./Panel";
 
-/** What goes in the bag, and what the shop is paid for it. */
+/** What is in the box so far, kept while the app is open so answering a call doesn't lose it. */
+const packed = new Map<string, Set<string>>();
+
+/** What goes in the bag. While packing, each line is ticked off as it goes in. */
 export function OrderItems({ order }: { order: VendorOrder }) {
+  const packing = order.status === "confirmed" || order.status === "processing";
+  const [ticked, setTicked] = useState(() => packed.get(order.id) ?? new Set<string>());
+
+  const toggle = (id: string) => {
+    haptic.tap();
+    const next = new Set(ticked);
+    if (!next.delete(id)) next.add(id);
+    packed.set(order.id, next);
+    setTicked(next);
+  };
+
+  const done = order.items.filter((line) => ticked.has(line.id)).length;
+  const title = packing ? "Packing list" : `${order.productCount} ${order.productCount === 1 ? "item" : "items"}`;
+  return (
+    <Panel title={title} side={packing ? (done === order.items.length ? "All in" : `${done} of ${order.items.length} in`) : undefined}>
+      {order.items.map((line) => (
+        <Item key={line.id} line={line} ticked={packing ? ticked.has(line.id) : undefined} onToggle={() => toggle(line.id)} />
+      ))}
+    </Panel>
+  );
+}
+
+function Item({ line, ticked, onToggle }: { line: VendorOrderLine; ticked?: boolean; onToggle: () => void }) {
+  const { colors } = useTheme();
+  const options = lineOptions(line);
+  const body = (
+    <>
+      <Media source={resolveApiMediaUrl(line.imageUrl)} name={line.title} width={76} style={[styles.photo, ticked ? styles.dim : null]} />
+      <View style={[styles.words, ticked ? styles.dim : null]}>
+        {/* Never cut short: this is the packing list. */}
+        <Txt weight="semibold">
+          <Txt weight="bold" color={line.quantity > 1 ? "accentInk" : "foreground"} tabular>
+            {line.quantity} ×{" "}
+          </Txt>
+          {line.title}
+        </Txt>
+        {options ? <Badge label={options} /> : null}
+        <Txt variant="small" color="muted" tabular>
+          {formatMoney(line.unitPrice * line.quantity)}
+        </Txt>
+      </View>
+    </>
+  );
+  if (ticked === undefined) return <View style={styles.item}>{body}</View>;
+  return (
+    <Press
+      sink={0.985}
+      onPress={onToggle}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: ticked }}
+      accessibilityLabel={`${line.quantity} ${line.title}${options ? `, ${options}` : ""}`}
+      style={styles.item}
+    >
+      {body}
+      <View style={[styles.tick, ticked ? { backgroundColor: colors.success } : { borderWidth: 2, borderColor: colors.muted }]}>
+        {ticked ? (
+          <Pop>
+            <Icon name="check" size={18} strokeWidth={3} color={colors.background} />
+          </Pop>
+        ) : null}
+      </View>
+    </Press>
+  );
+}
+
+/** What the shop is paid, and how that was worked out. */
+export function OrderMoney({ order }: { order: VendorOrder }) {
   const subtotal = order.items.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
-  const receives = shopReceives(order);
-  const byOdos = odosRiderEarnsIt(order);
-  const toPack = ["pending", "confirmed", "processing"].includes(order.status);
-  const share = byOdos ? -deliveryOnPayout(order) : 0;
+  const cancelled = order.status === "cancelled";
+  const receives = cancelled ? 0 : shopReceives(order);
+  const byOdos = odosRiderEarnsIt(order) || order.odosCollects;
+  const share = odosRiderEarnsIt(order) ? -deliveryOnPayout(order) : 0;
+  const when = cancelled
+    ? "Refunded to the customer"
+    : order.isSettled
+      ? "In your earnings"
+      : order.status === "delivered"
+        ? "Not in your earnings yet"
+        : "Yours after delivery";
 
   return (
-    <Panel title={`${order.productCount} ${order.productCount === 1 ? "item" : "items"}${toPack ? " to pack" : ""}`}>
-      {order.items.map((line) => {
-        const options = lineOptions(line);
-        return (
-          <View key={line.id} style={styles.item}>
-            <Media source={resolveApiMediaUrl(line.imageUrl)} name={line.title} width={64} style={styles.photo} />
-            <View style={styles.words}>
-              {/* Never cut short: this is the packing list. */}
-              <Txt weight="medium">{line.title}</Txt>
-              {options ? <Txt variant="label">{options}</Txt> : null}
-              <View style={styles.price}>
-                <Txt variant="small" color="muted" tabular style={styles.each}>
-                  {line.quantity} × {formatMoney(line.unitPrice)}
-                </Txt>
-                <Txt variant="label" weight="semibold" tabular>
-                  {formatMoney(line.unitPrice * line.quantity)}
-                </Txt>
-              </View>
-            </View>
-          </View>
-        );
-      })}
-      <Rule />
+    <Panel title="You receive">
+      <View>
+        <Txt variant="display" tabular numberOfLines={1} adjustsFontSizeToFit>
+          {formatMoney(receives ?? order.totalAmount)}
+        </Txt>
+        <Txt variant="label" weight="regular" color="muted">
+          {when}
+        </Txt>
+      </View>
       <View style={styles.sums}>
         <Line label="Items" value={formatMoney(subtotal)} />
-        <Line
-          label={byOdos ? "Delivery fee (goes to the ODOS rider)" : "Delivery fee (yours to keep)"}
-          value={formatMoney(order.deliveryFee)}
-          tone={byOdos ? "muted" : "foreground"}
-        />
-        {order.commissionAmount !== null ? (
-          <Line label="ODOS commission" value={formatMoney(order.commissionAmount ? -order.commissionAmount : 0)} />
-        ) : null}
+        {isCollect(order) ? null : (
+          <Line label={byOdos ? "Delivery fee, goes to the ODOS rider" : "Delivery fee, yours to keep"} value={formatMoney(order.deliveryFee)} tone={byOdos ? "muted" : "foreground"} />
+        )}
+        {order.commissionAmount !== null ? <Line label="ODOS commission" value={formatMoney(order.commissionAmount ? -order.commissionAmount : 0)} /> : null}
         {share > 0 ? <Line label="Delivery you offered, paid to the ODOS rider" value={formatMoney(-share)} /> : null}
-        {order.status === "cancelled" ? (
-          <Line strong label="You receive" tone="muted" value={`${formatMoney(0)}, cancelled`} />
-        ) : receives !== null ? (
-          <Line strong label="You receive" tone="success" value={formatMoney(receives)} />
-        ) : null}
+        <Line label="The customer paid with" value={order.paymentLabel ?? "Not recorded"} />
       </View>
     </Panel>
   );
 }
 
 const styles = StyleSheet.create({
-  item: { flexDirection: "row", gap: 14, alignItems: "flex-start" },
-  photo: { width: 64, height: 64, borderRadius: radius.md },
-  words: { flex: 1, minWidth: 0, gap: 1 },
-  price: { flexDirection: "row", alignItems: "baseline", gap: 12 },
-  each: { flex: 1 },
+  item: { flexDirection: "row", gap: 14, alignItems: "center" },
+  photo: { width: 76, height: 76, borderRadius: radius.md },
+  words: { flex: 1, minWidth: 0, gap: 4 },
+  dim: { opacity: 0.45 },
+  tick: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   sums: { gap: 10 },
 });

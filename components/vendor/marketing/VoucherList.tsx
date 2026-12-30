@@ -1,14 +1,16 @@
-import { Badge, Button, CardSkeleton, confirm, EmptyState, ErrorState, formatMoney, IconButton, ListRow, Sheet, Txt } from "@/components/ui";
+import { BottomBar, Button, confirm, ErrorState, formatMoney, ListRow, Sheet, Skeleton, Txt } from "@/components/ui";
+import { ClothButton, ClothPanel } from "@/components/vendor/ClothPanel";
 import { GiftVoucherSheet, VoucherUsesSheet } from "@/components/vendor/marketing/VoucherSheets";
+import { VoucherTicket } from "@/components/vendor/marketing/VoucherTicket";
 import { SellerScreen, SellerScroll } from "@/components/vendor/SellerScreen";
-import { radius } from "@/constants/theme";
-import { useTheme } from "@/context/ThemeContext";
+import { clothFor } from "@/constants/theme";
 import { useToast } from "@/context/ToastContext";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { archiveVendorVoucher, fetchVendorVouchers, updateVendorVoucher } from "@/services/vendorVoucherService";
 import type { VendorVoucher } from "@/types/store";
 import type { VendorSessionContext } from "@/types/vendor";
 import { voucherAsInput, voucherState } from "@/utils/voucherForm";
+import { rewriteMoneyText } from "@/utils/moneyText";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -34,12 +36,14 @@ export function VoucherList({ session }: { session: VendorSessionContext }) {
       setBusyId(null);
     }
   };
-  const toggle = (voucher: VendorVoucher) =>
-    run(voucher, async () => {
+  const toggle = async (voucher: VendorVoucher) => {
+    await run(voucher, async () => {
       const saved = await updateVendorVoucher(session, voucher.id, voucherAsInput(voucher, !voucher.isActive));
       vouchers.setData((list) => list?.map((entry) => (entry.id === saved.id ? saved : entry)));
       showSuccessToast(saved.isActive ? `${saved.code} is on again` : `${saved.code} is paused`);
     });
+    setMore(null);
+  };
   const archive = async (voucher: VendorVoucher) => {
     setMore(null);
     const sure = await confirm({
@@ -56,41 +60,56 @@ export function VoucherList({ session }: { session: VendorSessionContext }) {
     });
   };
 
+  // One that ODOS hasn't passed, or that has run out, can't be switched on or off.
+  const canChange = more !== null && !["pending", "rejected"].includes(more.approvalStatus ?? "") && !["Ended", "All used"].includes(voucherState(more).label);
+
   return (
-    <SellerScreen title="Vouchers" requires="products" actions={<IconButton icon="plus" label="New voucher" onPress={add} />}>
+    <SellerScreen
+      requires="products"
+      footer={
+        vouchers.data?.length ? (
+          <BottomBar>
+            <Button label="New voucher" icon="plus" variant="accent" size="lg" onPress={add} style={styles.fill} />
+          </BottomBar>
+        ) : null
+      }
+    >
       {vouchers.error && !vouchers.data ? (
         <ErrorState error={vouchers.error} onRetry={() => void vouchers.refresh()} />
       ) : (
         <SellerScroll onRefresh={() => void vouchers.refresh()} isRefreshing={vouchers.isRefreshing} gap={14}>
+          <Txt variant="title">Vouchers</Txt>
           {!vouchers.data ? (
             <>
-              <CardSkeleton />
-              <CardSkeleton />
+              <Skeleton height={164} round={22} />
+              <Skeleton height={164} round={22} />
             </>
           ) : vouchers.data.length === 0 ? (
-            <EmptyState
-              icon="ticket"
-              title="No vouchers yet"
-              message="Give shoppers a code for money off. ODOS reviews each voucher before it goes live."
-              action={{ label: "Create a voucher", onPress: add }}
-            />
+            <ClothPanel tone="rose" title="Give shoppers a reason to buy" body="Make a code for money off. ODOS checks it, then it goes live.">
+              <ClothButton tone="rose" label="Make your first voucher" onPress={add} />
+            </ClothPanel>
           ) : (
-            vouchers.data.map((voucher) => (
-              <VoucherCard
-                key={voucher.id}
-                voucher={voucher}
-                busy={busyId === voucher.id}
-                onMore={() => setMore(voucher)}
-                onToggle={() => void toggle(voucher)}
-                onGift={() => setGift(voucher)}
-              />
-            ))
+            vouchers.data.map((voucher, index) => <Ticket key={voucher.id} voucher={voucher} index={index} onPress={() => setMore(voucher)} />)
           )}
         </SellerScroll>
       )}
       <Sheet open={more !== null} onClose={() => setMore(null)} title={more?.code ?? "Voucher"}>
         {more ? (
           <View style={styles.menu}>
+            {canChange && more.availability === "assigned" && more.isActive ? (
+              <ListRow
+                icon="gift"
+                title="Gift it to a shopper"
+                divider
+                onPress={() => {
+                  setGift(more);
+                  setMore(null);
+                }}
+              />
+            ) : null}
+            {canChange ? (
+              <ListRow icon={more.isActive ? "circle-pause" : "circle-play"} title={more.isActive ? "Pause it" : "Turn it on again"} divider disabled={busyId === more.id} onPress={() => void toggle(more)} />
+            ) : null}
             <ListRow
               icon="pencil"
               title="Edit"
@@ -123,58 +142,35 @@ export function VoucherList({ session }: { session: VendorSessionContext }) {
   );
 }
 
-function VoucherCard({ voucher, busy, onMore, onToggle, onGift }: { voucher: VendorVoucher; busy: boolean; onMore: () => void; onToggle: () => void; onGift: () => void }) {
-  const { colors } = useTheme();
+function Ticket({ voucher, index, onPress }: { voucher: VendorVoucher; index: number; onPress: () => void }) {
   const state = voucherState(voucher);
-  const reviewed = voucher.approvalStatus !== "pending" && voucher.approvalStatus !== "rejected";
   const over = state.label === "Ended" || state.label === "All used";
+  const spent = over || !voucher.isActive || voucher.approvalStatus === "rejected";
+  const used = `Used ${voucher.redemptionCount}${voucher.usageLimit ? ` of ${voucher.usageLimit}` : ""} ${voucher.redemptionCount === 1 && !voucher.usageLimit ? "time" : "times"}`;
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-      <View style={styles.head}>
-        <View style={styles.fill}>
-          <Txt variant="heading">{voucher.rewardText}</Txt>
-          <Txt color="muted" numberOfLines={2}>
-            {voucher.title}
-          </Txt>
-        </View>
-        <IconButton icon="ellipsis-vertical" label={`More for ${voucher.code}`} onPress={onMore} />
-      </View>
-      <View style={styles.facts}>
-        <Badge label={state.label} tone={state.tone} />
-        <Txt variant="label" weight="semibold" selectable>
-          {voucher.code}
-        </Txt>
-      </View>
-      {voucher.approvalStatus === "rejected" && voucher.reviewNotes ? (
-        <Txt variant="small" color="danger">{`ODOS said: ${voucher.reviewNotes}`}</Txt>
-      ) : null}
-      {/* The perforation of a paper voucher: what it is above, how it is doing below. */}
-      <View style={[styles.tear, { borderColor: colors.line }]} />
-      <Txt variant="small" color="muted" tabular>
-        {[
-          `Used ${voucher.redemptionCount}${voucher.usageLimit ? ` of ${voucher.usageLimit}` : ""} ${voucher.redemptionCount === 1 && !voucher.usageLimit ? "time" : "times"}`,
+    <View style={styles.entry}>
+      <VoucherTicket
+        look={spent ? undefined : clothFor(voucher.id, index)}
+        reward={rewriteMoneyText(voucher.rewardText).replace(/\bOFF$/, "off")}
+        title={voucher.title}
+        code={voucher.code}
+        state={state.label}
+        facts={[
+          used,
           voucher.totalDiscountAmount > 0 ? `${formatMoney(voucher.totalDiscountAmount)} given` : null,
           voucher.endsAt ? `${over ? "ended" : "ends"} ${day(voucher.endsAt)}` : null,
         ]
           .filter(Boolean)
           .join(", ")}
-      </Txt>
-      {reviewed && !over ? (
-        <View style={styles.actions}>
-          {voucher.availability === "assigned" && voucher.isActive ? <Button label="Gift it" size="sm" onPress={onGift} /> : null}
-          <Button label={voucher.isActive ? "Pause" : "Resume"} size="sm" variant="outline" loading={busy} onPress={onToggle} accessibilityLabel={`${voucher.isActive ? "Pause" : "Resume"} ${voucher.code}`} />
-        </View>
-      ) : null}
+        onPress={onPress}
+      />
+      {voucher.approvalStatus === "rejected" && voucher.reviewNotes ? <Txt variant="small" color="danger">{`ODOS said: ${voucher.reviewNotes}`}</Txt> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, gap: 2 },
-  card: { borderWidth: 1, borderRadius: radius.lg, padding: 16, gap: 10 },
-  head: { flexDirection: "row", gap: 8, marginRight: -8, marginTop: -4 },
-  facts: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 },
-  tear: { borderTopWidth: 1, borderStyle: "dashed", marginHorizontal: -16, marginVertical: 4 },
-  actions: { flexDirection: "row", gap: 10 },
   menu: { marginHorizontal: -16, marginTop: -8 },
+  entry: { gap: 8 },
+  fill: { flex: 1 },
 });

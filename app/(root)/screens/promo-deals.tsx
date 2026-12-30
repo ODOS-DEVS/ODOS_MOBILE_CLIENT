@@ -1,7 +1,7 @@
 import { FilterBar } from "@/components/catalog/FilterBar";
-import { PageIntro } from "@/components/catalog/PageIntro";
+import { PageBar, PageIntro } from "@/components/catalog/PageIntro";
 import { ProductList } from "@/components/catalog/ProductList";
-import { ScreenHeader } from "@/components/ui";
+import { cloth } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useDealProducts } from "@/hooks/useDealProducts";
 import { countWords, showWords, useFilteredProducts, useFilterStores } from "@/hooks/useProductFilters";
@@ -29,7 +29,7 @@ export default function PromoDealsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScreenHeader />
+      <PageBar cloth={cloth.maize} />
       <ProductList
         {...pages}
         products={products}
@@ -59,6 +59,7 @@ export default function PromoDealsScreen() {
               title={params.title || "Price cuts"}
               message={params.subtitle || (waiting ? "Looking…" : countWords(products.length, pages.hasMore))}
               inset={pad}
+              cloth={cloth.maize}
             />
             <FilterBar
               filters={filters}

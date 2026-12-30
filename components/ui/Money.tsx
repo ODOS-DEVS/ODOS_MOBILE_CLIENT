@@ -13,9 +13,9 @@ export function Money({ value, weight = "semibold", ...rest }: Omit<TxtProps, "c
 }
 
 const SIZES = {
-  sm: [14, 12],
-  md: [15, 13],
-  lg: [24, 16],
+  sm: [15, 12],
+  md: [17, 13],
+  lg: [30, 17],
 } as const;
 
 /** What a thing costs. With `compareAt` above it, the price turns accent beside the struck old one. */
@@ -38,7 +38,7 @@ export function Price({
       accessibilityLabel={onSale ? `${formatPrice(value)}, was ${formatPrice(compareAt)}` : formatPrice(value)}
       style={[styles.row, style]}
     >
-      <Txt tabular weight="semibold" color={onSale ? "accentInk" : "foreground"} style={{ fontSize: now, lineHeight: now * 1.35 }}>
+      <Txt tabular weight="extrabold" color={onSale ? "accentInk" : "foreground"} style={{ fontSize: now, lineHeight: now * 1.3, letterSpacing: -now * 0.025 }}>
         {formatPrice(value)}
       </Txt>
       {onSale ? (

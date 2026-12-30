@@ -1,20 +1,27 @@
 import { Stars } from "@/components/reviews/Stars";
 import { SafetyMenu } from "@/components/safety";
 import { Txt } from "@/components/ui";
+import { clothFor, radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { ProductReview } from "@/hooks/useReviews";
 import { onShortDay } from "@/utils/orderDates";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
-/** One shopper's review, and the shop's answer to it. */
-export function ReviewRow({ review, divider = true, onBlockChange }: { review: ProductReview; divider?: boolean; onBlockChange?: () => void }) {
+/** One shopper's words, and the shop's answer under them. */
+export function ReviewRow({ review, onBlockChange }: { review: ProductReview; onBlockChange?: () => void }) {
   const { colors } = useTheme();
+  const face = clothFor(review.author);
   return (
-    <View style={[styles.row, divider ? { borderTopWidth: 1, borderTopColor: colors.line } : null]}>
+    <View style={styles.row}>
       <View style={styles.head}>
+        <View importantForAccessibility="no-hide-descendants" style={[styles.face, { backgroundColor: face.fill }]}>
+          <Txt variant="subheading" maxFontSizeMultiplier={1} style={{ color: face.ink }}>
+            {review.author.trim().charAt(0).toUpperCase()}
+          </Txt>
+        </View>
         <View style={styles.who}>
-          <Txt variant="label" weight="semibold" numberOfLines={1}>
+          <Txt variant="label" weight="bold" numberOfLines={1}>
             {review.author}
           </Txt>
           <View style={styles.rated}>
@@ -28,15 +35,13 @@ export function ReviewRow({ review, divider = true, onBlockChange }: { review: P
           <SafetyMenu target="review" targetId={review.id} name={review.author} knownAs="reviewer" onBlockChange={onBlockChange} />
         )}
       </View>
-      <Txt variant="label" weight="regular" selectable>
-        {review.comment}
-      </Txt>
+      <Txt selectable>{review.comment}</Txt>
       {review.vendorReply ? (
-        <View style={[styles.reply, { borderLeftColor: colors.line }]}>
-          <Txt variant="small" weight="semibold">
-            Reply from the vendor
+        <View style={[styles.reply, { backgroundColor: colors.surfaceMuted }]}>
+          <Txt variant="small" weight="bold">
+            The shop answered
           </Txt>
-          <Txt variant="small" color="muted">
+          <Txt variant="label" weight="regular">
             {review.vendorReply}
           </Txt>
         </View>
@@ -46,9 +51,10 @@ export function ReviewRow({ review, divider = true, onBlockChange }: { review: P
 }
 
 const styles = StyleSheet.create({
-  row: { paddingVertical: 16, gap: 8 },
-  head: { flexDirection: "row", alignItems: "center", gap: 8 },
+  row: { gap: 12 },
+  head: { flexDirection: "row", alignItems: "center", gap: 12 },
+  face: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   who: { flex: 1, minWidth: 0, gap: 3 },
   rated: { flexDirection: "row", alignItems: "center", gap: 8 },
-  reply: { borderLeftWidth: 2, paddingLeft: 12, gap: 2, marginTop: 4 },
+  reply: { marginLeft: 24, borderRadius: radius.lg, borderTopLeftRadius: 6, borderCurve: "continuous", padding: 14, gap: 2 },
 });

@@ -1,6 +1,7 @@
 import { Stars } from "@/components/reviews/Stars";
 import { SafetyMenu } from "@/components/safety";
 import { Button, SectionHeader, Skeleton, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { fetchServiceReviews } from "@/services/serviceMarketplaceService";
@@ -57,7 +58,7 @@ export function ServiceReviews({ serviceId, rating, count }: { serviceId: string
         </View>
       ) : null}
       {(reviews ?? []).map((review) => (
-        <View key={review.id} style={[styles.review, { borderTopColor: colors.line }]}>
+        <View key={review.id} style={[styles.review, { backgroundColor: colors.surfaceMuted }]}>
           <View style={styles.top}>
             <View style={styles.who}>
               <Txt variant="label" weight="semibold">
@@ -78,7 +79,7 @@ export function ServiceReviews({ serviceId, rating, count }: { serviceId: string
             </Txt>
           ) : null}
           {review.providerResponse ? (
-            <View style={[styles.reply, { borderLeftColor: colors.line }]}>
+            <View style={[styles.reply, { backgroundColor: colors.background }]}>
               <Txt variant="small" weight="semibold">
                 Reply from the provider
               </Txt>
@@ -107,11 +108,11 @@ export function ServiceReviews({ serviceId, rating, count }: { serviceId: string
 const styles = StyleSheet.create({
   head: { marginBottom: 8 },
   average: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 14 },
-  review: { borderTopWidth: 1, paddingVertical: 16, gap: 8 },
+  review: { borderRadius: radius.lg, borderCurve: "continuous", padding: 16, marginBottom: 10, gap: 8 },
   top: { flexDirection: "row", alignItems: "center", gap: 8 },
   who: { flex: 1, gap: 3 },
   rated: { flexDirection: "row", alignItems: "center", gap: 8 },
-  reply: { borderLeftWidth: 2, paddingLeft: 12, gap: 2 },
+  reply: { borderRadius: radius.md, borderCurve: "continuous", padding: 12, gap: 2 },
   more: { gap: 10, alignItems: "flex-start" },
   next: { alignSelf: "flex-start" },
 });

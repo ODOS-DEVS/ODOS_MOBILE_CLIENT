@@ -11,7 +11,7 @@ import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
-const HEIGHT = 168;
+const HEIGHT = 184;
 
 function Banner({ banner, width }: { banner: PromoBannerItem; width: number }) {
   const { colors } = useTheme();
@@ -87,7 +87,7 @@ const GAP = 12;
 
 const styles = StyleSheet.create({
   section: { marginTop: 40 },
-  banner: { minHeight: HEIGHT, flexDirection: "row", borderRadius: radius.lg, overflow: "hidden" },
+  banner: { minHeight: HEIGHT, flexDirection: "row", borderRadius: radius.xl, borderCurve: "continuous", overflow: "hidden" },
   words: { flex: 1, justifyContent: "center", gap: 4, padding: 20 },
   way: { flexDirection: "row", alignItems: "center", gap: 2, marginTop: 10 },
   art: { width: "42%", alignSelf: "stretch" },

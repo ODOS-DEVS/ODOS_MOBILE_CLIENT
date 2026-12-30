@@ -1,5 +1,4 @@
 import { EmptyState, ErrorState, RowSkeleton, Sheet, Txt } from "@/components/ui";
-import { useTheme } from "@/context/ThemeContext";
 import { useSellerPages } from "@/hooks/useSellerPages";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { fetchVendorInventoryFeed, type VendorInventoryFeedEntry } from "@/services/sellerStockService";
@@ -36,7 +35,6 @@ export function MovementsSheet({ open, onClose }: { open: boolean; onClose: () =
 }
 
 function Movements() {
-  const { colors } = useTheme();
   const { session } = useVendorSession();
   const pages = useSellerPages<VendorInventoryFeedEntry>({
     key: "movements",
@@ -65,7 +63,7 @@ function Movements() {
         <View
           accessible
           accessibilityLabel={`${item.productTitle}, ${words(item.reason)} ${when(item.createdAt)}, ${item.delta > 0 ? "up" : "down"} ${Math.abs(item.delta)}, now ${item.stockAfter}`}
-          style={[styles.row, { borderBottomColor: colors.line }]}
+          style={styles.row}
         >
           <View style={styles.words}>
             <Txt weight="medium" numberOfLines={2}>
@@ -76,7 +74,7 @@ function Movements() {
             </Txt>
           </View>
           <View style={styles.change}>
-            <Txt weight="semibold" tabular>
+            <Txt weight="bold" color={item.delta > 0 ? "success" : "foreground"} tabular>
               {item.delta > 0 ? `+${item.delta}` : `−${Math.abs(item.delta)}`}
             </Txt>
             <Txt variant="small" color="muted" tabular>{`now ${item.stockAfter}`}</Txt>
@@ -88,8 +86,8 @@ function Movements() {
 }
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 32, gap: 0 },
-  row: { flexDirection: "row", gap: 12, paddingVertical: 13, borderBottomWidth: 1 },
+  list: { paddingHorizontal: 24, paddingTop: 4, paddingBottom: 32, gap: 0 },
+  row: { flexDirection: "row", gap: 12, paddingVertical: 13 },
   words: { flex: 1, minWidth: 0, gap: 2 },
   change: { alignItems: "flex-end" },
 });

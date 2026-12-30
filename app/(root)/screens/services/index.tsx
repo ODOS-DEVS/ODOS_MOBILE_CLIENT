@@ -1,17 +1,17 @@
 import ServiceCard, { ServiceCardSkeleton } from "@/components/cards/ServiceCard";
-import { ServiceFilterSheet, ServiceSortSheet } from "@/components/services/ServiceFilterSheet";
+import { ServiceFilterSheet } from "@/components/services/ServiceFilterSheet";
 import { ServiceRail } from "@/components/services/ServiceRail";
 import { ServiceSearchBox } from "@/components/services/ServiceSearchBox";
 import { Steps } from "@/components/services/Steps";
-import { TradeDirectory } from "@/components/services/TradeDirectory";
-import { TradeTabs } from "@/components/services/TradeTabs";
-import { Button, Chip, EmptyState, ErrorState, Icon, Press, Rule, ScreenHeader, Txt } from "@/components/ui";
+import { TradeBand, TradeGrid } from "@/components/services/TradeGrid";
+import { Button, Chip, EmptyState, ErrorState, Icon, IconButton, Press, ScreenHeader, Sheet, Txt } from "@/components/ui";
+import { cloth, radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useSaveServiceSearch, useServiceBrowse, useServiceCategories, useServiceList } from "@/hooks/useServices";
 import { useResponsive } from "@/styles/responsive";
 import type { ServiceSort, ServiceSummary } from "@/types/service";
-import { countByCategory } from "@/utils/serviceTrades";
+import { countByCategory, groupTrades } from "@/utils/serviceTrades";
 import { chosenOption, countFilters, FACETS, NO_FILTERS, SERVICE_SORTS, type ServiceFilters } from "@/utils/serviceFilters";
 import { classifyFetchError } from "@/utils/fetchCache";
 import { router, useLocalSearchParams } from "expo-router";
@@ -19,8 +19,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-/** Fewer than this and the page also shows how booking works and every trade. */
-const FEW = 6;
 const RAILS_FROM = 12;
 
 const HOW = [
@@ -48,7 +46,6 @@ function Services({ given }: { given: Params }) {
   const { horizontalPadding } = useResponsive();
   const { bottom } = useSafeAreaInsets();
   const list = useRef<FlatList<ServiceSummary>>(null);
-  const resultsAt = useRef(0);
 
   const [category, setCategory] = useState<string | null>(given.category_id ?? given.category ?? null);
   const [typed, setTyped] = useState(given.q ?? "");
@@ -61,7 +58,7 @@ function Services({ given }: { given: Params }) {
     minRating: number(given.min_rating),
   });
   const [sort, setSort] = useState<ServiceSort>(SERVICE_SORTS.find((option) => option.value === given.sort)?.value ?? "relevance");
-  const [sheet, setSheet] = useState<"filters" | "sort" | null>(null);
+  const [sheet, setSheet] = useState<"filters" | "how" | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
@@ -73,10 +70,12 @@ function Services({ given }: { given: Params }) {
   const { services: everything } = useServiceList();
   const search = useMemo(() => ({ q: query, categoryId: category, city: place, ...filters, sort }), [category, filters, place, query, sort]);
   const results = useServiceBrowse(search);
+  const groups = useMemo(() => groupTrades(categories), [categories]);
   const counts = useMemo(() => countByCategory(categories, everything), [categories, everything]);
 
   const chosen = countFilters(filters);
   const browsing = Boolean(query || category || place || chosen);
+  // The kinds of work make way as soon as someone says what they want.
   const current = categories.find((item) => item.id === category) ?? null;
   const { items, total } = results;
 
@@ -96,14 +95,17 @@ function Services({ given }: { given: Params }) {
     setCategory(null);
     setFilters(NO_FILTERS);
   };
+  const choose = (id: string | null) => {
+    setCategory(id);
+    list.current?.scrollToOffset({ offset: 0, animated: true });
+  };
   const offer = () => router.push((user?.vendorStatus === "approved" ? "/vendor/services" : "/vendor/apply") as never);
 
   const columns = width >= 1000 ? 3 : width >= 600 ? 2 : 1;
   const topRated = items.filter((item) => item.rating !== null && item.reviewCount > 0).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0)).slice(0, 10);
   const instant = items.filter((item) => item.bookingType === "instant").slice(0, 10);
   const showRails = !browsing && total >= RAILS_FROM;
-  const heading = current?.title ?? (query ? `Results for “${query}”` : browsing ? "Matching services" : "All services");
-
+  const heading = current?.title ?? (query ? `Results for “${query}”` : browsing ? "Matching services" : "Everyone on ODOS");
   const chips = [
     query ? { key: "q", label: `“${query}”`, off: () => { setTyped(""); setQuery(""); } } : null,
     place ? { key: "city", label: `In ${place}`, off: () => setPlace("") } : null,
@@ -131,7 +133,7 @@ function Services({ given }: { given: Params }) {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="Services" />
+      <ScreenHeader />
       <FlatList
         ref={list}
         key={columns}
@@ -160,20 +162,27 @@ function Services({ given }: { given: Params }) {
         ListHeaderComponent={
           <View>
             <View style={[inset, styles.intro]}>
-              <Txt variant="title">Hire local professionals</Txt>
-              <Txt color="muted">Repairs, cleaning, events, beauty, lessons and more, from providers who list their work, prices and reviews on ODOS.</Txt>
-              <View style={styles.search}>
-                <ServiceSearchBox query={typed} onQuery={setTyped} place={place} onPlace={setPlace} />
-              </View>
-              <View style={styles.held}>
-                <Icon name="shield-check" size={18} color={colors.success} />
-                <Txt variant="small" color="muted" style={styles.fill}>
-                  You pay ODOS, not the provider. We hold the money until you confirm the work is done.
-                </Txt>
-              </View>
+              {current ? null : <Txt variant="title">Who do you need?</Txt>}
+              <ServiceSearchBox query={typed} onQuery={setTyped} place={place} onPlace={setPlace} />
             </View>
 
-            <TradeTabs categories={categories} selected={category} onSelect={setCategory} inset={horizontalPadding} />
+            {current ? (
+              <TradeBand groups={groups} current={current} counts={counts} onSelect={choose} inset={horizontalPadding} />
+            ) : browsing ? null : (
+              <View style={[inset, styles.trades]}>
+                <TradeGrid groups={groups} counts={counts} onSelect={choose} />
+                <Press sink={0.98} onPress={() => setSheet("how")} accessibilityHint="Explains how booking works" style={[styles.held, { backgroundColor: colors.surfaceMuted }]}>
+                  <Icon name="shield-check" size={26} strokeWidth={2.1} color={colors.success} />
+                  <View style={styles.fill}>
+                    <Txt weight="bold">Paid only when the job is done</Txt>
+                    <Txt variant="label" weight="regular" color="muted">
+                      ODOS holds your money until you say so.
+                    </Txt>
+                  </View>
+                  <Icon name="chevron-right" size={18} color={colors.muted} />
+                </Press>
+              </View>
+            )}
 
             {showRails && topRated.length >= 4 ? (
               <View style={styles.rail}>
@@ -186,35 +195,25 @@ function Services({ given }: { given: Params }) {
               </View>
             ) : null}
 
-            <View
-              style={[inset, styles.results]}
-              onLayout={(event) => {
-                resultsAt.current = event.nativeEvent.layout.y;
-              }}
-            >
-              <View style={styles.tools}>
-                <Chip icon="sliders-horizontal" label="Filters" count={chosen || undefined} onPress={() => setSheet("filters")} />
-                <Chip icon="arrow-up-down" label={SERVICE_SORTS.find((option) => option.value === sort)!.label} onPress={() => setSheet("sort")} style={styles.shrink} />
-              </View>
+            <View style={[inset, styles.results]}>
               <View style={styles.head}>
                 <Txt variant="heading" style={styles.fill}>
                   {heading}
                 </Txt>
                 {browsing ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
+                  <IconButton
                     icon={saving.isSaved ? "bookmark-check" : "bookmark-plus"}
-                    label={saving.isSaved ? "Saved" : "Save search"}
-                    disabled={saving.isSaved}
-                    loading={saving.isSaving}
+                    variant="soft"
+                    label={saving.isSaved ? "Search saved" : "Save this search"}
+                    disabled={saving.isSaved || saving.isSaving}
                     onPress={() => void saving.save()}
                   />
                 ) : null}
+                <IconButton icon="sliders-horizontal" variant="soft" label={"Sort and filter"} count={chosen} onPress={() => setSheet("filters")} />
               </View>
               {results.isLoading || results.error ? null : (
                 <Txt variant="label" weight="regular" color="muted" accessibilityLiveRegion="polite">
-                  {`${total} ${total === 1 ? "service" : "services"}${place ? ` in ${place}` : ""}`}
+                  {`${total} ${total === 1 ? "service" : "services"}${place ? ` in ${place}` : ""}${sort === "relevance" ? "" : `, ${SERVICE_SORTS.find((option) => option.value === sort)!.label.toLowerCase()} first`}`}
                 </Txt>
               )}
               {chips.length ? (
@@ -273,39 +272,25 @@ function Services({ given }: { given: Params }) {
                 </Txt>
               </Press>
             ) : null}
-            {!results.isLoading && !results.hasMore && (!browsing || total < FEW) ? (
-              <View style={[inset, styles.after]}>
-                <View style={styles.how}>
-                  <Txt variant="heading">How booking works</Txt>
-                  <Steps steps={HOW} />
-                </View>
-                <TradeDirectory
-                  categories={categories}
-                  counts={counts}
-                  onSelect={(id) => {
-                    setCategory(id);
-                    list.current?.scrollToOffset({ offset: Math.max(0, resultsAt.current - 12), animated: true });
-                  }}
-                />
-              </View>
-            ) : null}
             {results.isLoading ? null : (
-              <View style={[inset, styles.join]}>
-                <Rule />
-                <Txt variant="subheading" style={styles.joinTitle}>
-                  Do you do this work?
-                </Txt>
-                <Txt variant="label" weight="regular" color="muted">
-                  List your trade and take bookings on ODOS. Already run a shop here? Add services alongside your products from the same account.
-                </Txt>
-                <Button label="Offer your services" variant="outline" onPress={offer} style={styles.joinButton} />
+              <View style={inset}>
+                <View style={[styles.join, { backgroundColor: cloth.indigo.fill }]}>
+                  <View style={[styles.ball, { backgroundColor: cloth.indigo.soft }]} />
+                  <Txt variant="title" style={{ color: cloth.indigo.ink }}>
+                    Good with your hands?
+                  </Txt>
+                  <Txt style={{ color: cloth.indigo.ink }}>List the work you do and take bookings on ODOS. If you run a shop here, it’s the same account.</Txt>
+                  <Button label="Offer your services" variant="outline" onPress={offer} style={styles.joinButton} />
+                </View>
               </View>
             )}
           </View>
         }
       />
-      <ServiceFilterSheet open={sheet === "filters"} onClose={() => setSheet(null)} filters={filters} onChange={setFilters} total={total} />
-      <ServiceSortSheet open={sheet === "sort"} onClose={() => setSheet(null)} sort={sort} onSort={setSort} />
+      <ServiceFilterSheet open={sheet === "filters"} onClose={() => setSheet(null)} filters={filters} onChange={setFilters} sort={sort} onSort={setSort} total={total} />
+      <Sheet open={sheet === "how"} onClose={() => setSheet(null)} title="How booking works">
+        <Steps steps={HOW} />
+      </Sheet>
     </View>
   );
 }
@@ -313,23 +298,19 @@ function Services({ given }: { given: Params }) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   fill: { flex: 1 },
-  shrink: { flexShrink: 1 },
-  intro: { gap: 8, paddingTop: 8, paddingBottom: 26 },
-  search: { marginTop: 10 },
-  held: { flexDirection: "row", gap: 8, marginTop: 4 },
-  rail: { marginTop: 32 },
-  results: { paddingTop: 20, paddingBottom: 18, gap: 8 },
-  tools: { flexDirection: "row", gap: 8, marginBottom: 12 },
-  head: { flexDirection: "row", alignItems: "center", gap: 12 },
-  chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 6 },
+  intro: { gap: 14, paddingTop: 4, paddingBottom: 14 },
+  trades: { gap: 10 },
+  held: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 76, borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 18, paddingVertical: 14 },
+  rail: { marginTop: 40 },
+  results: { paddingTop: 36, paddingBottom: 18, gap: 4 },
+  head: { flexDirection: "row", alignItems: "center", gap: 8 },
+  chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 8 },
   columns: { gap: 16 },
   cell: { flex: 1 },
   card: { marginBottom: 30 },
   loading: { gap: 30 },
   more: { minHeight: 56, justifyContent: "center" },
-  after: { gap: 44, paddingTop: 20 },
-  how: { gap: 18 },
-  join: { paddingTop: 40 },
-  joinTitle: { marginTop: 24, marginBottom: 4 },
-  joinButton: { alignSelf: "flex-start", marginTop: 14 },
+  join: { marginTop: 24, borderRadius: radius.xl, borderCurve: "continuous", overflow: "hidden", padding: 24, gap: 10 },
+  ball: { position: "absolute", right: -50, top: -60, width: 170, height: 170, borderRadius: 85, opacity: 0.55 },
+  joinButton: { alignSelf: "flex-start", marginTop: 8 },
 });

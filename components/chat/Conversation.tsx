@@ -41,8 +41,8 @@ export function ConversationHeader({
     </>
   );
   return (
-    <View style={[styles.header, { backgroundColor: colors.background, borderBottomColor: colors.line, paddingTop: insets.top + 4 }]}>
-      <IconButton icon="arrow-left" label="Back" onPress={onBack} />
+    <View style={[styles.header, { backgroundColor: colors.background, paddingTop: insets.top + 4 }]}>
+      <IconButton icon="arrow-left" label="Back" variant="soft" onPress={onBack} />
       {face.onPress ? (
         <Press sink={0.99} onPress={face.onPress} accessibilityLabel={face.onPressLabel} style={styles.who}>
           {who}
@@ -93,7 +93,7 @@ export function Conversation({
   placeholder: string;
   /** Before the first message. */
   empty: { title: string; message: string };
-  /** Ready-made answers, sent with one tap. */
+  /** Ready-made words, sent with one tap. */
   replies?: readonly string[];
   /** Under the messages while the keyboard is down. */
   footnote?: React.ReactNode;
@@ -120,10 +120,10 @@ export function Conversation({
         <MessageList messages={messages} me={me} canReport={canReport} onDelete={remove} />
       ) : (
         <View style={[styles.middle, styles.empty]}>
-          <Txt variant="subheading" align="center">
+          <Txt variant="title" align="center">
             {empty.title}
           </Txt>
-          <Txt variant="label" weight="regular" color="muted" align="center" style={styles.emptyWords}>
+          <Txt color="muted" align="center" style={styles.emptyWords}>
             {empty.message}
           </Txt>
         </View>
@@ -147,7 +147,7 @@ export function Conversation({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  header: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingBottom: 8, borderBottomWidth: 1 },
+  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, paddingRight: 8, paddingBottom: 8 },
   who: { flex: 1, minWidth: 0, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10 },
   face: { width: 40, height: 40, borderRadius: radius.full },
   names: { flex: 1, minWidth: 0 },

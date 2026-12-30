@@ -1,4 +1,4 @@
-import { Button, Icon, Press, Rule, Sheet, Txt, haptic } from "@/components/ui";
+import { Button, Icon, Press, Sheet, Txt, haptic } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { formatTimeLabel, getDayLabel, type BusinessHoursMap } from "@/utils/storeHours";
@@ -36,7 +36,7 @@ export default function StoreHoursEditor({ value, onChange }: { value: BusinessH
         return (
           <View key={day}>
             <View style={styles.row}>
-              <Txt weight="medium" style={styles.day}>
+              <Txt variant="subheading" accessibilityRole="none" style={styles.day}>
                 {name}
               </Txt>
               <Txt variant="small" color="muted">
@@ -61,7 +61,7 @@ export default function StoreHoursEditor({ value, onChange }: { value: BusinessH
                     key={edge}
                     onPress={() => setPicking({ day, edge })}
                     accessibilityLabel={`${name} ${edge === "open" ? "opening" : "closing"} time, ${formatTimeLabel(hours[edge]) || "not set"}`}
-                    style={[styles.time, { borderColor: hours[edge] ? colors.line : colors.danger, backgroundColor: colors.surface }]}
+                    style={[styles.time, { borderColor: hours[edge] ? colors.surfaceMuted : colors.danger, backgroundColor: colors.surfaceMuted }]}
                   >
                     <Txt variant="small" color="muted">
                       {edge === "open" ? "From" : "To"}
@@ -74,7 +74,6 @@ export default function StoreHoursEditor({ value, onChange }: { value: BusinessH
                 ))}
               </View>
             )}
-            {day === "sunday" ? null : <Rule />}
           </View>
         );
       })}

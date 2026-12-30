@@ -1,9 +1,11 @@
 import ServiceCard, { ServiceCardSkeleton } from "@/components/cards/ServiceCard";
 import { Team } from "@/components/services/MeetProvider";
+import { ProofNumbers } from "@/components/services/ServiceHero";
 import { ProviderAway } from "@/components/services/ProviderAway";
 import { WorkGallery } from "@/components/services/WorkGallery";
-import { Badge, Button, EmptyState, ErrorState, Icon, Media, Rating, ScreenHeader, SectionHeader, Txt } from "@/components/ui";
-import { radius } from "@/constants/theme";
+import { useBottomChrome } from "@/components/product/useBottomChrome";
+import { BottomBar, Button, EmptyState, ErrorState, Icon, IconButton, Media, SectionHeader, ScreenHeader, Skeleton, Txt } from "@/components/ui";
+import { clothFor, radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useStore } from "@/hooks/useCommerce";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
@@ -21,7 +23,7 @@ export default function ProviderScreen() {
   const { colors } = useTheme();
   const { horizontalPadding } = useResponsive();
   const { width } = useWindowDimensions();
-  const { bottom } = useSafeAreaInsets();
+  const { top } = useSafeAreaInsets();
   const { requireAuth } = useRequireAuth();
   const { store } = useStore({ storeId });
   const { services, problem, refresh, isLoading } = useServiceList(storeId);
@@ -29,6 +31,8 @@ export default function ProviderScreen() {
   const { service } = useService(services[0]?.id ?? "");
   const { categories } = useServiceCategories();
   const [seen, setSeen] = useState(false);
+  const [barHeight, setBarHeight] = useState(0);
+  useBottomChrome(services.length ? barHeight : 0);
 
   const provider = service?.provider ?? null;
   const name = provider?.name ?? services[0]?.providerName ?? store?.title ?? "";
@@ -56,7 +60,8 @@ export default function ProviderScreen() {
   else if (isLoading) {
     body = (
       <View accessibilityLabel="Loading" style={[wide, styles.loading]}>
-        <ServiceCardSkeleton />
+        <Skeleton height={96} width={96} round={48} />
+        <Skeleton height={36} width="70%" />
         <ServiceCardSkeleton />
       </View>
     );
@@ -70,6 +75,8 @@ export default function ProviderScreen() {
       />
     );
   } else {
+    const tone = clothFor(name);
+    const cover = provider?.coverUrl;
     body = (
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -77,45 +84,34 @@ export default function ProviderScreen() {
         onScroll={(event) => {
           if (!seen && event.nativeEvent.contentOffset.y > 120) setSeen(true);
         }}
-        contentContainerStyle={{ paddingBottom: bottom + 48 }}
+        contentContainerStyle={{ paddingBottom: 40 }}
       >
-        <View style={[wide, styles.main]}>
-          <View style={styles.head}>
-            <Media source={provider?.logoUrl ?? store?.imageUrl} name={name} width={72} style={styles.logo} />
-            <View style={styles.fill}>
-              <Txt variant="title">{name}</Txt>
-              {provider?.city ? (
-                <View style={styles.line}>
-                  <Icon name="map-pin" size={15} color={colors.muted} />
-                  <Txt variant="label" weight="regular" color="muted">
-                    {provider.city}
-                  </Txt>
-                </View>
-              ) : null}
-            </View>
+        <View style={[styles.cover, { height: 150 + top, backgroundColor: tone.fill }]}>
+          {cover ? <Media source={cover} name={name} width={width} style={StyleSheet.absoluteFill} /> : <View style={[styles.ball, { backgroundColor: tone.soft }]} />}
+        </View>
+        <View style={wide}>
+          <Media source={provider?.logoUrl ?? store?.imageUrl} name={name} width={96} style={[styles.logo, { borderColor: colors.background }]} />
+          <View style={styles.name}>
+            <Txt variant="title" style={styles.shrink}>
+              {name}
+            </Txt>
+            {verified ? <Icon name="badge-check" size={24} strokeWidth={2.2} color={colors.success} /> : null}
           </View>
-          <View style={styles.badges}>
-            {verified ? <Badge icon="badge-check" tone="success" label="Checked by ODOS" /> : null}
-            {provider?.rating && provider.reviewCount ? <Rating value={provider.rating} count={provider.reviewCount} /> : null}
+          <Txt color="muted">{[verified ? "Checked by ODOS" : null, provider?.city].filter(Boolean).join(", ")}</Txt>
+          <View style={styles.proof}>
+            <ProofNumbers provider={provider} rating={null} reviews={0} />
           </View>
           {store?.isOnVacation ? (
-            <View style={styles.away}>
+            <View style={styles.proof}>
               <ProviderAway name={name} message={store.vacationMessage?.trim() || null} />
             </View>
           ) : null}
-          {provider?.bio || provider?.headline ? <Txt style={styles.bio}>{provider.bio ?? provider.headline}</Txt> : null}
-          {trades.length || provider?.yearsExperience ? (
-            <View style={styles.badges}>
-              {trades.map((trade) => (
-                <Badge key={trade} label={trade} />
-              ))}
-              {provider?.yearsExperience ? <Badge label={`${provider.yearsExperience} ${provider.yearsExperience === 1 ? "year" : "years"} on the job`} /> : null}
-            </View>
+          {provider?.bio || provider?.headline ? <Txt style={styles.proof}>{provider.bio ?? provider.headline}</Txt> : null}
+          {trades.length ? (
+            <Txt variant="label" color="muted" style={styles.trades}>
+              {trades.join(", ")}
+            </Txt>
           ) : null}
-          <View style={styles.actions}>
-            <Button label="Send a message" icon="message-circle" variant="outline" onPress={message} />
-            {sellsProducts ? <Button label="Visit the shop" icon="store" variant="ghost" onPress={openShop} /> : null}
-          </View>
 
           <View style={styles.section}>
             <SectionHeader title="What they offer" />
@@ -163,8 +159,25 @@ export default function ProviderScreen() {
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
-      <ScreenHeader />
-      {body}
+      {services.length && !isLoading ? (
+        <>
+          <View style={[styles.back, { top: top + 6 }]}>
+            <IconButton icon="arrow-left" variant="overlay" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(root)/screens/services"))} />
+          </View>
+          {body}
+          <View onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}>
+            <BottomBar>
+              {sellsProducts ? <Button size="lg" label="Their shop" icon="store" variant="outline" onPress={openShop} /> : null}
+              <Button size="lg" label="Message" icon="message-circle" onPress={message} style={styles.fill} />
+            </BottomBar>
+          </View>
+        </>
+      ) : (
+        <>
+          <ScreenHeader />
+          {body}
+        </>
+      )}
     </View>
   );
 }
@@ -172,14 +185,14 @@ export default function ProviderScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   loading: { gap: 28, paddingTop: 12 },
-  main: { paddingTop: 4 },
-  head: { flexDirection: "row", alignItems: "center", gap: 16 },
-  logo: { width: 72, height: 72, borderRadius: radius.sheet },
-  line: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 },
-  badges: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 14 },
-  away: { marginTop: 16 },
-  bio: { marginTop: 14 },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 18 },
+  back: { position: "absolute", left: 16, zIndex: 2 },
+  cover: { overflow: "hidden" },
+  ball: { position: "absolute", right: -40, top: -50, width: 220, height: 220, borderRadius: 110 },
+  logo: { width: 104, height: 104, borderRadius: 52, borderWidth: 5, marginTop: -56, marginLeft: -5 },
+  name: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 },
+  shrink: { flexShrink: 1 },
+  proof: { marginTop: 18 },
+  trades: { marginTop: 10 },
   section: { marginTop: 36 },
   grid: { gap: 28 },
   two: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },

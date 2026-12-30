@@ -1,7 +1,7 @@
 import { SignInState } from "@/components/orders/SignInState";
 import KeyboardAwareScreen from "@/components/layout/KeyboardAwareScreen";
 import { useOptionalTabBarContentInset } from "@/components/navigation/TabBarMetricsContext";
-import { Button, EmptyState, RowSkeleton, ScreenHeader, Skeleton } from "@/components/ui";
+import { Button, EmptyState, RowSkeleton, ScreenHeader, Skeleton, Txt } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import { useRequireVendor } from "@/hooks/useRequireVendor";
 import { useStoreStore } from "@/stores/storeStore";
@@ -32,6 +32,8 @@ type SellerScreenProps = {
  */
 export function SellerScreen({ title, subtitle, actions, requires, tab = false, onBack, children, footer }: SellerScreenProps) {
   const { colors } = useTheme();
+  const { top } = useSafeAreaInsets();
+  const { horizontalPadding } = useResponsive();
   const { hasVendorAccess, isCheckingVendorAccess, session, user } = useRequireVendor();
   const store = useStoreStore((state) => state.storeProfile);
   const fetchStoreProfile = useStoreStore((state) => state.fetchStoreProfile);
@@ -42,6 +44,7 @@ export function SellerScreen({ title, subtitle, actions, requires, tab = false, 
 
   const refused = Boolean(requires && store && !store.offerings.includes(requires));
 
+  const shown = hasVendorAccess && !refused ? actions : undefined;
   let body: React.ReactNode = null;
   if (hasVendorAccess) body = refused ? <NotOffered requires={requires!} /> : children;
   else if (isCheckingVendorAccess) body = <SellerSkeleton />;
@@ -49,14 +52,22 @@ export function SellerScreen({ title, subtitle, actions, requires, tab = false, 
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
-      {title || !tab ? (
-        <ScreenHeader
-          title={title}
-          subtitle={subtitle}
-          back={!tab}
-          onBack={onBack}
-          actions={hasVendorAccess && !refused ? actions : undefined}
-        />
+      {!tab ? (
+        <ScreenHeader title={title} subtitle={subtitle} onBack={onBack} actions={shown} />
+      ) : title ? (
+        <View style={[styles.tabHead, { paddingTop: top + 8, paddingHorizontal: horizontalPadding }]}>
+          <View style={styles.tabName}>
+            <Txt variant="title" numberOfLines={1} adjustsFontSizeToFit>
+              {title}
+            </Txt>
+            {subtitle ? (
+              <Txt variant="small" color="muted" numberOfLines={1}>
+                {subtitle}
+              </Txt>
+            ) : null}
+          </View>
+          {shown}
+        </View>
       ) : null}
       <View style={styles.fill}>{body}</View>
       {hasVendorAccess && !refused ? footer : null}
@@ -146,6 +157,8 @@ export function SaveButton({ label, saving, onPress, disabled }: { label: string
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  tabHead: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 64, paddingBottom: 8 },
+  tabName: { flex: 1, minWidth: 0 },
   center: { flex: 1, justifyContent: "center", paddingHorizontal: 24 },
   column: { width: "100%", maxWidth: 720, alignSelf: "center" },
 });

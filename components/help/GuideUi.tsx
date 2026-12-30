@@ -25,7 +25,7 @@ export function GuideHintLink({
       sink={0.99}
       accessibilityRole="link"
       onPress={() => openGuide(guide.slug)}
-      style={[styles.wrap, { borderColor: colors.line, backgroundColor: colors.surface }, style]}
+      style={[styles.wrap, { backgroundColor: colors.surfaceMuted }, style]}
     >
       <Icon name="book-open" size={18} color={colors.muted} />
       <Txt variant="label" style={styles.label}>
@@ -37,6 +37,6 @@ export function GuideHintLink({
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderRadius: radius.lg },
+  wrap: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 16, paddingVertical: 12, borderRadius: radius.lg },
   label: { flex: 1 },
 });

@@ -1,8 +1,10 @@
+import { AssistantFace } from "@/components/assistant/AssistantFace";
 import { AssistantMessageRow } from "@/components/assistant/AssistantMessageRow";
 import { Composer } from "@/components/chat/Composer";
 import { ConversationFrame, ConversationHeader } from "@/components/chat/Conversation";
-import { Chip, Icon, IconButton, Notice, Press, Txt } from "@/components/ui";
-import { radius } from "@/constants/theme";
+import { Reveal } from "@/components/brand/Reveal";
+import { IconButton, Notice, Press, Txt } from "@/components/ui";
+import { clothFor, radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { canRate, useAssistant } from "@/hooks/useAssistant";
@@ -33,8 +35,9 @@ export default function AssistantScreen() {
   const { messages, status, nudge, context, sending, send, again, rate, reset } = useAssistant(screen, about);
   const speech = useSpeechInput();
   const list = useRef<FlatList<AssistantMessage>>(null);
-  const newestFirst = useMemo(() => [...messages].reverse(), [messages]);
-  const started = messages.length > 1;
+  // Its hello is drawn large, not as a message.
+  const newestFirst = useMemo(() => messages.filter((message) => message.id !== "welcome").reverse(), [messages]);
+  const started = newestFirst.length > 0;
   const latest = messages[messages.length - 1]?.id;
 
   const onRate = useCallback(
@@ -56,12 +59,8 @@ export default function AssistantScreen() {
     <ConversationFrame>
       <ConversationHeader
         onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)" })}
-        face={{ name: "ODOS Assistant", detail: context?.product_title || context?.store_name || undefined }}
-        leading={
-          <View style={[styles.face, { backgroundColor: colors.accentSoft }]}>
-            <Icon name="sparkles" size={20} color={colors.accentInk} />
-          </View>
-        }
+        face={{ name: "Assistant", detail: context?.product_title || context?.store_name || undefined }}
+        leading={started ? <AssistantFace size={40} busy={sending} /> : <View />}
         actions={
           <>
             {started ? <IconButton icon="plus" label="Start a new conversation" onPress={reset} /> : null}
@@ -83,17 +82,33 @@ export default function AssistantScreen() {
         ListHeaderComponent={
           started ? undefined : (
             <View style={styles.opening}>
+              <AssistantFace size={84} />
+              <View>
+                <Txt variant="hero" maxFontSizeMultiplier={1.2}>
+                  {context?.product_title || context?.store_name ? "What would you like to know?" : "What can I find you?"}
+                </Txt>
+                <Txt color="muted" style={styles.hello}>
+                  {context?.product_title || context?.store_name ? messages[0]?.content : "I’ll look through every shop on ODOS, or help with an order."}
+                </Txt>
+              </View>
               {nudge ? (
-                <Press sink={0.99} onPress={() => void send(nudge.prompt)} style={[styles.nudge, { backgroundColor: colors.accentSoft }]}>
-                  <Txt variant="label" color="accentInk">
-                    {nudge.message}
-                  </Txt>
+                <Press sink={0.99} onPress={() => void send(nudge.prompt)} style={[styles.nudge, { backgroundColor: colors.surfaceMuted }]}>
+                  <Txt variant="label">{nudge.message}</Txt>
                 </Press>
               ) : null}
               <View style={styles.questions}>
-                {openingQuestions(screen, context).map((question) => (
-                  <Chip key={question} label={question} onPress={() => void send(question)} />
-                ))}
+                {openingQuestions(screen, context).map((question, index) => {
+                  const { fill, ink } = clothFor(question, index + 1);
+                  return (
+                    <Reveal key={question} order={index} style={styles.half}>
+                      <Press onPress={() => void send(question)} style={[styles.question, { backgroundColor: fill }]}>
+                        <Txt weight="bold" maxFontSizeMultiplier={1.4} style={{ color: ink }}>
+                          {question}
+                        </Txt>
+                      </Press>
+                    </Reveal>
+                  );
+                })}
               </View>
             </View>
           )
@@ -102,7 +117,7 @@ export default function AssistantScreen() {
           status && !status.enabled ? (
             <Notice
               style={styles.notice}
-              message="Smart answers are off right now, so I’m searching the catalogue by keyword. Product and store suggestions below are real."
+              message="I can only look things up by name right now. What I find is real and in the shops."
             />
           ) : undefined
         }
@@ -137,11 +152,13 @@ export default function AssistantScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  face: { width: 40, height: 40, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
   // A short conversation starts at the top of the screen, not above the box.
   content: { flexGrow: 1, justifyContent: "flex-end", paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16, width: "100%", maxWidth: 720, alignSelf: "center" },
-  opening: { gap: 12, paddingBottom: 8 },
-  questions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  opening: { gap: 18, paddingTop: 12 },
+  hello: { marginTop: 6 },
+  questions: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  half: { flexBasis: "45%", flexGrow: 1 },
+  question: { flexGrow: 1, minHeight: 112, justifyContent: "flex-end", padding: 16, borderRadius: radius.lg, borderCurve: "continuous" },
   nudge: { minHeight: 48, justifyContent: "center", borderRadius: radius.lg, paddingHorizontal: 14, paddingVertical: 10 },
   notice: { marginBottom: 16 },
 });

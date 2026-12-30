@@ -1,5 +1,4 @@
-import { Badge, formatMoney, Press, ShowMoreButton, Txt } from "@/components/ui";
-import { SellerSection } from "@/components/vendor/SellerSection";
+import { Badge, formatMoney, Icon, Press, ShowMoreButton, Txt, type IconName } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import type { WalletEntry, Withdrawal } from "@/services/vendorMoneyService";
 import { accountEnding, walletEntryNote, withdrawalLook } from "@/utils/earnings";
@@ -18,18 +17,26 @@ function progress(request: Withdrawal) {
   return null;
 }
 
-export function Withdrawals({ withdrawals }: { withdrawals: Withdrawal[] }) {
+function Mark({ icon }: { icon: IconName }) {
   const { colors } = useTheme();
-  const [shown, setShown] = useState(PAGE);
-  if (withdrawals.length === 0) return null;
   return (
-    <SellerSection title="Withdrawal requests" gap={0}>
+    <View style={[styles.mark, { backgroundColor: colors.surfaceMuted }]}>
+      <Icon name={icon} size={18} />
+    </View>
+  );
+}
+
+export function Withdrawals({ withdrawals }: { withdrawals: Withdrawal[] }) {
+  const [shown, setShown] = useState(PAGE);
+  return (
+    <View>
       {withdrawals.slice(0, shown).map((request) => {
         const look = withdrawalLook(request.status);
         const step = progress(request);
         const reason = request.failureReason ?? request.adminNote;
         return (
-          <View key={request.id} style={[styles.row, { borderBottomColor: colors.line }]}>
+          <View key={request.id} style={styles.row}>
+            <Mark icon="banknote" />
             <View style={styles.words}>
               <Txt weight="semibold" tabular>
                 {formatMoney(request.amount)}
@@ -53,15 +60,14 @@ export function Withdrawals({ withdrawals }: { withdrawals: Withdrawal[] }) {
         );
       })}
       {withdrawals.length > shown ? <ShowMoreButton remainingCount={withdrawals.length - shown} onPress={() => setShown(shown + PAGE)} /> : null}
-    </SellerSection>
+    </View>
   );
 }
 
 export function WalletHistory({ entries }: { entries: WalletEntry[] }) {
-  const { colors } = useTheme();
   const [shown, setShown] = useState(PAGE);
   return (
-    <SellerSection title="Recent activity" gap={0}>
+    <View>
       {entries.length === 0 ? (
         <Txt variant="label" weight="regular" color="muted" style={styles.empty}>
           Your share of each delivered order comes in here, and withdrawals leave from here.
@@ -72,6 +78,7 @@ export function WalletHistory({ entries }: { entries: WalletEntry[] }) {
         const { orderId } = entry;
         const body = (
           <>
+            <Mark icon={entry.amount < 0 ? "arrow-up-right" : "arrow-down-left"} />
             <View style={styles.words}>
               <Txt variant="label">{entry.title}</Txt>
               {note ? (
@@ -83,21 +90,20 @@ export function WalletHistory({ entries }: { entries: WalletEntry[] }) {
                 {shortDay(entry.createdAt)}
                 {entry.commissionAmount ? `, after ${formatMoney(entry.commissionAmount)} commission` : ""}
               </Txt>
+              {entry.balanceAfter !== null ? (
+                <Txt variant="small" color="muted" tabular>
+                  Balance {formatMoney(entry.balanceAfter)}
+                </Txt>
+              ) : null}
             </View>
             <View style={styles.sums}>
               <Txt variant="label" weight="semibold" tabular color={entry.amount < 0 ? "foreground" : "success"}>
                 {entry.amount < 0 ? "" : "+"}
                 {formatMoney(entry.amount)}
               </Txt>
-              {entry.balanceAfter !== null ? (
-                <Txt variant="caption" color="muted" tabular>
-                  Balance {formatMoney(entry.balanceAfter)}
-                </Txt>
-              ) : null}
             </View>
           </>
         );
-        const look = [styles.row, { borderBottomColor: colors.line }];
         return orderId ? (
           <Press
             key={entry.id}
@@ -105,23 +111,24 @@ export function WalletHistory({ entries }: { entries: WalletEntry[] }) {
             onPress={() => router.push({ pathname: "/vendor/orders/[orderId]", params: { orderId } })}
             accessibilityLabel={`${entry.title}, ${formatMoney(entry.amount)}, ${shortDay(entry.createdAt)}`}
             accessibilityHint="Opens the order"
-            style={look}
+            style={styles.row}
           >
             {body}
           </Press>
         ) : (
-          <View key={entry.id} style={look}>
+          <View key={entry.id} style={styles.row}>
             {body}
           </View>
         );
       })}
       {entries.length > shown ? <ShowMoreButton remainingCount={entries.length - shown} onPress={() => setShown(shown + PAGE)} /> : null}
-    </SellerSection>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 14, borderBottomWidth: 1 },
+  row: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 12 },
+  mark: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
   words: { flex: 1, minWidth: 0, gap: 2 },
   sums: { alignItems: "flex-end", flexShrink: 0, maxWidth: "45%" },
   empty: { paddingTop: 8 },

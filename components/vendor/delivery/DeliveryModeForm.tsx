@@ -49,12 +49,11 @@ export function DeliveryModeForm({
   return (
     <SellerSection title="Who delivers your orders">
       <ChoiceGroup title="Who delivers your orders" titleHidden>
-        {deliveryModeOptions(typed).map((option, index) => {
+        {deliveryModeOptions(typed).map((option) => {
           const uncovered = option.usesOdos && !settings.odosAvailable;
           return (
             <Choice
               key={option.value}
-              first={index === 0}
               label={option.title}
               detail={uncovered ? "ODOS riders don’t cover your area yet." : `${option.pickup} ${option.pay}`}
               picked={mode === option.value}
@@ -81,7 +80,7 @@ export function DeliveryModeForm({
       {changed ? (
         <>
           <Notice message="Changes apply to orders you mark ready from now on. Orders already on the way stay as they are." />
-          <Button full size="lg" label="Save delivery choice" loading={saving} disabled={Boolean(problem)} onPress={() => void save()} />
+          <Button full size="lg" variant="accent" label="Save delivery choice" loading={saving} disabled={Boolean(problem)} onPress={() => void save()} />
         </>
       ) : null}
     </SellerSection>

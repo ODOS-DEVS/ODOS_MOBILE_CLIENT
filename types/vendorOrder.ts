@@ -57,6 +57,16 @@ export type VendorOrder = {
   customerName: string | null;
   customerPhone: string | null;
   deliveryMethod: string | null;
+  /** The day promised at checkout, "2026-12-31". Null on orders from before days were promised. */
+  deliverOn: string | null;
+  /** When the shop said it would be packed. */
+  readyBy: string | null;
+  /** One ODOS rider comes for this and the other shops' parts, so there is nothing to send. */
+  odosCollects: boolean;
+  /** The shop hands it over itself and ends the order with the customer's code. */
+  needsCustomerCode: boolean;
+  /** Who takes it in, when that isn't the person who ordered. */
+  receiverName: string | null;
   addressStreet: string | null;
   addressCity: string | null;
   addressRegion: string | null;

@@ -27,7 +27,7 @@ export default function MyQuotesScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="My quotes" />
+      <ScreenHeader />
       {!user && !isHydrating ? (
         <SignInState icon="file-text" title="Log in to see your quotes" message="Prices providers send you are kept in your ODOS account." />
       ) : error && !data ? (
@@ -45,9 +45,12 @@ export default function MyQuotesScreen() {
           contentContainerStyle={[styles.list, { paddingHorizontal: horizontalPadding, paddingBottom: bottom + 40 }]}
           ListHeaderComponent={
             quotes.length ? (
-              <Txt variant="label" weight="regular" color="muted" style={styles.head}>
-                {waiting ? `${waiting} ${waiting === 1 ? "price is" : "prices are"} waiting for your answer. Accepting one makes a booking at that price.` : "Accepting a price makes a booking at that price."}
-              </Txt>
+              <View style={styles.head}>
+                <Txt variant="title">Your quotes</Txt>
+                <Txt color="muted">
+                  {waiting ? `${waiting} ${waiting === 1 ? "price is" : "prices are"} waiting for your answer.` : "Prices you asked for. Accept one and it becomes a booking."}
+                </Txt>
+              </View>
             ) : undefined
           }
           renderItem={({ item }) => <QuoteRow quotation={item} viewer="customer" />}
@@ -56,7 +59,7 @@ export default function MyQuotesScreen() {
               icon="file-text"
               title="No quotes yet"
               message="Some services are priced per job. Ask a provider what yours would cost and their answer shows up here."
-              action={{ label: "Browse services", onPress: () => router.push("/(root)/screens/services") }}
+              action={{ label: "Find someone", onPress: () => router.push("/(root)/screens/services") }}
             />
           }
         />
@@ -69,5 +72,5 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   loading: { padding: 20, gap: 18 },
   list: { width: "100%", maxWidth: 720, alignSelf: "center" },
-  head: { paddingTop: 8, paddingBottom: 6 },
+  head: { gap: 4, paddingTop: 4, paddingBottom: 14 },
 });

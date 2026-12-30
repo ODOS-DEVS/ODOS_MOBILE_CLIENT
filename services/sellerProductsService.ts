@@ -37,6 +37,7 @@ type VendorProductApi = {
   size_options?: string[] | null;
   specifications?: string[] | null;
   is_returnable?: boolean | null;
+  package_size?: VendorProduct["packageSize"] | null;
   is_negotiable?: boolean | null;
   min_acceptable_price?: number | null;
   negotiation_max_quantity?: number | null;
@@ -79,6 +80,7 @@ function mapProduct(payload: VendorProductApi): VendorProduct {
     sizeOptions: payload.size_options ?? undefined,
     specifications: payload.specifications ?? undefined,
     isReturnable: payload.is_returnable ?? true,
+    packageSize: payload.package_size ?? "small",
     isNegotiable: Boolean(payload.is_negotiable),
     minAcceptablePrice: payload.min_acceptable_price ?? undefined,
     negotiationMaxQuantity: payload.negotiation_max_quantity ?? undefined,
@@ -217,6 +219,7 @@ export async function createVendorProduct(
         formData.append("specifications", input.specifications.join("\n"));
       }
       formData.append("is_returnable", String(input.isReturnable ?? true));
+      if (input.packageSize) formData.append("package_size", input.packageSize);
       appendNegotiation(formData, input);
       for (const [index, uri] of (input.imageUris ?? []).entries()) {
         appendImageToFormData(formData, "images", uri, `product-image-${index + 1}`);
@@ -285,6 +288,7 @@ export async function updateVendorProduct(
   if (changes.sizeOptions) formData.append("size_options", changes.sizeOptions.join(", "));
   if (changes.specifications) formData.append("specifications", changes.specifications.join("\n"));
   if (changes.isReturnable !== undefined) formData.append("is_returnable", String(changes.isReturnable));
+  if (changes.packageSize) formData.append("package_size", changes.packageSize);
   if (negotiation) {
     formData.append("is_negotiable", String(negotiation.on));
     if (negotiation.on) {

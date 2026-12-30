@@ -1,11 +1,12 @@
-import { Button, Chip, Icon, IconButton, ListRow, Media, Notice, RowGroup, Skeleton, TextField, Txt } from "@/components/ui";
-import { Ask, BigChoice, type StepProps } from "@/components/vendor/application/parts";
+import { Pop } from "@/components/brand/Reveal";
+import { Button, Chip, haptic, Icon, IconButton, ListRow, Media, Notice, Press, RowGroup, Skeleton, TextField, Txt } from "@/components/ui";
+import { Ask, type StepProps } from "@/components/vendor/application/parts";
 import { PhotoSourceSheet } from "@/components/vendor/PhotoSourceSheet";
 import { RegionCityFields } from "@/components/vendor/RegionCityFields";
 import { SelectField } from "@/components/vendor/SelectField";
 import { StoreBrandingFields } from "@/components/vendor/StoreBrandingFields";
 import StoreLocationPicker from "@/components/location/StoreLocationPicker";
-import { radius } from "@/constants/theme";
+import { cloth, radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useMarkets } from "@/hooks/useCommerce";
 import { formatGhanaCard, ghanaCardError, visibleGhanaCardDigits } from "@/utils/ghanaCard";
@@ -13,21 +14,50 @@ import { sells, serves, WAYS_TO_SELL, type Missing, type StepId } from "@/utils/
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+const KIND_CLOTH = { products: cloth.maize, services: cloth.rose, both: cloth.sky };
+
 export function KindStep({ draft, change, servicesOpen }: StepProps & { servicesOpen: boolean }) {
   return (
-    <View style={styles.choices} accessibilityRole="radiogroup">
-      <Txt color="muted">This decides how customers find and engage you. You can add the other one later.</Txt>
-      {WAYS_TO_SELL.filter((way) => servicesOpen || way.id === "products").map((way) => (
-        <BigChoice
-          key={way.id}
-          icon={way.icon}
-          title={way.label}
-          description={way.description}
-          detail={way.examples}
-          selected={draft.offerings.length === way.offerings.length && way.offerings.every((value) => draft.offerings.includes(value))}
-          onPress={() => change({ offerings: [...way.offerings] })}
-        />
-      ))}
+    <View style={styles.kinds} accessibilityRole="radiogroup">
+      {WAYS_TO_SELL.filter((way) => servicesOpen || way.id === "products").map((way) => {
+        const { fill, ink } = KIND_CLOTH[way.id];
+        const selected = draft.offerings.length === way.offerings.length && way.offerings.every((value) => draft.offerings.includes(value));
+        return (
+          <Press
+            key={way.id}
+            sink={0.985}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
+            accessibilityLabel={`${way.label}. ${way.examples}`}
+            onPress={() => {
+              haptic.tap();
+              change({ offerings: [...way.offerings] });
+            }}
+            style={[styles.kind, { backgroundColor: fill }]}
+          >
+            <Icon name={way.icon} size={30} color={ink} />
+            <View style={styles.fill}>
+              <Txt variant="heading" accessibilityRole="none" style={{ color: ink }}>
+                {way.label}
+              </Txt>
+              <Txt variant="small" style={{ color: ink }}>
+                {way.examples}
+              </Txt>
+            </View>
+            {/* The dot marks the choice, as it marks the step above. */}
+            <View style={[styles.ring, { borderColor: ink }]}>
+              {selected ? (
+                <Pop>
+                  <View style={[styles.dot, { backgroundColor: ink }]} />
+                </Pop>
+              ) : null}
+            </View>
+          </Press>
+        );
+      })}
+      <Txt variant="small" color="muted">
+        It takes about five minutes, and your answers are kept as you go. Have your Ghana Card near you.
+      </Txt>
     </View>
   );
 }
@@ -170,7 +200,7 @@ export function VerifyStep({ draft, change, problem }: StepProps) {
         hint="Optional, and only ODOS sees it. It is what lets us verify your shop, which earns the verified badge and lifts the limits on new shops."
       >
         {draft.certificate ? (
-          <View style={[styles.file, { borderColor: colors.line, backgroundColor: colors.surface }]}>
+          <View style={[styles.file, { backgroundColor: colors.surfaceMuted }]}>
             <Icon name="file-text" size={20} color={colors.muted} />
             <Txt numberOfLines={1} style={styles.fill}>
               {draft.certificate.name}
@@ -192,13 +222,15 @@ export function LookStep({ draft, change, missing, onFix }: StepProps & { missin
   return (
     <View style={styles.choices}>
       <Txt color="muted">
-        {shop ? "A clean logo and cover help shoppers trust your store. You can add them later too." : "A clear logo and cover make your profile look like a real business. You can add them later too."}
+        {shop ? "This is the top of your shop. Tap to add a logo and a cover, or do it later." : "This is the top of your profile. Tap to add a logo and a cover, or do it later."}
       </Txt>
       <StoreBrandingFields
         name={draft.storeName}
         logo={draft.logo?.uri ?? ""}
         banner={draft.banner?.uri ?? ""}
         onPick={(which, uri, file) => change({ [which]: { uri, file } })}
+        description={draft.storeDescription}
+        facts={[[draft.city, draft.region].filter(Boolean).join(", ")]}
       />
       {shop ? (
         <Ask label="Shop photo" hint="Optional. The front of your shop, or your stall.">
@@ -228,9 +260,13 @@ export function LookStep({ draft, change, missing, onFix }: StepProps & { missin
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   choices: { gap: 16 },
+  kinds: { gap: 12 },
+  kind: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 124, borderRadius: radius.xl, borderCurve: "continuous", padding: 20 },
+  ring: { width: 30, height: 30, borderRadius: 15, borderWidth: 3, alignItems: "center", justifyContent: "center" },
+  dot: { width: 16, height: 16, borderRadius: 8 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   gap: { gap: 10, marginBottom: 16 },
   lead: { marginBottom: 20 },
-  file: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: radius.md, paddingLeft: 14, minHeight: 52 },
+  file: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: radius.md, paddingLeft: 16, minHeight: 56 },
   shop: { width: "100%", aspectRatio: 1.6, borderRadius: radius.lg },
 });

@@ -1,4 +1,3 @@
-import type { BadgeTone } from "@/components/ui/Badge";
 import type {
   Booking,
   BookingDraft,
@@ -48,23 +47,6 @@ const CUSTOMER_LABELS: Record<BookingStatus, string> = {
 
 export function bookingStatusLabel(status: BookingStatus, viewer: Party): string {
   return (viewer === "provider" ? PROVIDER_LABELS : CUSTOMER_LABELS)[status];
-}
-
-export function bookingTone(status: BookingStatus, viewer: Party): BadgeTone {
-  switch (status) {
-    case "pending_provider":
-      return viewer === "provider" ? "accent" : "warning";
-    case "pending_payment":
-      return viewer === "customer" ? "accent" : "warning";
-    case "confirmed":
-    case "in_progress":
-    case "completed":
-      return "success";
-    case "disputed":
-      return "danger";
-    default:
-      return "neutral";
-  }
 }
 
 export const BOOKING_ACTION_LABELS: Partial<Record<BookingStatus, string>> = {
@@ -192,9 +174,4 @@ const PROVIDER_QUOTES: Record<QuotationStatus, string> = {
 export const quotationLabel = (status: QuotationStatus, viewer: Party) =>
   (viewer === "provider" ? PROVIDER_QUOTES : CUSTOMER_QUOTES)[status] ?? "Closed";
 
-export function quotationTone(status: QuotationStatus, viewer: Party): BadgeTone {
-  if (status === "requested") return viewer === "provider" ? "accent" : "warning";
-  if (status === "sent") return viewer === "provider" ? "warning" : "accent";
-  return status === "accepted" ? "success" : "neutral";
-}
 export const isQuotationOpen = (status: QuotationStatus) => status === "requested" || status === "sent";

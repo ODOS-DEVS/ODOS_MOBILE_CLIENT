@@ -70,7 +70,7 @@ export function SafetyMenu({
           </>
         ) : (
           <>
-            <ListRow icon="flag" title={reportWords(target).title} onPress={() => setStep("report")} divider />
+            <ListRow icon="flag" title={reportWords(target).title} onPress={() => setStep("report")} />
             {myBlockId ? (
               <ListRow
                 icon="ban"

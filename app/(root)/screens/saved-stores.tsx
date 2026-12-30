@@ -39,8 +39,8 @@ export default function SavedStoresScreen() {
         refreshControl={user ? <RefreshControl refreshing={isRefreshing} onRefresh={() => void pull()} tintColor={colors.muted} /> : undefined}
         ListHeaderComponent={
           <PageIntro
-            title="Saved stores"
-            message={user && count ? `${count} ${count === 1 ? "store" : "stores"} saved to your account.` : undefined}
+            title="Your shops"
+            message={user && count ? `${count} saved, with you on every device.` : undefined}
             inset={pad}
           />
         }
@@ -65,7 +65,7 @@ export default function SavedStoresScreen() {
             <EmptyState
               icon="bookmark-outline"
               title="No saved stores yet"
-              message="Find a store you like and press Save store. It will be here next time."
+              message="Save a shop you like and it will be one tap away."
               action={{ label: "Browse stores", onPress: () => router.push("/(root)/screens/stores/stores") }}
             />
           )
@@ -78,6 +78,6 @@ export default function SavedStoresScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   list: { paddingBottom: 96 },
-  row: { gap: PRODUCT_CARD_GAP_X, marginBottom: 26 },
-  waiting: { flexDirection: "row", flexWrap: "wrap", columnGap: PRODUCT_CARD_GAP_X, rowGap: 26 },
+  row: { gap: PRODUCT_CARD_GAP_X, marginBottom: PRODUCT_CARD_GAP_X },
+  waiting: { flexDirection: "row", flexWrap: "wrap", columnGap: PRODUCT_CARD_GAP_X, rowGap: PRODUCT_CARD_GAP_X },
 });

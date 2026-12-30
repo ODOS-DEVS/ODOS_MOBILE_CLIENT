@@ -45,10 +45,9 @@ export function CancelOrderSheet({ order, open, onClose }: { order: VendorOrder;
     >
       <Txt>{what.filter(Boolean).join(" ")}</Txt>
       <ChoiceGroup title="Why?" hint="The customer sees this.">
-        {SHOP_CANCEL_REASONS.map((option, index) => (
+        {SHOP_CANCEL_REASONS.map((option) => (
           <Choice
             key={option.value}
-            first={index === 0}
             label={option.label}
             picked={reason === option.value}
             onPick={() => setReason(option.value)}

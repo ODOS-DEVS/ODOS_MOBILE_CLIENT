@@ -67,12 +67,12 @@ export function LiveMap({ height, caption, ...map }: LiveMapProps & { height: nu
     <View style={{ height, backgroundColor: colors.surfaceMuted }}>
       <MapLayers map={map} interactive={false} onStreets={setStreets} />
       {streets ? (
-        <IconButton icon="scan" label="Open the map full screen" variant="overlay" onPress={() => setOpen(true)} style={styles.expand} />
+        <IconButton icon="scan" label="Open the map full screen" variant="overlay" onPress={() => setOpen(true)} style={[styles.expand, map.coverBottom ? { top: undefined, bottom: map.coverBottom + 12 } : null]} />
       ) : null}
       <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)} statusBarTranslucent navigationBarTranslucent>
         <View style={[styles.full, { backgroundColor: colors.surface }]}>
           <View style={styles.full}>
-            <MapLayers map={map} interactive />
+            <MapLayers map={{ ...map, coverTop: 0, coverBottom: 0 }} interactive />
             <IconButton
               icon="x"
               label="Close the full-screen map"

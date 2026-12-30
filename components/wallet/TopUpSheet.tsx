@@ -1,6 +1,6 @@
 import { PayLogo } from "@/components/payment/PayLogo";
 import { ChoiceRow } from "@/components/checkout/ChoiceRow";
-import { Button, Chip, ChipRow, formatMoney, formatPrice, haptic, Notice, SectionHeader } from "@/components/ui";
+import { Button, Chip, duration, formatMoney, formatPrice, haptic, Notice, Sheet, Txt } from "@/components/ui";
 import { CedisField } from "@/components/vendor/CedisField";
 import { useAuth } from "@/context/AuthContext";
 import type { PaymentMethod } from "@/context/ProfileContext";
@@ -19,7 +19,7 @@ const QUICK = [50, 100, 200, 500];
 const LEAST = 1;
 
 /** Money into the wallet, paid on the provider's own page. */
-export function TopUpForm({ methods }: { methods: PaymentMethod[] }) {
+export function TopUpSheet({ open, onClose, methods }: { open: boolean; onClose: () => void; methods: PaymentMethod[] }) {
   const { accessToken } = useAuth();
   const ways = payWays(methods, null);
   const [text, setText] = useState("100");
@@ -48,6 +48,9 @@ export function TopUpForm({ methods }: { methods: PaymentMethod[] }) {
       });
       rememberPendingPayment(session.reference, "topup");
       const result = await WebBrowser.openAuthSessionAsync(session.authorization_url, back).catch(() => null);
+      // iOS loses its place when a screen is replaced under a sheet that is still up.
+      onClose();
+      await new Promise((resolve) => setTimeout(resolve, duration.sheet));
       router.replace({
         pathname: "/wallet/topup-return",
         params: { reference: session.reference, ...(result?.type === "success" ? readReturnParams(result.url) : {}) },
@@ -63,20 +66,38 @@ export function TopUpForm({ methods }: { methods: PaymentMethod[] }) {
   };
 
   return (
-    <View style={styles.form}>
-      <SectionHeader title="Top up" description="Add money to pay for orders and bookings without entering payment details each time." />
-      <ChipRow inset={0}>
-        {QUICK.map((value) => (
-          <Chip key={value} label={formatPrice(value)} selected={amount === value} onPress={() => setText(String(value))} />
-        ))}
-      </ChipRow>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Add money"
+      footer={
+        <>
+          {problem ? <Notice tone="danger" message={problem} /> : null}
+          <Button
+            full
+            size="lg"
+            variant="accent"
+            label={enough ? `Add ${formatMoney(amount)}` : "Add money"}
+            loading={isStarting}
+            disabled={!enough}
+            onPress={() => void start()}
+          />
+        </>
+      }
+    >
       <CedisField
-        label="Amount"
+        label="How much?"
         value={text}
         onChangeText={setText}
         errorMessage={amount !== null && amount < LEAST ? `The least you can add is ${formatMoney(LEAST)}.` : undefined}
         containerStyle={styles.field}
       />
+      <View style={styles.quick}>
+        {QUICK.map((value) => (
+          <Chip key={value} label={formatPrice(value)} selected={amount === value} onPress={() => setText(String(value))} />
+        ))}
+      </View>
+      <Txt variant="label">Pay with</Txt>
       <View accessibilityRole="radiogroup" accessibilityLabel="Pay with" style={styles.ways}>
         {ways.map((entry) => (
           <ChoiceRow
@@ -90,22 +111,12 @@ export function TopUpForm({ methods }: { methods: PaymentMethod[] }) {
           />
         ))}
       </View>
-      {problem ? <Notice tone="danger" message={problem} /> : null}
-      <Button
-        full
-        size="lg"
-        variant="accent"
-        label={enough ? `Top up ${formatMoney(amount)}` : "Top up"}
-        loading={isStarting}
-        disabled={!enough}
-        onPress={() => void start()}
-      />
-    </View>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  form: { gap: 14 },
   field: { marginBottom: 0 },
-  ways: { gap: 10 },
+  quick: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  ways: { gap: 8 },
 });

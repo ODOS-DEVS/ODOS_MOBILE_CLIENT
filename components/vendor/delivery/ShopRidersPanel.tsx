@@ -84,12 +84,11 @@ export function ShopRidersPanel({ riders, error, onReload }: Props) {
       ) : null}
 
       {riders && riders.riders.length > 0 ? (
-        <RowGroup>
-          {riders.riders.map((rider, index) => (
+        <RowGroup soft>
+          {riders.riders.map((rider) => (
             <RiderLine
               key={rider.courierId}
               rider={rider}
-              first={index === 0}
               busy={busy === rider.courierId}
               onCall={() =>
                 Linking.openURL(phoneHref(rider.phoneNumber)).catch(() =>
@@ -112,9 +111,9 @@ export function ShopRidersPanel({ riders, error, onReload }: Props) {
               These riders become yours once they sign up in the ODOS Rider app with this number.
             </Txt>
           </View>
-          <RowGroup>
-            {riders.invites.map((invite, index) => (
-              <InviteLine key={invite.id} invite={invite} first={index === 0} busy={busy === invite.id} onRevoke={() => void revoke(invite)} />
+          <RowGroup soft>
+            {riders.invites.map((invite) => (
+              <InviteLine key={invite.id} invite={invite} busy={busy === invite.id} onRevoke={() => void revoke(invite)} />
             ))}
           </RowGroup>
         </View>
@@ -128,13 +127,11 @@ export function ShopRidersPanel({ riders, error, onReload }: Props) {
 
 function RiderLine({
   rider,
-  first,
   busy,
   onCall,
   onRemove,
 }: {
   rider: ShopRider;
-  first: boolean;
   busy: boolean;
   onCall: () => void;
   onRemove: () => void;
@@ -143,13 +140,13 @@ function RiderLine({
   const vehicle = [vehicleLabel(rider.vehicleType) ?? "Vehicle not set", rider.plateNumber].filter(Boolean).join(", ");
   const done = `${rider.totalDeliveries} ${rider.totalDeliveries === 1 ? "delivery" : "deliveries"}`;
   return (
-    <View style={[styles.row, first ? null : { borderTopWidth: 1, borderTopColor: colors.line }, busy ? styles.busy : null]}>
-      <View style={[styles.face, { backgroundColor: colors.surfaceMuted }]}>
+    <View style={[styles.row, busy ? styles.busy : null]}>
+      <View style={[styles.face, { backgroundColor: colors.background }]}>
         <VehicleIcon type={rider.vehicleType} size={22} color={colors.foreground} />
-        {rider.online ? <View style={[styles.dot, { backgroundColor: colors.success, borderColor: colors.surface }]} /> : null}
+        {rider.online ? <View style={[styles.dot, { backgroundColor: colors.success, borderColor: colors.background }]} /> : null}
       </View>
       <View style={styles.words}>
-        <Txt weight="medium">{rider.fullName}</Txt>
+        <Txt weight="semibold">{rider.fullName}</Txt>
         <Txt variant="small" color="muted">
           {vehicle}
         </Txt>
@@ -171,12 +168,11 @@ function RiderLine({
   );
 }
 
-function InviteLine({ invite, first, busy, onRevoke }: { invite: RiderInvite; first: boolean; busy: boolean; onRevoke: () => void }) {
-  const { colors } = useTheme();
+function InviteLine({ invite, busy, onRevoke }: { invite: RiderInvite; busy: boolean; onRevoke: () => void }) {
   return (
-    <View style={[styles.row, first ? null : { borderTopWidth: 1, borderTopColor: colors.line }]}>
+    <View style={styles.row}>
       <View style={styles.words}>
-        <Txt weight="medium">{invite.fullName}</Txt>
+        <Txt weight="semibold">{invite.fullName}</Txt>
         <Txt variant="small" color="muted" tabular>
           {invite.phoneNumber}
         </Txt>

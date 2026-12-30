@@ -19,7 +19,9 @@ export type OrderPayload = {
   items: OrderItemPayload[];
   subtotal_amount: number;
   shipping_amount: number;
-  delivery_method?: "economy" | "express" | "same_day";
+  delivery_method?: "economy" | "express" | "same_day" | "collect";
+  /** Asks for the price by distance, which is what the quote was for. */
+  delivery_pricing?: "distance";
   discount_amount: number;
   total_amount: number;
   voucher_code?: string | null;
@@ -28,6 +30,10 @@ export type OrderPayload = {
   address_street: string;
   address_city: string;
   address_region: string;
+  /** Both or neither, and in Ghana. */
+  address_latitude?: number | null;
+  address_longitude?: number | null;
+  /** At most 280 letters. */
   delivery_instructions?: string | null;
   payment_type: string;
   payment_label: string;
@@ -113,6 +119,8 @@ export type OrderStatusEvent = {
   status: OrderTimelineStage;
   actor_role: "customer" | "vendor" | "admin" | "system" | string;
   note: string | null;
+  /** `package_id` says whose package it is about, when it is about one. */
+  event_metadata?: { package_id?: string | null } | null;
   occurred_at: string;
 };
 
@@ -173,6 +181,17 @@ export type OrderPackage = {
   updated_at: string;
   /** Which of the order's items are in this bag. */
   item_ids: string[];
+  /** Packages with the same number come in one visit, on one code. */
+  trip_group?: number | null;
+  /** When the shop expects to have it packed. */
+  ready_by?: string | null;
+  /**
+   * What the shopper says to the shop's own person, at the door or the counter. Like `delivery`,
+   * only `GET /orders/{id}` sends it.
+   */
+  handover_code?: string | null;
+  /** Five wrong tries. The shopper can ask for a new one. */
+  handover_code_locked?: boolean;
   /**
    * The ODOS rider carrying it. Only `GET /orders/{id}` fills this in: null in any other answer
    * means "not said", not "no rider" (see `withDeliveries`).
@@ -239,6 +258,11 @@ export type Order = {
   tracking_eta: string | null;
   cancellation_reason: string | null;
   delivery_instructions: string | null;
+  /** The day promised at checkout, as a plain date. Null on orders with flat fees. */
+  deliver_on?: string | null;
+  /** Someone else who will take it at the door. */
+  receiver_name?: string | null;
+  has_map_pin?: boolean;
   delivery_rating: number | null;
   delivery_rated_at: string | null;
   delivery_status:

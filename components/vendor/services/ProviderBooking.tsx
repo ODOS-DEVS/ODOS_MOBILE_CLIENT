@@ -1,19 +1,19 @@
-import { BookingFacts, BookingHistory, BookingMoney, bookingWhen } from "@/components/services/BookingFacts";
-import { BookingProgress, bookingSteps } from "@/components/services/BookingProgress";
-import { DateTile } from "@/components/services/DateTile";
+import { bookingAddress, BookingFacts, BookingHistory, BookingMoney, bookingWhen } from "@/components/services/BookingFacts";
+import { bookingSteps } from "@/components/services/BookingProgress";
 import { DisputePanel, useDispute } from "@/components/services/DisputePanel";
-import { Badge, BottomBar, Button, ErrorState, formatMoney, ListRow, Notice, Txt } from "@/components/ui";
+import { openDirections, QuickActions, type QuickAction } from "@/components/services/QuickActions";
+import { bookingCloth, StatePanel } from "@/components/services/StatePanel";
+import { BottomBar, Button, ErrorState, formatMoney, ListRow, Notice, RowGroup, Txt } from "@/components/ui";
 import { SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
 import { AssignSheet, RefuseSheet } from "@/components/vendor/services/BookingSheets";
 import { useBookingMoves } from "@/components/vendor/services/useBookingMoves";
-import { useTheme } from "@/context/ThemeContext";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { fetchBooking, fetchBookingHold } from "@/services/serviceMarketplaceService";
 import type { Booking, BookingHold, BookingStatus } from "@/types/service";
 import { cancelledPaymentNote } from "@/utils/bookingTerms";
 import { onDayAt } from "@/utils/orderDates";
-import { BOOKING_ACTION_LABELS, bookingStatusLabel, bookingTone, completionOpensAt, isBookingOpen, keepDetail, providerActions } from "@/utils/serviceBookings";
+import { BOOKING_ACTION_LABELS, completionOpensAt, isBookingOpen, keepDetail, providerActions } from "@/utils/serviceBookings";
 import { timeLeft } from "@/utils/timeLeft";
 import { router } from "expo-router";
 import React, { useState } from "react";
@@ -27,6 +27,30 @@ export function ProviderBooking({ bookingId }: { bookingId: string }) {
   ) : (
     <SellerSkeleton rows={5} />
   );
+}
+
+/** The state in a few words. What to do about it is under it. */
+function headline(booking: Booking, hold: BookingHold | undefined): string {
+  switch (booking.status) {
+    case "pending_provider":
+      return booking.providerNetAmount !== null ? `Earn ${formatMoney(booking.providerNetAmount)}` : "New request";
+    case "pending_payment":
+      return "Waiting for payment";
+    case "confirmed":
+      return "You’re booked";
+    case "in_progress":
+      return "You’re on the job";
+    case "completed":
+      return hold?.awaitingConfirmation && !hold.releasedAt ? "Nearly paid" : hold?.releasedAt ? "You’ve been paid" : "All done";
+    case "cancelled":
+      return "Cancelled";
+    case "declined":
+      return "You said no";
+    case "expired":
+      return "Time ran out";
+    case "disputed":
+      return "Payment on hold";
+  }
 }
 
 /** Where the job stands, and what the provider should do about it. */
@@ -67,7 +91,6 @@ function standing(booking: Booking, hold: BookingHold | undefined, now: number):
 }
 
 function Job({ booking, setBooking, refresh, refreshing }: { booking: Booking; setBooking: (next: Booking) => void; refresh: () => Promise<void>; refreshing: boolean }) {
-  const { colors } = useTheme();
   const { accessToken } = useVendorSession();
   const mayHold = ["confirmed", "in_progress", "completed", "disputed"].includes(booking.status);
   const holdQuery = useSellerQuery(mayHold && booking.amountPaid > 0 ? `hold:${booking.id}` : null, (token) => fetchBookingHold(token, booking.id));
@@ -93,48 +116,45 @@ function Job({ booking, setBooking, refresh, refreshing }: { booking: Booking; s
   const open = isBookingOpen(booking.status);
   const lastNote = ["declined", "cancelled"].includes(booking.status) ? [...booking.history].reverse().find((event) => event.toStatus === booking.status && event.note)?.note : null;
 
+  const where = bookingAddress(booking);
+  const quick: QuickAction[] = [
+    ...(where && booking.locationMode === "customer" ? [{ icon: "navigation" as const, label: "Directions", onPress: () => void openDirections(where) }] : []),
+    ...(open && booking.status !== "disputed" && !booking.isSelfBooking
+      ? [{ icon: "users" as const, label: booking.assignedMember?.fullName.split(" ")[0] ?? "Who’s going?", hint: "Chooses who from your team does this job", onPress: () => setAssigning(true) }]
+      : []),
+    { icon: "message-circle", label: "Messages", onPress: () => router.push("/vendor/chats" as never) },
+  ];
+
   return (
     <View style={styles.fill}>
-      <SellerScroll onRefresh={() => void refreshAll()} isRefreshing={refreshing} gap={0}>
-        <View style={styles.head}>
-          <DateTile booking={booking} muted={["cancelled", "declined", "expired"].includes(booking.status)} />
-          <View style={styles.words}>
-            <Txt variant="heading">{booking.serviceTitle ?? "Booking"}</Txt>
-            <Txt variant="label" weight="regular" color="muted">
-              {[booking.customerName, bookingWhen(booking).text].filter(Boolean).join(", ")}
-            </Txt>
-            <Txt variant="small" color="muted" selectable>
-              {booking.bookingNumber}
-            </Txt>
-            <View style={styles.badges}>
-              <Badge label={bookingStatusLabel(booking.status, "provider")} tone={bookingTone(booking.status, "provider")} />
-            </View>
-          </View>
+      <SellerScroll onRefresh={() => void refreshAll()} isRefreshing={refreshing}>
+        <StatePanel
+          tone={bookingCloth(booking, "provider", hold)}
+          over={["cancelled", "declined", "expired"].includes(booking.status) ? undefined : bookingWhen(booking).text}
+          title={headline(booking, hold)}
+          body={booking.isSelfBooking ? "You can’t accept your own booking. This one was made from the account that owns the service." : standing(booking, hold, now)}
+          steps={steps}
+          stopped={booking.status === "disputed"}
+        />
+        <View style={styles.words}>
+          <Txt variant="heading">{booking.serviceTitle ?? "Booking"}</Txt>
+          <Txt color="muted" selectable>
+            {[booking.customerName ? `for ${booking.customerName}` : null, booking.bookingNumber].filter(Boolean).join(", ")}
+          </Txt>
         </View>
-
-        <View style={styles.next}>
-          {steps ? <BookingProgress {...steps} stopped={booking.status === "disputed"} /> : null}
-          {booking.isSelfBooking ? (
-            <Notice message="You can’t accept your own booking. This one was made from the account that owns the service." />
-          ) : (
-            <Txt accessibilityLiveRegion="polite">{standing(booking, hold, now)}</Txt>
-          )}
-          {booking.status === "pending_provider" && booking.providerNetAmount !== null && !booking.isSelfBooking ? <Txt weight="semibold">{`You’d earn ${formatMoney(booking.providerNetAmount)}.`}</Txt> : null}
-          {lastNote ? <Notice title="What was said" message={lastNote} /> : null}
-        </View>
+        {lastNote ? <Notice title="What was said" message={lastNote} /> : null}
+        <QuickActions actions={quick} />
 
         {accessToken && mayHold ? <DisputePanel accessToken={accessToken} bookingId={booking.id} viewer="provider" query={dispute} onChanged={() => void refreshAll()} /> : null}
         <BookingFacts booking={booking} viewer="provider" />
         <BookingMoney booking={booking} viewer="provider" />
         <BookingHistory booking={booking} viewer="provider" />
 
-        <View style={{ marginHorizontal: -16, borderTopWidth: 1, borderTopColor: colors.line }}>
-          {open && booking.status !== "disputed" && !booking.isSelfBooking ? (
-            <ListRow icon="users" title="Who is going" value={booking.assignedMember?.fullName ?? "Not decided yet"} divider onPress={() => setAssigning(true)} />
-          ) : null}
-          <ListRow icon="message-circle" title="Your messages" divider onPress={() => router.push("/vendor/chats" as never)} />
-          {refusal ? <ListRow icon="x" title={refusal === "declined" ? "Decline this booking" : "Cancel this booking"} destructive onPress={() => setRefusing({ to: refusal, open: true })} /> : null}
-        </View>
+        {refusal ? (
+          <RowGroup soft>
+            <ListRow icon="x" title={refusal === "declined" ? "Decline this booking" : "Cancel this booking"} destructive onPress={() => setRefusing({ to: refusal, open: true })} />
+          </RowGroup>
+        ) : null}
       </SellerScroll>
 
       {onward.length ? (
@@ -177,8 +197,5 @@ function Job({ booking, setBooking, refresh, refreshing }: { booking: Booking; s
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  head: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
-  words: { flex: 1, minWidth: 0, gap: 3 },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
-  next: { paddingVertical: 22, gap: 14 },
+  words: { gap: 3 },
 });

@@ -13,21 +13,25 @@ import { useAuthScreenRedirect } from "@/hooks/useAuthScreenRedirect";
 import { useBlockBackNavigation } from "@/hooks/useBlockBackNavigation";
 import { exitAuthToHome, goToEmailVerification, goToSignIn, openedFromApp } from "@/utils/authNavigation";
 import { buildFullName, validateNameParts } from "@/utils/fullName";
-import { useRouter } from "expo-router";
-import React, { useRef, useState } from "react";
-import { StyleSheet, View, useWindowDimensions, type TextInputInstance } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useRef, useState } from "react";
+import { BackHandler, StyleSheet, View, useWindowDimensions, type TextInputInstance } from "react-native";
 
 type Errors = Partial<Record<"firstName" | "lastName" | "email" | "password" | "confirm" | "consent" | "general", string>>;
 
+/** Asked first: who they are. The password has a screen to itself. */
+const WHO = ["firstName", "lastName", "email", "consent"] as const;
+
 const CONSENT = "Please accept the Terms and Privacy Policy to continue.";
 
+/** Two short steps: who you are, then a password. */
 export default function SignUpScreen() {
   const router = useRouter();
   const { fontScale } = useWindowDimensions();
   const { isSigningUp, signUp } = useAuth();
   useAuthScreenRedirect();
-  useBlockBackNavigation(!openedFromApp());
 
+  const [step, setStep] = useState<"who" | "password">("who");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -48,34 +52,56 @@ export default function SignUpScreen() {
     say({ [field]: "", general: "" });
   };
 
-  const handleSignUp = async () => {
-    if (isSigningUp) return;
+  // A swipe back from the password would lose what was typed before it.
+  useBlockBackNavigation(step === "password" || !openedFromApp());
+
+  const toWho = useCallback(() => {
+    setErrors({});
+    setStep("who");
+  }, []);
+
+  // Android's own back goes to the step before, as the arrow does.
+  useFocusEffect(
+    useCallback(() => {
+      if (step === "who") return;
+      const back = BackHandler.addEventListener("hardwareBackPress", () => {
+        toWho();
+        return true;
+      });
+      return () => back.remove();
+    }, [step, toWho]),
+  );
+
+  const next = () => {
     const names = validateNameParts({ firstName, lastName });
     const found: Errors = {
       firstName: names?.firstName,
       lastName: names?.lastName,
       email: emailProblem(email),
-      password: passwordRejectionReason(password) ?? "",
-      confirm: !confirm ? "Type the password again." : confirm !== password ? "The passwords don’t match." : "",
       consent: consented ? "" : CONSENT,
     };
-    setErrors(found);
-    const first = (
-      [
-        ["firstName", firstNameRef],
-        ["lastName", lastNameRef],
-        ["email", emailRef],
-        ["password", passwordRef],
-        ["confirm", confirmRef],
-      ] as const
-    ).find(([field]) => found[field]);
-    if (first) {
-      first[1].current?.focus();
+    // The box may be scrolled out of sight, so it is also said by the button.
+    const first = WHO.find((field) => found[field]);
+    setErrors({ ...found, general: first === "consent" ? CONSENT : "" });
+    if (!first) {
+      setStep("password");
       return;
     }
-    if (found.consent) {
-      // The box may be scrolled out of sight, so it is also said by the button.
-      say({ general: CONSENT });
+    haptic.error();
+    const field = { firstName: firstNameRef, lastName: lastNameRef, email: emailRef, consent: null }[first];
+    field?.current?.focus();
+  };
+
+  const handleSignUp = async () => {
+    if (isSigningUp) return;
+    const found: Errors = {
+      password: passwordRejectionReason(password) ?? "",
+      confirm: !confirm ? "Type the password again." : confirm !== password ? "The passwords don’t match." : "",
+    };
+    setErrors(found);
+    if (found.password || found.confirm) {
+      haptic.error();
+      (found.password ? passwordRef : confirmRef).current?.focus();
       return;
     }
 
@@ -95,17 +121,78 @@ export default function SignUpScreen() {
       password: result.fieldErrors?.password,
       general,
     });
-    if (result.fieldErrors?.email) emailRef.current?.focus();
+    // What was refused is on the step before.
+    if (result.fieldErrors?.email || result.fieldErrors?.fullName) setStep("who");
   };
 
   // Two names share a line until the text is large enough to need its own.
   const together = fontScale < 1.3;
 
+  if (step === "password") {
+    return (
+      <AuthScreenLayout
+        key="password"
+        place="bargain"
+        title="Pick a password"
+        subtitle="Last step. Make it one only you know."
+        onBack={toWho}
+        action={
+          <>
+            <Notice tone="danger" message={errors.general ?? ""} style={styles.notice} />
+            <Button variant="accent" size="lg" full label="Create account" onPress={() => void handleSignUp()} loading={isSigningUp} />
+          </>
+        }
+      >
+        {/* Beside the password, so the phone saves the two together. */}
+        <AuthField {...emailField} value={email.trim().toLowerCase()} editable={false} containerStyle={styles.field} />
+        <AuthField
+          ref={passwordRef}
+          autoFocus
+          label="Password"
+          secureTextEntry
+          value={password}
+          onChangeText={(text) => {
+            setPassword(text);
+            // Once it has been refused, say so until it is fixed and not only on the next try.
+            say({ password: errors.password ? passwordRejectionReason(text) ?? "" : "", general: "" });
+          }}
+          onBlur={() => password && say({ password: passwordRejectionReason(password) ?? "" })}
+          errorMessage={errors.password}
+          helperText={PASSWORD_HELPER_TEXT}
+          autoCapitalize="none"
+          autoCorrect={false}
+          textContentType="newPassword"
+          autoComplete="new-password"
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => confirmRef.current?.focus()}
+          containerStyle={styles.field}
+        />
+        <AuthField
+          ref={confirmRef}
+          label="Confirm password"
+          secureTextEntry
+          value={confirm}
+          onChangeText={edit(setConfirm, "confirm")}
+          onBlur={() => confirm && say({ confirm: confirm === password ? "" : "The passwords don’t match." })}
+          errorMessage={errors.confirm}
+          autoCapitalize="none"
+          autoCorrect={false}
+          textContentType="newPassword"
+          autoComplete="new-password"
+          returnKeyType="go"
+          onSubmitEditing={() => void handleSignUp()}
+          containerStyle={styles.last}
+        />
+      </AuthScreenLayout>
+    );
+  }
+
   return (
     <AuthScreenLayout
       place="bargain"
       title="Create your account"
-      subtitle="Shop many vendors and check out once."
+      subtitle="Two short steps and you can shop."
       corner={
         <Button
           variant="outline"
@@ -118,7 +205,7 @@ export default function SignUpScreen() {
       action={
         <>
           <Notice tone="danger" message={errors.general ?? ""} style={styles.notice} />
-          <Button variant="accent" size="lg" full label="Create account" onPress={() => void handleSignUp()} loading={isSigningUp} />
+          <Button variant="accent" size="lg" full label="Continue" onPress={next} />
         </>
       }
       footer={<AskLink ask="Already have an account?" label="Log in" onPress={() => goToSignIn(router)} />}
@@ -172,47 +259,8 @@ export default function SignUpScreen() {
         onChangeText={edit(setEmail, "email")}
         onBlur={() => email.trim() && say({ email: emailProblem(email) })}
         errorMessage={errors.email}
-        returnKeyType="next"
-        submitBehavior="submit"
-        onSubmitEditing={() => passwordRef.current?.focus()}
-        containerStyle={styles.field}
-      />
-      <AuthField
-        ref={passwordRef}
-        label="Password"
-        secureTextEntry
-        value={password}
-        onChangeText={(text) => {
-          setPassword(text);
-          // Once it has been refused, say so until it is fixed and not only on the next try.
-          say({ password: errors.password ? passwordRejectionReason(text) ?? "" : "", general: "" });
-        }}
-        onBlur={() => password && say({ password: passwordRejectionReason(password) ?? "" })}
-        errorMessage={errors.password}
-        helperText={PASSWORD_HELPER_TEXT}
-        autoCapitalize="none"
-        autoCorrect={false}
-        textContentType="newPassword"
-        autoComplete="new-password"
-        returnKeyType="next"
-        submitBehavior="submit"
-        onSubmitEditing={() => confirmRef.current?.focus()}
-        containerStyle={styles.field}
-      />
-      <AuthField
-        ref={confirmRef}
-        label="Confirm password"
-        secureTextEntry
-        value={confirm}
-        onChangeText={edit(setConfirm, "confirm")}
-        onBlur={() => confirm && say({ confirm: confirm === password ? "" : "The passwords don’t match." })}
-        errorMessage={errors.confirm}
-        autoCapitalize="none"
-        autoCorrect={false}
-        textContentType="newPassword"
-        autoComplete="new-password"
         returnKeyType="done"
-        containerStyle={styles.last}
+        containerStyle={styles.field}
       />
       <AuthConsentCheckbox
         checked={consented}

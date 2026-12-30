@@ -21,9 +21,9 @@ export function VerifyFirst() {
       message={
         waiting
           ? "We are reading your business certificate. You can enter products as soon as your shop is verified."
-          : "Add your business certificate to your store profile and we’ll review it."
+          : "Add your business certificate and we’ll check it."
       }
-      action={waiting ? undefined : <Button label="Go to store profile" variant="outline" size="sm" onPress={() => router.push("/vendor/store" as never)} />}
+      action={waiting ? undefined : <Button label="Add your certificate" variant="outline" size="sm" onPress={() => router.push("/vendor/store?part=verify" as never)} />}
     />
   );
 }

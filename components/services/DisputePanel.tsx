@@ -1,7 +1,8 @@
+import { FormPart } from "@/components/services/FormPart";
 import { SharedFiles } from "@/components/services/SharedFiles";
-import { Button, confirm, ErrorState, haptic, Notice, TextField, Txt } from "@/components/ui";
-import { Panel } from "@/components/vendor/orders/Panel";
+import { Button, Card, confirm, ErrorState, haptic, Notice, TextField, Txt } from "@/components/ui";
 import { PhotoSourceSheet } from "@/components/vendor/PhotoSourceSheet";
+import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { ApiError } from "@/services/apiClient";
@@ -42,6 +43,9 @@ export function DisputePanel({
   onChanged: () => void;
 }) {
   const { showSuccessToast, showErrorToast } = useToast();
+  const { colors } = useTheme();
+  // An outline button is the colour of the panel it stands on.
+  const lifted = { backgroundColor: colors.background };
   const { data: dispute, error, refresh, isRefreshing } = query;
   const [replying, setReplying] = useState(false);
   const [statement, setStatement] = useState("");
@@ -91,8 +95,8 @@ export function DisputePanel({
   };
 
   return (
-    <Panel title={isOpen ? "Under dispute" : dispute.status === "withdrawn" ? "Dispute withdrawn" : "Dispute settled"}>
-      {isOpen ? <Notice tone="warning" message="ODOS is reviewing this with both sides. The payment stays held until it’s settled." /> : null}
+    <FormPart title={isOpen ? "The problem" : dispute.status === "withdrawn" ? "Problem withdrawn" : "Problem settled"}>
+      <Card style={styles.card}>
       <View style={styles.side}>
         <Txt variant="small" color="muted">
           {mine ? "You said" : viewer === "provider" ? "The customer said" : "The provider said"}
@@ -163,7 +167,7 @@ export function DisputePanel({
       ) : null}
       {isOpen ? (
         <View style={styles.row}>
-          {room > 0 ? <Button size="sm" variant="outline" icon="paperclip" label="Add evidence" loading={busy === "files"} onPress={() => setAdding(true)} /> : null}
+          {room > 0 ? <Button size="sm" variant="outline" icon="paperclip" label="Add evidence" loading={busy === "files"} onPress={() => setAdding(true)} style={lifted} /> : null}
           {mine ? <Button size="sm" variant="ghost" label="Withdraw" loading={busy === "withdraw"} onPress={() => void withdraw()} /> : null}
         </View>
       ) : null}
@@ -178,11 +182,13 @@ export function DisputePanel({
         limit={Math.max(1, room)}
         onPicked={(files: PickedFile[]) => void run("files", () => addDisputeEvidence(accessToken, bookingId, files), "Added to the case.", "We couldn’t add that. Check your connection and try again.")}
       />
-    </Panel>
+      </Card>
+    </FormPart>
   );
 }
 
 const styles = StyleSheet.create({
+  card: { gap: 16 },
   side: { gap: 3 },
   form: { gap: 10 },
   field: { marginBottom: 0 },

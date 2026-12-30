@@ -12,7 +12,17 @@ import {
   riderAvailability,
   riderInviteProblems,
 } from "../utils/vendorDelivery";
-import { bulkSteps, canCancelVendorOrder, isVendorOrderOverdue, isWaitingToGoAgain, nextStep } from "../utils/vendorOrderFulfillment";
+import {
+  asksWhenReady,
+  bulkSteps,
+  canCancelVendorOrder,
+  dayName,
+  deliveryText,
+  isVendorOrderOverdue,
+  isWaitingToGoAgain,
+  nextStep,
+  vendorOrderStatusLabel,
+} from "../utils/vendorOrderFulfillment";
 import { vendorReturnActions, vendorReturnIsOpen } from "../utils/vendorReturns";
 
 // What the shop is paid
@@ -61,7 +71,9 @@ const order = (change: Partial<VendorOrder>) =>
   ({ id: "1", status: "pending", delivery: null, deliveryStatus: null, cancellationStatus: null, paidAt: null, placedAt: null, createdAt: null, ...change }) as unknown as VendorOrder;
 const delivery = (status: string) => ({ status, fleet: "odos" }) as unknown as VendorOrder["delivery"];
 assert.equal(nextStep(order({}))?.status, "confirmed");
-assert.equal(nextStep(order({ status: "ready" }))?.label, "Dispatch");
+assert.equal(nextStep(order({ status: "ready" }))?.label, "Send it out");
+assert.equal(nextStep(order({ status: "ready", deliveryMethod: "collect" })), null, "the customer comes for it");
+assert.equal(nextStep(order({ status: "ready", odosCollects: true })), null, "an ODOS rider comes for it");
 assert.equal(nextStep(order({ status: "ready", delivery: delivery("en_route_to_pickup") })), null);
 assert.equal(nextStep(order({ status: "out_for_delivery" })), null);
 const back = order({ status: "out_for_delivery", deliveryStatus: "rescheduled", delivery: delivery("returned") });
@@ -78,6 +90,12 @@ assert.deepEqual(
 const now = Date.parse("2026-01-01T12:00:00Z");
 assert.ok(isVendorOrderOverdue(order({ paidAt: "2026-01-01T11:15:00Z" }), now));
 assert.ok(!isVendorOrderOverdue(order({ paidAt: "2026-01-01T11:16:00Z", placedAt: "2026-01-01T09:00:00Z" }), now));
+assert.ok(asksWhenReady(order({})) && asksWhenReady(order({ status: "confirmed" })));
+assert.ok(!asksWhenReady(order({ status: "confirmed", readyBy: "2026-01-01T13:00:00Z" })));
+assert.deepEqual(["2026-01-01", "2026-01-02", "2026-01-05"].map((day) => dayName(day, now)), ["today", "tomorrow", "Monday 5 Jan"]);
+assert.equal(deliveryText(order({ deliveryMethod: "standard", deliverOn: "2026-01-02" }), now), "Day delivery, tomorrow");
+assert.equal(deliveryText(order({ deliveryMethod: "same_day", deliverOn: "2026-01-01", status: "delivered" }), now), "Fast delivery");
+assert.equal(vendorOrderStatusLabel(order({ deliveryMethod: "collect", status: "ready" })), "Ready to collect");
 assert.equal(formatElapsed(61), "1 hour 1 minute");
 assert.equal(formatElapsed(26 * 60), "1 day 2 hours");
 

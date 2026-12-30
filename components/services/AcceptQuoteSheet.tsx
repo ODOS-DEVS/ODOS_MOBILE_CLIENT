@@ -93,7 +93,7 @@ export function AcceptQuoteSheet({
       <DayStrip
         days={days}
         value={day}
-        inset={20}
+        inset={24}
         onChange={(next) => {
           setDay(next);
           setStartAt(null);

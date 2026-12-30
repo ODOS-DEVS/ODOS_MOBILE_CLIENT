@@ -47,7 +47,7 @@ export function LiveRider({ order, delivery, onStep }: Props & { onStep: () => v
         }}
       >
         {riderIsReturning(status) ? <ConfirmReturn order={order} /> : null}
-        {riderIsComingToShop(status) ? (
+        {riderIsComingToShop(status) && !order.odosCollects ? (
           <Button full variant="outline" icon="refresh-cw" label="Ask for another rider" onPress={() => setChanging(true)} />
         ) : null}
       </LiveDelivery>

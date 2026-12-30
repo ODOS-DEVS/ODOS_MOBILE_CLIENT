@@ -1,120 +1,139 @@
-import { Badge, type BadgeTone } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { OrderPath } from "@/components/orders/OrderPath";
 import { formatMoney } from "@/components/ui/formatMoney";
-import { Icon, type IconName } from "@/components/ui/Icon";
+import { Icon } from "@/components/ui/Icon";
 import { Media } from "@/components/ui/Media";
 import { Press } from "@/components/ui/Press";
 import { Txt } from "@/components/ui/Txt";
-import { radius } from "@/constants/theme";
+import { cloth, radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { Order } from "@/hooks/useOrders";
+import { stageOf } from "@/utils/orderArrival";
+import { onDay } from "@/utils/orderDates";
 import { resolveOrderItemImageSource } from "@/utils/orderImages";
-import { orderStateCopy, type OrderTone } from "@/utils/orderState";
+import { isOrderDelivered, isOrderLive, orderStateCopy } from "@/utils/orderState";
+import { isCollect, orderView } from "@/utils/orderView";
 import { router } from "expo-router";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
-const STATE: Record<OrderTone, [tone: BadgeTone, icon: IconName]> = {
-  pending: ["neutral", "clock"],
-  active: ["accent", "truck"],
-  good: ["success", "circle-check"],
-  warning: ["warning", "triangle-alert"],
-  dead: ["neutral", "circle-x"],
-};
+const openOrder = (order: Order) =>
+  router.push({ pathname: "/(root)/screens/profileScreens/orders/[orderId]", params: { orderId: order.id } });
 
-function placedOn(iso: string) {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime())
-    ? null
-    : date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+/** "Orange dress and 2 more" */
+function contents(order: Order) {
+  const [first, ...rest] = order.items;
+  if (!first) return `Order ${order.order_number}`;
+  return rest.length ? `${first.title} and ${rest.length} more` : first.title;
 }
 
-/** The state of an order in one badge, from the same words as its own page. */
-export function OrderStateBadge({ order }: { order: Order }) {
-  const { label, tone } = orderStateCopy(order);
-  const [look, icon] = STATE[tone];
-  return <Badge label={label} tone={look} icon={icon} />;
+/** One order in a list: a field of colour while it is on its way, a quiet line once it is over. */
+export default function OrderCard({ order }: { order: Order }) {
+  return isOrderLive(order) ? <LiveOrder order={order} /> : <PastOrder order={order} />;
 }
 
-/** One order in a list. */
-export default function OrderCard({ order, onPress, onTrack }: { order: Order; onPress?: () => void; onTrack?: () => void }) {
-  const { colors } = useTheme();
-  const shown = order.items.slice(0, 4);
+function LiveOrder({ order }: { order: Order }) {
+  const { packages } = orderView(order);
+  const stage = stageOf(order, packages);
+  const { fill, ink } = cloth[stage.cloth];
+  const color = { color: ink };
+  const arrived = packages.filter((pkg) => pkg.status === "delivered").length;
+  const under = stage.when ?? (arrived ? `${arrived} of ${packages.length} parts have arrived` : stage.detail);
+  const shown = order.items.slice(0, 3);
   const rest = order.items.length - shown.length;
-  const placed = placedOn(order.placed_at);
-  const ring = { borderColor: colors.surface };
-  const open = () =>
-    router.push({ pathname: "/(root)/screens/profileScreens/orders/[orderId]" as any, params: { orderId: order.id } });
 
   return (
-    <View style={[styles.card, { borderColor: colors.line, backgroundColor: colors.surface }]}>
-      <Press
-        sink={0.99}
-        onPress={onPress ?? open}
-        style={styles.open}
-        accessibilityLabel={`Order ${order.order_number}, ${orderStateCopy(order).label}, ${formatMoney(order.total_amount)}`}
-        accessibilityHint="Opens the order"
-      >
-        <View style={styles.top}>
-          <View style={styles.names}>
-            <Txt weight="semibold">Order {order.order_number}</Txt>
-            {placed ? (
-              <Txt variant="small" color="muted">
-                Placed {placed}
-              </Txt>
-            ) : null}
-          </View>
-          <OrderStateBadge order={order} />
-        </View>
-        <View style={styles.bottom}>
-          <View style={styles.photos}>
-            {shown.map((item, index) => (
-              <Media
-                key={item.id ?? index}
-                source={resolveOrderItemImageSource(item)}
-                name={item.title}
-                width={42}
-                style={[styles.photo, ring, index ? styles.overlap : null]}
-              />
-            ))}
-            {rest > 0 ? (
-              <View style={[styles.photo, styles.overlap, styles.rest, ring, { backgroundColor: colors.surfaceMuted }]}>
-                <Txt variant="caption" weight="medium" tabular>
-                  +{rest}
-                </Txt>
-              </View>
-            ) : null}
-          </View>
-          <View style={styles.total}>
-            <Txt weight="semibold" tabular>
-              {formatMoney(order.total_amount)}
+    <Press
+      sink={0.98}
+      onPress={() => openOrder(order)}
+      accessibilityLabel={`${stage.headline}. ${under ?? ""} ${contents(order)}, ${formatMoney(order.total_amount)}`}
+      accessibilityHint="Opens the order"
+      style={[styles.live, { backgroundColor: fill }]}
+    >
+      <View style={styles.inset}>
+        <View style={styles.photos}>
+          {shown.map((item, index) => (
+            <Media
+              key={item.id ?? index}
+              source={resolveOrderItemImageSource(item)}
+              name={item.title}
+              width={60}
+              style={[styles.photo, { borderColor: fill }, index ? styles.overlap : null]}
+            />
+          ))}
+          {rest > 0 ? (
+            <Txt variant="label" weight="bold" style={[color, styles.rest]}>
+              +{rest}
             </Txt>
-            <Icon name="chevron-right" size={16} color={colors.muted} />
+          ) : null}
+          <View style={styles.grow} />
+          <View style={[styles.go, { backgroundColor: ink }]}>
+            <Icon name="arrow-right" size={20} color={fill} strokeWidth={2.6} />
           </View>
         </View>
-      </Press>
-      {onTrack ? (
-        <View style={[styles.track, { borderTopColor: colors.line }]}>
-          <Txt variant="label" style={styles.names}>
-            Your rider is on the way
+        <View style={styles.words}>
+          <Txt variant="title" accessibilityRole="text" maxFontSizeMultiplier={1.4} style={color}>
+            {stage.headline}
           </Txt>
-          <Button label="Track" icon="map-pin" size="sm" accessibilityLabel={`Track order ${order.order_number}`} onPress={onTrack} />
+          {under ? (
+            <Txt weight="semibold" style={color}>
+              {under}
+            </Txt>
+          ) : null}
         </View>
-      ) : null}
-    </View>
+      </View>
+      {stage.step === null ? null : <OrderPath step={stage.step} on={stage.cloth} collecting={isCollect(order)} still swing={9} />}
+    </Press>
+  );
+}
+
+function PastOrder({ order }: { order: Order }) {
+  const { colors } = useTheme();
+  const arrived = isOrderDelivered(order);
+  const { label, tone } = orderStateCopy(order);
+  const [first, second] = order.items;
+  const state = arrived ? `${label} ${onDay(order.delivered_at)}`.trim() : label;
+  return (
+    <Press
+      sink={0.99}
+      onPress={() => openOrder(order)}
+      accessibilityLabel={`${contents(order)}. ${state}. ${formatMoney(order.total_amount)}`}
+      accessibilityHint="Opens the order"
+      style={styles.past}
+    >
+      <View>
+        {second ? <View style={[styles.pile, { backgroundColor: colors.line }]} /> : null}
+        <Media source={first ? resolveOrderItemImageSource(first) : null} name={first?.title ?? "Order"} width={68} style={[styles.thumb, arrived ? null : styles.faded]} />
+      </View>
+      <View style={styles.names}>
+        <Txt weight="semibold" numberOfLines={2} style={styles.name}>
+          {contents(order)}
+        </Txt>
+        <Txt variant="small" color={tone === "warning" ? "warning" : "muted"}>
+          {state}
+        </Txt>
+      </View>
+      <Txt variant="label" weight="bold" tabular color={arrived ? "foreground" : "muted"}>
+        {formatMoney(order.total_amount)}
+      </Txt>
+    </Press>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius.lg },
-  open: { padding: 16, gap: 16 },
-  top: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: 8 },
-  names: { flexGrow: 1, flexShrink: 1 },
-  bottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  photos: { flexDirection: "row", flexShrink: 1 },
-  photo: { width: 42, height: 42, borderRadius: 21, borderWidth: 2 },
-  overlap: { marginLeft: -10 },
-  rest: { alignItems: "center", justifyContent: "center" },
-  total: { flexDirection: "row", alignItems: "center", gap: 6 },
-  track: { flexDirection: "row", alignItems: "center", gap: 12, borderTopWidth: 1, paddingHorizontal: 16, paddingVertical: 12 },
+  live: { borderRadius: radius.xl, borderCurve: "continuous", overflow: "hidden", paddingTop: 18, paddingBottom: 18, gap: 14 },
+  inset: { paddingHorizontal: 20, gap: 14 },
+  photos: { flexDirection: "row", alignItems: "center" },
+  photo: { width: 60, height: 60, borderRadius: 20, borderWidth: 3 },
+  overlap: { marginLeft: -16 },
+  rest: { marginLeft: 8 },
+  grow: { flex: 1 },
+  go: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  words: { gap: 3 },
+  past: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 84, paddingVertical: 8 },
+  thumb: { width: 68, height: 68, borderRadius: radius.md },
+  // A second photo's edge, for an order with more than one thing in it.
+  pile: { position: "absolute", left: 6, top: -5, width: 56, height: 40, borderRadius: radius.md },
+  faded: { opacity: 0.55 },
+  names: { flex: 1, minWidth: 0, gap: 3 },
+  name: { lineHeight: 20, letterSpacing: -0.2 },
 });

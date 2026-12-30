@@ -4,12 +4,13 @@ import { AtAGlance } from "@/components/services/AtAGlance";
 import { MeetProvider } from "@/components/services/MeetProvider";
 import { PackagePlans } from "@/components/services/PackagePlans";
 import { ProviderAway } from "@/components/services/ProviderAway";
-import { ServiceHeader, ServiceHero, openProvider, useHeroHeight } from "@/components/services/ServiceHero";
+import { openProvider, ProofNumbers, ProviderCard, ServiceHeader, ServiceHero, useHeroHeight } from "@/components/services/ServiceHero";
 import { ServiceRail } from "@/components/services/ServiceRail";
 import { ServiceReviews } from "@/components/services/ServiceReviews";
 import { Steps, type StepWords } from "@/components/services/Steps";
 import { WorkGallery } from "@/components/services/WorkGallery";
-import { Badge, BottomBar, Button, EmptyState, ErrorState, formatMoney, ScreenHeader, SectionHeader, Skeleton, Txt } from "@/components/ui";
+import { Badge, BottomBar, Button, EmptyState, ErrorState, formatMoney, Icon, ScreenHeader, SectionHeader, Skeleton, Txt } from "@/components/ui";
+import { cloth, radius } from "@/constants/theme";
 import { useAnimatedValue } from "@/components/ui/motion";
 import { useTheme } from "@/context/ThemeContext";
 import { useProviderAway } from "@/hooks/useProviderAway";
@@ -17,7 +18,6 @@ import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { useService, useServiceList } from "@/hooks/useServices";
 import { useResponsive } from "@/styles/responsive";
 import type { ServiceDetail } from "@/types/service";
-import { cancellationTermsText } from "@/utils/bookingTerms";
 import { CachedFetchError } from "@/utils/fetchCache";
 import { isQuoted } from "@/utils/serviceBookings";
 import { formatDuration } from "@/utils/serviceDuration";
@@ -123,7 +123,6 @@ function ServicePage({ service }: { service: ServiceDetail }) {
   const quoted = isQuoted(service);
   const chosen = service.packages.find((pack) => pack.id === packageId) ?? null;
   const price = servicePriceParts(service);
-  const terms = cancellationTermsText({ freeHours: service.cancellationFreeHours, feePercent: service.cancellationFeePercent });
   const extras = service.addons.filter((addon) => addon.isActive);
   const besidePrice = quoted ? "It’s free to ask" : service.paymentTiming === "upfront" ? "Held by ODOS until it’s done" : "Nothing to pay upfront";
 
@@ -158,87 +157,98 @@ function ServicePage({ service }: { service: ServiceDetail }) {
         })}
         contentContainerStyle={styles.content}
       >
-        <ServiceHero service={service} inset={horizontalPadding} />
+        <ServiceHero service={service} />
 
         <View style={[wide, styles.main]}>
           <View style={styles.intro}>
             <Txt variant="title">{service.title}</Txt>
             <View style={styles.badges}>
-              {service.bookingType === "instant" && !quoted ? <Badge label="Book instantly" tone="success" icon="zap" /> : <Badge label={quoted ? "Quote first" : "By request"} />}
+              {service.bookingType === "instant" && !quoted ? <Badge label="Book instantly" tone="warning" icon="zap" /> : <Badge label={quoted ? "Price for your job" : "By request"} />}
               {service.durationMinutes ? <Badge label={formatDuration(service.durationMinutes)} icon="clock" /> : null}
             </View>
-            {service.summary ? <Txt color="muted">{service.summary}</Txt> : null}
           </View>
 
+          <View style={styles.who}>
+            <ProviderCard service={service} />
+            <ProofNumbers provider={provider} rating={service.rating} reviews={service.reviewCount} />
+          </View>
           {onBreak.away ? <ProviderAway name={providerName} message={onBreak.message} /> : null}
-          <AtAGlance service={service} />
-          {service.description ? (
-            <View>
-              <SectionHeader title="About this service" style={styles.tight} />
-              <Txt selectable>{service.description}</Txt>
+
+          {service.summary || service.description ? (
+            <View style={styles.block}>
+              {service.summary ? <Txt weight="semibold">{service.summary}</Txt> : null}
+              {service.description && service.description !== service.summary ? <Txt selectable>{service.description}</Txt> : null}
             </View>
           ) : null}
 
           <PackagePlans packages={service.packages} chosen={packageId} onChoose={setPackageId} />
-
-          <View>
-            <SectionHeader title="How booking works" />
-            <Steps steps={stepsFor(service, providerName)} />
-          </View>
-
-          {extras.length ? (
-            <View>
-              <SectionHeader title="Extras" description="Add these when you book." style={styles.tight} />
-              {extras.map((addon) => (
-                <View key={addon.id} style={[styles.extra, { borderBottomColor: colors.line }]}>
-                  <View style={styles.fill}>
-                    <Txt variant="label">{addon.name}</Txt>
-                    {addon.description ? (
-                      <Txt variant="small" color="muted">
-                        {addon.description}
-                      </Txt>
-                    ) : null}
-                  </View>
-                  <Txt variant="label" tabular>
-                    {formatMoney(addon.price)}
-                  </Txt>
-                </View>
-              ))}
-            </View>
-          ) : null}
-
-          {service.requirementsNote ? (
-            <View>
-              <SectionHeader title="What the provider needs from you" style={styles.tight} />
-              <Txt>{service.requirementsNote}</Txt>
-            </View>
-          ) : null}
-          {service.cancellationPolicy || terms ? (
-            <View style={styles.block}>
-              <SectionHeader title="Cancellation" style={styles.flush} />
-              {terms ? <Txt>{terms}</Txt> : null}
-              {service.cancellationPolicy ? <Txt color="muted">{service.cancellationPolicy}</Txt> : null}
-            </View>
-          ) : null}
         </View>
 
         {gallery.length ? (
-          <View
-            style={styles.gallery}
-            onLayout={(event) => setGalleryAt(event.nativeEvent.layout.y)}
-          >
+          <View style={styles.gallery} onLayout={(event) => setGalleryAt(event.nativeEvent.layout.y)}>
             <WorkGallery items={gallery} providerName={providerName} inset={horizontalPadding} seen={gallerySeen} />
           </View>
         ) : null}
 
         <View style={[wide, styles.main, styles.last]}>
-          <MeetProvider service={service} />
-          <View style={styles.block}>
-            <SectionHeader title="Not sure yet?" description="Tell them about the job and they can answer with a price, or just write to them." style={styles.flush} />
-            {quoted ? null : <Button label="Ask before you book" variant="outline" onPress={() => goTo("quote")} />}
-            <Button label="Send a message" icon="message-circle" variant={quoted ? "outline" : "ghost"} disabled={!provider} onPress={message} />
+          <View>
+            <SectionHeader title="Good to know" />
+            <AtAGlance service={service} />
           </View>
+
+          <View style={[styles.promise, { backgroundColor: cloth.leaf.fill }]}>
+            <Icon name="shield-check" size={34} strokeWidth={2} color={cloth.leaf.ink} />
+            <Txt variant="title" style={{ color: cloth.leaf.ink }}>
+              {service.paymentTiming === "upfront" ? "Paid only when the job is done" : "Nothing to pay upfront"}
+            </Txt>
+            <View style={styles.steps}>
+              <Steps steps={stepsFor(service, providerName)} ink={cloth.leaf.ink} paper={cloth.leaf.fill} />
+            </View>
+          </View>
+
+          {extras.length ? (
+            <View>
+              <SectionHeader title="Extras you can add" />
+              <View style={styles.extras}>
+                {extras.map((addon) => (
+                  <View key={addon.id} style={styles.extra}>
+                    <View style={styles.fill}>
+                      <Txt weight="semibold">{addon.name}</Txt>
+                      {addon.description ? (
+                        <Txt variant="small" color="muted">
+                          {addon.description}
+                        </Txt>
+                      ) : null}
+                    </View>
+                    <Txt weight="bold" tabular>
+                      {formatMoney(addon.price)}
+                    </Txt>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          {service.requirementsNote ? (
+            <View>
+              <SectionHeader title="What they need from you" style={styles.tight} />
+              <Txt>{service.requirementsNote}</Txt>
+            </View>
+          ) : null}
+          {service.cancellationPolicy ? (
+            <View>
+              <SectionHeader title="If you cancel" style={styles.tight} />
+              <Txt>{service.cancellationPolicy}</Txt>
+            </View>
+          ) : null}
+
+          <MeetProvider service={service} />
           <ServiceReviews serviceId={service.id} rating={service.rating} count={service.reviewCount} />
+          <View style={styles.block}>
+            <SectionHeader title="Not sure yet?" style={styles.flush} />
+            <Button full size="lg" label="Send a message" icon="message-circle" variant="outline" disabled={!provider} onPress={message} />
+            {quoted ? null : <Button full label="Ask for a price for your job" variant="ghost" onPress={() => goTo("quote")} />}
+          </View>
         </View>
 
         {others.length && provider ? (
@@ -252,7 +262,7 @@ function ServicePage({ service }: { service: ServiceDetail }) {
             <Txt variant="small" color="muted" numberOfLines={1}>
               {chosen ? chosen.name : (price.before ?? besidePrice)}
             </Txt>
-            <Txt variant="subheading" tabular numberOfLines={2}>
+            <Txt variant="heading" accessibilityRole="none" weight="extrabold" tabular numberOfLines={2}>
               {chosen ? formatMoney(chosen.price) : price.amount}
               {!chosen && price.after ? <Txt variant="small" color="muted">{` ${price.after}`}</Txt> : null}
             </Txt>
@@ -260,7 +270,7 @@ function ServicePage({ service }: { service: ServiceDetail }) {
           {onBreak.away && !quoted ? (
             <Button size="lg" variant="outline" label="Unavailable" disabled />
           ) : (
-            <Button size="lg" variant="accent" label={quoted ? "Request a quote" : "Book now"} onPress={() => goTo(quoted ? "quote" : "book")} />
+            <Button size="lg" variant="accent" label={quoted ? "Ask for a price" : "Book"} onPress={() => goTo(quoted ? "quote" : "book")} style={styles.go} />
           )}
         </BottomBar>
       </View>
@@ -273,13 +283,18 @@ const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   loading: { padding: 20, gap: 14 },
   content: { paddingBottom: 40 },
-  main: { gap: 36, paddingTop: 22 },
-  last: { paddingBottom: 40 },
+  main: { gap: 34, paddingTop: 10 },
+  last: { paddingTop: 40, paddingBottom: 40 },
   intro: { gap: 10 },
+  who: { gap: 18 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  tight: { marginBottom: 8 },
+  tight: { marginBottom: 6 },
   flush: { marginBottom: 0 },
   block: { gap: 10 },
-  extra: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 52, paddingVertical: 10, borderBottomWidth: 1 },
-  gallery: { marginTop: 40, marginBottom: 16, width: "100%", maxWidth: 720, alignSelf: "center" },
+  promise: { borderRadius: radius.xl, borderCurve: "continuous", padding: 24, gap: 12 },
+  steps: { marginTop: 12 },
+  extras: { gap: 16 },
+  extra: { flexDirection: "row", alignItems: "center", gap: 16 },
+  gallery: { marginTop: 40, width: "100%", maxWidth: 720, alignSelf: "center" },
+  go: { minWidth: 140 },
 });

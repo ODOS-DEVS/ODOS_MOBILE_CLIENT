@@ -20,6 +20,13 @@ const SHOP_REPLIES = [
   "Thanks for writing. How can I help?",
 ];
 
+/** Ways to start, for someone who only wants to know one thing. */
+const FIRST_WORDS = {
+  product: ["Is this still available?", "What’s your best price?", "How soon can I get it?"],
+  service: ["When are you free?", "What does the price cover?", "Do you come to me?"],
+  shop: ["Are you open today?", "Do you deliver to me?", "What’s new in the shop?"],
+} as const;
+
 type Params = {
   /** The store's id. */
   vendorId?: string;
@@ -103,7 +110,7 @@ export default function StoreChatScreen() {
             ? { title: "No messages yet", message: "What this shopper writes will show here." }
             : { title: "Say hello", message: `Ask ${name} about stock, sizes or delivery. The answer comes back here.` }
         }
-        replies={selling ? SHOP_REPLIES : undefined}
+        replies={selling ? SHOP_REPLIES : conversation.messages.length ? undefined : FIRST_WORDS[serviceId || thread?.service ? "service" : productId || thread?.product ? "product" : "shop"]}
         blocked={
           thread && !thread.canMessage ? (
             <BlockedLine name={name} myBlockId={thread.myBlockId} onBlockChange={reload} />
@@ -129,15 +136,15 @@ function About({ thread }: { thread: ChatThread | undefined }) {
             : { pathname: "/(root)/screens/[id]", params: { id } },
         )
     : undefined;
-  const look = [styles.about, { backgroundColor: colors.surface, borderBottomColor: colors.line }];
+  const look = [styles.about, { backgroundColor: colors.surfaceMuted }];
   const about = (
     <>
-      <Media source={item.imageUrl} name={item.title} width={44} style={styles.photo} />
+      <Media source={item.imageUrl} name={item.title} width={52} style={styles.photo} />
       <View style={styles.words}>
         <Txt variant="caption" color="muted">
           {service ? "About this service" : "About this product"}
         </Txt>
-        <Txt variant="label" numberOfLines={1}>
+        <Txt variant="label" weight="bold" numberOfLines={1}>
           {item.title}
         </Txt>
       </View>
@@ -155,7 +162,7 @@ function About({ thread }: { thread: ChatThread | undefined }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  about: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1 },
-  photo: { width: 44, height: 44, borderRadius: radius.md },
+  about: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginBottom: 4, padding: 8, paddingRight: 14, borderRadius: radius.lg, borderCurve: "continuous" },
+  photo: { width: 52, height: 52, borderRadius: radius.md },
   words: { flex: 1, minWidth: 0 },
 });

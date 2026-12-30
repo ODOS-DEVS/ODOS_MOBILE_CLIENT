@@ -1,6 +1,5 @@
 import { Icon, IconButton } from "@/components/ui";
 import Fonts from "@/constants/Fonts";
-import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import React from "react";
 import { StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
@@ -11,17 +10,19 @@ export function SearchBox({
   onChange,
   placeholder,
   label,
+  autoFocus,
   style,
 }: {
   value: string;
   onChange: (text: string) => void;
   placeholder: string;
   label: string;
+  autoFocus?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors, isDark } = useTheme();
   return (
-    <View style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.line }, style]}>
+    <View style={[styles.box, { backgroundColor: colors.surfaceMuted }, style]}>
       <Icon name="search" size={18} color={colors.muted} />
       <TextInput
         value={value}
@@ -29,6 +30,7 @@ export function SearchBox({
         placeholder={placeholder}
         placeholderTextColor={colors.placeholder}
         accessibilityLabel={label}
+        autoFocus={autoFocus}
         autoCorrect={false}
         autoCapitalize="none"
         returnKeyType="search"
@@ -42,7 +44,7 @@ export function SearchBox({
 }
 
 const styles = StyleSheet.create({
-  box: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 14 },
+  box: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, borderRadius: 18, borderCurve: "continuous", paddingHorizontal: 16 },
   // Under 16 the browser zooms into the field.
   input: { flex: 1, minWidth: 0, paddingVertical: 10, paddingHorizontal: 0, fontFamily: Fonts.regular, fontSize: 16 },
   clear: { marginRight: -10 },

@@ -86,7 +86,7 @@ export function AssignSheet({ open, onClose, booking, onAssigned }: { open: bool
         team.error ? <ErrorState compact error={team.error} onRetry={() => void team.refresh()} retrying={team.isRefreshing} /> : <RowSkeleton />
       ) : people.length ? (
         <ChoiceGroup title="Your team" titleHidden>
-          <Choice first label="Not decided yet" picked={current === null} onPick={() => void choose(null)} />
+          <Choice label="Not decided yet" picked={current === null} onPick={() => void choose(null)} />
           {people.map((member) => (
             <Choice key={member.id} label={member.fullName} detail={member.roleTitle ?? undefined} picked={member.id === current} onPick={() => void choose(member.id)} />
           ))}

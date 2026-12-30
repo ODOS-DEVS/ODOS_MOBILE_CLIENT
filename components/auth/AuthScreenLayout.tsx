@@ -42,7 +42,7 @@ type AuthScreenLayoutProps = {
  * short and the keyboard covers the button.
  */
 export default function AuthScreenLayout({ place, title, subtitle, onBack, corner, children, action, footer }: AuthScreenLayoutProps) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const typing = useKeyboardOpen();
@@ -70,7 +70,9 @@ export default function AuthScreenLayout({ place, title, subtitle, onBack, corne
   }, [reduced, rise]);
   const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - rise.value) * 70 }] }));
   const ball = useAnimatedStyle(() => ({ transform: [{ scale: 0.5 + rise.value * 0.5 }] }));
-  const ballSize = Math.min(width * 0.62, 280);
+  // It hangs in the corner and ends where the title starts, so it is never behind words.
+  const ballSize = Math.min(width * 0.46, 200);
+  const ballTop = insets.top + 58 - ballSize;
 
   // On the smallest phones the form matters more than the line above it.
   const line = short && !wide && corner ? null : subtitle;
@@ -91,7 +93,7 @@ export default function AuthScreenLayout({ place, title, subtitle, onBack, corne
         >
           <Animated.View
             pointerEvents="none"
-            style={[{ position: "absolute", right: -ballSize * 0.32, top: -ballSize * 0.24, width: ballSize, height: ballSize, borderRadius: ballSize / 2, backgroundColor: soft }, ball]}
+            style={[{ position: "absolute", right: -ballSize * 0.26, top: ballTop, width: ballSize, height: ballSize, borderRadius: ballSize / 2, backgroundColor: soft }, ball]}
           />
           <View style={styles.head}>
             <Txt variant="hero" maxFontSizeMultiplier={1.2} style={[{ color: ink }, short || typing ? styles.shortTitle : null]}>
@@ -158,19 +160,17 @@ export default function AuthScreenLayout({ place, title, subtitle, onBack, corne
         </Animated.View>
       </View>
 
-      {
-        <View
-          pointerEvents="box-none"
-          style={[
-            styles.corners,
-            { top: insets.top + 8, left: insets.left + gutter, right: wide ? undefined : insets.right + gutter },
-            wide && { width: width * 0.4 - 28 },
-          ]}
-        >
-          {onBack ? <IconButton icon="arrow-left" label="Back" variant="overlay" onPress={onBack} /> : <Wordmark size={27} ink={ink} dot={place === "shop" ? "#ffffff" : undefined} />}
-          {typing && !wide ? null : corner}
-        </View>
-      }
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.corners,
+          { top: insets.top + 6, left: insets.left + gutter, right: wide ? undefined : insets.right + gutter },
+          wide && { width: width * 0.4 - 28 },
+        ]}
+      >
+        {onBack ? <IconButton icon="arrow-left" label="Back" variant="overlay" onPress={onBack} /> : <Wordmark size={27} ink={ink} dot={place === "shop" ? colors.onImage : undefined} />}
+        {typing && !wide ? null : corner}
+      </View>
     </KeyboardAvoidingView>
   );
 }

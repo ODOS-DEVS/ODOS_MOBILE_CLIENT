@@ -1,5 +1,6 @@
-import { Button, EmptyState, IconButton, Press, RowSkeleton, Segmented, Txt } from "@/components/ui";
+import { Button, EmptyState, Icon, IconButton, Press, RowSkeleton, Segmented, Txt, type IconName } from "@/components/ui";
 import { SellerScreen, useSellerBottom } from "@/components/vendor/SellerScreen";
+import { cloth, type ClothName } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useActivityFeed, type ActivityItem } from "@/hooks/useActivityFeed";
 import { useResponsive } from "@/styles/responsive";
@@ -7,6 +8,24 @@ import { isSellerNotification } from "@/utils/sellerNotifications";
 import { router, useFocusEffect } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
+
+/** The first that fits: what the notice is about, as a picture. */
+const LOOKS: [words: RegExp, icon: IconName, tone: ClothName][] = [
+  [/withdraw|payout|payment|wallet|commission|refund/, "banknote", "leaf"],
+  [/stock|inventory/, "boxes", "rose"],
+  [/review/, "star", "maize"],
+  [/voucher|campaign|flash/, "ticket", "rose"],
+  [/order|deliver|return/, "shopping-bag", "sky"],
+  [/product/, "package", "sky"],
+];
+const lookOf = (kind: string) => LOOKS.find(([words]) => words.test(kind)) ?? ([/./, "bell", "maize"] as const);
+
+/** "Today", "Yesterday" or "Earlier": where a notice sits in the list. */
+function dayOf(iso: string) {
+  const midnight = new Date().setHours(0, 0, 0, 0);
+  const at = Date.parse(iso);
+  return at >= midnight ? "Today" : at >= midnight - 86_400_000 ? "Yesterday" : "Earlier";
+}
 
 /** Orders, payouts, stock and reviews: everything ODOS has told this shop. */
 export default function VendorNotificationsScreen() {
@@ -44,7 +63,7 @@ export default function VendorNotificationsScreen() {
   };
 
   return (
-    <SellerScreen title="Notifications" actions={<IconButton icon="settings" label="Choose what ODOS tells you" onPress={() => router.push("/vendor/settings" as never)} />}>
+    <SellerScreen actions={<IconButton icon="settings" variant="soft" label="Choose what ODOS tells you" onPress={() => router.push("/vendor/settings" as never)} />}>
       <FlatList
         data={rows}
         keyExtractor={(item) => item.id}
@@ -55,19 +74,20 @@ export default function VendorNotificationsScreen() {
           if (hasMoreActivity && !isLoadingMore) void loadMoreActivity();
         }}
         ListHeaderComponent={
-          mine.length ? (
             <View style={[styles.head, { paddingHorizontal: horizontalPadding }]}>
+              <Txt variant="title">Notifications</Txt>
+              {mine.length ? (
               <Segmented
                 options={[
                   { value: "all", label: "All" },
-                  { value: "unread", label: unread.length ? `Unread (${unread.length})` : "Unread" },
+                  { value: "unread", label: "Unread", count: unread.length },
                 ]}
                 value={show}
                 onChange={setShow}
               />
+              ) : null}
               {unread.length ? <Button label="Mark all read" size="sm" variant="ghost" loading={marking} onPress={() => void markAll()} style={styles.mark} /> : null}
             </View>
-          ) : undefined
         }
         ListEmptyComponent={
           feed.isInitialLoading || searching ? (
@@ -91,34 +111,46 @@ export default function VendorNotificationsScreen() {
             </View>
           ) : undefined
         }
-        renderItem={({ item }) => (
-          <Press
-            onPress={() => open(item)}
-            sink={0.99}
-            accessibilityLabel={`${item.isRead ? "" : "Unread. "}${item.title}. ${item.body}. ${item.relativeTime}`}
-            style={[styles.row, { paddingHorizontal: horizontalPadding, borderBottomColor: colors.line, backgroundColor: item.isRead ? undefined : colors.surfaceMuted }]}
-          >
-            <View style={styles.words}>
-              <Txt weight={item.isRead ? "medium" : "semibold"}>{item.title}</Txt>
-              <Txt variant="label" weight="regular" color={item.isRead ? "muted" : "foreground"}>
-                {item.body}
-              </Txt>
-              <Txt variant="small" color="muted">
-                {item.relativeTime}
-              </Txt>
+        renderItem={({ item, index }) => {
+          const [, icon, tone] = lookOf(item.kind);
+          const day = dayOf(item.occurredAt);
+          const first = index === 0 || dayOf(rows[index - 1].occurredAt) !== day;
+          return (
+            <View style={{ paddingHorizontal: horizontalPadding }}>
+              {first ? (
+                <Txt variant="subheading" accessibilityRole="header" style={styles.day}>
+                  {day}
+                </Txt>
+              ) : null}
+              <Press onPress={() => open(item)} sink={0.99} accessibilityLabel={`${item.isRead ? "" : "Unread. "}${item.title}. ${item.body}. ${item.relativeTime}`} style={styles.row}>
+                <View style={[styles.picture, { backgroundColor: item.isRead ? colors.surfaceMuted : cloth[tone].fill }]}>
+                  <Icon name={icon} size={20} color={item.isRead ? colors.muted : cloth[tone].ink} />
+                </View>
+                <View style={styles.words}>
+                  <Txt weight={item.isRead ? "medium" : "bold"}>{item.title}</Txt>
+                  <Txt variant="label" weight="regular" color={item.isRead ? "muted" : "foreground"}>
+                    {item.body}
+                  </Txt>
+                  <Txt variant="small" color="muted">
+                    {item.relativeTime}
+                  </Txt>
+                </View>
+                {item.isRead ? null : <View style={[styles.dot, { backgroundColor: colors.accent }]} />}
+              </Press>
             </View>
-            {item.isRead ? null : <View style={[styles.dot, { backgroundColor: colors.accent }]} />}
-          </Press>
-        )}
+          );
+        }}
       />
     </SellerScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { gap: 6, paddingTop: 8, paddingBottom: 10 },
+  head: { gap: 12, paddingTop: 8, paddingBottom: 6 },
+  day: { marginTop: 14, marginBottom: 4 },
+  picture: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" },
   mark: { alignSelf: "flex-end", marginRight: -12 },
-  row: { flexDirection: "row", gap: 12, paddingVertical: 14, borderBottomWidth: 1 },
+  row: { flexDirection: "row", gap: 14, paddingVertical: 12 },
   words: { flex: 1, minWidth: 0, gap: 3 },
-  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 7 },
+  dot: { width: 10, height: 10, borderRadius: 5, marginTop: 6 },
 });

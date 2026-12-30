@@ -17,8 +17,8 @@ export function HomeNewArrivals({ config, inset }: HomeSectionProps) {
     <HomeSection
       config={config}
       inset={inset}
-      title="New arrivals"
-      actionLabel="All products"
+      title="Just in"
+      actionLabel="See all"
       onAction={() => router.push("/(root)/screens/new-products")}
     >
       <ProductShelf

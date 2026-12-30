@@ -1,10 +1,11 @@
+import { Awning } from "@/components/brand/Awning";
 import { closedWords, deliveryWords, openStore } from "@/components/cards/StoreCard";
 import { FilterBar } from "@/components/catalog/FilterBar";
-import { PageIntro } from "@/components/catalog/PageIntro";
+import { PageBar, PageIntro } from "@/components/catalog/PageIntro";
 import { ProductList } from "@/components/catalog/ProductList";
 import SearchField from "@/components/search/SearchField";
-import { Button, Icon, Media, Press, ScreenHeader, Txt } from "@/components/ui";
-import { radius } from "@/constants/theme";
+import { Button, Icon, Media, Press, Txt } from "@/components/ui";
+import { clothFor, radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useMarkets, useStores, type StoreItem } from "@/hooks/useCommerce";
 import { useInfiniteCatalogProducts } from "@/hooks/useInfiniteCatalogProducts";
@@ -16,9 +17,10 @@ import { router, useLocalSearchParams } from "expo-router";
 import React, { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
+const STALL = 92;
 const NO_STORES: ReadonlySet<string> = new Set();
 
-/** A row of stalls. The one being looked at has a ring; a closed one is faded. */
+/** A row of stalls, each under its own awning. The one being looked at stands taller; a closed one is faded. */
 function Stalls({ stores, chosen, inset, onPick }: { stores: StoreItem[]; chosen: string; inset: number; onPick: (id: string) => void }) {
   const { colors } = useTheme();
   return (
@@ -33,12 +35,13 @@ function Stalls({ stores, chosen, inset, onPick }: { stores: StoreItem[]; chosen
             accessibilityLabel={[store.title, closedWords(store)].filter(Boolean).join(", ")}
             style={styles.stall}
           >
-            <View style={[styles.ring, { borderColor: on ? colors.foreground : "transparent" }]}>
-              <Media source={store.image} name={store.title} width={60} style={[styles.sign, closedWords(store) ? styles.closed : null]} />
-            </View>
-            <Txt variant="caption" align="center" weight={on ? "semibold" : "regular"} numberOfLines={2}>
+            <Media source={store.image} name={store.title} width={STALL} style={[styles.front, on ? styles.frontOn : null, closedWords(store) ? styles.closed : null]}>
+              <Awning width={STALL} fill={clothFor(store.id).fill} height={18} strips={5} />
+            </Media>
+            <Txt variant="caption" weight={on ? "bold" : "medium"} color={on ? "foreground" : "muted"} numberOfLines={2}>
               {store.title}
             </Txt>
+            {on ? <View style={[styles.dot, { backgroundColor: colors.accent }]} /> : null}
           </Press>
         );
       })}
@@ -66,6 +69,7 @@ export default function MarketScreen() {
     [kept, words],
   );
   const title = markets.find(({ slug }) => slug === params.slug)?.title ?? params.title ?? "Market";
+  const cloth = clothFor(params.slug);
   const waiting = isLoading || (Boolean(store) && (pages.isLoading || (pages.isCollecting && !products.length)));
   const narrowed = Boolean(words) || activeCount(filters) > 0;
   const clear = () => {
@@ -75,7 +79,7 @@ export default function MarketScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader />
+      <PageBar cloth={cloth} />
       <ProductList
         products={store ? products : []}
         isLoading={waiting}
@@ -112,8 +116,9 @@ export default function MarketScreen() {
           <>
             <PageIntro
               title={title}
-              message={stores.length ? `${stores.length} ${stores.length === 1 ? "vendor trades" : "vendors trade"} here.` : undefined}
+              message={stores.length ? `${stores.length} ${stores.length === 1 ? "stall" : "stalls"} to walk past.` : undefined}
               inset={pad}
+              cloth={cloth}
             />
             {store ? (
               <>
@@ -128,19 +133,19 @@ export default function MarketScreen() {
                     }}
                   />
                 ) : null}
-                <View style={[styles.shop, { paddingHorizontal: pad }]}>
+                <View style={[styles.shop, { marginHorizontal: pad, backgroundColor: clothFor(store.id).fill }]}>
                   <View style={styles.grow}>
                     <View style={styles.name}>
-                      <Txt variant="heading" numberOfLines={2} style={styles.shrink}>
+                      <Txt variant="heading" numberOfLines={2} style={[styles.shrink, { color: clothFor(store.id).ink }]}>
                         {store.title}
                       </Txt>
-                      {store.verified ? <Icon name="badge-check" size={18} color={colors.accentInk} /> : null}
+                      {store.verified ? <Icon name="badge-check" size={18} color={clothFor(store.id).ink} /> : null}
                     </View>
-                    <Txt variant="small" color="muted">
+                    <Txt variant="small" style={{ color: clothFor(store.id).ink }}>
                       {closedWords(store) ?? deliveryWords(store) ?? store.category ?? "Open"}
                     </Txt>
                   </View>
-                  <Button label="Visit store" size="sm" variant="outline" onPress={() => openStore(store)} />
+                  <Button label="Go in" variant="outline" accessibilityLabel={`Go into ${store.title}`} onPress={() => openStore(store)} />
                 </View>
                 <View style={[styles.search, { paddingHorizontal: pad }]}>
                   <SearchField embedded value={query} onChangeText={setQuery} placeholder={`Search ${store.title}`} />
@@ -163,12 +168,13 @@ export default function MarketScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  stalls: { gap: 8, paddingBottom: 20 },
-  stall: { width: 76, alignItems: "center", gap: 6 },
-  ring: { borderWidth: 2, borderRadius: radius.sheet + 2, padding: 3 },
-  sign: { width: 60, height: 60, borderRadius: radius.sheet - 2 },
-  closed: { opacity: 0.45 },
-  shop: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 14 },
+  stalls: { alignItems: "flex-end", gap: 12, paddingBottom: 18 },
+  stall: { width: STALL, gap: 6 },
+  front: { width: STALL, height: 78, borderRadius: radius.md, borderCurve: "continuous" },
+  frontOn: { height: 104 },
+  closed: { opacity: 0.5 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  shop: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: radius.xl, borderCurve: "continuous", marginBottom: 16, padding: 18 },
   grow: { flex: 1, gap: 2 },
   name: { flexDirection: "row", alignItems: "center", gap: 6 },
   shrink: { flexShrink: 1 },

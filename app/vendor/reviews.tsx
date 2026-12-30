@@ -1,6 +1,7 @@
-import { Badge, Button, EmptyState, ErrorState, Media, Notice, Rating, RowSkeleton, Segmented, Sheet, ShowMoreButton, TextField, Txt } from "@/components/ui";
+import { Badge, Button, EmptyState, Icon, ErrorState, Media, Notice, Press, Rating, RowSkeleton, Segmented, Sheet, ShowMoreButton, TextField, Txt } from "@/components/ui";
+import { ClothPanel } from "@/components/vendor/ClothPanel";
 import { SellerScreen, useSellerBottom } from "@/components/vendor/SellerScreen";
-import { radius } from "@/constants/theme";
+import { cloth, radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useSellerPages } from "@/hooks/useSellerPages";
@@ -16,6 +17,11 @@ import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 
 type Show = "all" | "unanswered";
 const REPLY_MAX = 1000;
+/** Somewhere to start, so a reply takes a tap and a few words. */
+const STARTS = {
+  happy: ["Thank you! We’re glad you like it.", "Thank you for shopping with us. See you again soon."],
+  unhappy: ["We’re sorry about this. Send us a message and we’ll put it right.", "Thank you for telling us. We’ll do better next time."],
+};
 
 export default function VendorReviewsScreen() {
   const { colors } = useTheme();
@@ -40,7 +46,7 @@ export default function VendorReviewsScreen() {
   };
 
   return (
-    <SellerScreen title="Reviews">
+    <SellerScreen>
       {error && !items.length ? (
         <ErrorState error={error} onRetry={refresh} />
       ) : (
@@ -52,26 +58,28 @@ export default function VendorReviewsScreen() {
           onEndReachedThreshold={0.6}
           onEndReached={() => void loadMore()}
           ListHeaderComponent={
-            items.length ? (
-              <View style={styles.head}>
-                {totals.data?.avgRating ? (
-                  <View style={styles.average}>
-                    <Txt variant="title" tabular>
-                      {totals.data.avgRating.toFixed(1)}
-                    </Txt>
-                    <Txt color="muted" style={styles.fill}>{`out of 5, from ${plural(totals.data.reviewCount, "review")}`}</Txt>
+            <View style={styles.head}>
+              <Txt variant="title">Reviews</Txt>
+              {totals.data?.avgRating ? (
+                <ClothPanel tone="maize" number={totals.data.avgRating.toFixed(1)} body={`Out of 5, from ${plural(totals.data.reviewCount, "review")}`}>
+                  <View style={styles.stars} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Icon key={star} name="star" size={26} filled={star <= Math.round(totals.data?.avgRating ?? 0)} color={cloth.maize.ink} />
+                    ))}
                   </View>
-                ) : null}
+                </ClothPanel>
+              ) : null}
+              {items.length ? (
                 <Segmented
                   options={[
                     { value: "all", label: "All" },
-                    { value: "unanswered", label: "Unanswered" },
+                    { value: "unanswered", label: "To answer" },
                   ]}
                   value={show}
                   onChange={setShow}
                 />
-              </View>
-            ) : undefined
+              ) : null}
+            </View>
           }
           ListEmptyComponent={
             reviews.isLoading || searching ? (
@@ -120,7 +128,7 @@ function Review({ review, onReply }: { review: VendorReview; onReply: () => void
   const { colors } = useTheme();
   const who = review.customerName ?? "A shopper";
   return (
-    <View style={[styles.review, { borderBottomColor: colors.line }]}>
+    <View style={styles.review}>
       <View style={styles.product}>
         <Media source={review.productImageUrl} name={review.productTitle} style={styles.photo} />
         <View style={styles.fill}>
@@ -138,9 +146,9 @@ function Review({ review, onReply }: { review: VendorReview; onReply: () => void
           <Badge label="Hidden from shoppers" tone="warning" />
         </View>
       ) : null}
-      {review.comment ? <Txt>{review.comment}</Txt> : null}
+      {review.comment ? <Txt variant="subheading" weight="medium">{review.comment}</Txt> : null}
       {review.vendorReply ? (
-        <View style={[styles.reply, { borderLeftColor: colors.line }]}>
+        <View style={[styles.reply, { backgroundColor: colors.surfaceMuted }]}>
           <Txt variant="small" color="muted">{`Your reply${review.vendorRepliedAt ? `, ${longDay(review.vendorRepliedAt)}` : ""}`}</Txt>
           <Txt>{review.vendorReply}</Txt>
         </View>
@@ -158,6 +166,7 @@ function Review({ review, onReply }: { review: VendorReview; onReply: () => void
 }
 
 function ReplySheet({ review, onClose, onSaved }: { review: VendorReview | null; onClose: () => void; onSaved: (review: VendorReview) => void }) {
+  const { colors } = useTheme();
   const { session } = useVendorSession();
   const { showSuccessToast, showErrorToast } = useToast();
   const [text, setText] = useState(review?.vendorReply ?? "");
@@ -183,6 +192,20 @@ function ReplySheet({ review, onClose, onSaved }: { review: VendorReview | null;
       description="Everyone who opens the product sees it."
       footer={<Button label="Post reply" variant="accent" size="lg" loading={saving} disabled={!text.trim() || text.trim() === review?.vendorReply} onPress={() => void send()} />}
     >
+      {review ? (
+        <Txt color="muted">{[`${plural(review.rating, "star")}.`, review.comment].filter(Boolean).join(" ")}</Txt>
+      ) : null}
+      {review && !text ? (
+        <View style={styles.starts}>
+          {STARTS[review.rating >= 4 ? "happy" : "unhappy"].map((start) => (
+            <Press key={start} onPress={() => setText(start)} sink={0.98} accessibilityLabel={`Start with: ${start}`} style={[styles.opener, { backgroundColor: colors.surfaceMuted }]}>
+              <Txt variant="label" weight="medium">
+                {start}
+              </Txt>
+            </Press>
+          ))}
+        </View>
+      ) : null}
       <TextField
         label="Your reply"
         value={text}
@@ -190,7 +213,6 @@ function ReplySheet({ review, onClose, onSaved }: { review: VendorReview | null;
         multiline
         numberOfLines={5}
         maxLength={REPLY_MAX}
-        autoFocus
         placeholder="Thank them, or explain what you’ll do differently."
       />
     </Sheet>
@@ -200,12 +222,14 @@ function ReplySheet({ review, onClose, onSaved }: { review: VendorReview | null;
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   head: { gap: 14, paddingTop: 8, paddingBottom: 4 },
-  average: { flexDirection: "row", alignItems: "baseline", gap: 8 },
-  review: { gap: 10, paddingVertical: 18, borderBottomWidth: 1 },
+  stars: { flexDirection: "row", gap: 4, marginTop: 6 },
+  starts: { gap: 8 },
+  opener: { minHeight: 48, justifyContent: "center", borderRadius: radius.md, paddingHorizontal: 16, paddingVertical: 12 },
+  review: { gap: 12, paddingVertical: 18 },
   product: { flexDirection: "row", alignItems: "center", gap: 12 },
-  photo: { width: 48, height: 48, borderRadius: radius.md },
+  photo: { width: 60, height: 60, borderRadius: radius.md },
   facts: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 4 },
-  reply: { borderLeftWidth: 2, paddingLeft: 12, gap: 2 },
+  reply: { borderRadius: radius.md, borderTopLeftRadius: 4, marginLeft: 24, padding: 14, gap: 2 },
   start: { alignSelf: "flex-start" },
   flush: { marginLeft: -12 },
   foot: { gap: 10, paddingVertical: 16 },

@@ -1,4 +1,4 @@
-import { Button, ListRow, Notice, RowGroup, Rule, ScreenHeader, SectionHeader, Txt, type IconName } from "@/components/ui";
+import { Button, ListRow, Notice, RowGroup, ScreenHeader, SectionHeader, Txt, type IconName } from "@/components/ui";
 import {
   DATA_CONTROLS,
   DELETION_NOTE,
@@ -41,10 +41,10 @@ export default function PoliciesScreen() {
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
       <ScreenHeader
-        title={chosen ? chosen.document.title : "Policies"}
         onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" as Href })}
       />
       <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 32 }]}>
+        <Txt variant="title">{chosen ? chosen.document.title : "The rules"}</Txt>
         {chosen ? <Policy document={chosen.document} url={chosen.url} /> : <Contents />}
         <Questions />
       </ScrollView>
@@ -56,7 +56,7 @@ function Contents() {
   const { requireAuth } = useRequireAuth();
   return (
     <>
-      <RowGroup>
+      <RowGroup soft>
         {DOCUMENTS.map(({ document, icon }, index) => (
           <ListRow
             key={document.slug}
@@ -70,7 +70,7 @@ function Contents() {
       </RowGroup>
       <View style={styles.group}>
         <SectionHeader title="Your data" description="Everything the privacy policy describes can be changed or removed from inside the app." />
-        <RowGroup>
+        <RowGroup soft>
           {DATA_CONTROLS.map((control, index) => (
             <ListRow
               key={control.href}
@@ -96,7 +96,6 @@ function Policy({ document, url }: { document: LegalDocument; url?: string }) {
   return (
     <>
       <Txt color="muted">{document.lede}</Txt>
-      <Rule />
       {document.sections.map((section) => (
         <View key={section.heading} style={styles.section}>
           <Txt variant="heading">{section.heading}</Txt>
@@ -153,7 +152,7 @@ function Questions() {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  content: { gap: 24, paddingTop: 8 },
+  content: { gap: 24, paddingTop: 4 },
   group: { gap: 0 },
   note: { marginTop: 14 },
   section: { gap: 10 },

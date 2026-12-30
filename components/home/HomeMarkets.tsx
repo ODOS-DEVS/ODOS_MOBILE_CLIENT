@@ -14,9 +14,8 @@ export function HomeMarkets({ config, inset }: HomeSectionProps) {
     <HomeSection
       config={config}
       inset={inset}
-      title="Shop by market"
-      subtitle="The physical markets ODOS vendors trade in."
-      actionLabel="All markets"
+      title="Walk a market"
+      actionLabel="See all"
       onAction={() => router.push("/(root)/screens/market")}
     >
       <Shelf inset={inset}>

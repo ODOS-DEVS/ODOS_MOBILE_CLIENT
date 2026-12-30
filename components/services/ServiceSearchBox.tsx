@@ -1,7 +1,6 @@
 import SearchField from "@/components/search/SearchField";
 import { haptic, Icon, IconButton, Press, Sheet, Txt } from "@/components/ui";
 import { SearchBox } from "@/components/vendor/orders/SearchBox";
-import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { getCitiesForRegion } from "@/utils/ghanaLocations";
 import React, { useMemo, useState } from "react";
@@ -41,13 +40,14 @@ export function ServiceSearchBox({
 
   return (
     <View style={styles.wrap}>
-      <SearchField embedded value={query} onChangeText={onQuery} placeholder="Plumber, braider, generator repair" />
-      <View style={[styles.place, { borderColor: colors.line, backgroundColor: colors.surface }]}>
+      <SearchField embedded value={query} onChangeText={onQuery} placeholder="Plumber, braider, painter" />
+      <View style={styles.place}>
         <Press sink={0.99} onPress={() => setChoosing(true)} accessibilityLabel={place ? `Where, ${place}` : "Where, any town or area"} style={styles.where}>
-          <Icon name="map-pin" size={18} color={colors.muted} />
-          <Txt color={place ? "foreground" : "muted"} numberOfLines={1} style={styles.words}>
-            {place || "Town or area"}
+          <Icon name="map-pin" size={18} strokeWidth={2.2} color={colors.foreground} />
+          <Txt variant="label" weight="bold" numberOfLines={1} style={styles.shrink}>
+            {place ? `Near ${place}` : "Anywhere in Ghana"}
           </Txt>
+          <Icon name="chevron-down" size={16} color={colors.muted} />
         </Press>
         {place ? <IconButton icon="x" iconSize={18} size={40} label="Any place" onPress={() => onPlace("")} /> : null}
       </View>
@@ -73,11 +73,12 @@ export function ServiceSearchBox({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 10 },
-  place: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderRadius: radius.md, paddingRight: 4 },
-  where: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingLeft: 14 },
+  wrap: { gap: 4 },
+  place: { flexDirection: "row", alignItems: "center" },
+  where: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 7, minHeight: 48, paddingHorizontal: 6 },
+  shrink: { flexShrink: 1 },
   words: { flex: 1 },
-  search: { marginHorizontal: 20, marginTop: 16 },
+  search: { marginHorizontal: 24, marginTop: 16 },
   towns: { paddingVertical: 8, paddingBottom: 32 },
-  town: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 50, paddingHorizontal: 20 },
+  town: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 50, paddingHorizontal: 24 },
 });

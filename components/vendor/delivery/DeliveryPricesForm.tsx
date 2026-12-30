@@ -112,8 +112,8 @@ export function DeliveryPricesForm({ settings, onSaved }: { settings: DeliverySe
         <Txt variant="label" weight="semibold">
           Faster delivery you offer
         </Txt>
-        <RowGroup>
-          <ToggleRow title="Express" value={express} onChange={setExpress} divider />
+        <RowGroup soft>
+          <ToggleRow title="Express" value={express} onChange={setExpress} />
           <ToggleRow title="Same-day" value={sameDay} onChange={setSameDay} />
         </RowGroup>
         <Txt variant="small" color="muted">

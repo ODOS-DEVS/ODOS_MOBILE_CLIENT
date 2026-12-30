@@ -26,7 +26,7 @@ export default function PrivacyScreen() {
       {user ? (
         <>
           <SettingsSection title="Privacy and personalisation" description="Each one is off the moment you switch it off.">
-            <RowGroup>
+            <RowGroup soft>
               <ToggleRow
                 title="Personalised picks"
                 description="Suggestions based on what you look at and order"
@@ -44,7 +44,7 @@ export default function PrivacyScreen() {
           </SettingsSection>
 
           <SettingsSection title="Security" description="If you lost a phone, or someone else knows your password.">
-            <RowGroup>
+            <RowGroup soft>
               <ListRow
                 icon="lock"
                 title="Change your password"

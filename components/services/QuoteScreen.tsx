@@ -2,9 +2,7 @@ import { useBottomChrome } from "@/components/product/useBottomChrome";
 import { AcceptQuoteSheet } from "@/components/services/AcceptQuoteSheet";
 import { OfferSheet } from "@/components/services/OfferSheet";
 import { QuoteThread } from "@/components/services/QuoteThread";
-import { SharedFiles } from "@/components/services/SharedFiles";
-import { Badge, BottomBar, Button, confirm, EmptyState, ErrorState, formatMoney, ListRow, RowSkeleton, ScreenHeader, Txt } from "@/components/ui";
-import { Line, Panel } from "@/components/vendor/orders/Panel";
+import { BottomBar, Button, confirm, EmptyState, ErrorState, formatMoney, ListRow, RowGroup, RowSkeleton, ScreenHeader, Txt } from "@/components/ui";
 import { PhotoSourceSheet } from "@/components/vendor/PhotoSourceSheet";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -15,11 +13,9 @@ import { acceptQuotation, addQuotationFiles, declineQuotation, fetchMyQuotations
 import { listProviderQuotations, sendQuote } from "@/services/vendorServicesService";
 import { useResponsive } from "@/styles/responsive";
 import type { Party, Quotation, SharedFile } from "@/types/service";
-import { fromDay } from "@/utils/bookingDays";
-import { onDay } from "@/utils/orderDates";
 import { problemText } from "@/utils/problemText";
 import type { PickedFile } from "@/utils/sellerFiles";
-import { isQuotationOpen, placeLabel, quotationLabel, quotationTone } from "@/utils/serviceBookings";
+import { isQuotationOpen, quotationLabel } from "@/utils/serviceBookings";
 import { timeLeft } from "@/utils/timeLeft";
 import { router } from "expo-router";
 import React, { useState } from "react";
@@ -39,7 +35,7 @@ export function QuoteScreen({ quotationId, viewer }: { quotationId: string; view
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader title={viewer === "customer" ? "Your quote" : "Quote request"} subtitle={quotation?.reference} />
+      <ScreenHeader title={viewer === "customer" ? "Your quote" : (quotation?.customerName ?? "Quote request")} subtitle={quotation?.reference} />
       {quotation ? (
         <Quote key={quotation.id} quotation={quotation} viewer={viewer} replace={replace} refresh={query.refresh} refreshing={query.isRefreshing} />
       ) : query.error && !query.data ? (
@@ -81,14 +77,12 @@ function Quote({
   const open = isQuotationOpen(quotation.status);
   const live = quotation.offers.find((offer) => offer.status === "pending") ?? null;
   const priced = Boolean(live);
-  const mine = live?.actorRole === viewer;
   // The provider prices first. Until then there is nothing for a shopper to answer.
   const canOffer = open && (viewer === "provider" || priced);
   const canAccept = open && quotation.canAccept && priced;
   useBottomChrome(canOffer ? barHeight : 0);
   const left = open ? timeLeft(quotation.expiresAt) : null;
   const room = MAX_FILES - quotation.attachments.length;
-  const place = placeLabel(quotation.locationMode);
 
   if (!accessToken) return null;
 
@@ -161,67 +155,39 @@ function Quote({
         contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding }]}
       >
         <View style={styles.head}>
-          <Txt variant="heading">{service?.title ?? "Request for a price"}</Txt>
-          <Txt variant="label" weight="regular" color="muted">
-            {viewer === "customer" ? `Asked ${onDay(quotation.createdAt)}` : `From ${quotation.customerName ?? "a customer"}, ${onDay(quotation.createdAt)}`}
-          </Txt>
-          <View style={styles.badges}>
-            <Badge label={quotationLabel(quotation.status, viewer)} tone={quotationTone(quotation.status, viewer)} />
-            {left ? <Badge icon="clock" label={`Expires in ${left}`} /> : null}
-          </View>
+          <Txt variant="title">{service?.title ?? "Request for a price"}</Txt>
+          <Txt color="muted">{[quotationLabel(quotation.status, viewer), left ? `${left} left to answer` : null].filter(Boolean).join(", ")}</Txt>
         </View>
 
-        <View style={styles.thread}>
-          <QuoteThread quotation={quotation} viewer={viewer} />
-          {open && mine && !canAccept ? (
-            <Txt variant="small" color="muted" align="right">
-              Waiting for their answer
-            </Txt>
-          ) : null}
-          {quotation.bookingId ? (
-            <Button
-              variant="outline"
-              label="View the booking"
-              onPress={() => router.push(`${viewer === "customer" ? "/(root)/screens/services/booking" : "/vendor/bookings"}/${quotation.bookingId}` as never)}
-              style={styles.start}
-            />
-          ) : null}
-        </View>
-
-        <Panel title={viewer === "customer" ? "What you asked for" : "What they need"}>
-          <Txt selectable>{quotation.customerBrief}</Txt>
-          <View style={styles.lines}>
-            {quotation.preferredDate ? (
-              <Line label="Wanted for" value={fromDay(quotation.preferredDate.slice(0, 10)).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "long" })} />
-            ) : null}
-            {place || quotation.locationCity ? <Line label="Where" value={[place, quotation.locationCity].filter(Boolean).join(", ")} /> : null}
-            {quotation.packageTitle ? <Line label="Starting from" value={quotation.packageTitle} /> : null}
-            {quotation.budgetAmount !== null ? <Line label={viewer === "customer" ? "Your budget" : "Their budget"} value={formatMoney(quotation.budgetAmount)} /> : null}
-          </View>
-        </Panel>
-
-        {quotation.attachments.length || open ? (
-          <Panel title="Photos and files">
-            {quotation.attachments.length ? (
-              <SharedFiles files={quotation.attachments} viewer={viewer} onRemove={open ? (file) => void removeFile(file) : undefined} />
-            ) : (
-              <Txt variant="label" weight="regular" color="muted">
-                {viewer === "customer" ? "A photo of the job gets you a far more accurate price." : "Nothing added yet."}
-              </Txt>
-            )}
-            {open && room > 0 ? <Button size="sm" variant="outline" icon="paperclip" label="Add photos or files" loading={busy === "files"} onPress={() => setSheet("files")} style={styles.start} /> : null}
-          </Panel>
+        <QuoteThread quotation={quotation} viewer={viewer} open={open} onRemoveFile={open ? (file) => void removeFile(file) : undefined} />
+        {open && room > 0 ? (
+          <Button
+            size="sm"
+            variant="outline"
+            icon="paperclip"
+            label={viewer === "customer" && !quotation.attachments.length ? "Add a photo of the job" : "Add photos or files"}
+            loading={busy === "files"}
+            onPress={() => setSheet("files")}
+            style={styles.start}
+          />
+        ) : null}
+        {quotation.bookingId ? (
+          <Button
+            full
+            size="lg"
+            label="Open the booking"
+            onPress={() => router.push(`${viewer === "customer" ? "/(root)/screens/services/booking" : "/vendor/bookings"}/${quotation.bookingId}` as never)}
+          />
         ) : null}
 
-        <View style={{ marginHorizontal: -16, borderTopWidth: 1, borderTopColor: colors.line }}>
+        <RowGroup soft>
           {service ? (
-            <ListRow icon="wrench" title="View the service" divider onPress={() => router.push({ pathname: "/(root)/screens/services/[serviceId]", params: { serviceId: quotation.serviceId } })} />
+            <ListRow icon="wrench" title="See the service" onPress={() => router.push({ pathname: "/(root)/screens/services/[serviceId]", params: { serviceId: quotation.serviceId } })} />
           ) : null}
           {viewer === "customer" ? (
             <ListRow
               icon="message-circle"
-              title="Send a message"
-              divider
+              title="Ask them a question"
               onPress={() =>
                 router.push({
                   pathname: "/(root)/screens/productDetails/chat/[vendorId]",
@@ -230,21 +196,27 @@ function Quote({
               }
             />
           ) : null}
-          {open ? <ListRow icon="x" title={viewer === "customer" ? "Not interested" : "Turn down this request"} destructive disabled={busy === "decline"} onPress={() => void decline()} /> : null}
-        </View>
+          {open && !canAccept ? <ListRow icon="x" title={viewer === "customer" ? "Not interested any more" : "Turn down this request"} destructive disabled={busy === "decline"} onPress={() => void decline()} /> : null}
+        </RowGroup>
       </ScrollView>
 
       {canOffer ? (
         <View onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}>
-          <BottomBar>
-            <Button
-              size="lg"
-              variant={canAccept ? "outline" : priced ? "outline" : "accent"}
-              label={!priced ? "Send a quote" : mine ? "Change your offer" : "Counter"}
-              onPress={() => setSheet("offer")}
-              style={canAccept ? undefined : styles.screen}
-            />
-            {canAccept ? <Button size="lg" variant="accent" label={`Accept ${formatMoney(quotation.quotedAmount ?? 0)}`} onPress={() => setSheet("accept")} style={styles.screen} /> : null}
+          <BottomBar
+            note={
+              canAccept ? (
+                <View style={styles.answers}>
+                  <Button variant="outline" label="No thanks" loading={busy === "decline"} onPress={() => void decline()} style={styles.screen} />
+                  <Button variant="outline" label="Offer another price" onPress={() => setSheet("offer")} style={styles.wider} />
+                </View>
+              ) : undefined
+            }
+          >
+            {canAccept ? (
+              <Button full size="lg" variant="accent" label={`Accept ${formatMoney(quotation.quotedAmount ?? 0)}`} onPress={() => setSheet("accept")} style={styles.screen} />
+            ) : (
+              <Button full size="lg" variant={priced ? "outline" : "accent"} label={priced ? "Change your offer" : "Send a price"} onPress={() => setSheet("offer")} style={styles.screen} />
+            )}
           </BottomBar>
         </View>
       ) : null}
@@ -259,10 +231,9 @@ function Quote({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   loading: { padding: 20, gap: 18 },
-  content: { width: "100%", maxWidth: 720, alignSelf: "center", paddingTop: 8, paddingBottom: 40 },
+  content: { width: "100%", maxWidth: 720, alignSelf: "center", paddingTop: 8, paddingBottom: 40, gap: 22 },
   head: { gap: 4 },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
-  thread: { paddingVertical: 24, gap: 12 },
-  lines: { gap: 10 },
   start: { alignSelf: "flex-start" },
+  answers: { flexDirection: "row", gap: 10 },
+  wider: { flex: 1.6 },
 });

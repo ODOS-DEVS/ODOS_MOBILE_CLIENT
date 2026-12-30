@@ -4,7 +4,7 @@ import { clothFor, radius } from "@/constants/theme";
 import { useMerchandisingCampaigns } from "@/hooks/useMerchandisingCampaigns";
 import { useStockedCategories } from "@/hooks/useStockedCategories";
 import { initialsFrom, openCategory } from "@/utils/categoryNavigation";
-import { pinned } from "@/utils/homeRows";
+import { CAMPAIGN_POSTERS, pinned } from "@/utils/homeRows";
 import { navigateToMerchandisingCampaign } from "@/utils/promoNavigation";
 import React from "react";
 import { StyleSheet, View } from "react-native";
@@ -53,7 +53,7 @@ function PosterCard({ poster, index, x, width, height }: { poster: Poster; index
 /** What is on now, then the aisles with the most in them: big enough to stop for. */
 export function HomeHero({ config, inset, width }: HomeSectionProps & { width: number }) {
   const { categories, isLoading } = useStockedCategories();
-  const { campaigns } = useMerchandisingCampaigns({ limit: 2 });
+  const { campaigns } = useMerchandisingCampaigns({ limit: 6 });
   const x = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((event) => {
     x.value = event.contentOffset.x;
@@ -74,12 +74,13 @@ export function HomeHero({ config, inset, width }: HomeSectionProps & { width: n
   const aisles = pinned(categories.filter(photoOf), config.featured, (category) => category.slug);
   const posters: Poster[] = [
     ...campaigns
-      .filter((campaign) => campaign.imageUrl)
+      .slice(0, CAMPAIGN_POSTERS)
+      .filter((campaign) => campaign.bannerImageUrl)
       .map((campaign) => ({
         key: `campaign-${campaign.id}`,
         title: campaign.title,
         line: "On now",
-        photo: campaign.imageUrl,
+        photo: campaign.bannerImageUrl,
         open: () => navigateToMerchandisingCampaign(campaign.slug, campaign.title),
       })),
     ...aisles.map((category) => ({

@@ -1,4 +1,4 @@
-import type { VendorProduct, VendorProductChanges, VendorProductInput } from "@/types/store";
+import type { PackageSize, VendorProduct, VendorProductChanges, VendorProductInput } from "@/types/store";
 import { parseCedis } from "@/utils/priceInput";
 
 export const PRODUCT_PHOTOS_MAX = 10;
@@ -13,6 +13,12 @@ const SPECS_MAX = 3000;
  * taken for a different photo and the original deleted.
  */
 export type ProductPhoto = { uri: string; stored?: string };
+
+export const PACKAGE_SIZES: { value: PackageSize; label: string; detail?: string }[] = [
+  { value: "small", label: "Fits in a backpack" },
+  { value: "medium", label: "Fits a delivery box" },
+  { value: "large", label: "Needs a car or van", detail: "Adds GH₵10 to the shopper’s delivery" },
+];
 
 /** Amounts stay as text until the save, so what was typed is what is sent. */
 export type ProductDraft = {
@@ -29,6 +35,7 @@ export type ProductDraft = {
   sizes: string[];
   specifications: string;
   isReturnable: boolean;
+  packageSize: PackageSize;
   isNegotiable: boolean;
   floor: string;
   maxQuantity: string;
@@ -51,6 +58,7 @@ export const EMPTY_PRODUCT: ProductDraft = {
   sizes: [],
   specifications: "",
   isReturnable: true,
+  packageSize: "small",
   isNegotiable: false,
   floor: "",
   maxQuantity: "",
@@ -75,6 +83,7 @@ export function productDraft(product: VendorProduct): ProductDraft {
     sizes: product.sizeOptions ?? [],
     specifications: (product.specifications ?? []).join("\n"),
     isReturnable: product.isReturnable ?? true,
+    packageSize: product.packageSize ?? "small",
     isNegotiable: Boolean(product.isNegotiable),
     floor: amountText(product.minAcceptablePrice),
     maxQuantity: amountText(product.negotiationMaxQuantity),
@@ -115,7 +124,8 @@ export function readProductDraft(
   const hadPhotos = saved ? productDraft(saved).photos.length > 0 : true;
   if (hadPhotos && draft.photos.length === 0) errors.photos = "Add at least one photo.";
   if (!draft.name.trim()) errors.name = "Give the product a name.";
-  if (!draft.description.trim()) errors.description = "Add a description. Shoppers read it before they buy.";
+  // A new product goes out under its name until the seller writes more.
+  if (saved && !draft.description.trim()) errors.description = "Add a description. Shoppers read it before they buy.";
   if (!draft.category.trim()) errors.category = "Choose a category so shoppers can find it.";
 
   if (price.problem) errors.price = price.problem;
@@ -154,7 +164,7 @@ export function readProductDraft(
     errors,
     input: {
       name: draft.name.trim(),
-      description: draft.description.trim(),
+      description: draft.description.trim() || draft.name.trim(),
       category: draft.category.trim(),
       categorySlug: draft.categorySlug.trim() || undefined,
       subcategory: draft.subcategory.trim() || undefined,
@@ -166,6 +176,7 @@ export function readProductDraft(
       sizeOptions: draft.sizes,
       specifications,
       isReturnable: draft.isReturnable,
+      packageSize: draft.packageSize,
       isNegotiable: draft.isNegotiable,
       minAcceptablePrice: draft.isNegotiable ? (floor.amount ?? undefined) : undefined,
       negotiationMaxQuantity: draft.isNegotiable && draft.maxQuantity.trim() ? Number(draft.maxQuantity) : undefined,
@@ -200,6 +211,7 @@ export function productChanges(saved: VendorProduct, draft: ProductDraft, input:
   if (!same(draft.sizes, before.sizes)) changes.sizeOptions = draft.sizes;
   if (!same(input.specifications ?? [], saved.specifications ?? [])) changes.specifications = input.specifications;
   if (draft.isReturnable !== before.isReturnable) changes.isReturnable = draft.isReturnable;
+  if (draft.packageSize !== before.packageSize) changes.packageSize = draft.packageSize;
   if (
     draft.isNegotiable !== before.isNegotiable ||
     (draft.isNegotiable &&

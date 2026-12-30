@@ -13,12 +13,13 @@ const ORDERS = `${SCREENS}/profileScreens/orders`;
 const PROFILE = `${SCREENS}/profileScreens/CustomerProfile`;
 
 /** Meant for the rider app or the staff site. There is nothing to open here. */
-const ELSEWHERE = /^(courier|admin)_/;
+const ELSEWHERE = /^(courier|admin)_|^rider_alert$/;
 
 const PLAIN: Record<string, string> = {
   orders: ORDERS,
   customer_wallet: `${ACCOUNT}/Wallet`,
   customer_vouchers: `${ACCOUNT}/Vouchers`,
+  support_chat: `${SCREENS}/support/chat`,
   flash_sale: `${SCREENS}/flash-sales`,
   quotation: `${SCREENS}/services/quotes`,
   provider_quotation: "/vendor/bookings?queue=quotes",
@@ -64,6 +65,8 @@ function byKind(kind: string): string | null {
   if (kind === "vendor_approved") return "/vendor/dashboard";
   if (kind === "vendor_rejected" || starts("vendor_application")) return "/vendor/application-status";
   if (starts("vendor_order") || kind === "customer_payment_received") return "/vendor/orders";
+  if (starts("vendor_flash")) return "/vendor/flash-sales";
+  if (starts("vendor_campaign")) return "/vendor/campaigns";
   if (starts("vendor_voucher")) return "/vendor/vouchers";
   if (starts("vendor_return")) return "/vendor/returns";
   if (starts("vendor_rider")) return "/vendor/delivery";
@@ -88,7 +91,9 @@ export function noticeHref({ kind, routeType, targetId }: NoticeTarget): string 
   if (type === "profile") return byKind(kind) ?? PROFILE;
   if (type === "customer_chat" || type === "vendor_chat") return chatHref(id, type === "vendor_chat");
   // Asked for or paid to the provider, whose bookings are on the seller's side.
-  if (type === "booking" && (kind === "booking_request" || kind === "booking_released")) return "/vendor/bookings";
+  if (type === "booking" && (kind === "booking_request" || kind === "booking_released")) {
+    return id ? `/vendor/bookings/${encodeURIComponent(id)}` : "/vendor/bookings";
+  }
   if (PLAIN[type]) return PLAIN[type];
   if (ONE[type]) return id ? ONE[type][0] + encodeURIComponent(id) : ONE[type][1];
   return byKind(kind);
@@ -100,7 +105,13 @@ const text = (value: unknown) => (typeof value === "string" && value.trim() ? va
 export function targetFromPush(data: Record<string, unknown>): NoticeTarget {
   const kind = text(data.kind) ?? text(data.type) ?? "";
   // Reminders the phone plans itself carry no `routeType`.
-  const guess = kind.startsWith("vendor_order") ? "vendor_order" : data.orderId ? "order" : data.negotiationId ? "negotiation" : null;
+  const guess = kind.startsWith("vendor_order")
+    ? "vendor_order"
+    : kind === "vendor_chat_message" || kind === "customer_chat_message"
+      ? kind.replace("_message", "")
+      : data.productId && /^vendor_.*stock$/.test(kind)
+        ? "vendor_product"
+        : data.orderId ? "order" : data.negotiationId ? "negotiation" : null;
   const routeType = text(data.routeType) ?? guess;
   const thread = text(data.threadId);
   const store = text(data.storeId);
@@ -108,7 +119,7 @@ export function targetFromPush(data: Record<string, unknown>): NoticeTarget {
   const targetId =
     chat && store && thread
       ? `${store}:${thread}`
-      : (text(data.routeTargetId) ?? thread ?? text(data.orderId) ?? text(data.negotiationId));
+      : (text(data.routeTargetId) ?? thread ?? text(data.orderId) ?? text(data.negotiationId) ?? text(data.productId));
   return { kind, routeType, targetId };
 }
 

@@ -34,7 +34,7 @@ function Returns() {
   const rows = queue === "open" ? open : query.data.filter((item) => !vendorReturnIsOpen(item.status));
 
   return (
-    <SellerScroll gap={8} isRefreshing={query.isRefreshing} onRefresh={() => void query.refresh()}>
+    <SellerScroll gap={16} isRefreshing={query.isRefreshing} onRefresh={() => void query.refresh()}>
       <Segmented
         value={queue}
         onChange={setQueue}
@@ -54,7 +54,7 @@ function Returns() {
           }
         />
       ) : (
-        <View>
+        <View style={styles.rows}>
           {rows.map((item) => (
             <ReturnRow key={item.id} item={item} />
           ))}
@@ -72,11 +72,11 @@ function ReturnRow({ item }: { item: VendorReturn }) {
       sink={0.99}
       onPress={() => router.push({ pathname: "/vendor/returns/[returnId]", params: { returnId: item.id } })}
       accessibilityLabel={`${item.productTitle}, ${look.label}, ${item.reason}, order ${item.orderNumber}`}
-      style={[styles.row, { borderBottomColor: colors.line }]}
+      style={[styles.row, { backgroundColor: colors.surfaceMuted }]}
     >
-      <Media source={resolveApiMediaUrl(item.productImageUrl)} name={item.productTitle} width={60} style={styles.photo} />
+      <Media source={resolveApiMediaUrl(item.productImageUrl)} name={item.productTitle} width={84} style={styles.photo} />
       <View style={styles.words}>
-        <Txt weight="medium" numberOfLines={2}>
+        <Txt weight="semibold" numberOfLines={2}>
           {item.productTitle}
         </Txt>
         <Txt variant="label" weight="regular" numberOfLines={2}>
@@ -92,7 +92,8 @@ function ReturnRow({ item }: { item: VendorReturn }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: 14, paddingVertical: 16, borderBottomWidth: 1 },
-  photo: { width: 60, height: 60, borderRadius: radius.md },
+  rows: { gap: 10 },
+  row: { flexDirection: "row", gap: 14, padding: 14, borderRadius: radius.lg, borderCurve: "continuous" },
+  photo: { width: 84, height: 84, borderRadius: radius.md },
   words: { flex: 1, minWidth: 0, gap: 3, alignItems: "flex-start" },
 });

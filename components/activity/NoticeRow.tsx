@@ -1,21 +1,21 @@
 import { Icon, Media, Press, Txt, type IconName } from "@/components/ui";
-import type { ThemeColors } from "@/constants/theme";
+import { cloth, radius, type ClothName } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { ActivityItem } from "@/hooks/useActivityFeed";
 import { noticeTone, type NoticeTone } from "@/utils/notificationRoutes";
 import React, { memo } from "react";
 import { StyleSheet, View } from "react-native";
 
-const LOOK: Record<NoticeTone, { icon: IconName; ink: keyof ThemeColors; fill: keyof ThemeColors }> = {
-  order: { icon: "package", ink: "accent", fill: "accentSoft" },
-  money: { icon: "wallet", ink: "success", fill: "successSoft" },
-  message: { icon: "message-square", ink: "foreground", fill: "surfaceMuted" },
-  promo: { icon: "tag", ink: "warning", fill: "warningSoft" },
-  stock: { icon: "package-x", ink: "danger", fill: "dangerSoft" },
-  account: { icon: "bell", ink: "accent", fill: "accentSoft" },
+const LOOK: Record<NoticeTone, { icon: IconName; on: ClothName }> = {
+  order: { icon: "package", on: "sky" },
+  money: { icon: "wallet", on: "leaf" },
+  message: { icon: "message-circle", on: "indigo" },
+  promo: { icon: "tag", on: "maize" },
+  stock: { icon: "package-x", on: "rose" },
+  account: { icon: "bell", on: "night" },
 };
 
-/** One notice. Tapping reads it, and opens what it is about when there is somewhere to go. */
+/** One notice. In colour until it is read. Tapping reads it, and opens what it is about when there is somewhere to go. */
 export const NoticeRow = memo(function NoticeRow({
   item,
   inset,
@@ -26,37 +26,37 @@ export const NoticeRow = memo(function NoticeRow({
   onOpen: (item: ActivityItem) => void;
 }) {
   const { colors } = useTheme();
-  const look = LOOK[noticeTone(item.kind)];
+  const { icon, on } = LOOK[noticeTone(item.kind)];
+  const fresh = !item.isRead;
   return (
     <Press
       onPress={() => onOpen(item)}
       sink={0.99}
-      accessibilityLabel={`${item.isRead ? "" : "Unread. "}${item.title}. ${item.body}. ${item.relativeTime}`}
+      accessibilityLabel={`${fresh ? "Unread. " : ""}${item.title}. ${item.body}. ${item.relativeTime}`}
       accessibilityHint={item.href ? item.actionLabel : undefined}
-      style={[
-        styles.row,
-        { paddingHorizontal: inset, borderBottomColor: colors.line, backgroundColor: item.isRead ? undefined : colors.surface },
-      ]}
+      style={[styles.row, { paddingHorizontal: inset }]}
     >
-      {item.imageUrl ? (
-        <Media source={{ uri: item.imageUrl }} name={item.title} style={styles.photo} />
-      ) : (
-        <View style={[styles.icon, { backgroundColor: colors[look.fill] as string }]}>
-          <Icon name={look.icon} size={20} color={colors[look.ink] as string} />
-        </View>
-      )}
+      <View>
+        {item.imageUrl ? (
+          <Media source={{ uri: item.imageUrl }} name={item.title} width={56} style={[styles.tile, fresh ? null : styles.faded]} />
+        ) : (
+          <View style={[styles.tile, styles.centre, { backgroundColor: fresh ? cloth[on].fill : colors.surfaceMuted }]}>
+            <Icon name={icon} size={24} color={fresh ? cloth[on].ink : colors.muted} />
+          </View>
+        )}
+        {fresh ? <View style={[styles.dot, { backgroundColor: colors.accent, borderColor: colors.background }]} /> : null}
+      </View>
       <View style={styles.words}>
         <View style={styles.top}>
-          <Txt weight={item.isRead ? "medium" : "semibold"} style={styles.title}>
+          <Txt weight={fresh ? "bold" : "medium"} color={fresh ? "foreground" : "muted"} style={styles.title}>
             {item.title}
           </Txt>
-          {item.isRead ? null : <View style={[styles.dot, { backgroundColor: colors.accent }]} />}
+          <Txt variant="caption" color="muted" style={styles.time}>
+            {item.relativeTime}
+          </Txt>
         </View>
-        <Txt variant="label" weight="regular" color="muted">
+        <Txt variant="label" weight="regular" color="muted" numberOfLines={fresh ? 4 : 2}>
           {item.body}
-        </Txt>
-        <Txt variant="small" color="muted">
-          {item.relativeTime}
         </Txt>
       </View>
     </Press>
@@ -64,11 +64,13 @@ export const NoticeRow = memo(function NoticeRow({
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: 12, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth },
-  icon: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  photo: { width: 44, height: 44, borderRadius: 8 },
-  words: { flex: 1, minWidth: 0, gap: 4 },
+  row: { flexDirection: "row", gap: 14, paddingVertical: 10 },
+  tile: { width: 56, height: 56, borderRadius: radius.md, borderCurve: "continuous" },
+  centre: { alignItems: "center", justifyContent: "center" },
+  faded: { opacity: 0.6 },
+  dot: { position: "absolute", right: -5, top: -5, width: 18, height: 18, borderRadius: 9, borderWidth: 3 },
+  words: { flex: 1, minWidth: 0, gap: 2 },
   top: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  title: { flex: 1 },
-  dot: { width: 10, height: 10, borderRadius: 5, marginTop: 6 },
+  title: { flex: 1, lineHeight: 20, letterSpacing: -0.2 },
+  time: { lineHeight: 20 },
 });

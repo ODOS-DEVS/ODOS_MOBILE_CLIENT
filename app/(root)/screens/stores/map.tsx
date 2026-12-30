@@ -1,6 +1,6 @@
-import { StoreMapSkeleton } from "@/components/loaders/CommerceSkeletons";
 import StoreLocationExperience from "@/components/store/StoreLocationExperience";
-import { EmptyState, ErrorState, ScreenHeader } from "@/components/ui";
+import { EmptyState, ErrorState, ScreenHeader, Skeleton } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useStore } from "@/hooks/useCommerce";
 import { goBackOr } from "@/utils/navigation";
@@ -15,11 +15,11 @@ export default function StoreMapScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScreenHeader title="Store location" onBack={() => goBackOr(router, { fallback: "/(root)/screens/stores/stores" })} />
+      <ScreenHeader onBack={() => goBackOr(router, { fallback: "/(root)/screens/stores/stores" })} />
       {store ? (
         <StoreLocationExperience store={store} />
       ) : isLoading ? (
-        <StoreMapSkeleton />
+        <Skeleton height="96%" round={radius.sheet} style={{ width: "auto", margin: 12 }} />
       ) : problem ? (
         <ErrorState error={problem} onRetry={() => void refresh()} />
       ) : (

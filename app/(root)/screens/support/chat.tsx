@@ -2,7 +2,7 @@ import { Conversation, ConversationFrame, ConversationHeader } from "@/component
 import { SignInState } from "@/components/orders/SignInState";
 import { Button, Icon, ScreenHeader, Txt, type IconName } from "@/components/ui";
 import { ODOS_PHONE_DISPLAY, ODOS_PHONE_URL, ODOS_WHATSAPP_URL } from "@/constants/contact";
-import { radius } from "@/constants/theme";
+import { cloth, radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useChat } from "@/context/ChatContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -46,8 +46,8 @@ export default function SupportChatScreen() {
         onBack={back}
         face={{ name: "ODOS Support", detail: thread?.subject || undefined }}
         leading={
-          <View style={[styles.face, { backgroundColor: colors.accentSoft }]}>
-            <Icon name="headset" size={20} color={colors.accentInk} />
+          <View style={[styles.face, { backgroundColor: cloth.dot.fill }]}>
+            <Icon name="headset" size={20} strokeWidth={2.2} color={cloth.dot.ink} />
           </View>
         }
       />
@@ -91,7 +91,7 @@ function Status({ thread }: { thread: ChatThread }) {
   };
 
   return (
-    <View style={[styles.status, { borderBottomColor: colors.line }]} accessibilityLiveRegion="polite">
+    <View style={[styles.status, { backgroundColor: colors.surfaceMuted }]} accessibilityLiveRegion="polite">
       <Icon name={icon} size={16} color={colors[tone]} />
       <Txt variant="small" weight="medium" color={tone} style={styles.words}>
         {words}
@@ -124,7 +124,7 @@ function Urgent() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   face: { width: 40, height: 40, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
-  status: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingLeft: 16, paddingRight: 8, borderBottomWidth: 1 },
+  status: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, marginHorizontal: 16, paddingLeft: 14, paddingRight: 4, borderRadius: radius.md },
   words: { flex: 1 },
   urgent: { paddingHorizontal: 24, paddingVertical: 12 },
   link: { textDecorationLine: "underline" },

@@ -185,8 +185,8 @@ export default function OnboardingScreen() {
         >
           <Button variant="accent" size="lg" full label="Start looking around" onPress={lookAround} />
           <View style={styles.pair}>
-            <Press onPress={createAccount} accessibilityLabel="Create an account" style={styles.quiet}>
-              <Txt variant="label" weight="bold" align="center" color="onImage">Create an account</Txt>
+            <Press onPress={createAccount} accessibilityLabel="Sign up" style={styles.quiet}>
+              <Txt variant="label" weight="bold" align="center" color="onImage">Sign up</Txt>
             </Press>
             <Press onPress={logIn} accessibilityLabel="Log in" style={styles.quiet}>
               <Txt variant="label" weight="bold" align="center" color="onImage">Log in</Txt>

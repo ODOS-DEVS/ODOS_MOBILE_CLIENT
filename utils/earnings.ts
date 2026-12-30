@@ -1,5 +1,6 @@
 import type { BadgeTone } from "@/components/ui/Badge";
 import { formatMoney } from "@/components/ui/formatMoney";
+import type { WalletEntry } from "@/services/vendorMoneyService";
 import { parseCedis } from "@/utils/priceInput";
 
 /** The server's smallest withdrawal. */
@@ -36,4 +37,18 @@ const WITHDRAWAL_LOOK: Record<string, { label: string; tone: BadgeTone }> = {
 };
 export function withdrawalLook(status: string): { label: string; tone: BadgeTone } {
   return WITHDRAWAL_LOOK[status] ?? { label: status.replace(/_/g, " "), tone: "neutral" };
+}
+
+/**
+ * Sales still on hold and the day each is due, soonest first. It is counted from the
+ * sale reaching the wallet, so an order with a return or a parcel to come waits longer.
+ */
+export function comingReleases(entries: WalletEntry[], holdDays: number | null, now = Date.now()) {
+  if (!holdDays) return [];
+  return entries
+    .filter((entry) => entry.kind === "sale_settlement" && entry.amount > 0)
+    .map((entry) => ({ id: entry.id, amount: entry.amount, title: entry.title, at: Date.parse(entry.createdAt) + holdDays * 86_400_000 }))
+    .filter((entry) => entry.at > now)
+    .sort((a, b) => a.at - b.at)
+    .map((entry) => ({ ...entry, at: new Date(entry.at).toISOString() }));
 }

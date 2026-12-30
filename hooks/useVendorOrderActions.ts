@@ -4,7 +4,7 @@ import { useVendorSession } from "@/hooks/useVendorSession";
 import * as api from "@/services/vendorOrdersService";
 import { useVendorOrdersStore } from "@/stores/vendorOrdersStore";
 import type { VendorCancelReason, VendorOrder } from "@/types/vendorOrder";
-import { nextStep, VENDOR_ORDER_STATUS_LABELS } from "@/utils/vendorOrderFulfillment";
+import { isCollect, nextStep, vendorOrderStatusLabel } from "@/utils/vendorOrderFulfillment";
 import { acknowledgeVendorOrder, cancelVendorOrderReminders } from "@/utils/vendorOrderReminders";
 import { useMemo } from "react";
 
@@ -37,13 +37,13 @@ export function useVendorOrderActions() {
     }
 
     return {
-      async advance(order: VendorOrder) {
+      async advance(order: VendorOrder, readyInMinutes?: number) {
         const next = nextStep(order);
         if (!next) return false;
         const moved = await run(
           order,
-          () => api.setVendorOrderStatus(token, order.id, next.status),
-          `Order ${order.orderNumber} is now ${VENDOR_ORDER_STATUS_LABELS[next.status].toLowerCase()}`,
+          () => api.setVendorOrderStatus(token, order.id, next.status, readyInMinutes),
+          `Order ${order.orderNumber} is now ${vendorOrderStatusLabel({ ...order, status: next.status }).toLowerCase()}`,
           "We couldn't update this order.",
         );
         // Someone is on it, so the phone can stop reminding them.
@@ -52,12 +52,12 @@ export function useVendorOrderActions() {
       },
 
       /** One request each: a refusal for one order must not hold back the others. */
-      async advanceAll(orders: VendorOrder[]) {
+      async advanceAll(orders: VendorOrder[], readyInMinutes?: number) {
         const results = await Promise.allSettled(
           orders.map((order) => {
             const next = nextStep(order);
             if (!next) return Promise.reject(new Error("This order has moved on."));
-            return change(token, order.id, () => api.setVendorOrderStatus(token, order.id, next.status));
+            return change(token, order.id, () => api.setVendorOrderStatus(token, order.id, next.status, readyInMinutes));
           }),
         );
         const stuck = orders.filter((_, index) => results[index].status === "rejected");
@@ -74,6 +74,19 @@ export function useVendorOrderActions() {
           showToast(`${moved} updated, ${stuck.length} not. ${messageOf(first.reason, "Try those again.")}`, "error");
         }
         return stuck.map((order) => order.id);
+      },
+
+      /** Null when the code was right, or what to tell the seller, who is still holding the box. */
+      async handOver(order: VendorOrder, code: string): Promise<string | null> {
+        try {
+          await change(token, order.id, () => api.handOverVendorOrder(token, order.id, code));
+          haptic.success();
+          showToast(`Order ${order.orderNumber} is ${isCollect(order) ? "collected" : "delivered"}`, "success");
+          return null;
+        } catch (error) {
+          haptic.error();
+          return messageOf(error, "We couldn't check that code. Try again.");
+        }
       },
 
       sendAgain: (order: VendorOrder) =>

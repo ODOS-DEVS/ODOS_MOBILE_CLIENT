@@ -78,3 +78,14 @@ export function useStockedCategories() {
   );
   return { categories: stocked, isLoading: isLoading || (categories.length > 0 && !known), problem, refresh };
 }
+
+/** The wall of categories: the stocked ones in their order, and those still waiting for a first product. */
+export function useAisles() {
+  const { categories, problem, refresh } = useCatalogCategories();
+  const { categories: aisles, isLoading } = useStockedCategories();
+  const empty = useMemo(() => {
+    const has = new Set(aisles.map(({ slug }) => slug));
+    return categories.filter(({ slug }) => !has.has(slug));
+  }, [aisles, categories]);
+  return { aisles, empty, isLoading, problem, refresh };
+}

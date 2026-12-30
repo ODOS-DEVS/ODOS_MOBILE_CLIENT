@@ -1,12 +1,14 @@
 import { useBottomChrome } from "@/components/product/useBottomChrome";
 import { BookingFacts, BookingHistory, BookingMoney, bookingWhen } from "@/components/services/BookingFacts";
-import { BookingProgress, bookingSteps } from "@/components/services/BookingProgress";
+import { bookingSteps } from "@/components/services/BookingProgress";
 import { BookingReviewSheet } from "@/components/services/BookingReviewSheet";
-import { DateTile } from "@/components/services/DateTile";
 import { DisputePanel, useDispute } from "@/components/services/DisputePanel";
 import { DisputeSheet } from "@/components/services/DisputeSheet";
+import { QuickActions, type QuickAction } from "@/components/services/QuickActions";
+import { bookingCloth, StatePanel } from "@/components/services/StatePanel";
 import { SignInState } from "@/components/orders/SignInState";
-import { Badge, BottomBar, Button, confirm, ErrorState, formatMoney, haptic, ListRow, Notice, RowSkeleton, ScreenHeader, Txt } from "@/components/ui";
+import { Badge, BottomBar, Button, confirm, ErrorState, formatMoney, haptic, ListRow, Notice, RowGroup, RowSkeleton, ScreenHeader, Skeleton, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
@@ -19,7 +21,7 @@ import { bookingPaymentLabel, cancellationRefundPreview, cancellationTermsText, 
 import { onDayAt } from "@/utils/orderDates";
 import { forgetPendingPayment, readPendingPayment } from "@/utils/pendingPayment";
 import { problemText } from "@/utils/problemText";
-import { bookingStatusLabel, bookingTone, canCustomerCancel, keepDetail } from "@/utils/serviceBookings";
+import { canCustomerCancel, keepDetail } from "@/utils/serviceBookings";
 import { timeLeft } from "@/utils/timeLeft";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -50,13 +52,37 @@ export default function BookingScreen() {
         <ErrorState error={query.error} title="We couldn’t load that booking" retrying={query.isRefreshing} onRetry={() => void query.refresh()} />
       ) : (
         <View accessibilityLabel="Loading booking" style={styles.loading}>
-          <RowSkeleton />
+          <Skeleton height={240} round={radius.xl} />
           <RowSkeleton />
           <RowSkeleton />
         </View>
       )}
     </View>
   );
+}
+
+/** The state in a few words. What it means is under it. */
+function headline(booking: Booking, releasable: boolean): string {
+  switch (booking.status) {
+    case "pending_provider":
+      return "Waiting for a yes";
+    case "pending_payment":
+      return booking.isSelfBooking ? "Waiting for payment" : "Pay to keep your time";
+    case "confirmed":
+      return "It’s booked";
+    case "in_progress":
+      return "Work has started";
+    case "completed":
+      return releasable ? "Happy with the work?" : "All done";
+    case "cancelled":
+      return "Cancelled";
+    case "declined":
+      return "They couldn’t take it";
+    case "expired":
+      return "Time ran out";
+    case "disputed":
+      return "ODOS is looking into it";
+  }
 }
 
 /** What happens next, said plainly. */
@@ -71,7 +97,7 @@ function nextStep(booking: Booking, hold: BookingHold | undefined): string {
       return `${left ? `Pay within ${left}` : "Pay"} to keep your time. ODOS holds the money until you confirm the work is done.`;
     }
     case "confirmed":
-      return free ? "It’s booked." : "Booked and paid. ODOS is holding your payment until the work is done.";
+      return free ? `${provider} is expecting you.` : "Paid. ODOS is holding your payment until the work is done.";
     case "in_progress":
       return `${provider} has started. You’ll be asked to confirm once they mark it complete.`;
     case "completed": {
@@ -196,6 +222,20 @@ function BookingPage({ booking, setBooking, refresh, refreshing }: { booking: Bo
   const badge = bookingPaymentLabel(booking.paymentStatus);
   const closed = ["cancelled", "declined", "expired"].includes(booking.status);
 
+  const chat = () =>
+    router.push({
+      pathname: "/(root)/screens/productDetails/chat/[vendorId]",
+      params: { vendorId: booking.storeId, vendorName: booking.providerName ?? "", serviceId: booking.serviceId },
+    });
+  const service = () => router.push({ pathname: "/(root)/screens/services/[serviceId]", params: { serviceId: booking.serviceId } });
+  const quick: QuickAction[] = [
+    { icon: "message-circle", label: "Message", hint: `Opens your chat with ${booking.providerName ?? "the provider"}`, onPress: chat },
+    // Only the provider can agree to another time, so it is asked for in the chat.
+    ...(canCustomerCancel(booking.status) && !booking.isSelfBooking ? [{ icon: "calendar-clock" as const, label: "Ask to move it", hint: "Opens your chat to agree another time", onPress: chat }] : []),
+    ...(canDispute ? [{ icon: "triangle-alert" as const, label: "Something’s wrong", hint: "Stops the payment while ODOS looks into it", onPress: () => setSheet("dispute") }] : []),
+    closed || booking.status === "completed" ? { icon: "refresh-cw", label: "Book again", onPress: service } : { icon: "wrench", label: "The service", onPress: service },
+  ];
+
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -203,60 +243,44 @@ function BookingPage({ booking, setBooking, refresh, refreshing }: { booking: Bo
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.muted} onRefresh={() => void refreshAll()} />}
         contentContainerStyle={[wide, styles.content]}
       >
-        <View style={styles.head}>
-          <DateTile booking={booking} muted={closed} />
-          <View style={styles.words}>
-            <Txt variant="heading">{booking.serviceTitle ?? "Your booking"}</Txt>
-            <Txt variant="label" weight="regular" color="muted">
-              {[booking.providerName, bookingWhen(booking).text].filter(Boolean).join(", ")}
-            </Txt>
-            <View style={styles.badges}>
-              <Badge label={bookingStatusLabel(booking.status, "customer")} tone={bookingTone(booking.status, "customer")} />
-              {badge ? <Badge label={badge} /> : null}
-            </View>
-          </View>
+        <StatePanel
+          tone={bookingCloth(booking, "customer", hold)}
+          over={closed ? undefined : bookingWhen(booking).text}
+          title={headline(booking, releasable)}
+          body={nextStep(booking, hold)}
+          steps={steps}
+          stopped={booking.status === "disputed"}
+        />
+
+        <View style={styles.words}>
+          <Txt variant="heading">{booking.serviceTitle ?? "Your booking"}</Txt>
+          {booking.providerName ? <Txt color="muted">{`with ${booking.providerName}`}</Txt> : null}
+          {badge ? <Badge label={badge} style={styles.start} /> : null}
         </View>
 
-        <View style={styles.next}>
-          {steps ? <BookingProgress {...steps} stopped={booking.status === "disputed"} /> : null}
-          <Txt accessibilityLiveRegion="polite">{nextStep(booking, hold)}</Txt>
-          {lastNote ? <Notice title="What was said" message={lastNote} /> : null}
-          {booking.isSelfBooking ? <Notice message="You booked your own service, so there is nothing to pay or confirm. You can still cancel it." /> : null}
-          {holdQuery.error && !hold && booking.status === "completed" ? (
-            <Notice tone="warning" message="We couldn’t check whether the payment is still held." action={<Button size="sm" variant="outline" label="Try again" onPress={() => void holdQuery.refresh()} />} />
-          ) : null}
-          {reviewable ? <Button variant="outline" icon="star" label="Leave a review" onPress={() => setSheet("review")} style={styles.start} /> : null}
-          {booking.status === "completed" && booking.hasReview ? (
-            <Badge icon="star" label="You reviewed this" />
-          ) : null}
-        </View>
+        {lastNote ? <Notice title="What was said" message={lastNote} /> : null}
+        {booking.isSelfBooking ? <Notice message="You booked your own service, so there is nothing to pay or confirm. You can still cancel it." /> : null}
+        {holdQuery.error && !hold && booking.status === "completed" ? (
+          <Notice tone="warning" message="We couldn’t check whether the payment is still held." action={<Button size="sm" variant="outline" label="Try again" onPress={() => void holdQuery.refresh()} />} />
+        ) : null}
+        {reviewable ? (
+          <Button full size="lg" icon="star" label="Say how it went" onPress={() => setSheet("review")} />
+        ) : booking.status === "completed" && booking.hasReview ? (
+          <Badge icon="star" label="You reviewed this" style={styles.start} />
+        ) : null}
+
+        <QuickActions actions={quick} />
 
         {accessToken && holding ? <DisputePanel accessToken={accessToken} bookingId={booking.id} viewer="customer" query={dispute} onChanged={() => void refreshAll()} /> : null}
         <BookingFacts booking={booking} viewer="customer" />
         <BookingMoney booking={booking} viewer="customer" />
         <BookingHistory booking={booking} viewer="customer" />
 
-        <View style={{ marginHorizontal: -16, borderTopWidth: 1, borderTopColor: colors.line }}>
-          <ListRow
-            icon="message-circle"
-            title={`Message ${booking.providerName ?? "the provider"}`}
-            divider
-            onPress={() =>
-              router.push({
-                pathname: "/(root)/screens/productDetails/chat/[vendorId]",
-                params: { vendorId: booking.storeId, vendorName: booking.providerName ?? "", serviceId: booking.serviceId },
-              })
-            }
-          />
-          <ListRow
-            icon="wrench"
-            title={closed || booking.status === "completed" ? "Book again" : "View the service"}
-            divider
-            onPress={() => router.push({ pathname: "/(root)/screens/services/[serviceId]", params: { serviceId: booking.serviceId } })}
-          />
-          {canDispute ? <ListRow icon="triangle-alert" title="Something’s wrong" description="Stops the payment while ODOS looks into it" divider onPress={() => setSheet("dispute")} /> : null}
-          {canCustomerCancel(booking.status) ? <ListRow icon="x" title="Cancel booking" destructive disabled={busy === "cancel"} onPress={() => void cancel()} /> : null}
-        </View>
+        {canCustomerCancel(booking.status) ? (
+          <RowGroup soft>
+            <ListRow icon="x" title="Cancel booking" destructive disabled={busy === "cancel"} onPress={() => void cancel()} />
+          </RowGroup>
+        ) : null}
       </ScrollView>
 
       {bar ? (
@@ -316,11 +340,8 @@ function BookingPage({ booking, setBooking, refresh, refreshing }: { booking: Bo
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   loading: { padding: 20, gap: 18 },
-  content: { paddingTop: 8, paddingBottom: 48 },
-  head: { flexDirection: "row", gap: 16, alignItems: "flex-start" },
-  words: { flex: 1, minWidth: 0, gap: 4 },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
-  next: { paddingVertical: 22, gap: 14 },
+  content: { paddingTop: 8, paddingBottom: 48, gap: 28 },
+  words: { gap: 3 },
   start: { alignSelf: "flex-start" },
   refusal: { paddingVertical: 10 },
 });

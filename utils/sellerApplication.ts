@@ -1,5 +1,6 @@
 import type { BusinessOffering } from "@/types/store";
 import type { VendorApplication } from "@/types/vendor";
+import { readDevice, writeDevice } from "@/utils/deviceStorage";
 import { GHANA_CARD_DIGITS, formatGhanaCard, isCompleteGhanaCard } from "@/utils/ghanaCard";
 import { appendPickedFile, type PickedFile } from "@/utils/sellerFiles";
 
@@ -142,13 +143,13 @@ export const hasAddress = (draft: ApplicationDraft) => sells(draft) || draft.pre
 export type StepId = "kind" | "business" | "store" | "work" | "place" | "verify" | "look";
 
 export const stepsFor = (draft: ApplicationDraft): { id: StepId; title: string }[] => [
-  { id: "kind", title: "What do you want to do on ODOS?" },
-  { id: "business", title: "Your business" },
-  { id: "store", title: sells(draft) ? "Your store" : "Your public profile" },
+  { id: "kind", title: "What will you do on ODOS?" },
+  { id: "business", title: "Tell us about your business" },
+  { id: "store", title: sells(draft) ? "What will shoppers see?" : "What will customers see?" },
   ...(serves(draft) ? [{ id: "work" as const, title: "About the work you do" }] : []),
   ...(hasAddress(draft) ? [{ id: "place" as const, title: sells(draft) ? "Where is your store?" : "Where customers find you" }] : []),
-  { id: "verify", title: "Verification" },
-  { id: "look", title: sells(draft) ? "How your store looks" : "How your profile looks" },
+  { id: "verify", title: "Show us it’s you" },
+  { id: "look", title: "Give it a face" },
 ];
 
 export type Missing = { step: StepId; field: string; label: string };
@@ -221,3 +222,27 @@ export async function applicationForm(draft: ApplicationDraft): Promise<FormData
   if (sells(draft) && draft.shopPhoto?.file) await appendPickedFile(form, "shop_image", draft.shopPhoto.file);
   return form;
 }
+
+/* ---------- Coming back to it later ---------- */
+
+/** Never written to the phone: identity and contact details, and files that may be gone tomorrow. */
+type Unkept = "phone" | "address" | "latitude" | "longitude" | "ghanaCard" | "registration" | "certificate" | "logo" | "banner" | "shopPhoto" | "portfolio";
+export type KeptApplication = { step: StepId; answers: Omit<ApplicationDraft, Unkept> };
+
+const keptKey = (userId: string) => `odos_seller_application_${userId}`;
+
+export function keepApplication(userId: string, step: StepId, draft: ApplicationDraft) {
+  const { phone, address, latitude, longitude, ghanaCard, registration, certificate, logo, banner, shopPhoto, portfolio, ...answers } = draft;
+  writeDevice(keptKey(userId), JSON.stringify({ step, answers } satisfies KeptApplication));
+}
+
+export function keptApplication(userId: string): KeptApplication | null {
+  try {
+    const kept = JSON.parse(readDevice(keptKey(userId)) ?? "null") as KeptApplication | null;
+    return kept?.answers && Array.isArray(kept.answers.offerings) ? kept : null;
+  } catch {
+    return null;
+  }
+}
+
+export const forgetApplication = (userId: string) => writeDevice(keptKey(userId), null);

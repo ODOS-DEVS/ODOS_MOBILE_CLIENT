@@ -1,4 +1,5 @@
 import { Button, Icon, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { reverseGeocodeStoreLocation } from "@/utils/location";
 import * as Location from "expo-location";
@@ -46,11 +47,11 @@ export function AddressPin({
   };
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, { backgroundColor: colors.surfaceMuted }]}>
       <View style={styles.row}>
         <Icon name="map-pin" size={20} color={pin ? colors.success : colors.muted} />
         <View style={styles.words}>
-          <Txt variant="label" accessibilityLiveRegion="polite">
+          <Txt variant="label" weight="bold" accessibilityLiveRegion="polite">
             {!pin ? "Pin the exact spot" : inDoubt ? "Is the pin still right?" : "Pinned for the rider"}
           </Txt>
           <Txt variant="small" color="muted">
@@ -68,7 +69,7 @@ export function AddressPin({
         </Txt>
       ) : null}
       <View style={styles.buttons}>
-        <Button size="sm" variant="outline" icon="locate-fixed" label={pin ? "Move it to where I am" : "I’m here now"} loading={looking} onPress={() => void here()} />
+        <Button size="sm" icon="locate-fixed" label={pin ? "Move it to where I am" : "I’m here now"} loading={looking} onPress={() => void here()} />
         {pin && inDoubt ? <Button size="sm" variant="outline" label="Keep the pin" onPress={onKeep} /> : null}
         {pin ? <Button size="sm" variant="ghost" label="Remove the pin" onPress={() => onChange(null)} /> : null}
         {refused ? <Button size="sm" variant="ghost" label="Open settings" onPress={() => void Linking.openSettings()} /> : null}
@@ -78,7 +79,7 @@ export function AddressPin({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 10 },
+  wrap: { gap: 12, padding: 16, marginBottom: 22, borderRadius: radius.lg, borderCurve: "continuous" },
   row: { flexDirection: "row", gap: 10 },
   words: { flex: 1, minWidth: 0, gap: 2 },
   buttons: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

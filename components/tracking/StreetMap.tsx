@@ -94,7 +94,7 @@ export function StreetMap(props: StreetMapProps & { onReady: () => void }) {
   // Until someone moves the map themselves, it keeps the rider and their destination in view.
   const [following, setFollowing] = useState(true);
   const [height, setHeight] = useState(0);
-  const { rider, shop, home, target, route, stale, interactive, onFail, onReady } = props;
+  const { rider, shop, home, target, route, stale, interactive, onFail, onReady, coverTop = 0, coverBottom = 0 } = props;
 
   const [headingFor, setHeadingFor] = useState(target);
   if (headingFor !== target) {
@@ -117,7 +117,8 @@ export function StreetMap(props: StreetMapProps & { onReady: () => void }) {
   const frame = useCallback(
     (bounds: Bounds, animate: boolean) => {
       framed.current = bounds;
-      const [top, bottom] = [Math.min(72, height / 4), Math.min(44, height / 5)];
+      const open = height - coverTop - coverBottom;
+      const [top, bottom] = [coverTop + Math.min(72, open / 4), coverBottom + Math.min(44, open / 5)];
       camera.current?.setCamera({
         bounds: { sw: bounds[0], ne: bounds[1] },
         padding: { paddingTop: top, paddingBottom: bottom, paddingLeft: 48, paddingRight: 48 },
@@ -125,7 +126,7 @@ export function StreetMap(props: StreetMapProps & { onReady: () => void }) {
         animationMode: "easeTo",
       });
     },
-    [height, reduced],
+    [coverBottom, coverTop, height, reduced],
   );
 
   useEffect(() => {
@@ -154,6 +155,8 @@ export function StreetMap(props: StreetMapProps & { onReady: () => void }) {
         // The map service asks for both to stay in view.
         attributionEnabled
         logoEnabled
+        logoPosition={{ bottom: coverBottom + 8, left: 8 }}
+        attributionPosition={{ bottom: coverBottom + 8, left: 96 }}
         onDidFinishLoadingMap={() => {
           setReady(true);
           onReady();

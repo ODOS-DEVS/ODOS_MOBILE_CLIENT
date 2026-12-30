@@ -1,65 +1,91 @@
-import { Badge, Button, Card, Txt } from "@/components/ui";
+import { Button, haptic, Icon, Press, Txt, type IconName } from "@/components/ui";
+import { cloth, clothFor, radius } from "@/constants/theme";
 import type { Address } from "@/context/ProfileContext";
+import { useTheme } from "@/context/ThemeContext";
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 
+/** What kind of place its name says it is. */
+function placeIcon(label: string): IconName {
+  if (/home|house|flat|hostel/i.test(label)) return "house";
+  if (/work|office|job/i.test(label)) return "briefcase";
+  if (/shop|store/i.test(label)) return "store";
+  return "map-pin";
+}
+
+/** One place. The main one wears cloth. */
 export function AddressCard({
   address,
   busy,
   onEdit,
-  onMakeDefault,
-  onRemove,
+  onMore,
   onUse,
 }: {
   address: Address;
   busy: boolean;
   onEdit: () => void;
-  onMakeDefault: () => void;
-  onRemove: () => void;
+  onMore: () => void;
   /** Given while choosing where an order goes. */
   onUse?: () => void;
 }) {
-  const name = address.label ?? address.street;
-  const lines = [
-    address.phone,
-    [address.houseNumber, address.street, address.area].filter(Boolean).join(", "),
-    [address.city, address.region].filter(Boolean).join(", "),
-    address.landmark,
-    address.gpsCode,
-  ].filter((line): line is string => Boolean(line));
+  const { colors } = useTheme();
+  const name = address.label ?? "Address";
+  const main = address.isDefault;
+  const ink = main ? cloth.sky.ink : colors.foreground;
+  const badge = main ? { fill: cloth.sky.ink, ink: cloth.sky.fill } : clothFor(address.id);
+  const where = [address.houseNumber, address.street, address.area, address.city].filter(Boolean).join(", ");
   return (
-    <Card style={styles.card}>
+    <View style={[styles.card, { backgroundColor: main ? cloth.sky.fill : colors.surfaceMuted }]}>
       <View style={styles.top}>
-        <Txt variant="subheading" style={styles.grow}>
-          {address.label ?? "Address"}
-        </Txt>
-        {address.isDefault ? <Badge label="Default" /> : null}
-      </View>
-      <View style={styles.lines}>
-        <Txt weight="medium">{address.fullName}</Txt>
-        {lines.map((line) => (
-          <Txt key={line} variant="label" weight="regular" color="muted">
-            {line}
+        <View style={[styles.mark, { backgroundColor: badge.fill }]}>
+          <Icon name={placeIcon(name)} size={24} strokeWidth={2.2} color={badge.ink} />
+        </View>
+        <Press onPress={onEdit} sink={0.99} accessibilityLabel={`${name}, ${where}`} accessibilityHint="Changes this address" style={styles.words}>
+          <Txt variant="heading" accessibilityRole="none" numberOfLines={2} style={{ color: ink }}>
+            {name}
           </Txt>
-        ))}
-      </View>
-      {onUse ? <Button full label="Use this address" accessibilityLabel={`Use ${name}`} onPress={onUse} style={styles.use} /> : null}
-      <View style={styles.actions}>
-        <Button size="sm" variant="outline" label="Edit" accessibilityLabel={`Edit ${name}`} disabled={busy} onPress={onEdit} />
-        {address.isDefault ? null : (
-          <Button size="sm" variant="outline" label="Make default" accessibilityLabel={`Make ${name} the default`} loading={busy} onPress={onMakeDefault} />
+          {main ? (
+            <Txt variant="caption" weight="bold" style={{ color: ink }}>
+              Chosen first
+            </Txt>
+          ) : null}
+        </Press>
+        {busy ? <ActivityIndicator color={ink} style={styles.busy} /> : (
+          <Press
+            onPress={() => {
+              haptic.tap();
+              onMore();
+            }}
+            accessibilityLabel={`More for ${name}`}
+            style={styles.more}
+          >
+            <Icon name="ellipsis" size={22} strokeWidth={2.4} color={ink} />
+          </Press>
         )}
-        <Button size="sm" variant="ghost" label="Remove" accessibilityLabel={`Remove ${name}`} disabled={busy} onPress={onRemove} />
       </View>
-    </Card>
+      <View>
+        <Txt weight="semibold" style={{ color: ink }}>
+          {where}
+        </Txt>
+        {address.landmark ? (
+          <Txt variant="label" weight="regular" style={{ color: ink }}>
+            {address.landmark}
+          </Txt>
+        ) : null}
+        <Txt variant="label" weight="regular" style={{ color: ink }}>
+          {[address.fullName, address.phone].filter(Boolean).join(", ")}
+        </Txt>
+      </View>
+      {onUse ? <Button full label="Bring it here" accessibilityLabel={`Use ${name}`} onPress={onUse} /> : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 10 },
-  top: { flexDirection: "row", alignItems: "center", gap: 10 },
-  grow: { flex: 1 },
-  lines: { gap: 2 },
-  use: { marginTop: 4 },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
+  card: { gap: 14, padding: 18, borderRadius: radius.xl, borderCurve: "continuous" },
+  top: { flexDirection: "row", alignItems: "center", gap: 14 },
+  mark: { width: 50, height: 50, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  words: { flex: 1, minWidth: 0, minHeight: 48, justifyContent: "center" },
+  busy: { width: 48 },
+  more: { width: 48, height: 48, marginRight: -8, alignItems: "center", justifyContent: "center" },
 });

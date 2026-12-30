@@ -2,8 +2,9 @@ import StoreCard from "@/components/cards/StoreCard";
 import { PageSection } from "@/components/catalog/PageSection";
 import { Shelf } from "@/components/home/HomeSection";
 import { useTabBarContentInsetFromContext } from "@/components/navigation/TabBarMetricsContext";
-import { Button, confirm, EmptyState, ErrorState, haptic, RowSkeleton, ScreenHeader, Txt } from "@/components/ui";
+import { Button, confirm, EmptyState, ErrorState, haptic, IconButton, RowSkeleton, ScreenHeader, Txt } from "@/components/ui";
 import { mustChoose, SavedItem } from "@/components/wishlist/SavedItem";
+import { cloth, radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -14,6 +15,7 @@ import { useLiveProducts } from "@/hooks/useLiveProducts";
 import { useSavedStores } from "@/hooks/useSavedStores";
 import { useResponsive } from "@/styles/responsive";
 import { openSignInFromApp } from "@/utils/authNavigation";
+import { savedItemNote } from "@/utils/savedItemNote";
 import { cleanOptions, initialOption } from "@/utils/variantChoice";
 import { router } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
@@ -92,12 +94,17 @@ export default function SavedItemsScreen() {
   };
 
   const count = wishlist.length;
+  // What just got cheaper is the reason to come back, so it leads.
+  const [cheaper, inOrder] = useMemo(() => {
+    const dropped = wishlist.filter((item) => savedItemNote(live.get(item.id), item.price)?.tone === "success");
+    return [dropped, dropped.length ? [...dropped, ...wishlist.filter((item) => !dropped.includes(item))] : wishlist];
+  }, [live, wishlist]);
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader />
+      <ScreenHeader actions={count ? <IconButton icon="trash-2" variant="soft" label="Remove every saved item" onPress={() => void clearAll()} /> : undefined} />
       <FlatList
-        data={wishlist}
+        data={inOrder}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingBottom: bottom + 40 }}
         showsVerticalScrollIndicator={false}
@@ -109,14 +116,23 @@ export default function SavedItemsScreen() {
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void pull()} tintColor={colors.muted} />}
         ListHeaderComponent={
           <View style={[styles.top, { paddingHorizontal: pad }]}>
-            <Txt variant="title">Saved items</Txt>
+            <Txt variant="title">Saved</Txt>
             {count ? (
               <>
-                <Txt color="muted">{user ? `${itemsWord(count)} saved.` : `${itemsWord(count)} saved on this phone. Log in to keep them on every device.`}</Txt>
+                <Txt color="muted">{user ? itemsWord(count) : `${itemsWord(count)} on this phone only. Log in to keep them everywhere.`}</Txt>
+                {cheaper.length ? (
+                  <View style={[styles.cheaper, { backgroundColor: cloth.leaf.fill }]}>
+                    <Txt variant="heading" style={{ color: cloth.leaf.ink }}>
+                      {cheaper.length === 1 ? "One got cheaper" : `${cheaper.length} got cheaper`}
+                    </Txt>
+                    <Txt variant="label" weight="medium" style={{ color: cloth.leaf.ink }}>
+                      {cheaper.length === 1 ? `${cheaper[0].title} costs less than when you saved it.` : "They cost less than when you saved them, and come first below."}
+                    </Txt>
+                  </View>
+                ) : null}
                 <View style={styles.actions}>
-                  {ready.length > 1 ? <Button label={`Add ${ready.length} to cart`} icon="shopping-bag" size="sm" onPress={() => void add(ready)} /> : null}
-                  {user ? null : <Button label="Log in" size="sm" variant="outline" onPress={() => openSignInFromApp(router)} />}
-                  <Button label="Clear all" size="sm" variant="outline" onPress={() => void clearAll()} />
+                  {ready.length > 1 ? <Button label={`Add ${ready.length} to cart`} icon="shopping-bag" variant="accent" onPress={() => void add(ready)} /> : null}
+                  {user ? null : <Button label="Log in" variant="outline" onPress={() => openSignInFromApp(router)} />}
                 </View>
               </>
             ) : null}
@@ -144,7 +160,7 @@ export default function SavedItemsScreen() {
         ListFooterComponent={
           stores.length ? (
             <View style={styles.stores}>
-              <PageSection title="Saved stores" inset={pad} actionLabel="See all" onAction={() => router.push("/(root)/screens/saved-stores")}>
+              <PageSection title="Your shops" inset={pad} actionLabel="See all" onAction={() => router.push("/(root)/screens/saved-stores")}>
                 <Shelf inset={pad} gap={14}>
                   {stores.slice(0, 8).map((store) => (
                     <StoreCard key={store.id} store={store} width={200} />
@@ -163,5 +179,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   top: { gap: 6, paddingTop: 4, paddingBottom: 8 },
   actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 10 },
+  cheaper: { gap: 4, borderRadius: radius.xl, borderCurve: "continuous", marginTop: 14, padding: 20 },
   stores: { marginTop: 40 },
 });

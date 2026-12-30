@@ -1,4 +1,5 @@
-import { Chip, haptic, Icon, Press, Txt } from "@/components/ui";
+import { haptic, Icon, Press, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { isPale, swatchColor } from "@/utils/swatch";
 import React from "react";
@@ -6,71 +7,56 @@ import { StyleSheet, View } from "react-native";
 
 type OptionProps = { options: string[]; value: string | null; onChange: (next: string) => void; missing?: boolean };
 
-function Heading({ name, value, missing }: { name: string; value: string | null; missing?: boolean }) {
-  return (
-    <Txt variant="label" weight="semibold" color={missing ? "danger" : "foreground"}>
-      {missing ? `Select a ${name.toLowerCase()}` : name}
-      {value ? (
-        <Txt variant="label" weight="regular" color="muted">
-          {"  "}
-          {value}
-        </Txt>
-      ) : null}
-    </Txt>
-  );
-}
-
-/** Colours as circles where the name is a known colour, and as words where it isn't. */
-export function ColourOptions({ options, value, onChange, missing }: OptionProps) {
+/** Big enough to hit without looking. The chosen one turns to ink. */
+function Tile({ label, selected, swatch, onPress }: { label: string; selected: boolean; swatch?: string | null; onPress: () => void }) {
   const { colors } = useTheme();
   return (
-    <View style={styles.group}>
-      <Heading name="Colour" value={value} missing={missing} />
-      <View accessibilityRole="radiogroup" accessibilityLabel="Colour" style={styles.row}>
-        {options.map((option) => {
-          const hex = swatchColor(option);
-          const selected = value === option;
-          if (!hex) return <Chip key={option} label={option} selected={selected} onPress={() => onChange(option)} />;
-          return (
-            <Press
-              key={option}
-              sink={0.92}
-              accessibilityRole="radio"
-              accessibilityLabel={option}
-              accessibilityState={{ checked: selected }}
-              onPress={() => {
-                haptic.tap();
-                onChange(option);
-              }}
-              style={[styles.ring, { borderColor: selected ? colors.foreground : "transparent" }]}
-            >
-              <View style={[styles.swatch, { backgroundColor: hex, borderColor: colors.line }]}>
-                {selected ? <Icon name="check" size={18} color={isPale(hex) ? colors.alwaysDark : colors.onImage} /> : null}
-              </View>
-            </Press>
-          );
-        })}
-      </View>
-    </View>
+    <Press
+      sink={0.93}
+      accessibilityRole="radio"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: selected }}
+      onPress={() => {
+        haptic.tap();
+        onPress();
+      }}
+      style={[styles.tile, swatch ? styles.withSwatch : null, { backgroundColor: selected ? colors.foreground : colors.surfaceMuted }]}
+    >
+      {swatch ? (
+        <View style={[styles.swatch, { backgroundColor: swatch }]}>
+          {selected ? <Icon name="check" size={18} color={isPale(swatch) ? colors.alwaysDark : colors.onImage} /> : null}
+        </View>
+      ) : null}
+      <Txt weight="bold" color={selected ? "background" : "foreground"} maxFontSizeMultiplier={1.5}>
+        {label}
+      </Txt>
+    </Press>
   );
 }
 
-export function SizeOptions({ options, value, onChange, missing }: OptionProps) {
+function Options({ name, options, value, onChange, missing, swatches = false }: OptionProps & { name: string; swatches?: boolean }) {
   return (
     <View style={styles.group}>
-      <Heading name="Size" value={value} missing={missing} />
-      <View accessibilityRole="radiogroup" accessibilityLabel="Size" style={styles.row}>
+      <Txt variant="subheading" color={missing ? "danger" : "foreground"} accessibilityLiveRegion={missing ? "assertive" : "none"}>
+        {missing || !value ? `Choose a ${name.toLowerCase()}` : name}
+      </Txt>
+      <View accessibilityRole="radiogroup" accessibilityLabel={name} style={styles.row}>
         {options.map((option) => (
-          <Chip key={option} label={option} selected={value === option} onPress={() => onChange(option)} />
+          <Tile key={option} label={option} swatch={swatches ? swatchColor(option) : null} selected={value === option} onPress={() => onChange(option)} />
         ))}
       </View>
     </View>
   );
 }
 
+export const ColourOptions = (props: OptionProps) => <Options name="Colour" swatches {...props} />;
+
+export const SizeOptions = (props: OptionProps) => <Options name="Size" {...props} />;
+
 const styles = StyleSheet.create({
-  group: { gap: 10 },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  ring: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, alignItems: "center", justifyContent: "center" },
-  swatch: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  group: { gap: 12 },
+  row: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  tile: { minWidth: 62, minHeight: 58, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, borderRadius: radius.md, borderCurve: "continuous", paddingHorizontal: 18, paddingVertical: 10 },
+  withSwatch: { paddingLeft: 10 },
+  swatch: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
 });

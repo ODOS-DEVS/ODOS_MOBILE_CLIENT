@@ -13,8 +13,8 @@ export type ProductListProps = {
   products: CatalogProductItem[];
   /** Everything above the first row. It scrolls with the list. */
   header?: React.ReactElement | null;
-  /** Shown when nothing matches. */
-  empty: EmptyStateProps;
+  /** Shown when nothing matches. Null when something else on the page fills its place. */
+  empty: EmptyStateProps | null;
   isLoading: boolean;
   /** New products are on their way and the old ones are still showing. */
   isChanging?: boolean;
@@ -110,9 +110,9 @@ export function ProductList({
           </View>
         ) : problem ? (
           <ErrorState error={problem} onRetry={onRetry} />
-        ) : (
+        ) : empty ? (
           <EmptyState {...empty} />
-        )
+        ) : null
       }
       ListFooterComponent={
         <>

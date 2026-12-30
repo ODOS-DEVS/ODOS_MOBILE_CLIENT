@@ -21,11 +21,6 @@ export function dayLabel(day: string, now = new Date()): string {
 
 export const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
-/** "Tue 5 Jan, 14:00". */
-export function whenLabel(iso: string): string {
-  return `${new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}, ${timeLabel(iso)}`;
-}
-
 /** "Tuesday 5 January 2027". */
 export const longDay = (iso: string) =>
   (iso.length === 10 ? fromDay(iso) : new Date(iso)).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });

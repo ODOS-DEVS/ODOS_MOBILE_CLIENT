@@ -33,13 +33,13 @@ export default function NotificationSettingsScreen() {
   const rows = SWITCHES.filter((row) => !row.seller || isApprovedVendor);
 
   return (
-    <SettingsPage title="Notification settings">
+    <SettingsPage title="Notifications">
       {user ? (
         <SettingsSection
-          title="Push alerts"
-          description="Order and account events are always in your notifications. These switches are for the alerts on your phone."
+          title="On this phone"
+          description="Everything stays in your notifications list, even with these off."
         >
-          <RowGroup>
+          <RowGroup soft>
             <ToggleRow
               title="Allow notifications"
               description="Turn this off to hear nothing from ODOS on your phone"
@@ -60,7 +60,7 @@ export default function NotificationSettingsScreen() {
                 ))
               : null}
           </RowGroup>
-          <RowGroup>
+          <RowGroup soft>
             {Platform.OS === "web" ? null : (
               <ListRow
                 icon="settings"

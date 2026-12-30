@@ -1,4 +1,4 @@
-import { Chip, ChipRow, EmptyState, ErrorState, formatMoney, IconButton, Notice, Txt } from "@/components/ui";
+import { Chip, ChipRow, EmptyState, ErrorState, formatPrice, IconButton, Notice, Txt } from "@/components/ui";
 import { MovementsSheet } from "@/components/vendor/catalogue/MovementsSheet";
 import { StockRow } from "@/components/vendor/catalogue/StockRow";
 import { SearchBox } from "@/components/vendor/orders/SearchBox";
@@ -21,9 +21,9 @@ export type StockFilter = "all" | "low" | "out" | "reorder";
 
 /** Stock counts, what sells fast enough to need more, and what each change was. */
 export function InventoryList({ initialFilter = "all" }: { initialFilter?: StockFilter }) {
+  const { width } = useWindowDimensions();
   const { colors } = useTheme();
   const { horizontalPadding } = useResponsive();
-  const { width, fontScale } = useWindowDimensions();
   const bottom = useSellerBottom();
   const { showSuccessToast, showErrorToast } = useToast();
   const { session, products, complete, loading, error, performance, windowDays, isRefreshing, refresh } = useCatalogue();
@@ -110,7 +110,7 @@ export function InventoryList({ initialFilter = "all" }: { initialFilter?: Stock
     { value: "all", label: "All", count: products.length },
     { value: "out", label: "Out of stock", count: facts.out },
     { value: "low", label: "Running low", count: facts.low },
-    { value: "reorder", label: "Order more", count: facts.reorder.size },
+    { value: "reorder", label: "Buy more", count: facts.reorder.size },
   ];
   // A file missing products would be reconciled as if it were the whole shop.
   const canExport = complete && !error;
@@ -130,16 +130,17 @@ export function InventoryList({ initialFilter = "all" }: { initialFilter?: Stock
           <View style={styles.head}>
             <View style={[styles.tools, { paddingHorizontal: horizontalPadding }]}>
               <View style={styles.fill}>
-                <Txt variant={width / fontScale < 360 ? "heading" : "title"} tabular>
-                  {formatMoney(facts.value)}
+                <Txt variant={width < 360 ? "heading" : "title"} tabular numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+                  {formatPrice(facts.value)}
                 </Txt>
                 <Txt variant="small" color="muted" tabular>
                   {`of stock at today’s prices, ${plural(facts.units, "unit")}`}
                 </Txt>
               </View>
-              <IconButton icon="history" label="Stock movements" onPress={() => setMovements(true)} />
+              <IconButton icon="history" variant="soft" label="Stock movements" onPress={() => setMovements(true)} />
               <IconButton
                 icon="download"
+                variant="soft"
                 label={canExport ? "Save stock as a spreadsheet" : "Save stock as a spreadsheet, waiting for all products to load"}
                 disabled={!canExport || exporting}
                 onPress={() => void download()}
@@ -172,7 +173,7 @@ export function InventoryList({ initialFilter = "all" }: { initialFilter?: Stock
         ListFooterComponent={
           loading && !complete ? (
             <Txt variant="small" color="muted" align="center" style={styles.foot}>
-              Loading the rest of your products…
+              Loading the rest of your products
             </Txt>
           ) : undefined
         }
@@ -190,7 +191,7 @@ export function InventoryList({ initialFilter = "all" }: { initialFilter?: Stock
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { flex: 1, justifyContent: "center" },
-  head: { gap: 14, paddingTop: 8 },
-  tools: { flexDirection: "row", alignItems: "center", gap: 2 },
+  head: { gap: 14, paddingTop: 4, paddingBottom: 6 },
+  tools: { flexDirection: "row", alignItems: "center", gap: 8 },
   foot: { paddingVertical: 20 },
 });

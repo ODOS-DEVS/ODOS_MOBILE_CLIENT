@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 },
   first: { width: "100%" },
   half: { width: "48.4%" },
-  photo: { width: "100%", borderRadius: radius.lg },
+  photo: { width: "100%", borderRadius: radius.xl, borderCurve: "continuous" },
   badge: { position: "absolute", left: 10, bottom: 10 },
   remove: { position: "absolute", top: 8, right: 8 },
   start: { alignSelf: "flex-start" },

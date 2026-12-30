@@ -1,7 +1,8 @@
 import { FilterBar } from "@/components/catalog/FilterBar";
 import { ProductList } from "@/components/catalog/ProductList";
 import { openResource } from "@/components/help/resources/ResourceRow";
-import { Button, Press, SectionHeader, Txt } from "@/components/ui";
+import { IconButton, Press, SectionHeader, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useCatalogCategories } from "@/hooks/useCatalog";
 import { countWords, showWords, useFilteredProducts, useFilterStores } from "@/hooks/useProductFilters";
@@ -90,38 +91,38 @@ export function SearchResults({
             }
           : {
               icon: "search-x",
-              title: `No products for “${query}”`,
-              message: "Check the spelling, or search for something broader.",
-              action: { label: "Browse categories", onPress: () => router.navigate("/(root)/(tabs)/category") },
+              title: `Nothing for “${query}”`,
+              message: "Describe what you need and ODOS will help you find it.",
+              action: { label: "Ask ODOS", icon: "sparkles", onPress: () => router.push({ pathname: "/(root)/screens/assistant", params: { screen: "search" } }) },
+              secondary: { label: "Look through the aisles", onPress: () => router.navigate("/(root)/(tabs)/category") },
             }
       }
       header={
         <>
           <View style={[styles.top, { paddingHorizontal: pad }]}>
-            <Txt variant="heading">Results for “{query}”</Txt>
-            <Txt variant="small" color="muted" accessibilityLiveRegion="polite">
-              {isLoading ? "Searching…" : isCut && !narrowed ? `The ${MOST_RESULTS} closest matches` : countWords(products.length)}
-            </Txt>
-            {didYouMean ? (
-              <Press onPress={() => onSearch(didYouMean)} accessibilityLabel={`Search for ${didYouMean} instead`} style={styles.mean}>
-                <Txt>
-                  Did you mean{" "}
-                  <Txt weight="semibold" color="accentInk">
-                    {didYouMean}
+            <View style={styles.grow}>
+              <Txt variant="heading" accessibilityLiveRegion="polite">
+                {isLoading ? "Searching…" : isCut && !narrowed ? `The ${MOST_RESULTS} closest matches` : countWords(products.length)}
+              </Txt>
+              {didYouMean ? (
+                <Press onPress={() => onSearch(didYouMean)} accessibilityLabel={`Search for ${didYouMean} instead`} style={styles.mean}>
+                  <Txt>
+                    Did you mean{" "}
+                    <Txt weight="bold" color="accentInk">
+                      {didYouMean}
+                    </Txt>
+                    ?
                   </Txt>
-                  ?
-                </Txt>
-              </Press>
-            ) : null}
-            <Button
-              label={isSaved ? "Search saved" : "Save this search"}
-              icon={isSaved ? "check" : "bookmark-outline"}
-              size="sm"
-              variant="outline"
-              loading={isSaving}
+                </Press>
+              ) : null}
+            </View>
+            <IconButton
+              icon={isSaved ? "bookmark" : "bookmark-outline"}
+              variant="soft"
+              selected={isSaved}
+              disabled={isSaving}
+              label={isSaved ? "Search saved. Open saved searches" : "Save this search and hear about new matches"}
               onPress={() => (isSaved ? router.push("/(root)/screens/saved-searches") : void save())}
-              accessibilityHint={isSaved ? "Opens your saved searches" : "Tells you when something new matches"}
-              style={styles.save}
             />
           </View>
           {found.length > 1 ? (
@@ -133,12 +134,12 @@ export function SearchResults({
         guides.length ? (
           <View style={[styles.guides, { paddingHorizontal: pad }]}>
             <SectionHeader title="From Resources" actionLabel="All guides" onAction={() => router.push("/(root)/screens/resources/browse")} />
-            {guides.map((item, index) => (
+            {guides.map((item) => (
               <Press
                 key={item.id}
                 sink={0.99}
                 onPress={() => openResource(item.slug)}
-                style={[styles.guide, index ? { borderTopWidth: 1, borderTopColor: colors.line } : null]}
+                style={[styles.guide, { backgroundColor: colors.surfaceMuted }]}
               >
                 <Txt variant="label" weight="semibold">
                   {item.title}
@@ -158,9 +159,9 @@ export function SearchResults({
 }
 
 const styles = StyleSheet.create({
-  top: { gap: 4, paddingTop: 8, paddingBottom: 16 },
-  mean: { minHeight: 44, justifyContent: "center" },
-  save: { alignSelf: "flex-start", marginTop: 8 },
-  guides: { marginTop: 32 },
-  guide: { gap: 2, minHeight: 56, justifyContent: "center", paddingVertical: 12 },
+  top: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 8, paddingBottom: 14 },
+  grow: { flex: 1 },
+  mean: { minHeight: 40, justifyContent: "center" },
+  guides: { gap: 8, marginTop: 32 },
+  guide: { gap: 2, minHeight: 64, justifyContent: "center", borderRadius: radius.lg, borderCurve: "continuous", paddingHorizontal: 16, paddingVertical: 14 },
 });

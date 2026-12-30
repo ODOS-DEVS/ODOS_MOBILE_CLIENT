@@ -96,8 +96,8 @@ export function SoldBy({ storeId, name, style }: { storeId?: string; name?: stri
 }
 
 /**
- * One product in a grid or a row: its photo, two lines for the name, the price,
- * then who sells it. The name keeps both lines so a row of prices lines up.
+ * One product in a grid or a row: its photo, the price, its name, then who sells it.
+ * The price comes straight under the photo, so a row of prices always lines up.
  */
 export const ProductTile = React.memo(function ProductTile({ product, width, onPress, corner, onPhoto, footer, hideSeller = false, viewOnly = false, style }: ProductTileProps) {
   const { price, oldPrice, rating, title } = product;
@@ -110,10 +110,10 @@ export const ProductTile = React.memo(function ProductTile({ product, width, onP
     <View style={[{ width }, style]}>
       <Press onPress={onPress} sink={0.98} accessibilityLabel={title} accessibilityHint="Opens the product">
         <Media source={product.image} name={title} width={width} style={styles.photo} />
-        <Txt variant="label" numberOfLines={2} style={styles.name}>
+        {typeof price === "number" ? <Price value={price} compareAt={oldPrice} style={styles.price} /> : null}
+        <Txt variant="label" weight="medium" numberOfLines={2} style={styles.name}>
           {title}
         </Txt>
-        {typeof price === "number" ? <Price value={price} compareAt={oldPrice} style={styles.price} /> : null}
         {hideSeller ? null : <SoldBy storeId={product.storeId} name={product.storeName ?? product.category} style={styles.meta} />}
         {rated ? <Rating value={rating} count={count} style={styles.meta} /> : null}
         {footer}
@@ -147,9 +147,9 @@ export const ProductTile = React.memo(function ProductTile({ product, width, onP
 });
 
 const styles = StyleSheet.create({
-  photo: { aspectRatio: 1, borderRadius: radius.lg },
-  name: { marginTop: 10, minHeight: 40 },
-  price: { marginTop: 4 },
+  photo: { aspectRatio: 1, borderRadius: radius.xl, borderCurve: "continuous" },
+  name: { marginTop: 1 },
+  price: { marginTop: 10 },
   meta: { marginTop: 3 },
   seller: { flexDirection: "row", alignItems: "center", gap: 4 },
   shrink: { flexShrink: 1 },

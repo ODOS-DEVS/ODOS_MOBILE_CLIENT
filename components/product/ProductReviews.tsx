@@ -12,19 +12,21 @@ const SHOWN = 3;
 /** The product's rating and its newest few reviews. The rating and count are the product's own, not worked out from these. */
 export function ProductReviews({ productId, title, rating, count }: { productId: string; title: string; rating?: number; count: number }) {
   const { reviews, isLoadingProductReviews, productReviewsError, refreshProductReviews } = useProductReviews(productId, SHOWN);
-  const seeAll = () => router.push({ pathname: "/(root)/screens/product-reviews/[productId]", params: { productId, title } });
-  const total = Math.max(count, reviews.length);
+  // The stored count can outlive reviews that were removed or whose writer is blocked: no score without anything to read.
+  const nothingToRead = !isLoadingProductReviews && !productReviewsError && reviews.length === 0;
+  const total = nothingToRead ? 0 : Math.max(count, reviews.length);
+  const seeAll = () => router.push({ pathname: "/(root)/screens/product-reviews/[productId]", params: { productId, title, rating: String(rating ?? ""), count: String(total) } });
 
   return (
     <View style={styles.section}>
       <SectionHeader title="Reviews" />
       {total > 0 && rating ? (
         <View style={styles.summary}>
-          <Txt variant="title" tabular>
+          <Txt variant="hero" accessibilityRole="text" tabular>
             {rating.toFixed(1)}
           </Txt>
           <View style={styles.words}>
-            <Stars value={rating} size={17} />
+            <Stars value={rating} size={18} />
             <Txt variant="small" color="muted">
               from {total} {total === 1 ? "review" : "reviews"}
             </Txt>
@@ -40,9 +42,9 @@ export function ProductReviews({ productId, title, rating, count }: { productId:
           No reviews yet.
         </Txt>
       ) : (
-        <View>
-          {reviews.map((review, index) => (
-            <ReviewRow key={review.id} review={review} divider={index > 0} onBlockChange={() => void refreshProductReviews()} />
+        <View style={styles.list}>
+          {reviews.map((review) => (
+            <ReviewRow key={review.id} review={review} onBlockChange={() => void refreshProductReviews()} />
           ))}
         </View>
       )}
@@ -61,7 +63,8 @@ export function ProductReviews({ productId, title, rating, count }: { productId:
 }
 
 const styles = StyleSheet.create({
-  section: { gap: 12 },
+  section: { gap: 16 },
+  list: { gap: 28, marginVertical: 6 },
   summary: { flexDirection: "row", alignItems: "center", gap: 14 },
   words: { gap: 3 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

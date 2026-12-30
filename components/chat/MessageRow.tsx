@@ -1,7 +1,6 @@
 import { VoiceNote } from "@/components/chat/VoiceNote";
 import CommerceImage from "@/components/media/CommerceImage";
 import { Icon, Press, Txt, haptic, useReducedMotion } from "@/components/ui";
-import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { ChatMessage } from "@/types/chat";
 import { messageTime, type ChatLine } from "@/utils/chatTime";
@@ -9,7 +8,13 @@ import React, { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
-const state = (message: ChatMessage) => (message.isSending ? "Sending" : message.isRead ? "Read" : "Sent");
+/** One tick once it is sent, two in orange once it is read. */
+function Receipt({ message }: { message: ChatMessage }) {
+  const { colors } = useTheme();
+  const { isSending, isRead } = message;
+  return <Icon name={isSending ? "clock" : isRead ? "check-check" : "check"} size={15} strokeWidth={2.4} color={isRead && !isSending ? colors.accentInk : colors.muted} />;
+}
+const receiptWords = (message: ChatMessage) => (message.isSending ? "Sending" : message.isRead ? "Read" : "Sent");
 
 /** One message, with the day above it when the day changes. */
 export const MessageRow = memo(function MessageRow({
@@ -87,9 +92,12 @@ export const MessageRow = memo(function MessageRow({
           ) : null}
         </Pressable>
         {endsGroup || message.isSending ? (
-          <Txt variant="caption" color="muted" style={styles.meta}>
-            {mine ? `${messageTime(message)}  ${state(message)}` : messageTime(message)}
-          </Txt>
+          <View accessible accessibilityLabel={mine ? `${messageTime(message)}, ${receiptWords(message)}` : messageTime(message)} style={styles.meta}>
+            <Txt variant="caption" color="muted" tabular>
+              {messageTime(message)}
+            </Txt>
+            {mine ? <Receipt message={message} /> : null}
+          </View>
         ) : null}
       </Animated.View>
     </View>
@@ -100,13 +108,13 @@ const styles = StyleSheet.create({
   day: { paddingTop: 8, paddingBottom: 14 },
   row: { alignItems: "flex-start", maxWidth: 520 },
   mine: { alignItems: "flex-end", alignSelf: "flex-end" },
-  bubble: { maxWidth: "84%", borderRadius: 18, overflow: "hidden" },
-  tailMine: { borderBottomRightRadius: radius.sm },
-  tailTheirs: { borderBottomLeftRadius: radius.sm },
+  bubble: { maxWidth: "84%", borderRadius: 22, borderCurve: "continuous", overflow: "hidden" },
+  tailMine: { borderBottomRightRadius: 6 },
+  tailTheirs: { borderBottomLeftRadius: 6 },
   sending: { opacity: 0.6 },
   photo: { width: 224, maxWidth: "100%", aspectRatio: 1 },
-  words: { paddingHorizontal: 14, paddingVertical: 9 },
+  words: { paddingHorizontal: 16, paddingVertical: 10 },
   file: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 14 },
   fileName: { flexShrink: 1 },
-  meta: { marginTop: 4, marginHorizontal: 4 },
+  meta: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4, marginHorizontal: 4 },
 });

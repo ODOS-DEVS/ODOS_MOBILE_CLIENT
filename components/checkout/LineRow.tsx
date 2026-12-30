@@ -13,7 +13,7 @@ export function LineRow({ line, children }: { line: CartLine; children?: React.R
   const each = cartLineUnitPrice(line);
   return (
     <View style={styles.row}>
-      <Media source={line.image} name={line.title} width={52} style={styles.photo} />
+      <Media source={line.image} name={line.title} width={64} style={styles.photo} />
       <View style={styles.words}>
         <Txt variant="label" numberOfLines={2}>
           {line.title}
@@ -44,7 +44,7 @@ export function LineRow({ line, children }: { line: CartLine; children?: React.R
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  photo: { width: 52, height: 52, borderRadius: radius.md },
+  photo: { width: 64, height: 64, borderRadius: radius.md },
   sum: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", columnGap: 12 },
   total: { marginLeft: "auto" },
   words: { flex: 1, minWidth: 0, gap: 2 },

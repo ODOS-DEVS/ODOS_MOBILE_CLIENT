@@ -1,5 +1,5 @@
 import { PageIntro } from "@/components/catalog/PageIntro";
-import { EmptyState, ErrorState, formatMoney, IconButton, Media, Press, RowSkeleton, ScreenHeader, SectionHeader, ToggleRow, Txt } from "@/components/ui";
+import { EmptyState, ErrorState, formatPrice, IconButton, Media, Press, RowSkeleton, ScreenHeader, Segmented, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -16,41 +16,41 @@ import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 function SearchRow({ search, onAlerts, onDelete }: { search: SavedSearch; onAlerts: (on: boolean) => void; onDelete: () => void }) {
   const { colors } = useTheme();
   const title = savedSearchTitle(search);
-  const about = [search.scope === "services" ? "Services" : null, ...describeFilters(search.filters, formatMoney)].filter(Boolean).join(", ");
+  const about = [search.scope === "services" ? "Services" : null, ...describeFilters(search.filters, formatPrice)].filter(Boolean).join(", ");
   return (
-    <View style={[styles.search, { borderColor: colors.line }]}>
-      <View style={styles.line}>
-        <Press
-          sink={0.99}
-          onPress={() => router.push(savedSearchRoute(search) as Href)}
-          accessibilityLabel={`${title}. ${about}`}
-          accessibilityHint="Shows the results"
-          style={styles.words}
-        >
-          <Txt variant="label" weight="semibold" numberOfLines={2}>
-            {title}
-          </Txt>
-          {about ? (
-            <Txt variant="small" color="muted">
-              {about}
-            </Txt>
-          ) : null}
-        </Press>
-        <IconButton icon="trash-2" iconSize={18} label={`Delete saved search ${title}`} onPress={onDelete} />
-      </View>
-      <ToggleRow title={search.alertsEnabled ? "Alerts on" : "Alerts off"} value={search.alertsEnabled} onChange={onAlerts} />
+    <View style={[styles.search, { backgroundColor: colors.surfaceMuted }]}>
+      <Press
+        sink={0.99}
+        onPress={() => router.push(savedSearchRoute(search) as Href)}
+        accessibilityLabel={`${title}. ${about}`}
+        accessibilityHint="Shows the results"
+        style={styles.words}
+      >
+        <Txt variant="subheading" accessibilityRole="none" numberOfLines={2}>
+          {title}
+        </Txt>
+        <Txt variant="small" color="muted">
+          {about || (search.alertsEnabled ? "We look for new ones every day" : "Alerts off")}
+        </Txt>
+      </Press>
+      <IconButton
+        icon={search.alertsEnabled ? "bell-ring" : "bell"}
+        selected={search.alertsEnabled}
+        label={search.alertsEnabled ? `Turn off alerts for ${title}` : `Turn on alerts for ${title}`}
+        onPress={() => onAlerts(!search.alertsEnabled)}
+      />
+      <IconButton icon="trash-2" iconSize={18} label={`Delete saved search ${title}`} onPress={onDelete} />
     </View>
   );
 }
 
 function AlertRow({ alert }: { alert: PriceAlert }) {
-  const { colors } = useTheme();
   const { toggle } = usePriceAlert(alert.productId);
   const { product, currentPrice, priceAtSubscription } = alert;
   const title = product?.title ?? "A product that was taken down";
   const cheaper = currentPrice !== null && currentPrice < priceAtSubscription;
   return (
-    <View style={[styles.alert, { borderBottomColor: colors.line }]}>
+    <View style={styles.alert}>
       <Press
         sink={0.99}
         disabled={!product}
@@ -59,21 +59,21 @@ function AlertRow({ alert }: { alert: PriceAlert }) {
         accessibilityHint="Opens the product"
         style={styles.product}
       >
-        <Media source={product?.imageUrl} name={title} width={64} style={styles.photo} />
+        <Media source={product?.imageUrl} name={title} width={84} style={styles.photo} />
         <View style={styles.words}>
-          <Txt variant="label" numberOfLines={2}>
+          <Txt weight="medium" numberOfLines={2}>
             {title}
           </Txt>
           <Txt variant="small" color="muted" tabular>
-            Watching from {formatMoney(priceAtSubscription)}
+            Was {formatPrice(priceAtSubscription)}
           </Txt>
           {!product?.available ? (
             <Txt variant="small" color="muted">
               Not available right now
             </Txt>
           ) : currentPrice !== null && currentPrice !== priceAtSubscription ? (
-            <Txt variant="small" weight="semibold" color={cheaper ? "success" : "foreground"} tabular>
-              Now {formatMoney(currentPrice)}
+            <Txt variant="subheading" accessibilityRole="none" color={cheaper ? "success" : "foreground"} tabular>
+              Now {formatPrice(currentPrice)}
             </Txt>
           ) : null}
         </View>
@@ -91,6 +91,7 @@ export default function SavedSearchesScreen() {
   const searches = useSavedSearches();
   const alerts = usePriceAlerts();
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [view, setView] = useState<"searches" | "prices">("searches");
 
   const pull = async () => {
     setIsRefreshing(true);
@@ -106,11 +107,13 @@ export default function SavedSearchesScreen() {
         refreshControl={user ? <RefreshControl refreshing={isRefreshing} onRefresh={() => void pull()} tintColor={colors.muted} /> : undefined}
       >
         <PageIntro
-          title="Saved searches and alerts"
+          title="Watching for you"
           message={
-            user
-              ? "We look once a day for new items that match a saved search, and tell you when something you watch gets cheaper. Both arrive in your notifications."
-              : undefined
+            !user
+              ? undefined
+              : view === "searches"
+                ? "New items that match, once a day in your notifications."
+                : "A notification the moment one gets cheaper."
           }
           inset={pad}
         />
@@ -123,9 +126,16 @@ export default function SavedSearchesScreen() {
           />
         ) : (
           <View style={[styles.lists, { paddingHorizontal: pad }]}>
-            <View>
-              <SectionHeader title="Saved searches" />
-              {searches.searches.length ? (
+            <Segmented
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "searches", label: "Searches", count: searches.searches.length },
+                { value: "prices", label: "Prices", count: alerts.alerts.length },
+              ]}
+            />
+            {view === "searches" ? (
+              searches.searches.length ? (
                 <View style={styles.searches}>
                   {searches.searches.map((search) => (
                     <SearchRow
@@ -145,14 +155,11 @@ export default function SavedSearchesScreen() {
                   icon="search"
                   compact
                   title="No saved searches yet"
-                  message="Search for something, then press Save this search on the results."
+                  message="Search for something, then tap the bookmark above the results."
                   action={{ label: "Search products", onPress: () => router.push("/(root)/screens/search"), variant: "outline" }}
                 />
-              )}
-            </View>
-            <View>
-              <SectionHeader title="Price alerts" />
-              {alerts.alerts.length ? (
+              )
+            ) : alerts.alerts.length ? (
                 alerts.alerts.map((alert) => <AlertRow key={alert.productId} alert={alert} />)
               ) : alerts.isLoading ? (
                 <RowSkeleton />
@@ -166,7 +173,6 @@ export default function SavedSearchesScreen() {
                   message="Turn one on from a product or your saved items, and we’ll tell you when it gets cheaper."
                 />
               )}
-            </View>
           </View>
         )}
       </ScrollView>
@@ -177,12 +183,11 @@ export default function SavedSearchesScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   page: { paddingBottom: 96 },
-  lists: { gap: 44 },
-  searches: { gap: 12 },
-  search: { borderWidth: 1, borderRadius: radius.lg, overflow: "hidden" },
-  line: { flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 4, paddingTop: 8 },
+  lists: { gap: 20 },
+  searches: { gap: 10 },
+  search: { flexDirection: "row", alignItems: "center", borderRadius: radius.lg, borderCurve: "continuous", paddingLeft: 18, paddingRight: 8, paddingVertical: 12 },
   words: { flex: 1, minWidth: 0, minHeight: 48, justifyContent: "center", gap: 2 },
-  alert: { flexDirection: "row", alignItems: "center", gap: 4, borderBottomWidth: 1, paddingVertical: 12 },
-  product: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
-  photo: { width: 64, height: 64, borderRadius: radius.md },
+  alert: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 4 },
+  product: { flex: 1, flexDirection: "row", alignItems: "center", gap: 14 },
+  photo: { width: 84, height: 84, borderRadius: radius.lg, borderCurve: "continuous" },
 });

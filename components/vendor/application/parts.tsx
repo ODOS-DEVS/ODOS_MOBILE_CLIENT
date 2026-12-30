@@ -39,9 +39,9 @@ export function BigChoice({
       accessibilityRole={many ? "checkbox" : "radio"}
       accessibilityState={many ? { checked: selected } : { selected }}
       accessibilityLabel={[title, description, detail].filter(Boolean).join(". ")}
-      style={[styles.choice, { borderColor: selected ? colors.accent : colors.line, backgroundColor: selected ? colors.accentSoft : colors.surface }]}
+      style={[styles.choice, { borderColor: selected ? colors.foreground : colors.surfaceMuted, backgroundColor: colors.surfaceMuted }]}
     >
-      {icon ? <Icon name={icon} size={24} color={selected ? colors.accentInk : colors.muted} /> : null}
+      {icon ? <Icon name={icon} size={24} color={colors.foreground} /> : null}
       <View style={styles.words}>
         <Txt weight="semibold">{title}</Txt>
         {description ? (
@@ -55,7 +55,7 @@ export function BigChoice({
           </Txt>
         ) : null}
       </View>
-      <Icon name={selected ? "circle-check" : "circle"} size={22} color={selected ? colors.accentInk : colors.line} />
+      <View style={[styles.tick, { backgroundColor: selected ? colors.foreground : colors.line }]}>{selected ? <Icon name="check" size={15} strokeWidth={3} color={colors.background} /> : null}</View>
     </Press>
   );
 }
@@ -82,7 +82,8 @@ export function Ask({ label, hint, error, children }: { label: string; hint?: st
 }
 
 const styles = StyleSheet.create({
-  choice: { flexDirection: "row", alignItems: "flex-start", gap: 14, borderWidth: 1, borderRadius: radius.lg, padding: 16 },
+  choice: { flexDirection: "row", alignItems: "flex-start", gap: 14, borderWidth: 2, borderRadius: radius.lg, borderCurve: "continuous", padding: 16 },
+  tick: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   words: { flex: 1, minWidth: 0, gap: 4 },
   words0: { gap: 2 },
   ask: { gap: 10, marginBottom: 22 },

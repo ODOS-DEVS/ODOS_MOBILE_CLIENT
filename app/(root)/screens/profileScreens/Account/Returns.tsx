@@ -1,7 +1,7 @@
 import { GuideHintLink } from "@/components/help/GuideUi";
 import ReturnRequestSheet, { type ReturnTarget } from "@/components/orders/ReturnRequestSheet";
 import { SignInState } from "@/components/orders/SignInState";
-import { Badge, Button, Card, EmptyState, ErrorState, formatMoney, Media, Notice, Press, RowSkeleton, ScreenHeader, Segmented, Txt } from "@/components/ui";
+import { Button, Card, EmptyState, ErrorState, formatMoney, Media, Notice, Press, RowSkeleton, ScreenHeader, Segmented, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -92,15 +92,13 @@ export default function ReturnsScreen() {
         refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void refresh()} tintColor={colors.muted} />}
         ListHeaderComponent={
           <View style={styles.header}>
+            <Txt variant="title">Returns</Txt>
             {ordersError ? <Notice tone="warning" message="We couldn't refresh, so this may be out of date. Pull down to try again." /> : null}
-            <Txt variant="label" weight="regular" color="muted">
-              Delivered items you can ask to refund, exchange or return. Each request shows its status here once sent.
-            </Txt>
             <Segmented
               value={tab}
               onChange={setTab}
               options={[
-                { value: "items", label: "Delivered items", count: lines.items.length || undefined },
+                { value: "items", label: "Send back", count: lines.items.length || undefined },
                 { value: "requests", label: "Requests", count: lines.requests.length || undefined },
               ]}
             />
@@ -110,15 +108,15 @@ export default function ReturnsScreen() {
           tab === "requests" && line.request ? (
             <RequestCard line={line} request={line.request} />
           ) : line.item ? (
-            <ItemCard line={line} item={line.item} onStart={() => line.item && setTarget({ order: line.order, item: line.item })} />
+            <ItemRow line={line} item={line.item} onStart={() => line.item && setTarget({ order: line.order, item: line.item })} />
           ) : null
         }
         ListEmptyComponent={
           tab === "items" ? (
             <EmptyState
               icon="package"
-              title="Nothing to return yet"
-              message="Delivered items show up here with an option to request a refund, exchange or return."
+              title="Nothing to send back"
+              message="Once an order arrives, you can ask for a refund or an exchange here."
               action={{ label: "Your orders", onPress: () => router.push("/(root)/screens/profileScreens/orders"), variant: "outline" }}
             />
           ) : (
@@ -132,7 +130,7 @@ export default function ReturnsScreen() {
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="Returns" onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" as Href })} />
+      <ScreenHeader onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" as Href })} />
       {body}
       <ReturnRequestSheet
         target={target}
@@ -150,91 +148,93 @@ export default function ReturnsScreen() {
   );
 }
 
-function Product({ order, item }: { order: Order; item: OrderItem | null }) {
-  const name = item?.title ?? "Item no longer on the order";
+const openOrder = (order: Order) =>
+  router.push({ pathname: "/(root)/screens/profileScreens/orders/[orderId]", params: { orderId: order.id } });
+
+function ItemRow({ line, item, onStart }: { line: Line; item: OrderItem; onStart: () => void }) {
   return (
-    <Press
-      sink={0.99}
-      accessibilityRole="link"
-      accessibilityLabel={`${name}, order ${order.order_number}`}
-      onPress={() => router.push({ pathname: "/(root)/screens/profileScreens/orders/[orderId]", params: { orderId: order.id } })}
-      style={styles.product}
-    >
-      <Media source={item ? resolveOrderItemImageSource(item) : null} name={name} width={56} style={styles.photo} />
-      <View style={styles.words}>
-        <Txt variant="label" numberOfLines={2}>
-          {name}
-        </Txt>
-        <Txt variant="small" color="muted" tabular>
-          Order {order.order_number}
-        </Txt>
-        {order.delivered_at ? (
-          <Txt variant="small" color="muted">
-            Delivered {onDay(order.delivered_at)}
+    <View style={styles.row}>
+      <Press sink={0.99} accessibilityRole="link" accessibilityLabel={`${item.title}, order ${line.order.order_number}`} onPress={() => openOrder(line.order)} style={styles.product}>
+        <Media source={resolveOrderItemImageSource(item)} name={item.title} width={76} style={styles.photo} />
+        <View style={styles.words}>
+          <Txt weight="semibold" numberOfLines={2} style={styles.name}>
+            {item.title}
           </Txt>
-        ) : null}
-      </View>
-    </Press>
+          <Txt variant="small" color={line.request ? "danger" : "muted"}>
+            {line.request ? "Not approved last time" : `Delivered ${onDay(line.order.delivered_at)}`.trim()}
+          </Txt>
+        </View>
+      </Press>
+      <Button size="sm" variant="outline" label={line.request ? "Ask again" : "Return"} accessibilityLabel={`Return ${item.title}`} onPress={onStart} />
+    </View>
   );
 }
 
-function ItemCard({ line, item, onStart }: { line: Line; item: OrderItem; onStart: () => void }) {
+/** How far a request has got: sent, looked at, settled. */
+const STAGE: Record<string, number> = { requested: 0, pending: 0, refunded: 2, exchanged: 2, rejected: 2 };
+const STAGES = ["Sent", "Reviewed", "Settled"] as const;
+
+function RequestPath({ status }: { status: string }) {
+  const { colors } = useTheme();
+  const at = STAGE[status] ?? 1;
   return (
-    <Card style={styles.card}>
-      <Product order={line.order} item={item} />
-      {line.request ? (
-        <Txt variant="small" color="muted">
-          {returnStatusCopy(line.request.status).next}
-        </Txt>
-      ) : null}
-      <Button variant="outline" label={line.request ? "Ask again" : "Start request"} accessibilityLabel={`Start a return request for ${item.title}`} onPress={onStart} />
-    </Card>
+    <View style={styles.path} accessible accessibilityLabel={`Step ${at + 1} of 3: ${STAGES[at]}`}>
+      {STAGES.map((name, index) => (
+        <View key={name} style={styles.step}>
+          <View style={[styles.bar, { backgroundColor: index <= at ? colors.foreground : colors.line }]} />
+          {index === at ? <View style={[styles.dot, { backgroundColor: colors.accent, borderColor: colors.surface }]} /> : null}
+          <Txt variant="caption" weight={index === at ? "bold" : "medium"} color={index <= at ? "foreground" : "muted"}>
+            {name}
+          </Txt>
+        </View>
+      ))}
+    </View>
   );
 }
 
 function RequestCard({ line, request }: { line: Line; request: ReturnRequest }) {
-  const { colors } = useTheme();
   const status = returnStatusCopy(request.status);
+  const name = line.item?.title ?? "Item no longer on the order";
   return (
     <Card style={styles.card}>
-      <Product order={line.order} item={line.item} />
-      <View style={styles.state}>
-        <Badge label={status.label} tone={status.tone} />
-        <Txt variant="small" color="muted">
-          Sent {onDay(request.created_at)}
-        </Txt>
-      </View>
+      <Press sink={0.99} accessibilityRole="link" accessibilityLabel={`${name}, ${status.label}`} onPress={() => openOrder(line.order)} style={styles.request}>
+        <View style={styles.words}>
+          <Txt variant="heading" accessibilityRole="text" color={status.tone === "danger" ? "danger" : "foreground"}>
+            {status.label}
+          </Txt>
+          <Txt variant="label" numberOfLines={2}>
+            {name}
+          </Txt>
+          <Txt variant="small" color="muted">
+            {returnTypeLabel(request.request_type)}, {request.quantity === 1 ? "1 item" : `${request.quantity} items`}, sent {onDay(request.created_at)}
+          </Txt>
+        </View>
+        <Media source={line.item ? resolveOrderItemImageSource(line.item) : null} name={name} width={76} style={styles.photo} />
+      </Press>
+      <RequestPath status={request.status} />
       <Txt variant="label" weight="regular">
         {status.next}
       </Txt>
+      {request.refund_amount != null ? (
+        <Txt variant="subheading" tabular>
+          {formatMoney(request.refund_amount)} back to you
+        </Txt>
+      ) : null}
       <View>
         <Txt variant="small" color="muted">
-          {returnTypeLabel(request.request_type)}, {request.quantity === 1 ? "1 item" : `${request.quantity} items`}. {request.reason}
+          You said: {[request.reason.replace(/\.$/, ""), request.details].filter(Boolean).join(". ")}
         </Txt>
-        {request.details ? (
-          <Txt variant="small" color="muted">
-            {request.details}
+        {request.admin_note ? (
+          <Txt variant="small" weight="semibold">
+            ODOS says: {request.admin_note}
           </Txt>
         ) : null}
       </View>
       {request.evidence_image_urls?.length ? (
         <View style={styles.photos}>
           {request.evidence_image_urls.map((url, index) => (
-            <Media key={url} source={resolveImageSource(url)} name={`Photo ${index + 1}`} alt={`Your photo ${index + 1}`} width={56} style={styles.photo} />
+            <Media key={url} source={resolveImageSource(url)} name={`Photo ${index + 1}`} alt={`Your photo ${index + 1}`} width={56} style={styles.proof} />
           ))}
-        </View>
-      ) : null}
-      {request.refund_amount != null ? (
-        <Txt variant="label" tabular>
-          Refund {formatMoney(request.refund_amount)}
-        </Txt>
-      ) : null}
-      {request.admin_note ? (
-        <View style={[styles.note, { backgroundColor: colors.surfaceMuted }]}>
-          <Txt variant="small" weight="medium">
-            Note from ODOS
-          </Txt>
-          <Txt variant="small">{request.admin_note}</Txt>
         </View>
       ) : null}
     </Card>
@@ -243,13 +243,19 @@ function RequestCard({ line, request }: { line: Line; request: ReturnRequest }) 
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  list: { gap: 12, paddingTop: 4 },
-  header: { gap: 16, paddingBottom: 4 },
-  card: { gap: 12 },
-  product: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56 },
-  photo: { width: 56, height: 56, borderRadius: radius.md },
-  words: { flex: 1, minWidth: 0 },
-  state: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  list: { gap: 14 },
+  header: { gap: 14, paddingTop: 4, paddingBottom: 4 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12 },
+  product: { flex: 1, flexDirection: "row", alignItems: "center", gap: 14, minHeight: 76 },
+  photo: { width: 76, height: 76, borderRadius: radius.lg },
+  words: { flex: 1, minWidth: 0, gap: 3 },
+  name: { lineHeight: 20, letterSpacing: -0.2 },
+  card: { gap: 16 },
+  request: { flexDirection: "row", gap: 14 },
+  path: { flexDirection: "row", gap: 4, paddingTop: 6 },
+  step: { flex: 1, gap: 10 },
+  bar: { height: 6, borderRadius: 3 },
+  dot: { position: "absolute", right: 0, top: -6, width: 18, height: 18, borderRadius: 9, borderWidth: 3 },
   photos: { flexDirection: "row", gap: 8 },
-  note: { borderRadius: radius.md, padding: 12, gap: 2 },
+  proof: { width: 56, height: 56, borderRadius: radius.md },
 });

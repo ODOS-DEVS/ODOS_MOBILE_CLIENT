@@ -1,11 +1,12 @@
 import { CampaignCard } from "@/components/campaign/CampaignCard";
-import { PageIntro } from "@/components/catalog/PageIntro";
+import { PageBar, PageIntro } from "@/components/catalog/PageIntro";
 import { PageSection } from "@/components/catalog/PageSection";
 import { ProductList } from "@/components/catalog/ProductList";
 import { OfferShelf } from "@/components/deals/OfferShelf";
 import { ComingSales, RunningSales } from "@/components/deals/SaleEvents";
 import { Shelf } from "@/components/home/HomeSection";
-import { IconButton, ScreenHeader, SectionHeader } from "@/components/ui";
+import { Chip, ChipRow, IconButton, SectionHeader } from "@/components/ui";
+import { cloth } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useDealProducts } from "@/hooks/useDealProducts";
 import { useDealsHub } from "@/hooks/useDealsHub";
@@ -15,21 +16,26 @@ import { router } from "expo-router";
 import React, { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+/** How deep a cut has to be. One tap, because it is the first thing a bargain hunter asks. */
+const DEPTHS = [10, 25, 50];
+
 /** Everything on offer: sales that are running, sales to come, codes, shopping events, then each price cut. */
 export default function DealsScreen() {
   const { colors } = useTheme();
   const { width, horizontalPadding: pad } = useResponsive();
   const { data, isLoading, problem, refresh } = useDealsHub();
   const coming = useUpcomingFlashSaleEvents();
-  const pages = useDealProducts({});
+  const [least, setLeast] = useState<number>();
+  const pages = useDealProducts({ minDiscountPercent: least });
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // The hub's picks lead, and the rest follow without repeating them.
   const products = useMemo(() => {
+    if (least) return pages.products;
     const picks = data?.dealProducts ?? [];
     const seen = new Set(picks.map((product) => product.id));
     return [...picks, ...pages.products.filter((product) => !seen.has(product.id))];
-  }, [data?.dealProducts, pages.products]);
+  }, [data?.dealProducts, least, pages.products]);
 
   // The hub names its own sections, so a renamed one reads the same here as on the website.
   const named = (kind: string, title: string, subtitle?: string) => {
@@ -52,7 +58,7 @@ export default function DealsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader actions={<IconButton icon="search" label="Search" onPress={() => router.push("/(root)/screens/search")} />} />
+      <PageBar cloth={cloth.maize} actions={<IconButton icon="search" variant="soft" label="Search" onPress={() => router.push("/(root)/screens/search")} />} />
       <ProductList
         products={products}
         isLoading={isLoading || pages.isLoading}
@@ -64,8 +70,11 @@ export default function DealsScreen() {
         isRefreshing={isRefreshing}
         onRefresh={() => void pull()}
         sourceScreen="deals"
+        isChanging={pages.isChanging}
         empty={
-          nothing
+          least
+            ? { icon: "tag", title: `Nothing at ${least}% off right now`, message: "Try a smaller cut.", action: { label: "Show all price cuts", onPress: () => setLeast(undefined) }, compact: true }
+            : nothing
             ? {
                 icon: "badge-percent",
                 title: "No deals running right now",
@@ -76,14 +85,14 @@ export default function DealsScreen() {
         }
         header={
           <>
-            <PageIntro title="Deals" message="Flash sales, promo codes and price cuts. Every price is set by the store or by an ODOS sale." inset={pad} />
+            <PageIntro title="Deals" message="Sales, codes and price cuts from every store." inset={pad} cloth={cloth.maize} />
             {events.length ? (
-              <PageSection title="Flash sales" description="Reduced until the clock runs out." inset={pad}>
-                <RunningSales events={events} inset={pad} width={width} />
-              </PageSection>
+              <View style={styles.running}>
+                <RunningSales events={events} inset={pad} />
+              </View>
             ) : null}
             {coming.events.length ? (
-              <PageSection title="Coming up" description="Flash sales that haven’t started yet. Ask to be told when they do." inset={pad}>
+              <PageSection title="Coming up" description="Get a reminder just before they start." inset={pad}>
                 <ComingSales events={coming.events} inset={pad} />
               </PageSection>
             ) : null}
@@ -106,10 +115,18 @@ export default function DealsScreen() {
                 </Shelf>
               </PageSection>
             ) : null}
-            {products.length || isLoading || pages.isLoading ? (
-              <View style={{ paddingHorizontal: pad }}>
-                <SectionHeader {...named("products", "Price cuts")} />
-              </View>
+            {products.length || isLoading || pages.isLoading || least ? (
+              <>
+                <View style={{ paddingHorizontal: pad }}>
+                  <SectionHeader {...named("products", "Price cuts")} />
+                </View>
+                <ChipRow inset={pad} style={styles.depths}>
+                  <Chip label="All" selected={!least} onPress={() => setLeast(undefined)} />
+                  {DEPTHS.map((percent) => (
+                    <Chip key={percent} label={`${percent}% off or more`} selected={percent === least} onPress={() => setLeast(percent)} />
+                  ))}
+                </ChipRow>
+              </>
             ) : null}
           </>
         }
@@ -118,4 +135,8 @@ export default function DealsScreen() {
   );
 }
 
-const styles = StyleSheet.create({ screen: { flex: 1 } });
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  running: { marginBottom: 40 },
+  depths: { marginBottom: 18 },
+});

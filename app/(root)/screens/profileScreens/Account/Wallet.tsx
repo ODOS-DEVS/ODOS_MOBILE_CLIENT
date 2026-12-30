@@ -1,30 +1,29 @@
-import KeyboardAwareScrollView from "@/components/layout/KeyboardAwareScrollView";
+import { Reveal } from "@/components/brand/Reveal";
 import { SignInState } from "@/components/orders/SignInState";
 import { PendingPaymentBanner } from "@/components/payment/PendingPaymentBanner";
-import { ErrorState, Money, Rule, ScreenHeader, Segmented, Skeleton, Txt } from "@/components/ui";
+import { Button, ErrorState, ScreenHeader, Skeleton } from "@/components/ui";
 import { SavedMethods } from "@/components/wallet/SavedMethods";
-import { TopUpForm } from "@/components/wallet/TopUpForm";
+import { TopUpSheet } from "@/components/wallet/TopUpSheet";
 import { WalletActivity } from "@/components/wallet/WalletActivity";
+import { WalletPocket } from "@/components/wallet/WalletPocket";
+import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useProfile } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useResponsive } from "@/styles/responsive";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import React, { useCallback, useState } from "react";
-import { RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-type Tab = "wallet" | "methods";
-
+/** The money, the ways to pay beside it, and what has come and gone. */
 export default function WalletScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const { horizontalPadding } = useResponsive();
   const { user, isHydrating } = useAuth();
   const { paymentMethods, customerWallet, isLoadingProfileData, refreshProfileData } = useProfile();
-  const params = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState<Tab>(params.tab === "methods" ? "methods" : "wallet");
+  const [isAdding, setIsAdding] = useState(false);
   const [isPulling, setIsPulling] = useState(false);
 
   // A payment or a refund may have moved the balance since this was last read.
@@ -52,50 +51,40 @@ export default function WalletScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScreenHeader title="Wallet" />
-      <KeyboardAwareScrollView
-        contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 96 }]}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}
         refreshControl={<RefreshControl refreshing={isPulling} onRefresh={refresh} tintColor={colors.muted} />}
       >
-        <Segmented
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "wallet", label: "Wallet" },
-            { value: "methods", label: width < 360 ? "Methods" : "Payment methods" },
-          ]}
-        />
-        <PendingPaymentBanner />
-        {loading ? (
-          <View accessibilityLabel="Loading your wallet" style={styles.loading}>
-            <Skeleton height={80} />
-            <Skeleton height={220} />
-          </View>
-        ) : tab === "methods" ? (
-          <SavedMethods />
-        ) : customerWallet ? (
-          <>
-            <View style={styles.balance}>
-              <Txt variant="label" color="muted">
-                Available balance
-              </Txt>
-              <Money variant="display" value={customerWallet.available_balance} numberOfLines={1} adjustsFontSizeToFit />
-            </View>
-            <Rule />
-            <TopUpForm methods={paymentMethods} />
-            <Rule />
+        <View style={[styles.top, { paddingHorizontal: horizontalPadding }]}>
+          <PendingPaymentBanner />
+          {loading ? (
+            <Skeleton height={270} round={radius.xl} />
+          ) : customerWallet ? (
+            <Reveal>
+              <WalletPocket>
+                <Button size="lg" variant="accent" icon="plus" label="Add money" onPress={() => setIsAdding(true)} style={styles.add} />
+              </WalletPocket>
+            </Reveal>
+          ) : (
+            <ErrorState title="We couldn't load your wallet" onRetry={refresh} retrying={isPulling} />
+          )}
+        </View>
+        {loading ? null : <SavedMethods inset={horizontalPadding} />}
+        {customerWallet && !loading ? (
+          <View style={{ paddingHorizontal: horizontalPadding }}>
             <WalletActivity transactions={customerWallet.recent_transactions} />
-          </>
-        ) : (
-          <ErrorState title="We couldn't load your wallet" onRetry={refresh} retrying={isPulling} />
-        )}
-      </KeyboardAwareScrollView>
+          </View>
+        ) : null}
+      </ScrollView>
+      <TopUpSheet open={isAdding} onClose={() => setIsAdding(false)} methods={paymentMethods} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { gap: 22, paddingTop: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
-  loading: { gap: 16 },
-  balance: { gap: 4 },
+  content: { gap: 32, paddingTop: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
+  top: { gap: 16 },
+  add: { marginTop: 18 },
 });

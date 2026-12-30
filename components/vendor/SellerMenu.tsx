@@ -47,7 +47,7 @@ export function SellerMenuButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <IconButton icon="list" label="Seller menu" onPress={() => setOpen(true)} />
+      <IconButton icon="list" variant="soft" label="Seller menu" onPress={() => setOpen(true)} />
       <Sheet open={open} onClose={() => setOpen(false)} title="Seller Center">
         <SellerMenu onChoose={() => setOpen(false)} />
       </Sheet>

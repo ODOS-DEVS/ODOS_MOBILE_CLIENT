@@ -1,7 +1,9 @@
-import { Badge, Button, EmptyState, ErrorState, formatMoney, ListRow, Media, Notice, RowSkeleton, Sheet, Txt } from "@/components/ui";
+import { Badge, Button, EmptyState, ErrorState, formatMoney, ListRow, Notice, RowSkeleton, Sheet, Txt } from "@/components/ui";
+import { ClothPanel } from "@/components/vendor/ClothPanel";
 import { SearchBox } from "@/components/vendor/orders/SearchBox";
 import { SellerScreen, useSellerBottom } from "@/components/vendor/SellerScreen";
 import { FigureLine, SellerSection } from "@/components/vendor/SellerSection";
+import { clothFor } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useSellerPages } from "@/hooks/useSellerPages";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
@@ -10,6 +12,7 @@ import { fetchVendorCustomers } from "@/services/vendorService";
 import { useResponsive } from "@/styles/responsive";
 import type { VendorCustomer } from "@/types/vendor";
 import { longDay, plural } from "@/utils/sellerFigures";
+import { shortDay } from "@/utils/shortDate";
 import { phoneForDialer, vendorOrderStatusLabel, vendorOrderStatusTone } from "@/utils/vendorOrderFulfillment";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -34,7 +37,7 @@ export default function VendorCustomersScreen() {
   const { items, error } = customers;
 
   return (
-    <SellerScreen title="Customers" requires="products">
+    <SellerScreen requires="products">
       {error && !items.length ? (
         <ErrorState error={error} onRetry={() => void customers.refresh()} />
       ) : (
@@ -48,11 +51,10 @@ export default function VendorCustomersScreen() {
           onEndReachedThreshold={0.6}
           onEndReached={() => void customers.loadMore()}
           ListHeaderComponent={
-            items.length || text ? (
-              <View style={{ paddingHorizontal: horizontalPadding, paddingVertical: 8 }}>
-                <SearchBox value={text} onChange={setText} label="Search customers" placeholder="Search by name or phone" />
-              </View>
-            ) : undefined
+            <View style={[styles.head, { paddingHorizontal: horizontalPadding }]}>
+              <Txt variant="title">Customers</Txt>
+              {items.length || text ? <SearchBox value={text} onChange={setText} label="Search customers" placeholder="Name or phone number" /> : null}
+            </View>
           }
           ListEmptyComponent={
             customers.isLoading ? (
@@ -65,11 +67,9 @@ export default function VendorCustomersScreen() {
             ) : query ? (
               <EmptyState icon="search" title="No customers match" message="Try part of the name, or the last few digits of the phone number." />
             ) : (
-              <EmptyState
-                icon="users"
-                title="No customers yet"
-                message="Everyone who orders from your shop will be listed here, with what they bought and how to reach them."
-              />
+              <View style={{ paddingHorizontal: horizontalPadding }}>
+                <ClothPanel tone="sky" title="Your first customer is on the way" body="Everyone who orders from you shows up here, with what they bought and how to reach them." />
+              </View>
             )
           }
           ListFooterComponent={
@@ -88,15 +88,14 @@ export default function VendorCustomersScreen() {
             <View style={{ paddingHorizontal: horizontalPadding - 16 }}>
               <ListRow
                 title={item.customerName}
-                description={`${plural(item.orderCount, "order")}${item.lastOrderAt ? `, last on ${longDay(item.lastOrderAt)}` : ""}`}
-                leading={<Media name={item.customerName} style={styles.face} />}
+                description={`${plural(item.orderCount, "order")}${item.lastOrderAt ? `, last on ${shortDay(item.lastOrderAt)}` : ""}`}
+                leading={<Face name={item.customerName} />}
                 trailing={
                   <Txt weight="semibold" tabular>
                     {formatMoney(item.totalSpent)}
                   </Txt>
                 }
                 accessibilityLabel={`${item.customerName}, ${plural(item.orderCount, "order")}, ${formatMoney(item.totalSpent)}`}
-                divider
                 onPress={() => setOpen(item)}
               />
             </View>
@@ -110,6 +109,19 @@ export default function VendorCustomersScreen() {
   );
 }
 
+function Face({ name }: { name: string }) {
+  const { fill, ink } = clothFor(name);
+  const letters = name.split(/\s+/).map((word) => word[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+  return (
+    <View style={[styles.face, { backgroundColor: fill }]}>
+      <Txt variant="label" weight="bold" maxFontSizeMultiplier={1.2} style={{ color: ink }}>
+        {letters}
+      </Txt>
+    </View>
+  );
+}
+
+/** What they have spent, a way to reach them, and what they bought. */
 function Customer({ customer, onLeave }: { customer: VendorCustomer; onLeave: () => void }) {
   const phone = phoneForDialer(customer.customerPhone);
   const orders = useSellerQuery(`customer-orders:${customer.customerKey}`, async (token) => {
@@ -122,18 +134,25 @@ function Customer({ customer, onLeave }: { customer: VendorCustomer; onLeave: ()
   const place = address ? [address.addressStreet, address.addressCity, address.addressRegion].filter(Boolean).join(", ") : "";
   return (
     <View style={styles.sheet}>
-      <View>
-        <FigureLine label="Orders" value={String(customer.orderCount)} />
-        <FigureLine label="Spent with you" value={formatMoney(customer.totalSpent)} />
-        <FigureLine label="Average order" value={formatMoney(customer.orderCount ? customer.totalSpent / customer.orderCount : 0)} />
-        <FigureLine label="Last order" value={customer.lastOrderAt ? longDay(customer.lastOrderAt) : "None"} last={!place} />
-        {place ? <FigureLine label="Last delivered to" value={place} last /> : null}
-      </View>
+      <ClothPanel
+        tone="maize"
+        eyebrow="Spent with you"
+        number={formatMoney(customer.totalSpent)}
+        body={`${plural(customer.orderCount, "order")}, about ${formatMoney(customer.orderCount ? customer.totalSpent / customer.orderCount : 0)} each`}
+      />
       {phone ? (
-        <Button label={`Call ${customer.customerPhone}`} icon="phone" variant="outline" onPress={() => void Linking.openURL(`tel:${phone}`)} />
+        <View style={styles.reach}>
+          <Button label="Call" icon="phone" accessibilityLabel={`Call ${customer.customerPhone}`} onPress={() => void Linking.openURL(`tel:${phone}`)} style={styles.grow} />
+          <Button label="Text" icon="message-square" variant="outline" accessibilityLabel={`Text ${customer.customerPhone}`} onPress={() => void Linking.openURL(`sms:${phone}`)} style={styles.grow} />
+        </View>
       ) : (
         <Txt color="muted">No phone number on file.</Txt>
       )}
+      <View>
+        {customer.customerPhone ? <FigureLine label="Phone" value={customer.customerPhone} /> : null}
+        <FigureLine label="Last order" value={customer.lastOrderAt ? longDay(customer.lastOrderAt) : "None"} last={!place} />
+        {place ? <FigureLine label="Last delivered to" value={place} last /> : null}
+      </View>
       <SellerSection title="Recent orders" gap={4}>
         {orders.error && !orders.data ? (
           <ErrorState error={orders.error} onRetry={() => void orders.refresh()} />
@@ -164,7 +183,10 @@ function Customer({ customer, onLeave }: { customer: VendorCustomer; onLeave: ()
 }
 
 const styles = StyleSheet.create({
-  face: { width: 44, height: 44, borderRadius: 22 },
+  head: { gap: 14, paddingTop: 8, paddingBottom: 8 },
+  face: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  reach: { flexDirection: "row", gap: 10 },
+  grow: { flex: 1 },
   foot: { gap: 10, paddingVertical: 16 },
   sheet: { gap: 20 },
   wide: { marginHorizontal: -16 },

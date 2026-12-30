@@ -9,7 +9,7 @@ export default function VendorTabScreen() {
   const { isApprovedVendor } = useVendorQuickAccess();
   const { isHydrating } = useAuth();
   // Opened straight from a notification, the page is here before the session is.
-  if (isHydrating) return <SellerScreen title="Dashboard" tab><SellerSkeleton /></SellerScreen>;
+  if (isHydrating) return <SellerScreen title="Today" tab><SellerSkeleton /></SellerScreen>;
   if (!isApprovedVendor) return <Redirect href="/(root)/(tabs)/profile" />;
   return <SellerDashboard tab />;
 }

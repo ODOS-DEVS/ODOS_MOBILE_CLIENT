@@ -17,7 +17,7 @@ export default function VendorProductsScreen() {
     <SellerScreen
       title="Products"
       requires="products"
-      actions={<IconButton icon="plus" label="Add product" onPress={() => router.push("/vendor/products/new" as never)} />}
+      actions={<IconButton icon="plus" variant="accent" label="Add product" onPress={() => router.push("/vendor/products/new" as never)} />}
     >
       <ProductsList />
     </SellerScreen>

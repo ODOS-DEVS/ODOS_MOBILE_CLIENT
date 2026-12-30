@@ -13,7 +13,7 @@ export default function SellerProductsTab() {
       requires="products"
       actions={
         <>
-          <IconButton icon="plus" label="Add product" onPress={() => router.push("/vendor/products/new" as never)} />
+          <IconButton icon="plus" variant="accent" label="Add product" onPress={() => router.push("/vendor/products/new" as never)} />
           <SellerMenuButton />
         </>
       }

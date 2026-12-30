@@ -1,8 +1,8 @@
-import { Icon, Media, Press, Txt, type IconName } from "@/components/ui";
+import { formatMoney, haptic, Icon, Media, Press, Txt, type IconName } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
-import { changeSince, plural, share } from "@/utils/sellerFigures";
+import { changeSince, plural, share, WEEKDAYS } from "@/utils/sellerFigures";
 import { VENDOR_ORDER_STATUS_LABELS } from "@/utils/vendorOrderFulfillment";
-import React from "react";
+import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 /** Keeps the last period's figures readable, but quiet, while the next one loads. */
@@ -10,6 +10,63 @@ export function Dimmed({ stale, children, gap }: { stale: boolean; children: Rea
   return (
     <View style={{ opacity: stale ? 0.5 : 1, gap }} aria-busy={stale}>
       {children}
+    </View>
+  );
+}
+
+/** A question a seller asks, answered in words first and shown underneath. */
+export function Answer({ question, answer, children }: { question: string; answer: string; children?: React.ReactNode }) {
+  return (
+    <View style={styles.answer}>
+      <View style={styles.asked}>
+        <Txt variant="label" color="muted">
+          {question}
+        </Txt>
+        <Txt variant="heading">{answer}</Txt>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** The week as seven columns. Touch one to read it; the best day stands out until then. */
+export function WeekColumns({ days }: { days: { weekday: number; sales: number; orders: number }[] }) {
+  const { colors } = useTheme();
+  const [picked, setPicked] = useState<number | null>(null);
+  const week = WEEKDAYS.map((name, weekday) => ({ name, sales: 0, orders: 0, ...days.find((day) => day.weekday === weekday) }));
+  const most = Math.max(...week.map((day) => day.sales));
+  const shown = picked ?? week.findIndex((day) => day.sales === most);
+  return (
+    <View style={styles.weekWrap}>
+      <View style={styles.week}>
+        {week.map((day, index) => (
+          <Press
+            key={day.name}
+            onPress={() => {
+              haptic.tap();
+              setPicked(index);
+            }}
+            accessibilityLabel={`${day.name}, ${formatMoney(day.sales)}, ${plural(day.orders, "order")}`}
+            accessibilityState={{ selected: index === shown }}
+            style={styles.weekday}
+          >
+            <View style={styles.weekBar}>
+              <View
+                style={[
+                  styles.weekFill,
+                  { height: day.sales > 0 && most > 0 ? Math.max(4, (day.sales / most) * 104) : 2, backgroundColor: day.sales > 0 ? colors.chart1 : colors.chartGrid, opacity: index === shown || !day.sales ? 1 : 0.42 },
+                ]}
+              />
+            </View>
+            <Txt variant="caption" weight={index === shown ? "bold" : "medium"} color={index === shown ? "foreground" : "muted"} maxFontSizeMultiplier={1.2}>
+              {day.name.slice(0, 3)}
+            </Txt>
+          </Press>
+        ))}
+      </View>
+      <Txt variant="label" weight="regular" color="muted" accessibilityLiveRegion="polite" tabular>
+        {`${week[shown].name}s brought ${formatMoney(week[shown].sales)} from ${plural(week[shown].orders, "order")}.`}
+      </Txt>
     </View>
   );
 }
@@ -163,6 +220,13 @@ export const orders = (count: number) => plural(count, "order");
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0, gap: 5 },
+  answer: { gap: 18 },
+  asked: { gap: 4 },
+  weekWrap: { gap: 10 },
+  week: { flexDirection: "row", gap: 4 },
+  weekday: { flex: 1, alignItems: "center", gap: 6, minHeight: 48 },
+  weekBar: { height: 104, alignSelf: "stretch", alignItems: "center", justifyContent: "flex-end" },
+  weekFill: { width: "100%", maxWidth: 28, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
   grid: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 22 },
   figure: { flexGrow: 1, flexBasis: "44%", minWidth: 130, gap: 2 },
   change: { flexDirection: "row", alignItems: "center", gap: 4 },

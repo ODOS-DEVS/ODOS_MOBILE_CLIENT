@@ -1,9 +1,11 @@
-import { CardSkeleton, ErrorState, formatMoney, Segmented, ShowMoreButton, Txt } from "@/components/ui";
+import { Reveal } from "@/components/brand/Reveal";
+import { Button, CardSkeleton, Chip, ErrorState, formatMoney, Segmented, ShowMoreButton, Skeleton, Txt } from "@/components/ui";
+import { ClothPanel } from "@/components/vendor/ClothPanel";
 import { PromoResults } from "@/components/vendor/insights/PromoResults";
-import { Bar, Dimmed, Figure, FigureGrid, OrderPipeline, orders, SoldProduct } from "@/components/vendor/insights/InsightParts";
+import { Answer, Bar, Dimmed, Figure, FigureGrid, OrderPipeline, orders, SoldProduct, WeekColumns } from "@/components/vendor/insights/InsightParts";
 import { TrendChart } from "@/components/vendor/insights/TrendChart";
 import { SellerScreen, SellerScroll } from "@/components/vendor/SellerScreen";
-import { FigureLine, SellerSection } from "@/components/vendor/SellerSection";
+import { FigureLine } from "@/components/vendor/SellerSection";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { getSellerInsights, getSellerSales } from "@/services/sellerInsightsService";
@@ -11,17 +13,32 @@ import { fetchVendorProductPerformance } from "@/services/sellerStockService";
 import { fetchVendorPromoOverview } from "@/services/vendorService";
 import { useStoreStore } from "@/stores/storeStore";
 import type { VendorAnalyticsPeriod } from "@/types/vendor";
-import { minutesInWords, periodDays, PERIODS, plural, share, WEEKDAYS } from "@/utils/sellerFigures";
+import { longDay, minutesInWords, periodDays, PERIODS, plural, WEEKDAYS } from "@/utils/sellerFigures";
+import { shortDay } from "@/utils/shortDate";
 import { router } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 type Sort = "revenue" | "units" | "orders";
-const SHOWN = 8;
+const SHOWN = 5;
+const SORTS: { value: Sort; label: string }[] = [
+  { value: "revenue", label: "Most money" },
+  { value: "units", label: "Most sold" },
+  { value: "orders", label: "Most orders" },
+];
+
+/** "12% more than the 30 days before", or nothing when there was nothing to compare with. */
+function compared(now: number, before: number, words: string) {
+  if (before <= 0) return now > 0 ? `You sold nothing in the ${words} before.` : null;
+  const change = Math.round(((now - before) / before) * 100);
+  if (change === 0) return `The same as the ${words} before.`;
+  if (change >= 200) return `${Math.round(now / before)} times the ${words} before.`;
+  return `${Math.abs(change)}% ${change > 0 ? "more" : "less"} than the ${words} before.`;
+}
 
 export default function VendorAnalyticsScreen() {
   return (
-    <SellerScreen title="Analytics">
+    <SellerScreen>
       <Analytics />
     </SellerScreen>
   );
@@ -63,173 +80,152 @@ function Analytics() {
   const a = sales.data;
   const i = insights.data;
   const total = rows.reduce((sum, row) => sum + row.grossSales, 0);
-  const bestDay = i ? Math.max(0, ...i.weekdays.map((day) => day.sales)) : 0;
-  const best = i?.weekdays.find((day) => day.sales === bestDay && bestDay > 0);
-  const mostOrders = i ? Math.max(0, ...i.cities.map((city) => city.orders)) : 0;
+  const best = i?.weekdays.reduce<(typeof i.weekdays)[number] | null>((top, day) => (day.sales > (top?.sales ?? 0) ? day : top), null);
+  const cities = [...(i?.cities ?? [])].sort((x, y) => y.orders - x.orders);
+  const top = rows[0];
 
   return (
-    <SellerScroll onRefresh={refresh} isRefreshing={sales.isRefreshing} gap={36}>
-      <View style={{ gap: 12 }}>
+    <SellerScroll onRefresh={refresh} isRefreshing={sales.isRefreshing} gap={44}>
+      <View style={styles.top}>
+        <Txt variant="title">How it’s going</Txt>
         <Segmented options={PERIODS} value={period} onChange={setPeriod} />
-        <Txt variant="small" color="muted">{`The last ${words}, compared with the ${words} before.`}</Txt>
+        {sales.error && !a ? (
+          <ErrorState error={sales.error} onRetry={refresh} />
+        ) : !a ? (
+          <Skeleton height={150} round={28} />
+        ) : (
+          <Reveal>
+            <Dimmed stale={sales.isStale || insights.isStale}>
+              <ClothPanel
+                tone="maize"
+                eyebrow={`You sold, in ${words}`}
+                number={formatMoney(a.periodSales)}
+                body={[a.periodOrders ? `From ${orders(a.periodOrders)}.` : "No orders yet.", i ? compared(i.sales, i.previousSales, words) : null].filter(Boolean).join(" ")}
+              />
+            </Dimmed>
+          </Reveal>
+        )}
       </View>
 
-      {sales.error && !a ? (
-        <ErrorState error={sales.error} onRetry={refresh} />
-      ) : !a ? (
+      {a ? (
+        <Dimmed stale={sales.isStale} gap={18}>
+          <View style={styles.chips}>
+            <Chip label="Money" selected={metric === "sales"} onPress={() => setMetric("sales")} />
+            <Chip label="Orders" selected={metric === "orders"} onPress={() => setMetric("orders")} />
+          </View>
+          <TrendChart key={`${period}${metric}`} points={a.points} metric={metric} />
+          <Txt variant="small" color="muted">{`${orders(a.todayOrders)} today, ${a.weekOrders} this week.`}</Txt>
+          {i ? (
+            <FigureGrid>
+              {i.averageOrder != null ? <Figure label="A usual order" value={formatMoney(i.averageOrder)} current={i.averageOrder} previous={i.previousAverageOrder} /> : null}
+              <Figure label="Items sold" value={i.unitsSold.toLocaleString("en-GH")} />
+            </FigureGrid>
+          ) : null}
+        </Dimmed>
+      ) : null}
+
+      {performance.error && !performance.data ? (
+        <ErrorState error={performance.error} onRetry={() => void performance.refresh()} />
+      ) : !performance.data ? (
         <CardSkeleton />
       ) : (
-        <SellerSection title="Sales" gap={20}>
-          <Dimmed stale={sales.isStale || insights.isStale} gap={24}>
-            <FigureGrid>
-              <Figure
-                label="Revenue"
-                value={formatMoney(a.periodSales)}
-                current={i?.sales}
-                previous={i?.previousSales}
-                note={i && i.previousSales > 0 ? `${formatMoney(i.previousSales)} before` : undefined}
-              />
-              <Figure
-                label="Orders"
-                value={String(a.periodOrders)}
-                current={i?.orders}
-                previous={i?.previousOrders}
-                note={i && i.previousOrders > 0 ? `${i.previousOrders} before` : undefined}
-              />
-              {i?.averageOrder != null ? (
-                <Figure
-                  label="Average order"
-                  value={formatMoney(i.averageOrder)}
-                  current={i.averageOrder}
-                  previous={i.previousAverageOrder}
-                  note={`${plural(i.unitsSold, "item")} sold`}
-                />
-              ) : null}
-              {i ? (
-                <Figure
-                  label="Customers"
-                  value={String(i.customers)}
-                  note={i.customers > 0 ? `${share(i.returningCustomers, i.customers)} came back` : undefined}
-                />
-              ) : null}
-            </FigureGrid>
-            <Segmented
-              options={[
-                { value: "sales", label: "Revenue" },
-                { value: "orders", label: "Orders" },
-              ]}
-              value={metric}
-              onChange={setMetric}
-            />
-            <TrendChart key={`${period}${metric}`} points={a.points} metric={metric} />
-          </Dimmed>
-        </SellerSection>
+        <Answer question="What sells best?" answer={top ? (top.product?.name ?? "A product you removed") : `Nothing sold in these ${words}`}>
+          {top ? (
+            <>
+              <View style={styles.chips}>
+                {SORTS.map((entry) => (
+                  <Chip key={entry.value} label={entry.label} selected={sort === entry.value} onPress={() => setSort(entry.value)} />
+                ))}
+              </View>
+              <Dimmed stale={performance.isStale} gap={18}>
+                {(all ? rows : rows.slice(0, SHOWN)).map((row) => (
+                  <SoldProduct
+                    key={row.productId}
+                    name={row.product?.name ?? "Removed product"}
+                    imageUrl={row.product?.imageUrl ?? null}
+                    revenue={formatMoney(row.grossSales)}
+                    facts={[
+                      `${row.unitsSold} sold`,
+                      orders(row.orderCount),
+                      ...(row.product ? [row.product.stock > 0 ? `${row.product.stock} left` : "out of stock"] : []),
+                      ...(row.lastSoldAt ? [`last on ${shortDay(row.lastSoldAt)}`] : []),
+                    ]}
+                    part={row.grossSales}
+                    whole={total}
+                  />
+                ))}
+              </Dimmed>
+              {!all && rows.length > SHOWN ? <ShowMoreButton remainingCount={rows.length - SHOWN} onPress={() => setAll(true)} /> : null}
+            </>
+          ) : null}
+        </Answer>
       )}
 
       {insights.error && !i ? (
         <ErrorState error={insights.error} onRetry={() => void insights.refresh()} />
       ) : i ? (
-        <Dimmed stale={insights.isStale} gap={36}>
-          <SellerSection title="Fulfilment">
+        <Dimmed stale={insights.isStale} gap={44}>
+          {best ? (
+            <Answer question="When do people buy?" answer={`${WEEKDAYS[best.weekday]} is your best day`}>
+              <WeekColumns key={period} days={i.weekdays} />
+            </Answer>
+          ) : null}
+
+          {i.customers > 0 ? (
+            <Answer question="Do people come back?" answer={i.returningCustomers ? `${i.returningCustomers} of ${plural(i.customers, "customer")} bought before` : `All ${i.customers} are new customers`}>
+              <View style={styles.bars}>
+                <Bar label="Bought before" value={String(i.returningCustomers)} fraction={i.returningCustomers / i.customers} />
+                <Bar label="New" value={String(i.newCustomers)} fraction={i.newCustomers / i.customers} />
+              </View>
+              <Txt variant="small" color="muted">{`${(i.orders / i.customers).toFixed(1)} orders each, on average.`}</Txt>
+            </Answer>
+          ) : null}
+
+          {cities.length ? (
+            <Answer question="Where do orders go?" answer={cities.length > 1 ? `Mostly ${cities[0].city}` : cities[0].city}>
+              <View style={styles.bars}>
+                {cities.map((city) => (
+                  <Bar key={city.city} label={city.city} value={orders(city.orders)} note={formatMoney(city.sales)} fraction={city.orders / cities[0].orders} />
+                ))}
+              </View>
+            </Answer>
+          ) : null}
+
+          <Answer question="How quick are you?" answer={i.confirmMinutes != null ? `You confirm in ${minutesInWords(i.confirmMinutes).toLowerCase()}` : "No orders confirmed yet"}>
             <View>
+              {i.confirmMinutes != null ? (
+                <FigureLine label={`Time to confirm, over ${orders(i.confirmSample)}`} value={minutesInWords(i.confirmMinutes)} tone={i.confirmMinutes > 45 ? "warning" : undefined} />
+              ) : null}
               <FigureLine
-                label={i.confirmSample > 0 ? `Time to confirm, over ${orders(i.confirmSample)}` : "Time to confirm"}
-                value={i.confirmMinutes != null ? minutesInWords(i.confirmMinutes) : "None confirmed yet"}
-                tone={i.confirmMinutes != null && i.confirmMinutes > 45 ? "warning" : undefined}
-              />
-              <FigureLine
-                label={i.dispatchSample > 0 ? `Time to dispatch, over ${plural(i.dispatchSample, "package")}` : "Time to dispatch"}
+                label={i.dispatchSample > 0 ? `Time to send, over ${plural(i.dispatchSample, "package")}` : "Time to send"}
                 value={i.dispatchHours != null ? minutesInWords(i.dispatchHours * 60) : "None sent yet"}
               />
               <FigureLine
                 label="Cancelled orders"
                 value={i.cancellationRate != null ? `${i.cancelledOrders}, or ${(i.cancellationRate * 100).toFixed(1)}%` : String(i.cancelledOrders)}
-                tone={i.cancellationRate != null && i.cancellationRate >= 0.1 ? "danger" : undefined}
+                tone={i.cancellationRate == null || i.cancellationRate < 0.05 ? undefined : i.cancellationRate >= 0.1 ? "danger" : "warning"}
               />
-              <FigureLine label="Open returns" value={String(a?.openReturns ?? 0)} tone={a?.openReturns ? "warning" : undefined} last />
+              <FigureLine label="Returns to answer" value={String(a?.openReturns ?? 0)} tone={a?.openReturns ? "warning" : undefined} last />
             </View>
-          </SellerSection>
+            {a?.openReturns ? <Button label="Open returns" size="sm" variant="outline" onPress={() => router.push("/vendor/returns" as never)} style={styles.start} /> : null}
+          </Answer>
 
-          <SellerSection title="Where orders stand">
+          <Answer question="Where are those orders now?" answer={i.byStatus.delivered || i.byStatus.completed ? `${orders((i.byStatus.delivered ?? 0) + (i.byStatus.completed ?? 0))} delivered` : "None delivered yet"}>
             <OrderPipeline byStatus={i.byStatus} />
-          </SellerSection>
-
-          {i.customers > 0 ? (
-            <SellerSection title="Customers">
-              <View style={{ gap: 14 }}>
-                <Bar label="Returning" value={String(i.returningCustomers)} fraction={i.returningCustomers / i.customers} />
-                <Bar label="New" value={String(i.newCustomers)} fraction={i.newCustomers / i.customers} />
-              </View>
-            </SellerSection>
-          ) : null}
-
-          {best ? (
-            <SellerSection title="Best days to sell" description={`${WEEKDAYS[best.weekday]} brought in the most.`}>
-              <View style={{ gap: 14 }}>
-                {[...i.weekdays]
-                  .sort((x, y) => x.weekday - y.weekday)
-                  .map((day) => (
-                    <Bar key={day.weekday} label={WEEKDAYS[day.weekday]} value={formatMoney(day.sales)} fraction={day.sales / bestDay} />
-                  ))}
-              </View>
-            </SellerSection>
-          ) : null}
-
-          {i.cities.length ? (
-            <SellerSection title="Where orders go">
-              <View style={{ gap: 14 }}>
-                {i.cities.map((city) => (
-                  <Bar key={city.city} label={city.city} value={orders(city.orders)} note={formatMoney(city.sales)} fraction={city.orders / mostOrders} />
-                ))}
-              </View>
-            </SellerSection>
-          ) : null}
+          </Answer>
         </Dimmed>
       ) : (
         <CardSkeleton />
       )}
 
-      <SellerSection title="Product performance" gap={18}>
-        {performance.error && !performance.data ? (
-          <ErrorState error={performance.error} onRetry={() => void performance.refresh()} />
-        ) : !performance.data ? (
-          <CardSkeleton />
-        ) : rows.length === 0 ? (
-          <Txt color="muted">No products sold in this period.</Txt>
-        ) : (
-          <>
-            <Segmented
-              options={[
-                { value: "revenue", label: "Revenue" },
-                { value: "units", label: "Units" },
-                { value: "orders", label: "Orders" },
-              ]}
-              value={sort}
-              onChange={setSort}
-            />
-            <Dimmed stale={performance.isStale} gap={18}>
-              {(all ? rows : rows.slice(0, SHOWN)).map((row) => (
-                <SoldProduct
-                  key={row.productId}
-                  name={row.product?.name ?? "Removed product"}
-                  imageUrl={row.product?.imageUrl ?? null}
-                  revenue={formatMoney(row.grossSales)}
-                  facts={[
-                    `${row.unitsSold} sold`,
-                    orders(row.orderCount),
-                    ...(row.product ? [row.product.stock > 0 ? `${row.product.stock} left` : "out of stock"] : []),
-                  ]}
-                  part={row.grossSales}
-                  whole={total}
-                />
-              ))}
-            </Dimmed>
-            {!all && rows.length > SHOWN ? <ShowMoreButton remainingCount={rows.length - SHOWN} onPress={() => setAll(true)} /> : null}
-          </>
-        )}
-      </SellerSection>
-
       {promos.data ? <PromoResults overview={promos.data} words={words} onOpenVouchers={() => router.push("/vendor/vouchers" as never)} /> : null}
     </SellerScroll>
   );
 }
+
+const styles = StyleSheet.create({
+  top: { gap: 16 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  bars: { gap: 14 },
+  start: { alignSelf: "flex-start" },
+});

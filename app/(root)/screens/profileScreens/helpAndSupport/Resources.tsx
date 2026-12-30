@@ -37,7 +37,7 @@ export default function ResourcesScreen() {
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="Resources" onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" as Href })} />
+      <ScreenHeader onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" as Href })} />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
@@ -53,7 +53,7 @@ export default function ResourcesScreen() {
         }
       >
         <View style={[styles.head, { paddingHorizontal: horizontalPadding }]}>
-          <Txt color="muted">Guides, tips and answers for shopping, selling and offering services on ODOS.</Txt>
+          <Txt variant="title">Learn your way around</Txt>
           <SearchField embedded placeholder="Search guides and answers" onPress={() => browse("focus=1")} />
         </View>
         {published ? (
@@ -66,7 +66,7 @@ export default function ResourcesScreen() {
 
         <View style={[styles.sections, { paddingHorizontal: horizontalPadding }]}>
           {user ? (
-            <RowGroup>
+            <RowGroup soft>
               <ListRow icon="bookmark" title="Saved and history" onPress={() => router.push("/(root)/screens/resources/saved" as Href)} />
             </RowGroup>
           ) : null}
@@ -124,8 +124,8 @@ function Published({ library, interest }: { library: Library; interest: Interest
       {start.length ? (
         <View>
           <SectionHeader title="Start here" description="The guides most people read first." style={styles.header} />
-          {start.map((resource, index) => (
-            <ResourceRow key={resource.id} resource={resource} showSummary divider={index < start.length - 1} />
+          {start.map((resource) => (
+            <ResourceRow key={resource.id} resource={resource} showSummary />
           ))}
         </View>
       ) : null}
@@ -133,7 +133,7 @@ function Published({ library, interest }: { library: Library; interest: Interest
       {topics.length ? (
         <View>
           <SectionHeader title="Browse by topic" />
-          <RowGroup>
+          <RowGroup soft>
             {topics.map(({ category, total }, index) => (
               <ListRow
                 key={category.id}
@@ -153,12 +153,12 @@ function Published({ library, interest }: { library: Library; interest: Interest
       {news.length ? (
         <View>
           <SectionHeader title="What's new" onAction={() => browse(`sort=newest${audience}`)} style={styles.header} />
-          {news.map((resource, index) => (
+          {news.map((resource) => (
             <ResourceRow
               key={resource.id}
               resource={resource}
               date={publishedLabel(resource.publishedAt ?? resource.updatedAt)}
-              divider={index < news.length - 1}
+             
             />
           ))}
         </View>
@@ -174,8 +174,8 @@ function Published({ library, interest }: { library: Library; interest: Interest
             ))}
           </View>
         ) : null}
-        {shown.map((resource, index) => (
-          <ResourceRow key={resource.id} resource={resource} divider={index < shown.length - 1} />
+        {shown.map((resource) => (
+          <ResourceRow key={resource.id} resource={resource} />
         ))}
         {shown.length < chosen.length ? <ShowMoreButton remainingCount={chosen.length - shown.length} onPress={() => setShowAll(true)} /> : null}
       </View>
@@ -196,14 +196,14 @@ function OnThisPhone({ lead }: { lead: boolean }) {
     <View>
       <SectionHeader
         title="Step by step in the app"
-        description={`Each step has a button that opens the right screen. ${read ? `You've read ${read} of ${RESOURCE_GUIDES.length}.` : "They work offline too."}`}
+        description={`Each step has a button that opens the right screen. ${read ? `You've read ${read} of ${RESOURCE_GUIDES.length}.` : "They work without internet too."}`}
         style={styles.header}
       />
       {read > 0 && next ? (
-        <Button variant="outline" size="sm" label={`Continue with ${next.title}`} onPress={() => openGuide(next.slug)} style={styles.next} />
+        <Button full label={`Carry on: ${next.title}`} onPress={() => openGuide(next.slug)} style={styles.next} />
       ) : null}
-      {shown.map((guide, index) => (
-        <GuideRow key={guide.slug} guide={guide} isRead={isRead(guide.slug)} hasVideo={slugsWithVideo.has(guide.slug)} divider={index < shown.length - 1} />
+      {shown.map((guide) => (
+        <GuideRow key={guide.slug} guide={guide} isRead={isRead(guide.slug)} hasVideo={slugsWithVideo.has(guide.slug)} />
       ))}
       {shown.length < ordered.length ? <ShowMoreButton remainingCount={ordered.length - shown.length} onPress={() => setOpen(true)} /> : null}
     </View>
@@ -218,5 +218,5 @@ const styles = StyleSheet.create({
   header: { marginBottom: 4 },
   kinds: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingVertical: 10 },
   start: { alignSelf: "flex-start" },
-  next: { alignSelf: "flex-start", marginTop: 10 },
+  next: { marginTop: 6, marginBottom: 10 },
 });

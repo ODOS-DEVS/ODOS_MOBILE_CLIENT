@@ -1,9 +1,12 @@
-import { BottomBar, Button, Chip, ChipRow, EmptyState, ErrorState, haptic, Icon, IconButton, ListRow, Notice, Press, Sheet, Txt } from "@/components/ui";
+import { BottomBar, Button, Chip, ChipRow, EmptyState, ErrorState, haptic, IconButton, Notice, Press, Sheet, Txt } from "@/components/ui";
+import { ClothButton, ClothPanel } from "@/components/vendor/ClothPanel";
 import { ProductActions } from "@/components/vendor/catalogue/ProductActions";
+import { CountStepper } from "@/components/vendor/catalogue/CountStepper";
 import { ProductRow } from "@/components/vendor/catalogue/ProductRow";
+import { QuickEditSheet, type QuickEdit } from "@/components/vendor/catalogue/QuickEditSheet";
+import { Choice, ChoiceGroup } from "@/components/vendor/orders/Choice";
 import { SearchBox } from "@/components/vendor/orders/SearchBox";
 import { SellerSkeleton, useSellerBottom } from "@/components/vendor/SellerScreen";
-import VendorPriceSheet from "@/components/vendor/VendorPriceSheet";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useCatalogue } from "@/hooks/useCatalogue";
@@ -27,8 +30,6 @@ export function ProductsList({ initialFilter = "all" }: { initialFilter?: Produc
   const { showSuccessToast, showErrorToast, showInfoToast } = useToast();
   const { session, products, complete, loading, error, performance, isRefreshing, refresh } = useCatalogue();
   const bulkUpdate = useStoreStore((state) => state.bulkUpdateProducts);
-  const patchPrice = useStoreStore((state) => state.patchProductPrice);
-  const updatingId = useStoreStore((state) => state.updatingProductId);
 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ProductFilter>(initialFilter);
@@ -37,7 +38,10 @@ export function ProductsList({ initialFilter = "all" }: { initialFilter?: Produc
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const [busy, setBusy] = useState(false);
   const [more, setMore] = useState<VendorProduct | null>(null);
-  const [pricing, setPricing] = useState<VendorProduct | null>(null);
+  const [edit, setEdit] = useState<QuickEdit | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [counting, setCounting] = useState(false);
+  const [count, setCount] = useState("10");
 
   const counts = useMemo(() => countByFilter(products), [products]);
   const rows = useMemo(() => pickProducts(products, { filter, sort, query, performance }), [filter, performance, products, query, sort]);
@@ -57,7 +61,13 @@ export function ProductsList({ initialFilter = "all" }: { initialFilter?: Produc
     [selecting, toggle],
   );
 
-  const setAll = async (status: "active" | "hidden") => {
+  const startEdit = useCallback((next: QuickEdit) => {
+    setEdit(next);
+    setEditing(true);
+  }, []);
+
+  /** The same change to everything selected. */
+  const setAll = async (change: { status: "active" | "hidden" } | { stock: number }, words: string) => {
     const chosen = products.filter((product) => selected?.has(product.id));
     // The server refuses a whole batch over one product still under review.
     const ids = chosen.filter((product) => product.status !== "pending" && product.status !== "suspended").map((product) => product.id);
@@ -71,11 +81,11 @@ export function ProductsList({ initialFilter = "all" }: { initialFilter?: Produc
     try {
       for (let at = 0; at < ids.length; at += BULK) {
         const part = ids.slice(at, at + BULK);
-        await bulkUpdate(session, { productIds: part, status });
+        await bulkUpdate(session, { productIds: part, ...change });
         saved += part.length;
       }
       showSuccessToast(
-        `${plural(saved, "product")} ${status === "active" ? "back on sale" : "hidden"}${left ? `. ${left} left out while ODOS reviews them` : ""}`,
+        `${plural(saved, "product")} ${words}${left ? `. ${left} left out while ODOS reviews them` : ""}`,
       );
       setSelected(null);
     } catch (failure) {
@@ -89,13 +99,11 @@ export function ProductsList({ initialFilter = "all" }: { initialFilter?: Produc
   if (!products.length && !complete) return error ? <ErrorState error={error} onRetry={() => void refresh()} /> : <SellerSkeleton />;
   if (!products.length) {
     return (
-      <EmptyState
-        icon="package"
-        title="No products yet"
-        message="Take a photo, set a price and a stock count. ODOS checks each product before shoppers see it."
-        action={{ label: "Add your first product", onPress: add }}
-        style={styles.center}
-      />
+      <View style={{ paddingHorizontal: horizontalPadding, paddingTop: 12 }}>
+        <ClothPanel tone="maize" title="Put your first product on sale" body="Take a photo, set a price and say how many you have. ODOS checks each product before shoppers see it.">
+          <ClothButton tone="maize" icon="camera" label="Add a product" onPress={add} />
+        </ClothPanel>
+      </View>
     );
   }
 
@@ -114,7 +122,7 @@ export function ProductsList({ initialFilter = "all" }: { initialFilter?: Produc
           <View style={styles.head}>
             <View style={[styles.tools, { paddingHorizontal: horizontalPadding }]}>
               <SearchBox value={query} onChange={setQuery} label="Search products" placeholder="Search by name or category" style={styles.fill} />
-              <IconButton icon="arrow-up-down" label={`Sort: ${PRODUCT_SORTS.find((entry) => entry.value === sort)!.label}`} onPress={() => setSorting(true)} />
+              <IconButton icon="arrow-up-down" variant="soft" size={52} label={`Sort: ${PRODUCT_SORTS.find((entry) => entry.value === sort)!.label}`} onPress={() => setSorting(true)} />
             </View>
             <ChipRow inset={horizontalPadding}>
               {PRODUCT_FILTERS.filter(({ value }) => value === "all" || counts[value] > 0 || value === filter).map(({ value, label }) => (
@@ -152,7 +160,7 @@ export function ProductsList({ initialFilter = "all" }: { initialFilter?: Produc
         ListFooterComponent={
           loading && !complete ? (
             <Txt variant="small" color="muted" align="center" style={styles.foot}>
-              Loading the rest of your products…
+              Loading the rest of your products
             </Txt>
           ) : undefined
         }
@@ -161,12 +169,12 @@ export function ProductsList({ initialFilter = "all" }: { initialFilter?: Produc
             <ProductRow
               product={item}
               sold={performance[item.id]?.unitsSold ?? 0}
-              revenue={performance[item.id]?.grossSales ?? 0}
               selecting={selecting}
               selected={Boolean(selected?.has(item.id))}
               onPress={open}
               onLongPress={toggle}
               onMore={setMore}
+              onEdit={startEdit}
             />
           </View>
         )}
@@ -185,54 +193,60 @@ export function ProductsList({ initialFilter = "all" }: { initialFilter?: Produc
             </View>
           }
         >
-          <Button label="Hide" variant="outline" disabled={busy} onPress={() => void setAll("hidden")} style={styles.fill} />
-          <Button label="Put on sale" loading={busy} onPress={() => void setAll("active")} style={styles.fill} />
+          <Button label="Hide" variant="outline" disabled={busy} onPress={() => void setAll({ status: "hidden" }, "hidden")} style={styles.act} />
+          <Button label="Stock" variant="outline" disabled={busy} onPress={() => setCounting(true)} style={styles.act} />
+          <Button label="On sale" accessibilityLabel="Put on sale" loading={busy} onPress={() => void setAll({ status: "active" }, "back on sale")} style={styles.act} />
         </BottomBar>
       ) : null}
 
       <Sheet open={sorting} onClose={() => setSorting(false)} title="Sort products">
-        <View style={styles.menu}>
-          {PRODUCT_SORTS.map((entry, index) => (
-            <ListRow
+        <ChoiceGroup title="Show first" titleHidden>
+          {PRODUCT_SORTS.map((entry) => (
+            <Choice
               key={entry.value}
-              title={entry.label}
-              divider={index < PRODUCT_SORTS.length - 1}
-              trailing={entry.value === sort ? <Icon name="check" size={20} color={colors.accentInk} /> : <View />}
-              onPress={() => {
+              label={entry.label}
+              picked={entry.value === sort}
+              onPick={() => {
                 setSort(entry.value);
                 setSorting(false);
               }}
             />
           ))}
-        </View>
+        </ChoiceGroup>
       </Sheet>
-      <ProductActions product={more} session={session} onClose={() => setMore(null)} onPrice={setPricing} />
-      <VendorPriceSheet
-        product={pricing}
-        isSaving={Boolean(pricing) && updatingId === pricing?.id}
-        onClose={() => setPricing(null)}
-        onSave={(input) => {
-          if (!pricing) return;
-          patchPrice(session, pricing.id, input).then(
-            () => {
-              setPricing(null);
-              showSuccessToast("Price changed");
-            },
-            (failure: unknown) => showErrorToast(failure instanceof Error ? failure.message : "The price didn’t save. Try again."),
-          );
-        }}
-      />
+      <ProductActions product={more} session={session} onClose={() => setMore(null)} onEdit={startEdit} />
+      <QuickEditSheet edit={edit} open={editing} session={session} onClose={() => setEditing(false)} />
+      <Sheet
+        open={counting}
+        onClose={() => setCounting(false)}
+        title={`Stock for ${plural(selected?.size ?? 0, "product")}`}
+        description="Each one is set to this count."
+        footer={
+          <Button
+            full
+            size="lg"
+            variant="accent"
+            label="Set the stock"
+            disabled={!count}
+            onPress={() => {
+              setCounting(false);
+              void setAll({ stock: Number(count) }, `set to ${count} in stock`);
+            }}
+          />
+        }
+      >
+        <CountStepper wide name="the selected products" text={count} onStep={(next) => setCount(String(next))} onType={setCount} />
+      </Sheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  center: { flex: 1, justifyContent: "center" },
   head: { gap: 14, paddingTop: 8 },
-  tools: { flexDirection: "row", alignItems: "center", gap: 6 },
+  tools: { flexDirection: "row", alignItems: "center", gap: 10 },
   foot: { paddingVertical: 20 },
   selected: { flexDirection: "row", alignItems: "center", gap: 8 },
   link: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
-  menu: { marginHorizontal: -16, marginTop: -8 },
+  act: { flex: 1, paddingHorizontal: 8 },
 });

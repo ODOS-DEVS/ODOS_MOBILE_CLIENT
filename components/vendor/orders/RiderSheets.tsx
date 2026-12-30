@@ -79,11 +79,10 @@ export function ChooseRiderSheet({ order, open, onClose }: { order: VendorOrder;
     }
   };
 
-  const rows = (list: RiderOption[], first: boolean) =>
-    list.map((rider, index) => (
+  const rows = (list: RiderOption[]) =>
+    list.map((rider) => (
       <Choice
         key={rider.courierId}
-        first={first && index === 0}
         label={rider.name}
         detail={riderFacts(rider)}
         side={riderAvailability(rider)}
@@ -127,18 +126,17 @@ export function ChooseRiderSheet({ order, open, onClose }: { order: VendorOrder;
         <Notice message="A rider already has this order, or it isn’t packed yet." />
       ) : (
         <>
-          {riders.own.length > 0 ? <ChoiceGroup title="Your riders">{rows(riders.own, true)}</ChoiceGroup> : null}
+          {riders.own.length > 0 ? <ChoiceGroup title="Your riders">{rows(riders.own)}</ChoiceGroup> : null}
           <ChoiceGroup title="ODOS riders near your shop" hint="The delivery fee goes to them.">
             {asking ? null : (
               <Choice
-                first
                 label="Whoever can come soonest"
                 detail="We ask the nearest riders first, then further out"
                 picked={picked === ANYONE}
                 onPick={() => setPicked(ANYONE)}
               />
             )}
-            {rows(riders.odos, asking)}
+            {rows(riders.odos)}
             {asking && riders.odos.length === 0 ? (
               <Txt variant="label" weight="regular" color="muted" style={{ padding: 14 }}>
                 None are close enough right now.
@@ -188,8 +186,8 @@ export function ChangeRiderSheet({ order, open, onClose }: { order: VendorOrder;
         {order.delivery?.riderName ?? "The rider"} will be told this order is no longer theirs, and we’ll look for someone else.
       </Txt>
       <ChoiceGroup title="Why?">
-        {changeRiderReasons(order.delivery?.fleet).map((text, index) => (
-          <Choice key={text} first={index === 0} label={text} picked={reason === text} onPick={() => setReason(text)} />
+        {changeRiderReasons(order.delivery?.fleet).map((text) => (
+          <Choice key={text} label={text} picked={reason === text} onPick={() => setReason(text)} />
         ))}
       </ChoiceGroup>
     </Sheet>

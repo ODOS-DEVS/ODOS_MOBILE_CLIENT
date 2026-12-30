@@ -52,12 +52,12 @@ export function HomeFeed({ config, inset, width }: HomeSectionProps & { width: n
     const words = index === 0 ? config : { ...config, title: null, subtitle: null };
     const products = shelf(section.products, config.limit);
     const all = () => router.push("/(root)/screens/products");
-    const heading = { config: words, inset, title: section.title, subtitle: section.subtitle };
+    const heading = { config: words, inset, title: section.title };
 
     switch (section.key) {
       case "trending":
         return (
-          <HomeSection key={section.key} {...heading} onAction={all} actionLabel="All products">
+          <HomeSection key={section.key} {...heading} onAction={all} actionLabel="See all">
             <ProductColumns products={section.products.slice(0, config.limit ?? 6)} inset={inset} width={width} sourceScreen="home_trending" />
           </HomeSection>
         );
@@ -90,7 +90,7 @@ export function HomeFeed({ config, inset, width }: HomeSectionProps & { width: n
         );
       default:
         return (
-          <HomeSection key={section.key} {...heading} onAction={all} actionLabel="All products">
+          <HomeSection key={section.key} {...heading} onAction={all} actionLabel="See all">
             {products.length > 1 ? (
               <ProductGrid products={products} inset={inset} width={width} sourceScreen="home_recommended" />
             ) : (

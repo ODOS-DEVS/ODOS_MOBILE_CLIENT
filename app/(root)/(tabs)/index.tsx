@@ -13,6 +13,7 @@ import { HomeHeader } from "@/components/HomeHeader";
 import { useTabBarContentInsetFromContext } from "@/components/navigation/TabBarMetricsContext";
 import { PendingPaymentBanner } from "@/components/payment/PendingPaymentBanner";
 import SearchField from "@/components/search/SearchField";
+import { Icon, Press } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useHomeLayout } from "@/hooks/useHomeLayout";
@@ -96,7 +97,19 @@ export default function Home() {
       if (item.key === "search") {
         return (
           <View style={[styles.search, { backgroundColor: colors.background, paddingHorizontal: horizontalPadding }]}>
-            <SearchField embedded placeholder="What are you looking for?" onPress={() => router.push("/(root)/screens/search")} />
+            <View style={styles.grow}>
+              <SearchField embedded placeholder="What are you after?" onPress={() => router.push("/(root)/screens/search")} />
+            </View>
+            {/* The dot answers questions. */}
+            <Press
+              sink={0.9}
+              onPress={() => router.push({ pathname: "/(root)/screens/assistant", params: { screen: "home" } })}
+              accessibilityLabel="Ask ODOS"
+              accessibilityHint="Opens the assistant"
+              style={[styles.ask, { backgroundColor: colors.accent }]}
+            >
+              <Icon name="sparkles" size={24} strokeWidth={2.2} color={colors.accentForeground} />
+            </Press>
           </View>
         );
       }
@@ -126,5 +139,7 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  search: { paddingTop: 6, paddingBottom: 12 },
+  search: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 6, paddingBottom: 12 },
+  grow: { flex: 1 },
+  ask: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
 });

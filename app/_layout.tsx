@@ -1,5 +1,4 @@
 import { DotFlightProvider } from "@/components/brand/DotFlight";
-import FloatingHub from "@/components/chat/FloatingHub";
 import RootErrorBoundary from "@/components/RootErrorBoundary";
 import { installWorkletCrashGuard } from "@/utils/workletCrashGuard";
 import { CartProvider } from "@/context/CartContext";
@@ -17,6 +16,7 @@ import { BehaviorTrackingProvider } from "@/context/BehaviorTrackingContext";
 import { PlaceKeeper } from "@/components/navigation/PlaceKeeper";
 import { SellerSync } from "@/components/workspace/SellerSync";
 import WorkspaceModeHydrator from "@/components/workspace/WorkspaceModeHydrator";
+import { useChatInboxSync } from "@/hooks/useChatInbox";
 import { useFonts } from "expo-font";
 import { SplashScreen as ExpoSplashScreen, Stack } from "expo-router";
 import { View } from "react-native";
@@ -36,16 +36,18 @@ ExpoSplashScreen.preventAutoHideAsync();
 // (RNSScreen snapshot vs Reanimated commit). Keep freeze off in production builds.
 enableFreeze(false);
 
+/** Keeps the unread count on Home and in the seller's menu right, whatever screen is open. */
+function InboxSync() {
+  useChatInboxSync();
+  return null;
+}
+
 function ThemedAppShell({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1, backgroundColor: colors.screen }}>
       {children}
-      {/* Mounted here rather than in the tabs layout so it survives a push:
-          `(tabs)` is one route in the root Stack, so anything rendered inside
-          it is covered the moment a screen is pushed on top — which is most
-          of the app, and exactly where a reply tends to arrive. */}
-      <FloatingHub />
+      <InboxSync />
     </View>
   );
 }

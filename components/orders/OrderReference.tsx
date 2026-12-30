@@ -1,106 +1,110 @@
-import { formatMoney, Icon, Rule, Txt, type IconName } from "@/components/ui";
+import { DeliverySteps } from "@/components/tracking";
+import { formatMoney, Sheet, Txt } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import type { Order } from "@/types/order";
+import type { TrackedEvent } from "@/types/tracking";
+import { deliveryMethodLabel } from "@/utils/orderArrival";
 import { onDayAt } from "@/utils/orderDates";
-import { paymentStateLabel } from "@/utils/orderState";
-import { orderView } from "@/utils/orderView";
+import { isOrderDelivered, paymentStateLabel } from "@/utils/orderState";
+import { isCollect, orderView } from "@/utils/orderView";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Figures } from "./Figures";
 
-function Block({ title, icon, children }: { title: string; icon?: IconName; children: React.ReactNode }) {
-  const { colors } = useTheme();
+function Block({ title, lines }: { title: string; lines: (string | null | undefined | false)[] }) {
   return (
-    <>
-      <Rule />
-      <View style={styles.block}>
-        <View style={styles.title}>
-          {icon ? <Icon name={icon} size={18} color={colors.muted} /> : null}
-          <Txt variant="subheading" accessibilityRole="header">
-            {title}
-          </Txt>
-        </View>
-        {children}
-      </View>
-    </>
-  );
-}
-
-/** What was agreed when the order was placed, and everything recorded since. */
-export function OrderReference({ order }: { order: Order }) {
-  const { colors } = useTheme();
-  const history = [...orderView(order).history].reverse();
-  const line = (text: string | null | undefined) =>
-    text?.trim() ? (
-      <Txt variant="label" weight="regular" color="muted" selectable>
-        {text}
+    <View style={styles.block}>
+      <Txt variant="subheading" accessibilityRole="header">
+        {title}
       </Txt>
-    ) : null;
-
-  return (
-    <View style={styles.wrap}>
-      <Block title="Order summary">
-        <Figures
-          rows={[
-            { label: "Items", value: formatMoney(order.subtotal_amount) },
-            { label: "Delivery", value: order.shipping_amount ? formatMoney(order.shipping_amount) : "Free" },
-            order.discount_amount > 0 && {
-              label: order.voucher_code ? `Voucher ${order.voucher_code}` : "Discount",
-              value: `−${formatMoney(order.discount_amount)}`,
-              tone: "success",
-            },
-            { label: "Total", value: formatMoney(order.total_amount), total: true },
-          ]}
-        />
-      </Block>
-      <Block title="Delivery address" icon="map-pin">
-        <View>
-          {line(order.address_full_name)}
-          {line(order.address_street)}
-          {line([order.address_city, order.address_region].filter(Boolean).join(", "))}
-          {line(order.address_phone)}
-          {order.delivery_instructions ? line(`Note for the rider: ${order.delivery_instructions}`) : null}
-        </View>
-      </Block>
-      <Block title="Payment" icon="credit-card">
-        <View>
-          {line(order.payment_label)}
-          {line(paymentStateLabel(order))}
-        </View>
-      </Block>
-      {history.length ? (
-        <Block title="Order history">
-          <View>
-            {history.map((event, index) => (
-              <View key={`${event.at}-${index}`} style={styles.event}>
-                <View style={styles.rail}>
-                  <View style={[styles.dot, { backgroundColor: index ? colors.muted : colors.foreground }]} />
-                  {index < history.length - 1 ? <View style={[styles.thread, { backgroundColor: colors.line }]} /> : null}
-                </View>
-                <View style={styles.words}>
-                  <Txt variant="label" weight={index ? "regular" : "medium"}>
-                    {event.label}
-                  </Txt>
-                  <Txt variant="small" color="muted" tabular>
-                    {onDayAt(event.at)}
-                  </Txt>
-                </View>
-              </View>
-            ))}
-          </View>
-        </Block>
-      ) : null}
+      {lines.map((line, index) =>
+        line && line.trim() ? (
+          <Txt key={index} variant="label" weight="regular" color="muted" selectable>
+            {line}
+          </Txt>
+        ) : null,
+      )}
     </View>
   );
 }
 
+/** What was agreed when the order was placed. */
+export function OrderReference({ order }: { order: Order }) {
+  const collecting = isCollect(order);
+  return (
+    <View style={styles.wrap}>
+      <Figures
+        rows={[
+          { label: "Items", value: formatMoney(order.subtotal_amount) },
+          { label: deliveryMethodLabel(order), value: order.shipping_amount ? formatMoney(order.shipping_amount) : "Free" },
+          order.discount_amount > 0 && {
+            label: order.voucher_code ? `Voucher ${order.voucher_code}` : "Discount",
+            value: `−${formatMoney(order.discount_amount)}`,
+            tone: "success",
+          },
+          { label: "Total", value: formatMoney(order.total_amount), total: true },
+        ]}
+      />
+      {collecting ? (
+        <Block title="Who is collecting" lines={[order.address_full_name, order.address_phone]} />
+      ) : (
+        <Block
+          title={isOrderDelivered(order) ? "Delivered to" : "Going to"}
+          lines={[
+            order.receiver_name ? `${order.receiver_name} will receive it for ${order.address_full_name}` : order.address_full_name,
+            order.address_street,
+            [order.address_city, order.address_region].filter(Boolean).join(", "),
+            order.address_phone,
+            order.delivery_instructions && `Note for the rider: ${order.delivery_instructions}`,
+          ]}
+        />
+      )}
+      <Block title="Paid with" lines={[order.payment_label, paymentStateLabel(order)]} />
+    </View>
+  );
+}
+
+/** Everything recorded about the order, newest first, and the rider's own steps. */
+export function OrderHistorySheet({ order, rider, open, onClose }: { order: Order; rider: TrackedEvent[]; open: boolean; onClose: () => void }) {
+  const { colors } = useTheme();
+  const history = [...orderView(order).history].reverse();
+  return (
+    <Sheet open={open} onClose={onClose} title="What happened when" description={`Order ${order.order_number}`}>
+      {rider.length ? (
+        <View style={styles.wrap}>
+          <Txt variant="subheading">Your rider</Txt>
+          <DeliverySteps events={rider} />
+          <Txt variant="subheading">Your order</Txt>
+        </View>
+      ) : null}
+      <View>
+        {history.map((event, index) => (
+          <View key={`${event.at}-${index}`} style={styles.event}>
+            <View style={styles.rail}>
+              <View style={[styles.dot, { backgroundColor: index ? colors.line : colors.accent }]} />
+              {index < history.length - 1 ? <View style={[styles.thread, { backgroundColor: colors.line }]} /> : null}
+            </View>
+            <View style={styles.words}>
+              <Txt variant="label" weight={index ? "medium" : "bold"}>
+                {event.label}
+              </Txt>
+              <Txt variant="small" color="muted" tabular>
+                {onDayAt(event.at)}
+              </Txt>
+            </View>
+          </View>
+        ))}
+      </View>
+    </Sheet>
+  );
+}
+
 const styles = StyleSheet.create({
-  wrap: { gap: 20 },
-  block: { gap: 12 },
-  title: { flexDirection: "row", alignItems: "center", gap: 8 },
-  event: { flexDirection: "row", gap: 12 },
-  rail: { width: 10, alignItems: "center", paddingTop: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  thread: { width: 1, flexGrow: 1, marginTop: 6 },
-  words: { flex: 1, paddingBottom: 16, gap: 1 },
+  wrap: { gap: 22 },
+  block: { gap: 2 },
+  event: { flexDirection: "row", gap: 14 },
+  rail: { width: 14, alignItems: "center", paddingTop: 4 },
+  dot: { width: 14, height: 14, borderRadius: 7 },
+  thread: { width: 3, borderRadius: 2, flexGrow: 1, marginTop: 4 },
+  words: { flex: 1, paddingBottom: 18, gap: 1 },
 });

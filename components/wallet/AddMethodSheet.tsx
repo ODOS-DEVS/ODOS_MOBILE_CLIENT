@@ -68,8 +68,8 @@ export function AddMethodSheet({ open, onClose, onSaved }: { open: boolean; onCl
     <Sheet
       open={open}
       onClose={onClose}
-      title="Add a payment method"
-      footer={<Button full size="lg" variant="accent" label="Save method" loading={isSaving} disabled={!ready} onPress={() => void save()} />}
+      title="Add a way to pay"
+      footer={<Button full size="lg" variant="accent" label="Save it" loading={isSaving} disabled={!ready} onPress={() => void save()} />}
     >
       <Segmented
         value={kind}
@@ -94,7 +94,7 @@ export function AddMethodSheet({ open, onClose, onSaved }: { open: boolean; onCl
                     haptic.tap();
                     setNetwork(entry);
                   }}
-                  style={[styles.network, { borderColor: on ? colors.foreground : colors.line }]}
+                  style={[styles.network, { backgroundColor: colors.surfaceMuted, borderColor: on ? colors.foreground : "transparent" }]}
                 >
                   <PayLogo kind="momo" network={entry.id} />
                   <Txt variant="small" weight={on ? "semibold" : "regular"} align="center">
@@ -154,7 +154,7 @@ export function AddMethodSheet({ open, onClose, onSaved }: { open: boolean; onCl
 const styles = StyleSheet.create({
   fields: { gap: 14 },
   networks: { flexDirection: "row", gap: 8 },
-  network: { flex: 1, minHeight: 84, borderWidth: 1.5, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", gap: 6, padding: 8 },
+  network: { flex: 1, minHeight: 84, borderWidth: 2, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", gap: 6, padding: 8 },
   field: { marginBottom: 0 },
   pair: { flexDirection: "row", gap: 12 },
   half: { flex: 1, marginBottom: 0 },

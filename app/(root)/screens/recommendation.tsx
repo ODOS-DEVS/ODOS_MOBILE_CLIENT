@@ -1,7 +1,7 @@
 import { FilterBar } from "@/components/catalog/FilterBar";
-import { PageIntro } from "@/components/catalog/PageIntro";
+import { PageBar, PageIntro } from "@/components/catalog/PageIntro";
 import { ProductList } from "@/components/catalog/ProductList";
-import { ScreenHeader } from "@/components/ui";
+import { cloth } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { showWords, useFilteredProducts, useFilterStores } from "@/hooks/useProductFilters";
 import { useForYouRecommendations } from "@/hooks/useRecommendations";
@@ -29,7 +29,7 @@ export default function RecommendationScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScreenHeader />
+      <PageBar cloth={cloth.indigo} />
       <ProductList
         products={products}
         isLoading={isLoading}
@@ -55,7 +55,7 @@ export default function RecommendationScreen() {
         }
         header={
           <>
-            <PageIntro title={feed.title} message={feed.subtitle} inset={pad} />
+            <PageIntro title={feed.title} message={feed.subtitle} inset={pad} cloth={cloth.indigo} />
             {feed.products.length ? (
               <FilterBar filters={filters} onChange={setFilters} inset={pad} options={{ stores }} resultLabel={showWords(products.length)} />
             ) : null}

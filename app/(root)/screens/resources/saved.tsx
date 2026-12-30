@@ -54,7 +54,7 @@ export default function SavedResourcesScreen() {
           <FlatList
             data={data ?? []}
             keyExtractor={(resource) => resource.id}
-            renderItem={({ item, index }) => <ResourceRow resource={item} divider={index < (data?.length ?? 0) - 1} />}
+            renderItem={({ item }) => <ResourceRow resource={item} />}
             contentContainerStyle={{ paddingHorizontal: horizontalPadding, paddingTop: 8, paddingBottom: insets.bottom + 24 }}
             refreshControl={<RefreshControl refreshing={Boolean(data) && isLoading} onRefresh={() => void reload()} tintColor={colors.muted} />}
             ListEmptyComponent={empty}

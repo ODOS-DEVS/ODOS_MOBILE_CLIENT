@@ -1,6 +1,6 @@
-import { fetchDeliveryQuote, type DeliveryQuoteResponse } from "@/services/deliveryApi";
+import { fetchDeliveryPriceFrom, fetchDeliveryQuote, type DeliveryQuoteResponse } from "@/services/deliveryApi";
 import { cartLineUnitPrice, cartSubtotal, type CartLine } from "@/utils/cartLines";
-import type { DeliveryMethodId } from "@/utils/delivery";
+import type { DeliveryMethodId, DeliveryPin } from "@/utils/delivery";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type Held = { key: string; quote: DeliveryQuoteResponse };
@@ -24,17 +24,19 @@ export function useDeliveryQuote({
   region,
   city,
   method = "economy",
+  pin = null,
   enabled = true,
 }: {
   lines: CartLine[];
   region?: string | null;
   city?: string | null;
   method?: DeliveryMethodId;
+  pin?: DeliveryPin | null;
   enabled?: boolean;
 }): DeliveryQuoteState {
   const items = lines.map((line) => ({ product_id: line.id, quantity: line.quantity, unit_price: cartLineUnitPrice(line) }));
   const active = enabled && lines.length > 0;
-  const ask = { subtotal: cartSubtotal(lines), region, city, selectedMethod: method, items };
+  const ask = { subtotal: cartSubtotal(lines), region, city, selectedMethod: method, pin, items };
   const key = JSON.stringify(ask);
   const asked = useRef(ask);
   useEffect(() => {
@@ -72,4 +74,21 @@ export function useDeliveryQuote({
   const isCurrent = active && held?.key === key;
   const failed = active && failedKey === key;
   return { quote: active ? (held?.quote ?? null) : null, isCurrent, isLoading: active && !isCurrent && !failed, failed, retry };
+}
+
+/** What delivery from this shop starts at for a saved place. Null while unknown, and when ODOS would rather say nothing. */
+export function useDeliveryPriceFrom(storeId: string | undefined, pin: DeliveryPin | null): number | null {
+  const { latitude, longitude } = pin ?? {};
+  const key = storeId && latitude != null && longitude != null ? `${storeId} ${latitude} ${longitude}` : null;
+  const [held, setHeld] = useState<{ key: string; amount: number | null } | null>(null);
+  useEffect(() => {
+    if (!key || !storeId || latitude == null || longitude == null) return;
+    const asked = new AbortController();
+    fetchDeliveryPriceFrom(storeId, { latitude, longitude }, asked.signal)
+      .then((amount) => setHeld({ key, amount }))
+      // The page is whole without it.
+      .catch(() => undefined);
+    return () => asked.abort();
+  }, [key, latitude, longitude, storeId]);
+  return key && held?.key === key ? held.amount : null;
 }

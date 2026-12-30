@@ -1,6 +1,5 @@
 import { Badge, Media, Txt, type BadgeTone } from "@/components/ui";
 import { radius } from "@/constants/theme";
-import { useTheme } from "@/context/ThemeContext";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -27,12 +26,11 @@ export function ReviewedProduct({
   status: string;
   notes?: string | null;
 }) {
-  const { colors } = useTheme();
   return (
-    <View style={[styles.row, { borderBottomColor: colors.line }]}>
+    <View style={styles.row}>
       <Media source={imageUrl} name={title} style={styles.photo} />
       <View style={styles.words}>
-        <Txt weight="medium" numberOfLines={2}>
+        <Txt weight="semibold" numberOfLines={2}>
           {title}
         </Txt>
         {lines.filter(Boolean).map((line) => (
@@ -50,8 +48,8 @@ export function ReviewedProduct({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: 12, paddingVertical: 14, borderBottomWidth: 1 },
-  photo: { width: 56, height: 56, borderRadius: radius.md },
+  row: { flexDirection: "row", gap: 14, paddingVertical: 12 },
+  photo: { width: 76, height: 76, borderRadius: radius.md },
   words: { flex: 1, minWidth: 0, gap: 3 },
   badge: { flexDirection: "row", marginTop: 4 },
 });

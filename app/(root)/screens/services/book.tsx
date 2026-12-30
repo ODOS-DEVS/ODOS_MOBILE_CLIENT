@@ -1,12 +1,12 @@
-import { useBottomChrome } from "@/components/product/useBottomChrome";
 import { FormPart } from "@/components/services/FormPart";
 import { PackagePlans } from "@/components/services/PackagePlans";
 import { ProviderAway } from "@/components/services/ProviderAway";
+import { StatePanel } from "@/components/services/StatePanel";
+import { StepFrame } from "@/components/services/StepFrame";
 import { DayStrip, TimeGrid } from "@/components/services/WhenPicker";
 import { WherePicker } from "@/components/services/WherePicker";
-import { BottomBar, Button, Chip, ErrorState, formatMoney, haptic, IconButton, Media, Notice, QuantityStepper, RowSkeleton, ScreenHeader, TextField, Txt } from "@/components/ui";
+import { Button, Card, Chip, ErrorState, formatMoney, haptic, Icon, IconButton, Notice, QuantityStepper, RowSkeleton, ScreenHeader, Skeleton, TextField, Txt } from "@/components/ui";
 import { Line } from "@/components/vendor/orders/Panel";
-import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
@@ -22,12 +22,13 @@ import type { BookingDraft, ServiceDetail, ServiceLocationMode, TimeWindow } fro
 import { bookableDays, dayLabel, timeLabel } from "@/utils/bookingDays";
 import { cancellationTermsText } from "@/utils/bookingTerms";
 import { problemText } from "@/utils/problemText";
-import { missingBookingField, missingForPrice, TIME_WINDOWS } from "@/utils/serviceBookings";
-import { formatDuration } from "@/utils/serviceDuration";
+import { missingBookingField, missingForPrice, placeLabel, TIME_WINDOWS } from "@/utils/serviceBookings";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useMemo, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import React, { useCallback, useMemo, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
 
+type Step = "what" | "when" | "where" | "check";
+const QUESTION: Record<Step, string> = { what: "What do you need?", when: "When suits you?", where: "Where is the work?", check: "Ready to go?" };
 const HOURS = { min: 1, max: 12, step: 0.5 };
 /** One for each attempt. A retry after a dropped connection sends the same one, so it can't book twice. */
 const newAttempt = () => `app-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
@@ -61,7 +62,7 @@ function BookingForm({ service, firstPackage }: { service: ServiceDetail; firstP
   const [packageId, setPackageId] = useState<string | null>(packages.some((pack) => pack.id === firstPackage) ? firstPackage : packages.length === 1 ? packages[0].id : null);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [hours, setHours] = useState(() => Math.min(HOURS.max, Math.max(HOURS.min, Math.round((service.durationMinutes ?? 120) / 30) / 2)));
-  const [day, setDay] = useState<string | null>(null);
+  const [pickedDay, setDay] = useState<string | null>(null);
   const [startAt, setStartAt] = useState<string | null>(null);
   const [part, setPart] = useState<TimeWindow>("any");
   const [mode, setMode] = useState<ServiceLocationMode | null>(service.locationModes.length === 1 ? service.locationModes[0] : null);
@@ -70,9 +71,15 @@ function BookingForm({ service, firstPackage }: { service: ServiceDetail; firstP
   const [note, setNote] = useState("");
   const [booking, setBooking] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const [barHeight, setBarHeight] = useState(0);
+  const steps: Step[] = [...(packages.length || hourly || extras.length ? ["what" as const] : []), "when", "where", "check"];
+  // A package picked on the service's page has answered the first question, unless there are extras to offer.
+  const [at, setAt] = useState(steps[0] === "what" && packageId && !extras.length ? 1 : 0);
+  const step = steps[at];
+  const back = useCallback(() => {
+    setRefusal(null);
+    setAt((now) => Math.max(0, now - 1));
+  }, []);
   const attempt = useRef(newAttempt());
-  useBottomChrome(barHeight);
 
   const chosen = packages.find((pack) => pack.id === packageId) ?? null;
   const addons = useMemo(() => Object.entries(quantities).filter(([, count]) => count > 0).map(([addonId, quantity]) => ({ addonId, quantity })), [quantities]);
@@ -81,10 +88,12 @@ function BookingForm({ service, firstPackage }: { service: ServiceDetail; firstP
   const { price, isCurrent, error: priceError, retry } = useBookingPrice(service.id, priced, !waitingFor);
   // The API gives a start time to anything with a length, extras included, so its own answer decides.
   const timed = (price?.durationMinutes ?? 0) > 0;
+  const days = useMemo(() => bookableDays(service.leadTimeHours, service.maxAdvanceDays), [service.leadTimeHours, service.maxAdvanceDays]);
+  // Opens on the first day it can be, with its times showing.
+  const day = pickedDay ?? (timed ? days[0] : null);
   const { times, error: timesError, isLoading: timesLoading, reload } = useFreeTimes(service.id, timed ? day : null, priced);
   // Changing the job can take away the time that was picked.
   const start = startAt && (!times || times.some((slot) => slot.startAt === startAt)) ? startAt : null;
-  const days = useMemo(() => bookableDays(service.leadTimeHours, service.maxAdvanceDays), [service.leadTimeHours, service.maxAdvanceDays]);
 
   const draft: BookingDraft = {
     ...priced,
@@ -107,6 +116,7 @@ function BookingForm({ service, firstPackage }: { service: ServiceDetail; firstP
     if (missing) {
       haptic.error();
       setRefusal(missing);
+      if (!draft.startAt && !draft.preferredDate) setAt(steps.indexOf("when"));
       return;
     }
     setRefusal(null);
@@ -130,6 +140,7 @@ function BookingForm({ service, firstPackage }: { service: ServiceDetail; firstP
       if (error instanceof ApiError && error.status === 409) {
         setStartAt(null);
         reload();
+        setAt(steps.indexOf("when"));
       }
       setRefusal(problemText(error, "We couldn’t reach ODOS, so we can’t tell if your booking went through. Try again. It won’t be booked twice."));
     } finally {
@@ -137,208 +148,199 @@ function BookingForm({ service, firstPackage }: { service: ServiceDetail; firstP
     }
   };
 
-  const busy = booking || isPaying;
-  const wide = { width: "100%", maxWidth: 720, alignSelf: "center", paddingHorizontal: horizontalPadding } as const;
+  const pickDay = (next: string) => {
+    setDay(next);
+    setStartAt(null);
+  };
+  const tomorrow = day ? days[days.indexOf(day) + 1] : undefined;
+  const answered =
+    step === "what"
+      ? !waitingFor && Boolean(price) && isCurrent
+      : step === "when"
+        ? Boolean(price) && Boolean(timed ? start : day)
+        : step === "where"
+          ? !service.locationModes.length || (Boolean(mode) && (mode !== "customer" || Boolean(address.trim())))
+          : Boolean(price) && isCurrent;
+  const window = TIME_WINDOWS.find((option) => option.value === part)?.label.toLowerCase();
+  const when = timed ? (day && start ? `${dayLabel(day)}, ${timeLabel(start)}` : null) : day ? `${dayLabel(day)}, ${window}` : null;
+  const place = [mode === "customer" ? address.trim() : placeLabel(mode), mode === "customer" ? town.trim() : null].filter(Boolean).join(", ");
+  const confirmLabel = !user ? "Log in to book" : !instant ? "Send request" : upfront ? "Book and pay" : "Book";
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader title={instant ? "Book" : "Ask to book"} />
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={[wide, styles.content]}>
-        <View style={styles.service}>
-          <Media source={service.images[0] ?? service.imageUrl} name={service.title} width={64} style={styles.photo} />
+    <StepFrame
+      header={service.title}
+      title={QUESTION[step]}
+      hint={step === "when" && !instant ? `${provider} confirms before anything is charged.` : undefined}
+      at={at}
+      count={steps.length}
+      onBack={back}
+      refusal={refusal}
+      bar={
+        <>
           <View style={styles.fill}>
-            <Txt weight="semibold">{service.title}</Txt>
-            <Txt variant="small" color="muted">
-              {provider}
+            <Txt variant="heading" accessibilityRole="none" weight="extrabold" tabular numberOfLines={1} adjustsFontSizeToFit>
+              {total !== null ? formatMoney(total) : chosen || !packages.length ? formatMoney(service.basePrice) : "Pick one"}
+            </Txt>
+            <Txt variant="small" color="muted" numberOfLines={1}>
+              {when ?? (total !== null ? "in total" : "to start")}
             </Txt>
           </View>
-        </View>
+          <Button
+            size="lg"
+            variant={step === "check" ? "accent" : "primary"}
+            label={onBreak.away ? "Unavailable" : step === "check" ? confirmLabel : "Next"}
+            loading={booking || isPaying}
+            disabled={onBreak.away || !answered}
+            onPress={() => {
+              if (step === "check") return void book();
+              setRefusal(null);
+              setAt(at + 1);
+            }}
+            style={styles.next}
+          />
+        </>
+      }
+    >
+      {onBreak.away ? <ProviderAway name={provider} message={onBreak.message} /> : null}
+      {priceError ? (
+        <Notice
+          tone="danger"
+          message={problemText(priceError, "We couldn’t work out the price. Check your connection and try again.")}
+          action={<Button size="sm" variant="outline" label="Try again" onPress={retry} />}
+        />
+      ) : null}
 
-        {onBreak.away ? <ProviderAway name={provider} message={onBreak.message} /> : null}
-
-        {chosen && packages.length ? (
-          <FormPart title="Your choice">
-            <View style={[styles.choice, { borderColor: colors.line, backgroundColor: colors.surface }]}>
-              <View style={styles.fill}>
-                <Txt weight="semibold">{chosen.name}</Txt>
-                <Txt variant="label" weight="regular" color="muted" tabular>
-                  {formatMoney(chosen.price)}
-                  {chosen.durationMinutes ? `, ${formatDuration(chosen.durationMinutes).toLowerCase()}` : ""}
+      {step === "what" ? (
+        <>
+          {packages.length ? <PackagePlans headed={false} packages={packages} chosen={packageId} onChoose={setPackageId} /> : null}
+          {hourly && !packageId ? (
+            <FormPart title="How long for?" hint={`${formatMoney(service.basePrice)} an hour`}>
+              <Card style={styles.hours}>
+                <IconButton icon="minus" variant="outline" label="Half an hour less" disabled={hours <= HOURS.min} onPress={() => setHours(hours - HOURS.step)} style={{ backgroundColor: colors.background }} />
+                <Txt variant="title" accessibilityRole="none" tabular align="center" accessibilityLiveRegion="polite" style={styles.fill}>
+                  {hours === 1 ? "1 hour" : `${hours} hours`}
                 </Txt>
-              </View>
-              {packages.length > 1 ? <Button size="sm" variant="outline" label="Change" onPress={() => setPackageId(null)} /> : null}
-            </View>
-          </FormPart>
-        ) : packages.length ? (
-          <FormPart title="Choose a package">
-            <PackagePlans headed={false} packages={packages} chosen={packageId} onChoose={setPackageId} />
-          </FormPart>
-        ) : null}
-
-        {hourly && !packageId ? (
-          <FormPart title="How long do you need?" hint={service.basePrice !== null ? `${formatMoney(service.basePrice)} an hour` : undefined}>
-            <View style={styles.hours}>
-              <IconButton icon="minus" variant="outline" label="Half an hour less" disabled={hours <= HOURS.min} onPress={() => setHours(hours - HOURS.step)} />
-              <Txt variant="heading" tabular align="center" accessibilityLiveRegion="polite" style={styles.count}>
-                {hours === 1 ? "1 hour" : `${hours} hours`}
-              </Txt>
-              <IconButton icon="plus" variant="outline" label="Half an hour more" disabled={hours >= HOURS.max} onPress={() => setHours(hours + HOURS.step)} />
-            </View>
-          </FormPart>
-        ) : null}
-
-        {extras.length ? (
-          <FormPart title="Add extras" optional>
-            <View>
-              {extras.map((addon) => (
-                <View key={addon.id} style={[styles.extra, { borderBottomColor: colors.line }]}>
-                  <View style={styles.fill}>
-                    <Txt variant="label">{addon.name}</Txt>
-                    <Txt variant="small" color="muted" tabular>
-                      {formatMoney(addon.price)}
-                    </Txt>
+                <IconButton icon="plus" variant="outline" label="Half an hour more" disabled={hours >= HOURS.max} onPress={() => setHours(hours + HOURS.step)} style={{ backgroundColor: colors.background }} />
+              </Card>
+            </FormPart>
+          ) : null}
+          {extras.length ? (
+            <FormPart title="Add extras" optional>
+              <View style={styles.extras}>
+                {extras.map((addon) => (
+                  <View key={addon.id} style={styles.extra}>
+                    <View style={styles.fill}>
+                      <Txt weight="semibold">{addon.name}</Txt>
+                      <Txt variant="label" weight="regular" color="muted" tabular>
+                        {formatMoney(addon.price)}
+                      </Txt>
+                    </View>
+                    <QuantityStepper
+                      size="sm"
+                      min={0}
+                      max={addon.maxQuantity}
+                      label={addon.name}
+                      value={quantities[addon.id] ?? 0}
+                      onChange={(count) => setQuantities((now) => ({ ...now, [addon.id]: count }))}
+                    />
                   </View>
-                  <QuantityStepper
-                    size="sm"
-                    min={0}
-                    max={addon.maxQuantity}
-                    label={addon.name}
-                    value={quantities[addon.id] ?? 0}
-                    onChange={(count) => setQuantities((now) => ({ ...now, [addon.id]: count }))}
-                  />
-                </View>
-              ))}
-            </View>
-          </FormPart>
-        ) : null}
+                ))}
+              </View>
+            </FormPart>
+          ) : null}
+        </>
+      ) : null}
 
-        {price ? (
-          <FormPart title={timed ? "Pick a time" : "Preferred date"} hint={instant ? undefined : timed ? `${provider} confirms before anything is charged.` : `${provider} confirms the exact time.`}>
-            <DayStrip
-              days={days}
-              value={day}
-              inset={horizontalPadding}
-              onChange={(next) => {
-                setDay(next);
-                setStartAt(null);
-              }}
-            />
-            {timed && day ? <TimeGrid day={day} times={times} isLoading={timesLoading} error={timesError} value={start} onChange={setStartAt} onRetry={reload} /> : null}
+      {step === "when" ? (
+        price ? (
+          <>
+            <DayStrip days={days} value={day} inset={horizontalPadding} onChange={pickDay} />
+            {timed && day ? (
+              <TimeGrid day={day} times={times} isLoading={timesLoading} error={timesError} value={start} onChange={setStartAt} onRetry={reload} onNextDay={tomorrow ? () => pickDay(tomorrow) : undefined} />
+            ) : null}
             {!timed && day ? (
-              <View style={styles.part}>
-                <Txt variant="label">What time suits you?</Txt>
+              <FormPart title="What time of day?" hint={`${provider} confirms the exact time.`}>
                 <View style={styles.chips}>
                   {TIME_WINDOWS.map((option) => (
                     <Chip key={option.value} label={option.label} selected={part === option.value} onPress={() => setPart(option.value)} />
                   ))}
                 </View>
-              </View>
+              </FormPart>
             ) : null}
-          </FormPart>
-        ) : null}
+          </>
+        ) : priceError ? null : (
+          <Skeleton height={94} />
+        )
+      ) : null}
 
-        {service.locationModes.length ? (
-          <FormPart title="Where">
-            <WherePicker modes={service.locationModes} value={mode} onChange={setMode} />
-            {mode === "customer" ? (
-              <View style={styles.part}>
-                <TextField label="Address" value={address} onChangeText={setAddress} placeholder="Street or landmark" autoComplete="street-address" maxLength={300} containerStyle={styles.field} />
-                <TextField label="Town or area" value={town} onChangeText={setTown} placeholder="Such as Madina" maxLength={120} containerStyle={styles.field} />
-              </View>
-            ) : null}
-          </FormPart>
-        ) : null}
-
-        <TextField
-          label="Anything they should know"
-          hint="Optional"
-          value={note}
-          onChangeText={setNote}
-          multiline
-          numberOfLines={3}
-          maxLength={2000}
-          placeholder={service.requirementsNote ?? "Parking, access, the size of the job"}
-          containerStyle={styles.field}
-        />
-
-        <View style={[styles.price, { borderTopColor: colors.line }]}>
-          {waitingFor ? (
-            <Txt variant="label" weight="regular" color="muted">
-              {packages.length ? "Choose a package to see what this costs." : waitingFor}
-            </Txt>
-          ) : priceError ? (
-            <View style={styles.part}>
-              <Notice tone="danger" message={problemText(priceError, "We couldn’t work out the price. Check your connection and try again.")} />
-              <Button size="sm" variant="outline" label="Try again" onPress={retry} style={styles.start} />
+      {step === "where" ? (
+        <>
+          {service.locationModes.length ? <WherePicker modes={service.locationModes} value={mode} onChange={setMode} /> : null}
+          {mode === "customer" ? (
+            <View style={styles.fields}>
+              <TextField label="Address" value={address} onChangeText={setAddress} placeholder="Street or landmark" autoComplete="street-address" maxLength={300} containerStyle={styles.field} />
+              <TextField label="Town or area" value={town} onChangeText={setTown} placeholder="Such as Madina" maxLength={120} containerStyle={styles.field} />
             </View>
-          ) : price ? (
-            <View style={[styles.lines, { opacity: isCurrent ? 1 : 0.5 }]}>
-              <Line label="Service" value={formatMoney(price.baseAmount)} />
+          ) : null}
+          <TextField
+            label="Anything they should know"
+            hint="Optional"
+            value={note}
+            onChangeText={setNote}
+            multiline
+            numberOfLines={3}
+            maxLength={2000}
+            placeholder={service.requirementsNote ?? "Parking, access, the size of the job"}
+            containerStyle={styles.field}
+          />
+        </>
+      ) : null}
+
+      {step === "check" ? (
+        <>
+          <StatePanel tone="maize" over={`${service.title} with ${provider}`} title={when ?? "Time to be agreed"} body={place || undefined} />
+          {price ? (
+            <Card style={[styles.lines, { opacity: isCurrent ? 1 : 0.5 }]}>
+              <Line label={chosen?.name ?? "Service"} value={formatMoney(price.baseAmount)} />
               {price.addons.map((line) => (
                 <Line key={line.title} label={line.quantity > 1 ? `${line.title}, ${line.quantity}` : line.title} value={formatMoney(line.unitPrice * line.quantity)} />
               ))}
               <Line strong label="Total" value={formatMoney(price.totalAmount)} />
-            </View>
+            </Card>
           ) : null}
           {upfront && total ? (
-            <Notice
-              title={instant ? `You pay ${formatMoney(total)} now and ODOS holds it` : `Once ${provider} accepts, you pay ${formatMoney(total)} and ODOS holds it`}
-              message="The provider is only paid once you confirm the work is done, or automatically 48 hours after they mark it complete. Raise a problem instead and ODOS steps in."
-            />
+            <View style={styles.promise}>
+              <Icon name="shield-check" size={26} strokeWidth={2.1} color={colors.success} />
+              <View style={styles.fill}>
+                <Txt weight="bold">{`${provider} is paid when the job is done`}</Txt>
+                <Txt variant="label" weight="regular" color="muted">
+                  {`${instant ? "You pay now" : `You pay once ${provider} accepts`} and ODOS holds the money. It is released when you confirm the work, or 48 hours after they mark it complete. If something is wrong, tell us and we step in.`}
+                </Txt>
+              </View>
+            </View>
           ) : null}
           {terms ? (
             <Txt variant="small" color="muted">
               {terms}
             </Txt>
           ) : null}
-        </View>
-      </ScrollView>
-
-      <View onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}>
-        {refusal ? (
-          <View style={[wide, styles.refusal]}>
-            <Notice tone="danger" message={refusal} />
-          </View>
-        ) : null}
-        <BottomBar>
-          <View style={styles.fill}>
-            <Txt variant="small" color="muted" numberOfLines={1}>
-              {timed && day && start ? `${dayLabel(day)}, ${timeLabel(start)}` : !timed && day ? dayLabel(day) : "Total"}
-            </Txt>
-            <Txt variant="subheading" tabular numberOfLines={2}>
-              {total !== null ? formatMoney(total) : "To be worked out"}
-            </Txt>
-          </View>
-          <Button
-            size="lg"
-            variant="accent"
-            label={onBreak.away ? "Unavailable" : !user ? "Log in to book" : !instant ? "Send request" : upfront ? "Book and pay" : "Book"}
-            loading={busy}
-            disabled={onBreak.away || (Boolean(user) && (!price || !isCurrent))}
-            onPress={() => void book()}
-          />
-        </BottomBar>
-      </View>
-    </KeyboardAvoidingView>
+        </>
+      ) : null}
+    </StepFrame>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   fill: { flex: 1, minWidth: 0 },
+  next: { minWidth: 150 },
   loading: { padding: 20, gap: 16 },
-  content: { paddingTop: 8, paddingBottom: 36, gap: 34 },
-  service: { flexDirection: "row", alignItems: "center", gap: 14 },
-  photo: { width: 64, height: 64, borderRadius: radius.md },
-  choice: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: radius.lg, padding: 14 },
   hours: { flexDirection: "row", alignItems: "center", gap: 12 },
-  count: { minWidth: 130 },
-  extra: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, borderBottomWidth: 1 },
-  part: { gap: 12 },
+  extras: { gap: 6 },
+  extra: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64 },
+  fields: { gap: 18 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   field: { marginBottom: 0 },
-  price: { borderTopWidth: 1, paddingTop: 20, gap: 16 },
   lines: { gap: 10 },
-  start: { alignSelf: "flex-start" },
-  refusal: { paddingVertical: 10 },
+  promise: { flexDirection: "row", gap: 14 },
 });

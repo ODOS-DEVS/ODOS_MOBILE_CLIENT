@@ -7,13 +7,12 @@ import { View } from "react-native";
 
 const MET: Record<KnownAs, string> = { shop: "Shop", shopper: "Shopper", reviewer: "Wrote a review" };
 
-function BlockedRow({ block, divider, onGone }: { block: Block; divider: boolean; onGone: () => void }) {
+function BlockedRow({ block, onGone }: { block: Block; onGone: () => void }) {
   const { busy, failed, unblock } = useBlock(block.name, onGone);
   return (
     <ListRow
       title={block.name}
       description={failed || MET[block.knownAs]}
-      divider={divider}
       trailing={
         <Button
           label="Unblock"
@@ -61,11 +60,10 @@ export function BlockedList() {
   }
   return (
     <View>
-      {blocks.map((block, index) => (
+      {blocks.map((block) => (
         <BlockedRow
           key={block.id}
           block={block}
-          divider={index < blocks.length - 1}
           onGone={() => setBlocks((rows) => rows?.filter((row) => row.id !== block.id) ?? null)}
         />
       ))}

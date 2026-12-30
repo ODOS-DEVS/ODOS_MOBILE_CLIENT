@@ -1,42 +1,56 @@
-import { Figures } from "@/components/orders/Figures";
+import { Reveal } from "@/components/brand/Reveal";
+import { LevelPath } from "@/components/loyalty/LevelPath";
 import { SignInState } from "@/components/orders/SignInState";
 import {
-  Badge,
+  BottomBar,
   Button,
+  Chip,
   confirm,
   duration,
-  ease,
-  EmptyState,
   ErrorState,
   formatMoney,
+  formatPrice,
   haptic,
+  Icon,
   Notice,
   RowSkeleton,
-  Rule,
   ScreenHeader,
   SectionHeader,
+  Sheet,
   Skeleton,
   TextField,
   Txt,
-  useReducedMotion,
+  type IconName,
 } from "@/components/ui";
-import { useAnimatedValue } from "@/components/ui/motion";
-import KeyboardAwareScrollView from "@/components/layout/KeyboardAwareScrollView";
+import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useProfile } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
-import { useLoyalty } from "@/hooks/useLoyalty";
+import { useLoyalty, type LoyaltyAccount } from "@/hooks/useLoyalty";
 import { useResponsive } from "@/styles/responsive";
 import { onDayAt } from "@/utils/orderDates";
-import React, { useEffect, useState } from "react";
-import { Animated, RefreshControl, StyleSheet, View } from "react-native";
+import React, { useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 /** Points are only taken a cedi's worth at a time. */
 const POINTS_PER_CEDI = 100;
-const TIER: Record<string, string> = { bronze: "Bronze", silver: "Silver", gold: "Gold", platinum: "Platinum" };
 const points = (value: number) => value.toLocaleString("en-GH");
+
+/** What the level gives, leaving out what it doesn't give yet. */
+function perksOf({ benefits }: LoyaltyAccount) {
+  const perks: { icon: IconName; title: string; line: string }[] = [];
+  if (benefits.discount_percent > 0) perks.push({ icon: "percent", title: `${benefits.discount_percent}% off`, line: "Your level’s discount" });
+  perks.push({
+    icon: "award",
+    title: benefits.points_multiplier > 1 ? `${benefits.points_multiplier} times the points` : "Points on every order",
+    line: `${points(POINTS_PER_CEDI)} points are worth ${formatPrice(1)}`,
+  });
+  if (benefits.free_shipping_threshold) perks.push({ icon: "truck", title: "Free delivery", line: `On orders over ${formatPrice(benefits.free_shipping_threshold)}` });
+  if (benefits.birthday_bonus > 0) perks.push({ icon: "gift", title: `${points(benefits.birthday_bonus)} points`, line: "On your birthday" });
+  return perks;
+}
 
 export default function RewardsScreen() {
   const { colors } = useTheme();
@@ -45,10 +59,12 @@ export default function RewardsScreen() {
   const { user, isHydrating } = useAuth();
   const { account, transactions, loading, error, fetchAccount, fetchTransactionHistory, redeemPoints } = useLoyalty({ withHistory: true });
   const [isPulling, setIsPulling] = useState(false);
+  const [cashing, setCashing] = useState(false);
 
+  const reload = () => Promise.all([fetchAccount({ force: true }), fetchTransactionHistory()]);
   const refresh = () => {
     setIsPulling(true);
-    void Promise.all([fetchAccount({ force: true }), fetchTransactionHistory()]).finally(() => setIsPulling(false));
+    void reload().finally(() => setIsPulling(false));
   };
 
   if (!isHydrating && !user) {
@@ -60,115 +76,118 @@ export default function RewardsScreen() {
     );
   }
 
+  const enough = Boolean(account && account.total_points >= POINTS_PER_CEDI);
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScreenHeader title="Rewards" />
-      <KeyboardAwareScrollView
-        contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 96 }]}
+      <ScrollView
+        style={styles.screen}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, paddingBottom: enough ? 28 : insets.bottom + 40 }]}
         refreshControl={<RefreshControl refreshing={isPulling} onRefresh={refresh} tintColor={colors.muted} />}
       >
         {account ? (
           <>
-            <View style={styles.balance}>
-              <View style={styles.head}>
-                <Txt variant="label" color="muted" style={styles.grow}>
-                  Points balance
-                </Txt>
-                <Badge tone="accent" label={TIER[account.tier_level] ?? account.tier_level} />
-              </View>
+            <LevelPath tier={account.tier_level} percent={account.tier_progress_percent} />
+            <Reveal order={1}>
               <Txt variant="display" tabular>
-                {points(account.total_points)}
+                {points(account.total_points)}{" "}
+                <Txt variant="heading" accessibilityRole="none">
+                  points
+                </Txt>
               </Txt>
-              <Txt color="muted">Worth {formatMoney(account.points_value_ghs)}</Txt>
+              <Txt color="muted">
+                {enough
+                  ? `Worth ${formatMoney(account.points_value_ghs)} in your wallet`
+                  : `At ${POINTS_PER_CEDI} you can turn them into money`}
+              </Txt>
+            </Reveal>
+
+            <View>
+              <SectionHeader title="What you get" />
+              <View style={styles.perks}>
+                {perksOf(account).map((perk) => (
+                  <View key={perk.line} style={styles.row}>
+                    <View style={[styles.mark, { backgroundColor: colors.surfaceMuted }]}>
+                      <Icon name={perk.icon} size={22} strokeWidth={2.2} color={colors.foreground} />
+                    </View>
+                    <View style={styles.grow}>
+                      <Txt weight="bold">{perk.title}</Txt>
+                      <Txt variant="small" color="muted">
+                        {perk.line}
+                      </Txt>
+                    </View>
+                  </View>
+                ))}
+              </View>
+              <Txt variant="small" color="muted" style={styles.spent}>
+                You’ve spent {formatMoney(account.lifetime_spend)} on ODOS. That is what moves you up.
+              </Txt>
             </View>
-            <TierProgress percent={account.tier_progress_percent} />
-            <Figures
-              rows={[
-                { label: "Lifetime spend", value: formatMoney(account.lifetime_spend) },
-                { label: "Tier discount", value: `${account.benefits.discount_percent}% off` },
-                { label: "Points on every order", value: `${account.benefits.points_multiplier}× points` },
-                {
-                  label: "Free delivery",
-                  value: account.benefits.free_shipping_threshold ? `Over ${formatMoney(account.benefits.free_shipping_threshold)}` : "Not yet",
-                },
-              ]}
-            />
-            <Rule />
-            <Redeem
-              held={account.total_points}
-              onRedeem={redeemPoints}
-              onDone={() => void Promise.all([fetchAccount({ force: true }), fetchTransactionHistory()])}
-            />
-            <Rule />
-            <View style={styles.section}>
-              <SectionHeader title="Points history" />
-              {transactions.length === 0 ? (
-                <EmptyState compact icon="award" title="No points yet" message="You'll earn points on every order you place." />
-              ) : (
-                <View>
-                  {transactions.map((entry, index) => (
-                    <View key={entry.id} style={[styles.entry, index ? { borderTopWidth: 1, borderTopColor: colors.line } : null]}>
+
+            {transactions.length ? (
+              <View>
+                <SectionHeader title="Points so far" />
+                <View style={styles.perks}>
+                  {transactions.map((entry) => (
+                    <View key={entry.id} style={styles.row}>
                       <View style={styles.grow}>
                         <Txt variant="label">{entry.reason}</Txt>
                         <Txt variant="small" color="muted">
                           {onDayAt(entry.created_at)}
                         </Txt>
                       </View>
-                      <Txt variant="label" tabular color={entry.points >= 0 ? "success" : "muted"}>
+                      <Txt weight="bold" tabular color={entry.points >= 0 ? "success" : "muted"}>
                         {entry.points >= 0 ? "+" : "−"}
                         {points(Math.abs(entry.points))}
                       </Txt>
                     </View>
                   ))}
                 </View>
-              )}
-            </View>
+              </View>
+            ) : null}
           </>
         ) : loading || isHydrating ? (
-          <View accessibilityLabel="Loading your rewards" style={styles.section}>
-            <Skeleton height={110} />
-            <Skeleton height={130} />
+          <View accessibilityLabel="Loading your rewards" style={styles.perks}>
+            <Skeleton height={300} round={radius.xl} />
+            <Skeleton width="60%" height={44} />
+            <RowSkeleton />
             <RowSkeleton />
           </View>
         ) : (
           <ErrorState title="We couldn't load your rewards" message={error ?? undefined} onRetry={refresh} retrying={isPulling} />
         )}
-      </KeyboardAwareScrollView>
+      </ScrollView>
+      {enough && account ? (
+        <>
+          <BottomBar>
+            <Button size="lg" variant="accent" label="Turn points into money" onPress={() => setCashing(true)} style={styles.grow} />
+          </BottomBar>
+          <CashInSheet open={cashing} onClose={() => setCashing(false)} held={account.total_points} onRedeem={redeemPoints} onDone={() => void reload()} />
+        </>
+      ) : null}
     </View>
   );
 }
 
-/** `percent` is already out of a hundred. */
-function TierProgress({ percent }: { percent: number }) {
-  const { colors } = useTheme();
-  const reduced = useReducedMotion();
-  const share = Math.max(0, Math.min(100, percent));
-  const fill = useAnimatedValue(0);
-  useEffect(() => {
-    Animated.timing(fill, { toValue: share, duration: reduced ? 0 : duration.travel * 2, easing: ease.snap, useNativeDriver: false }).start();
-  }, [fill, reduced, share]);
-  return (
-    <View accessible accessibilityRole="progressbar" accessibilityLabel="Progress to the next tier" accessibilityValue={{ min: 0, max: 100, now: Math.round(share) }} style={styles.progress}>
-      <View style={styles.head}>
-        <Txt variant="small" color="muted" style={styles.grow}>
-          Progress to the next tier
-        </Txt>
-        <Txt variant="small" color="muted" tabular>
-          {Math.round(share)}%
-        </Txt>
-      </View>
-      <View style={[styles.track, { backgroundColor: colors.surfaceMuted }]}>
-        <Animated.View style={[styles.track, { backgroundColor: colors.accent, width: fill.interpolate({ inputRange: [0, 100], outputRange: ["0%", "100%"] }) }]} />
-      </View>
-    </View>
-  );
-}
-
-function Redeem({ held, onRedeem, onDone }: { held: number; onRedeem: ReturnType<typeof useLoyalty>["redeemPoints"]; onDone: () => void }) {
+/** Points out, cedis in. */
+function CashInSheet({
+  open,
+  onClose,
+  held,
+  onRedeem,
+  onDone,
+}: {
+  open: boolean;
+  onClose: () => void;
+  held: number;
+  onRedeem: ReturnType<typeof useLoyalty>["redeemPoints"];
+  onDone: () => void;
+}) {
   const { showSuccessToast } = useToast();
   const { refreshProfileData } = useProfile();
   const most = Math.floor(held / POINTS_PER_CEDI) * POINTS_PER_CEDI;
-  const [text, setText] = useState(String(POINTS_PER_CEDI));
+  const [text, setText] = useState(String(most));
   const [isRedeeming, setIsRedeeming] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const amount = Number(text) || 0;
@@ -179,12 +198,13 @@ function Redeem({ held, onRedeem, onDone }: { held: number; onRedeem: ReturnType
         ? `Points are redeemed in hundreds, from ${POINTS_PER_CEDI}.`
         : null;
   const worth = formatMoney(amount / POINTS_PER_CEDI);
+  const half = Math.floor(most / 2 / POINTS_PER_CEDI) * POINTS_PER_CEDI;
 
   const redeem = async () => {
     const sure = await confirm({
-      title: `Redeem ${points(amount)} points?`,
-      message: `${worth} is added to your ODOS Wallet. Points can't be taken back once redeemed.`,
-      confirmLabel: "Redeem",
+      title: `Turn ${points(amount)} points into ${worth}?`,
+      message: "The money goes to your ODOS wallet. It can't be turned back into points.",
+      confirmLabel: "Yes, do it",
     });
     if (!sure) return;
     setProblem(null);
@@ -194,9 +214,10 @@ function Redeem({ held, onRedeem, onDone }: { held: number; onRedeem: ReturnType
     if (result.success) {
       haptic.success();
       showSuccessToast(`${formatMoney(result.cashValue ?? amount / POINTS_PER_CEDI)} added to your wallet`);
-      setText(String(POINTS_PER_CEDI));
+      onClose();
       void refreshProfileData();
-      onDone();
+      // The sheet belongs to the page being refreshed, so it slides away first.
+      setTimeout(onDone, duration.sheet);
     } else {
       haptic.error();
       setProblem(result.error ?? "We couldn't redeem those points.");
@@ -204,47 +225,44 @@ function Redeem({ held, onRedeem, onDone }: { held: number; onRedeem: ReturnType
   };
 
   return (
-    <View style={styles.section}>
-      <SectionHeader title="Redeem points" description={`${POINTS_PER_CEDI} points = ${formatMoney(1)}. Redeemed points are added to your ODOS Wallet.`} />
-      {most === 0 ? (
-        <Txt variant="label" weight="regular" color="muted">
-          You can redeem once you have {POINTS_PER_CEDI} points.
-        </Txt>
-      ) : (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Turn points into money"
+      description={`You have ${points(held)} points`}
+      footer={
         <>
-          <View style={styles.entry}>
-            <TextField
-              label="Points to redeem"
-              value={text}
-              onChangeText={(next) => setText(next.replace(/\D/g, ""))}
-              keyboardType="number-pad"
-              containerStyle={styles.field}
-            />
-            <Button label="Use all" variant="ghost" disabled={amount === most} onPress={() => setText(String(most))} style={styles.all} />
-          </View>
-          {wrong ? (
-            <Txt variant="small" color="danger" accessibilityLiveRegion="polite">
-              {wrong}
-            </Txt>
-          ) : null}
           {problem ? <Notice tone="danger" message={problem} /> : null}
-          <Button full size="lg" variant="accent" label={wrong || !amount ? "Redeem" : `Redeem ${worth}`} loading={isRedeeming} disabled={Boolean(wrong) || !amount} onPress={() => void redeem()} />
+          <Button full size="lg" variant="accent" label={wrong || !amount ? "Add to my wallet" : `Add ${worth} to my wallet`} loading={isRedeeming} disabled={Boolean(wrong) || !amount} onPress={() => void redeem()} />
         </>
-      )}
-    </View>
+      }
+    >
+      <TextField
+        label="Points"
+        value={text}
+        onChangeText={(next) => setText(next.replace(/\D/g, ""))}
+        keyboardType="number-pad"
+        errorMessage={wrong ?? undefined}
+        helperText={`They go in hundreds. ${POINTS_PER_CEDI} points make ${formatPrice(1)}.`}
+        containerStyle={styles.field}
+      />
+      <View style={styles.amounts}>
+        <Chip label="All of them" selected={amount === most} onPress={() => setText(String(most))} />
+        {half ? <Chip label="Half" selected={amount === half} onPress={() => setText(String(half))} /> : null}
+        {most > POINTS_PER_CEDI ? <Chip label={points(POINTS_PER_CEDI)} selected={amount === POINTS_PER_CEDI} onPress={() => setText(String(POINTS_PER_CEDI))} /> : null}
+      </View>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { gap: 22, paddingTop: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
-  balance: { gap: 2 },
-  head: { flexDirection: "row", alignItems: "center", gap: 12 },
-  grow: { flex: 1 },
-  progress: { gap: 8 },
-  track: { height: 6, borderRadius: 3, overflow: "hidden" },
-  section: { gap: 12 },
-  entry: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
-  field: { flex: 1, marginBottom: 0 },
-  all: { alignSelf: "flex-end" },
+  content: { gap: 30, paddingTop: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
+  perks: { gap: 18 },
+  row: { flexDirection: "row", alignItems: "center", gap: 14 },
+  mark: { width: 50, height: 50, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  grow: { flex: 1, minWidth: 0 },
+  spent: { marginTop: 18 },
+  field: { marginBottom: 0 },
+  amounts: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

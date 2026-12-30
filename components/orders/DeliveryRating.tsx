@@ -1,4 +1,4 @@
-import { haptic, Icon, Press, Txt } from "@/components/ui";
+import { Card, haptic, Icon, Press, Txt } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -26,8 +26,10 @@ export function DeliveryRating({ rating, busy, onRate }: { rating: number | null
     );
   }
   return (
-    <View style={styles.ask}>
-      <Txt weight="medium">How was the delivery?</Txt>
+    <Card style={styles.ask}>
+      <Txt variant="heading" align="center">
+        How was the delivery?
+      </Txt>
       <View style={styles.stars}>
         {STARS.map((value) => (
           <Press
@@ -42,18 +44,18 @@ export function DeliveryRating({ rating, busy, onRate }: { rating: number | null
             }}
             style={styles.star}
           >
-            {star(value, 30)}
+            {star(value, 36)}
           </Press>
         ))}
       </View>
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   given: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   few: { flexDirection: "row", gap: 2 },
-  ask: { gap: 4 },
-  stars: { flexDirection: "row", marginLeft: -9 },
-  star: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
+  ask: { gap: 8 },
+  stars: { flexDirection: "row", justifyContent: "center" },
+  star: { flex: 1, maxWidth: 58, height: 48, alignItems: "center", justifyContent: "center" },
 });

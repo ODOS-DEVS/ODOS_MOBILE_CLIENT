@@ -1,105 +1,98 @@
-import { CarouselDots, Media, Press } from "@/components/ui";
-import { radius } from "@/constants/theme";
+import { Media, Txt } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
-import React, { useRef } from "react";
-import { FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ImageSourcePropType } from "react-native";
+import React from "react";
+import { Animated, FlatList, Pressable, StyleSheet, useWindowDimensions, View, type ImageSourcePropType } from "react-native";
 
-export type ProductGalleryProps = {
-  images: unknown[];
-  activeIndex: number;
-  onActiveIndexChange: (index: number) => void;
-  onPressImage: () => void;
-  /** Keeps list keys apart when two galleries are alive. */
-  idPrefix: string;
-  /** The page's side margin, so the small pictures line up with the words. */
-  horizontalPadding: number;
-  /** Room left for the status bar. The photo never goes under it. */
-  topInset: number;
-  /** Gives the initials shown when there is no photo. */
-  title?: string;
-};
+const MAX_BARS = 8;
 
-/** The photos at the top of a page, shown whole. Width comes from the window so paging survives a rotation. */
+/** Tall enough to be the page, short enough that the price is on the first screen. */
+export const galleryHeight = (width: number, height: number) => Math.round(Math.min(width * 1.25, height * 0.6));
+
+/** The photos, to every edge and under the status bar. They drift as the page rises over them, and grow when it is pulled down. */
 export default function ProductGallery({
   images,
   activeIndex,
   onActiveIndexChange,
   onPressImage,
   idPrefix,
-  horizontalPadding,
-  topInset,
+  scrollY,
   title = "Photo",
-}: ProductGalleryProps) {
+}: {
+  images: unknown[];
+  activeIndex: number;
+  onActiveIndexChange: (index: number) => void;
+  onPressImage: () => void;
+  /** Keeps list keys apart when two galleries are alive. */
+  idPrefix: string;
+  scrollY: Animated.Value;
+  /** Gives the initials shown when there is no photo. */
+  title?: string;
+}) {
   const { colors } = useTheme();
-  const { width, height } = useWindowDimensions();
-  const list = useRef<FlatList<ImageSourcePropType>>(null);
+  const { width, height: screen } = useWindowDimensions();
+  const height = galleryHeight(width, screen);
   const sources = images as ImageSourcePropType[];
-  // Tall enough to be the point of the page, short enough that the price is on the first screen.
-  const frame = Math.round(Math.min(width, height * 0.5));
-
-  if (sources.length === 0) {
-    return <Media name={title} style={{ width, height: topInset + frame * 0.6 }} />;
-  }
-
-  const goTo = (index: number) => {
-    onActiveIndexChange(index);
-    list.current?.scrollToIndex({ index, animated: true });
+  const drift = {
+    transform: [
+      { translateY: scrollY.interpolate({ inputRange: [-height, 0, height], outputRange: [-height / 2, 0, height * 0.3] }) },
+      { scale: scrollY.interpolate({ inputRange: [-height, 0], outputRange: [2, 1], extrapolateRight: "clamp" }) },
+    ],
   };
 
   return (
-    <View>
-      <View style={{ backgroundColor: colors.surfaceMuted, paddingTop: topInset }}>
-        <FlatList
-          ref={list}
-          data={sources}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          keyExtractor={(_, index) => `${idPrefix}-${index}`}
-          getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
-          onMomentumScrollEnd={(event) => {
-            const next = Math.round(event.nativeEvent.contentOffset.x / width);
-            if (next !== activeIndex) onActiveIndexChange(next);
-          }}
-          renderItem={({ item, index }) => (
-            <Pressable
-              onPress={onPressImage}
-              accessibilityRole="imagebutton"
-              accessibilityLabel={`${title}, photo ${index + 1} of ${sources.length}`}
-              accessibilityHint="Opens it full screen"
-            >
-              <Media source={item} name={title} fit="contain" width={width} style={{ width, height: frame }} />
-            </Pressable>
-          )}
-        />
-      </View>
-      {sources.length > 1 ? (
-        sources.length > 3 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.thumbs, { paddingHorizontal: horizontalPadding }]}>
-            {sources.map((source, index) => (
-              <Press
-                key={`${idPrefix}-small-${index}`}
-                onPress={() => goTo(index)}
-                accessibilityLabel={`Show photo ${index + 1}`}
-                accessibilityState={{ selected: index === activeIndex }}
-                style={[styles.thumb, { borderColor: index === activeIndex ? colors.foreground : colors.line }]}
-              >
-                <Media source={source} name={title} width={52} style={StyleSheet.absoluteFill} />
-              </Press>
-            ))}
-          </ScrollView>
+    <View style={{ height, backgroundColor: colors.surfaceMuted }}>
+      <Animated.View style={[{ height }, drift]}>
+        {sources.length === 0 ? (
+          <Media name={title} style={{ width, height }} />
         ) : (
-          <View style={styles.dots}>
-            <CarouselDots count={sources.length} activeIndex={activeIndex} onSelectIndex={goTo} />
-          </View>
-        )
+          <FlatList
+            data={sources}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            keyExtractor={(_, index) => `${idPrefix}-${index}`}
+            getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+            onMomentumScrollEnd={(event) => {
+              const next = Math.round(event.nativeEvent.contentOffset.x / width);
+              if (next !== activeIndex) onActiveIndexChange(next);
+            }}
+            renderItem={({ item, index }) => (
+              <Pressable
+                onPress={onPressImage}
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`${title}, photo ${index + 1} of ${sources.length}`}
+                accessibilityHint="Opens it full screen"
+              >
+                <Media source={item} name={title} width={width} style={{ width, height }} />
+              </Pressable>
+            )}
+          />
+        )}
+      </Animated.View>
+      {sources.length > 1 ? (
+        <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={[styles.pager, { backgroundColor: colors.scrim }]}>
+          {sources.length <= MAX_BARS ? (
+            sources.map((_, index) => (
+              <View
+                key={`${idPrefix}-mark-${index}`}
+                style={[styles.mark, { backgroundColor: index === activeIndex ? colors.onImage : colors.onImageMuted }, index === activeIndex ? styles.on : styles.off]}
+              />
+            ))
+          ) : (
+            <Txt variant="caption" weight="bold" color="onImage" tabular>
+              {activeIndex + 1} of {sources.length}
+            </Txt>
+          )}
+        </View>
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  thumbs: { gap: 8, paddingTop: 12 },
-  thumb: { width: 54, height: 54, borderWidth: 1.5, borderRadius: radius.md, overflow: "hidden" },
-  dots: { paddingTop: 12, alignItems: "center" },
+  // Clear of the panel that rises over the photo's lower edge.
+  pager: { position: "absolute", bottom: 46, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 8 },
+  mark: { height: 6, borderRadius: 3 },
+  on: { width: 22 },
+  off: { width: 6, opacity: 0.6 },
 });

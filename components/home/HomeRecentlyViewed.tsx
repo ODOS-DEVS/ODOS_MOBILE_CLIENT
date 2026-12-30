@@ -17,7 +17,6 @@ export function HomeRecentlyViewed({ config, inset }: HomeSectionProps) {
       config={config}
       inset={inset}
       title="Pick up where you left off"
-      subtitle="Products you looked at on this phone."
       actionLabel="Clear"
       onAction={recentlyViewed.clear}
     >

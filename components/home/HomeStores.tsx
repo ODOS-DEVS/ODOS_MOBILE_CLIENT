@@ -26,22 +26,19 @@ export function HomeStores({ config, inset }: HomeSectionProps) {
     <HomeSection
       config={config}
       inset={inset}
-      title={coords ? "Stores near you" : "Stores on ODOS"}
-      subtitle={
-        coords ? "Closest to where you are now. Each vendor packs their own part of your order." : "Independent vendors, each with their own delivery rates."
-      }
-      actionLabel="All stores"
+      title={coords ? "Shops near you" : "Shops"}
+      actionLabel="See all"
       onAction={() => router.push("/(root)/screens/stores/stores")}
     >
       <Shelf inset={inset} gap={14}>
         {shown.map(({ store, distance }) => (
-          <StoreCard key={store.id} store={store} distance={distance} width={236} />
+          <StoreCard key={store.id} store={store} distance={distance} width={252} />
         ))}
       </Shelf>
       {coords ? null : (
         <View style={[styles.near, { paddingHorizontal: inset }]}>
           <Button
-            label={state === "finding" ? "Finding you…" : "Show stores near me"}
+            label={state === "finding" ? "Finding you…" : "Shops near me"}
             icon="locate-fixed"
             variant="outline"
             disabled={state === "finding"}

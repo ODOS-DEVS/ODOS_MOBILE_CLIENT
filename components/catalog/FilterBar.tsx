@@ -1,4 +1,4 @@
-import { Button, Chip, ChipRow, Sheet, ToggleRow, Txt } from "@/components/ui";
+import { Button, Chip, ChipRow, Sheet, Txt } from "@/components/ui";
 import { activeCount, PRICE_BANDS, priceWords, SORTS, type ProductFilters, type ProductSort } from "@/utils/productFilters";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -33,9 +33,7 @@ function Choices({ title, items, value, onPick }: { title: string; items: { valu
   const shown = all || chosen >= SHOWN_AT_FIRST ? items : items.slice(0, SHOWN_AT_FIRST);
   return (
     <View style={styles.group}>
-      <Txt variant="label" weight="semibold" accessibilityRole="header">
-        {title}
-      </Txt>
+      <Heading>{title}</Heading>
       <View style={styles.chips}>
         <Chip label="All" selected={!value} onPress={() => onPick(undefined)} />
         {shown.map((item) => (
@@ -47,54 +45,88 @@ function Choices({ title, items, value, onPick }: { title: string; items: { valu
   );
 }
 
-/** Filters and order for any list of products, on one line that scrolls sideways. */
+/** Every way to narrow or order a list, in one sheet that counts as you choose. The quick ones are also one tap away. */
 export function FilterBar({ filters, onChange, options, inset, resultLabel }: Props) {
   const [open, setOpen] = useState(false);
-  const count = activeCount(filters);
   const set = (change: Partial<ProductFilters>) => onChange({ ...filters, ...change });
   const types = options.types ?? options.categories?.find(({ slug }) => slug === filters.category)?.subcategories ?? [];
   const price = priceWords(filters);
   const category = options.categories?.find(({ slug }) => slug === filters.category);
   const store = options.stores?.find(({ id }) => id === filters.store);
-  const sort = filters.sort ?? "featured";
+  const sorts = options.sorts ?? SORTS;
+  const sort = filters.sort ?? sorts[0].value;
+  const sorted = sort === sorts[0].value ? null : sorts.find(({ value }) => value === sort);
+  const count = activeCount(filters) + (sorted ? 1 : 0);
   // Only what this sheet can change: a page about one category does not offer to leave it.
   const applied = [
+    sorted ? { label: sorted.label, clear: { sort: undefined } } : null,
     category ? { label: category.title, clear: { category: undefined, subcategory: undefined } } : null,
     filters.subcategory && types.length ? { label: filters.subcategory, clear: { subcategory: undefined } } : null,
     store ? { label: store.title, clear: { store: undefined } } : null,
-    filters.onSale ? { label: "On sale", clear: { onSale: undefined } } : null,
-    filters.freeDelivery ? { label: "Free delivery", clear: { freeDelivery: undefined } } : null,
-    filters.inStock ? { label: "In stock", clear: { inStock: undefined } } : null,
     price ? { label: price, clear: { minPrice: undefined, maxPrice: undefined } } : null,
   ].filter((item) => item !== null);
+  const switches = [
+    { key: "onSale" as const, label: "On sale" },
+    { key: "freeDelivery" as const, label: "Free delivery" },
+    { key: "inStock" as const, label: "In stock" },
+  ].filter(({ key }) => options[key] !== false);
 
   return (
     <View style={styles.bar}>
       <ChipRow inset={inset}>
-        <Chip label="Filters" icon="sliders-horizontal" count={count || undefined} onPress={() => setOpen(true)} />
-        {(options.sorts ?? SORTS).map((option) => (
-          <Chip key={option.value} label={option.label} selected={option.value === sort} onPress={() => set({ sort: option.value })} />
+        <Chip label="Filter and sort" icon="sliders-horizontal" count={count || undefined} onPress={() => setOpen(true)} />
+        {applied.map((item) => (
+          <Chip key={item.label} label={item.label} selected onRemove={() => set(item.clear)} />
+        ))}
+        {switches.map(({ key, label }) => (
+          <Chip key={key} label={label} selected={Boolean(filters[key])} onPress={() => set({ [key]: filters[key] ? undefined : true })} />
         ))}
       </ChipRow>
-      {applied.length ? (
-        <ChipRow inset={inset}>
-          {applied.map((item) => (
-            <Chip key={item.label} label={item.label} onRemove={() => set(item.clear)} />
-          ))}
-        </ChipRow>
-      ) : null}
 
       <Sheet
         open={open}
         onClose={() => setOpen(false)}
-        title="Filters"
+        title="Filter and sort"
         footer={
           <View style={styles.footer}>
-            {count ? <Button label="Clear all" variant="outline" onPress={() => onChange({ sort: filters.sort })} /> : null}
-            <Button label={resultLabel} style={styles.grow} onPress={() => setOpen(false)} />
+            {count ? <Button size="lg" label="Clear" variant="outline" onPress={() => onChange({})} /> : null}
+            <Button size="lg" variant="accent" label={resultLabel} style={styles.grow} onPress={() => setOpen(false)} />
           </View>
         }
       >
+        <View style={styles.group}>
+          <Heading>Sort by</Heading>
+          <View style={styles.chips}>
+            {sorts.map((option) => (
+              <Chip key={option.value} label={option.label} selected={option.value === sort} onPress={() => set({ sort: option.value })} />
+            ))}
+          </View>
+        </View>
+        {switches.length ? (
+          <View style={styles.group}>
+            <Heading>Only show</Heading>
+            <View style={styles.chips}>
+              {switches.map(({ key, label }) => (
+                <Chip
+                  key={key}
+                  label={label}
+                  icon={filters[key] ? "check" : undefined}
+                  selected={Boolean(filters[key])}
+                  onPress={() => set({ [key]: filters[key] ? undefined : true })}
+                />
+              ))}
+            </View>
+          </View>
+        ) : null}
+        <View style={styles.group}>
+          <Heading>Price</Heading>
+          <View style={styles.chips}>
+            <Chip label="Any price" selected={!price} onPress={() => set({ minPrice: undefined, maxPrice: undefined })} />
+            {PRICE_BANDS.map(({ label, min, max }) => (
+              <Chip key={label} label={label} selected={label === price} onPress={() => set({ minPrice: min, maxPrice: max })} />
+            ))}
+          </View>
+        </View>
         {options.categories?.length ? (
           <Choices
             title="Category"
@@ -107,37 +139,23 @@ export function FilterBar({ filters, onChange, options, inset, resultLabel }: Pr
         {types.length ? (
           <Choices title="Type" items={types.map((type) => ({ value: type, label: type }))} value={filters.subcategory} onPick={(subcategory) => set({ subcategory })} />
         ) : null}
-        <View style={styles.group}>
-          <Txt variant="label" weight="semibold" accessibilityRole="header">
-            Price
-          </Txt>
-          <View style={styles.chips}>
-            <Chip label="Any price" selected={!price} onPress={() => set({ minPrice: undefined, maxPrice: undefined })} />
-            {PRICE_BANDS.map(({ label, min, max }) => (
-              <Chip key={label} label={label} selected={label === price} onPress={() => set({ minPrice: min, maxPrice: max })} />
-            ))}
-          </View>
-        </View>
         {options.stores?.length ? (
           <Choices title="Store" items={options.stores.map(({ id, title }) => ({ value: id, label: title }))} value={filters.store} onPick={(next) => set({ store: next })} />
         ) : null}
-        <View>
-          {options.onSale === false ? null : <ToggleRow title="On sale" value={Boolean(filters.onSale)} onChange={(on) => set({ onSale: on || undefined })} />}
-          {options.freeDelivery === false ? null : (
-            <ToggleRow title="Free delivery" value={Boolean(filters.freeDelivery)} onChange={(on) => set({ freeDelivery: on || undefined })} />
-          )}
-          {options.inStock === false ? null : (
-            <ToggleRow title="In stock only" value={Boolean(filters.inStock)} onChange={(on) => set({ inStock: on || undefined })} />
-          )}
-        </View>
       </Sheet>
     </View>
   );
 }
 
+const Heading = ({ children }: { children: string }) => (
+  <Txt variant="subheading" accessibilityRole="header">
+    {children}
+  </Txt>
+);
+
 const styles = StyleSheet.create({
-  bar: { gap: 8, paddingBottom: 16 },
-  group: { gap: 10 },
+  bar: { paddingBottom: 20 },
+  group: { gap: 12, paddingBottom: 6 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   footer: { flexDirection: "row", gap: 10 },
   grow: { flex: 1 },

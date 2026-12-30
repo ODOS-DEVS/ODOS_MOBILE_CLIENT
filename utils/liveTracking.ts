@@ -54,6 +54,7 @@ export function toDeliveryTrack(t: TrackRead | null | undefined, serverTime: str
     route: toRoute(t.route),
     etaMinutes: finite(t.eta_minutes),
     etaAt: t.eta_at ?? null,
+    stopsBefore: finite(t.stops_before),
     timeline: (t.timeline ?? [])
       .filter((event) => event.at && event.label)
       .map(({ status, label, at }) => ({ status, label, at })),
@@ -142,6 +143,11 @@ export function positionAgeMs(track: DeliveryTrack, fetchedAt: number, now: numb
   return age + Math.max(0, now - fetchedAt);
 }
 
+function stopsText(stops: number): string {
+  if (stops <= 0) return "You're the next stop";
+  return `${stops} ${stops === 1 ? "stop" : "stops"} before you`;
+}
+
 export type LiveView = {
   status: string;
   headline: string;
@@ -154,6 +160,8 @@ export type LiveView = {
   suggestPin: boolean;
   showMap: boolean;
   stale: boolean;
+  /** Doors the rider calls at first. Only the shopper is told. */
+  stops: number | null;
   /** Which pin the rider is heading to. */
   target: "shop" | "home";
 };
@@ -211,8 +219,11 @@ export function describeTrack({
     }
   }
 
+  const stops = seller || !track || !riderCanBeFollowed(status, audience) ? null : track.stopsBefore;
+
   let detail: string | null = null;
   if (stale) detail = age === null ? "Position out of date" : `Last seen ${minutesText(age / 60_000)} ago`;
+  else if (stops !== null) detail = stopsText(stops);
   else if (moving && (position || !track)) detail = arrivalText(status, audience, track?.etaAt ?? null, track ? track.etaMinutes : etaMinutes);
 
   const route = track?.route;
@@ -227,9 +238,10 @@ export function describeTrack({
     detail,
     distance,
     note: noteFor(),
-    suggestPin: !seller && moving && !stale && target === "home" && Boolean(position) && !targetPin,
+    suggestPin: !seller && moving && !riderIsReturning(status) && track !== null && !track.home,
     showMap,
     stale,
+    stops,
     target,
   };
 
@@ -237,13 +249,14 @@ export function describeTrack({
     if (status === "customer_unavailable") {
       return seller
         ? "The rider may try again. If they can't hand it over, the package comes back to you."
-        : `If you have your package from ${storeName}, confirm it below. If you don't, call ${rider} or report a problem.`;
+        : `If you have your package from ${storeName}, say so below. If you don't, call ${rider} or report a problem.`;
     }
     if (riderIsReturning(status) && !seller) {
       return "If you still want it, choose Reschedule to ask for another delivery.";
     }
     if (stale) return `${riderName ?? "The rider"}'s phone hasn't sent a new position. The map moves again when it does.`;
     if (!track || !moving) return null;
+    if (track.stopsBefore !== null) return seller ? null : `The map appears once ${rider} sets off to you.`;
     if (!position) return `Waiting for ${riderName ? `${riderName}'s` : "the rider's"} location. The map appears when it arrives.`;
     if (!targetPin) {
       if (target === "shop") {
@@ -253,7 +266,7 @@ export function describeTrack({
       }
       return seller
         ? "The customer's address has no map pin, so we can't work out an arrival time."
-        : `Your address has no map pin, so we can't work out an arrival time. ${riderName ?? "The rider"} has your written address and may call for directions, so keep your phone on.`;
+        : `Your address has no map pin, so we can't work out an arrival time. ${riderName ?? "The rider"} has your written address and may call for directions. Add your location and it goes on their map.`;
     }
     return null;
   }

@@ -1,6 +1,6 @@
 import { Disclosure } from "@/components/help/Disclosure";
 import { Icon, Media, Txt } from "@/components/ui";
-import { radius } from "@/constants/theme";
+import { clothFor, radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { ResourceBlock } from "@/types/resources";
 import { parseInline } from "@/utils/resources/body";
@@ -54,8 +54,8 @@ export function Steps({ children }: { children: React.ReactNode }) {
       {steps.map((step, index) => (
         <View key={index} style={styles.step}>
           <View style={styles.rail}>
-            <View style={[styles.number, { borderColor: colors.line, backgroundColor: colors.surface }]}>
-              <Txt variant="small" weight="semibold" tabular maxFontSizeMultiplier={1.2}>
+            <View style={[styles.number, { backgroundColor: clothFor(String(index), index).fill }]}>
+              <Txt variant="label" weight="extrabold" tabular maxFontSizeMultiplier={1.2} style={{ color: clothFor(String(index), index).ink }}>
                 {index + 1}
               </Txt>
             </View>
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   dot: { width: 5, height: 5, borderRadius: 3, marginTop: 10 },
   step: { flexDirection: "row", gap: 14 },
   rail: { alignItems: "center" },
-  number: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  number: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   line: { flex: 1, width: 1 },
   stepBody: { flex: 1, minWidth: 0, paddingTop: 3 },
   stepGap: { paddingBottom: 24 },

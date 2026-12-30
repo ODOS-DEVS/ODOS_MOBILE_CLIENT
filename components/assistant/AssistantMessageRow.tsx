@@ -1,14 +1,15 @@
+import { AssistantFace } from "@/components/assistant/AssistantFace";
 import ProductCard from "@/components/cards/ProductCard";
 import MarkdownText from "@/components/chat/MarkdownText";
-import { Badge, Button, Chip, Icon, IconButton, Media, Press, Txt, useReducedMotion } from "@/components/ui";
+import { Badge, Button, Chip, IconButton, Media, Press, Txt, useReducedMotion } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { AssistantMessage, AssistantStore } from "@/types/assistant";
 import { screenForAction } from "@/utils/assistantRoutes";
 import { router } from "expo-router";
-import React, { memo, useEffect } from "react";
+import React, { memo } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeInDown, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import Animated, { FadeInDown } from "react-native-reanimated";
 
 type RowProps = {
   message: AssistantMessage;
@@ -106,12 +107,12 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({ message, 
 
       {settled ? (
         <View style={[styles.row, styles.tools]}>
-          <IconButton icon="copy" label="Copy answer" size={40} iconSize={16} onPress={() => onCopy(message.content)} />
-          {last ? <IconButton icon="refresh-cw" label="Answer again" size={40} iconSize={16} onPress={() => onAgain(message.id)} /> : null}
+          <IconButton icon="copy" label="Copy answer" size={44} iconSize={18} onPress={() => onCopy(message.content)} />
+          {last ? <IconButton icon="refresh-cw" label="Answer again" size={44} iconSize={18} onPress={() => onAgain(message.id)} /> : null}
           {rateable ? (
             <>
-              <IconButton icon="thumbs-up" label="Helpful" size={40} iconSize={16} selected={message.feedbackRating === 1} onPress={() => onRate(message.id, 1)} />
-              <IconButton icon="thumbs-down" label="Not helpful" size={40} iconSize={16} selected={message.feedbackRating === -1} onPress={() => onRate(message.id, -1)} />
+              <IconButton icon="thumbs-up" label="Helpful" size={44} iconSize={18} selected={message.feedbackRating === 1} onPress={() => onRate(message.id, 1)} />
+              <IconButton icon="thumbs-down" label="Not helpful" size={44} iconSize={18} selected={message.feedbackRating === -1} onPress={() => onRate(message.id, -1)} />
             </>
           ) : null}
         </View>
@@ -126,7 +127,7 @@ function StorePill({ store }: { store: AssistantStore }) {
     <Press
       onPress={() => router.push({ pathname: "/(root)/screens/stores/[id]", params: { id: store.id } })}
       accessibilityLabel={`Visit ${store.title}`}
-      style={[styles.store, { backgroundColor: colors.surface, borderColor: colors.line }]}
+      style={[styles.store, { backgroundColor: colors.surfaceMuted }]}
     >
       <Media source={store.image_url} name={store.title} width={28} style={styles.logo} />
       <Txt variant="label" numberOfLines={1} style={styles.shrink}>
@@ -136,24 +137,13 @@ function StorePill({ store }: { store: AssistantStore }) {
   );
 }
 
-/** A lens that sways while the catalogue is being looked through. */
+/** Hopping about while the shops are being looked through. */
 function Searching() {
-  const { colors } = useTheme();
-  const reduced = useReducedMotion();
-  const sway = useSharedValue(0);
-  useEffect(() => {
-    if (reduced) return;
-    sway.set(withRepeat(withTiming(1, { duration: 620 }), -1, true));
-    return () => cancelAnimation(sway);
-  }, [reduced, sway]);
-  const look = useAnimatedStyle(() => ({ transform: [{ translateX: sway.get() * 6 - 3 }, { rotate: `${sway.get() * 20 - 10}deg` }] }));
   return (
-    <View style={styles.row} accessibilityLiveRegion="polite">
-      <Animated.View style={look}>
-        <Icon name="search" size={16} color={colors.muted} />
-      </Animated.View>
+    <View style={[styles.row, styles.searching]} accessibilityLiveRegion="polite">
+      <AssistantFace size={22} busy />
       <Txt variant="label" weight="regular" color="muted">
-        Searching the marketplace…
+        Looking through the shops…
       </Txt>
     </View>
   );
@@ -161,16 +151,17 @@ function Searching() {
 
 const styles = StyleSheet.create({
   turn: { gap: 8, marginBottom: 16 },
-  bubble: { maxWidth: "88%", borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
-  mine: { alignSelf: "flex-end", borderBottomRightRadius: radius.sm },
-  theirs: { alignSelf: "flex-start", borderBottomLeftRadius: radius.sm },
+  bubble: { maxWidth: "88%", borderRadius: 22, borderCurve: "continuous", paddingHorizontal: 16, paddingVertical: 10 },
+  mine: { alignSelf: "flex-end", borderBottomRightRadius: 6 },
+  theirs: { alignSelf: "flex-start", borderBottomLeftRadius: 6 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
+  searching: { gap: 12, paddingTop: 6 },
   end: { justifyContent: "flex-end" },
   shrink: { flexShrink: 1 },
   bleed: { marginHorizontal: -16 },
   shelf: { gap: 12, paddingHorizontal: 16 },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  store: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, maxWidth: "100%", paddingLeft: 8, paddingRight: 16, borderWidth: 1, borderRadius: radius.full },
+  store: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, maxWidth: "100%", paddingLeft: 8, paddingRight: 16, borderRadius: radius.full },
   logo: { width: 28, height: 28, borderRadius: radius.full },
   tools: { gap: 0, marginTop: -4, marginLeft: -10 },
 });

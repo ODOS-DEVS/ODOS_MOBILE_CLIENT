@@ -1,4 +1,5 @@
 import { confirm, ListRow, Sheet } from "@/components/ui";
+import type { QuickEdit } from "@/components/vendor/catalogue/QuickEditSheet";
 import { useToast } from "@/context/ToastContext";
 import { useStoreStore } from "@/stores/storeStore";
 import type { VendorProduct } from "@/types/store";
@@ -13,12 +14,12 @@ export function ProductActions({
   product,
   session,
   onClose,
-  onPrice,
+  onEdit,
 }: {
   product: VendorProduct | null;
   session: VendorSessionContext;
   onClose: () => void;
-  onPrice: (product: VendorProduct) => void;
+  onEdit: (edit: QuickEdit) => void;
 }) {
   const { showSuccessToast, showErrorToast } = useToast();
   const setProductStatus = useStoreStore((state) => state.setProductStatus);
@@ -56,31 +57,28 @@ export function ProductActions({
   return (
     <Sheet open={product !== null} onClose={onClose} title={shown.name}>
       <View style={styles.menu}>
-        <ListRow icon="pencil" title="Edit" divider onPress={() => go({ pathname: "/vendor/products/new", params: { productId: shown.id } })} />
+        <ListRow icon="pencil" title="Edit" onPress={() => go({ pathname: "/vendor/products/new", params: { productId: shown.id } })} />
         <ListRow
           icon="tag"
-          title="Change price"
-          divider
+          title="Change price or stock"
           onPress={() => {
             onClose();
-            onPrice(shown);
+            onEdit({ product: shown, field: "price" });
           }}
         />
         <ListRow
           icon="copy"
           title="Make a copy"
           description="Starts a new product from this one."
-          divider
           onPress={() => go({ pathname: "/vendor/products/new", params: { duplicateFrom: shown.id } })}
         />
-        {shown.status === "active" ? <ListRow icon="eye" title="See it as a shopper" divider onPress={() => go(`/screens/${shown.id}`)} /> : null}
+        {shown.status === "active" ? <ListRow icon="eye" title="See it as a shopper" onPress={() => go(`/screens/${shown.id}`)} /> : null}
         {canUnhideVendorProduct(shown) ? (
-          <ListRow icon="eye" title="Put it back on sale" divider onPress={() => void run(() => setProductStatus(session, shown.id, "active"), "Back on sale")} />
+          <ListRow icon="eye" title="Put it back on sale" onPress={() => void run(() => setProductStatus(session, shown.id, "active"), "Back on sale")} />
         ) : canHideVendorProduct(shown) ? (
           <ListRow
             icon="eye-off"
             title="Hide from shoppers"
-            divider
             onPress={() => void run(() => setProductStatus(session, shown.id, "hidden"), "Hidden from shoppers")}
           />
         ) : null}

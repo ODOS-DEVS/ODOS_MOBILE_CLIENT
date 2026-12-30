@@ -152,7 +152,9 @@ export function DrawnMap(map: LiveMapProps) {
   const { colors, isDark } = useTheme();
   const reduced = useReducedMotion();
   const palette = useMemo(() => mapPalette(colors, isDark), [colors, isDark]);
-  const [size, setSize] = useState<Size>({ width: 0, height: 0 });
+  const [box, setBox] = useState({ width: 0, height: 0 });
+  const { coverTop = 0, coverBottom = 0 } = map;
+  const size = useMemo<Size>(() => ({ ...box, top: coverTop, bottom: coverBottom }), [box, coverBottom, coverTop]);
 
   // With no pin to head for, the other place gives the rider's position some context.
   const other = (map.target === "shop" ? map.shop : map.home) ?? map.shop ?? map.home;
@@ -172,7 +174,7 @@ export function DrawnMap(map: LiveMapProps) {
     <View
       style={[StyleSheet.absoluteFill, styles.map, { backgroundColor: palette.land }]}
       onLayout={({ nativeEvent: { layout } }) =>
-        setSize((now) => (now.width === layout.width && now.height === layout.height ? now : { width: layout.width, height: layout.height }))
+        setBox((now) => (now.width === layout.width && now.height === layout.height ? now : { width: layout.width, height: layout.height }))
       }
     >
       {frame ? (
@@ -194,7 +196,7 @@ export function DrawnMap(map: LiveMapProps) {
           accessibilityLabel="Map data from OpenStreetMap"
           hitSlop={12}
           onPress={openCredit}
-          style={[styles.credit, { backgroundColor: palette.land }]}
+          style={[styles.credit, { backgroundColor: palette.land, bottom: coverBottom }]}
         >
           <Txt variant="caption" color="muted" maxFontSizeMultiplier={1.2} style={styles.creditText}>
             © OpenStreetMap

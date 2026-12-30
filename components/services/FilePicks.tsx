@@ -1,4 +1,4 @@
-import { Button, Icon, IconButton, Media, Txt } from "@/components/ui";
+import { Button, Icon, IconButton, Media, Press, Txt } from "@/components/ui";
 import { PhotoSourceSheet } from "@/components/vendor/PhotoSourceSheet";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
@@ -53,7 +53,16 @@ export function FilePicks({
           ))}
         </View>
       ) : null}
-      <Button variant="outline" icon="camera" label={files.length ? "Add more" : title} disabled={room <= 0} onPress={() => setChoosing(true)} style={styles.add} />
+      {files.length ? (
+        <Button variant="outline" icon="plus" label="Add more" disabled={room <= 0} onPress={() => setChoosing(true)} style={styles.add} />
+      ) : (
+        <Press sink={0.98} onPress={() => setChoosing(true)} accessibilityLabel={title} style={[styles.drop, { backgroundColor: colors.surfaceMuted }]}>
+          <View style={[styles.lens, { backgroundColor: colors.foreground }]}>
+            <Icon name="camera" size={24} strokeWidth={2.2} color={colors.background} />
+          </View>
+          <Txt weight="bold">{title}</Txt>
+        </Press>
+      )}
       <PhotoSourceSheet
         open={choosing}
         onClose={() => setChoosing(false)}
@@ -73,5 +82,7 @@ const styles = StyleSheet.create({
   photo: { width: 88, height: 88, borderRadius: radius.md },
   document: { alignItems: "center", justifyContent: "center", gap: 4, padding: 6 },
   remove: { position: "absolute", top: 4, right: 4 },
+  drop: { minHeight: 132, alignItems: "center", justifyContent: "center", gap: 12, borderRadius: radius.xl, borderCurve: "continuous" },
+  lens: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
   add: { alignSelf: "flex-start" },
 });

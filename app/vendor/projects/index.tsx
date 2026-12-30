@@ -62,11 +62,11 @@ function ProjectCard({ project }: { project: ProviderProject }) {
     >
       {before && after ? (
         <View style={styles.pair}>
-          <Media source={before.url} name={project.title} alt="Before" style={[styles.half, { borderRadius: radius.lg }]} />
-          <Media source={after.url} name={project.title} alt="After" style={[styles.half, { borderRadius: radius.lg }]} />
+          <Media source={before.url} name={project.title} alt="Before" style={[styles.half, { borderRadius: radius.xl }]} />
+          <Media source={after.url} name={project.title} alt="After" style={[styles.half, { borderRadius: radius.xl }]} />
         </View>
       ) : (
-        <Media source={project.coverUrl ?? project.images[0]?.url} name={project.title} style={[styles.cover, { borderRadius: radius.lg, backgroundColor: colors.surfaceMuted }]} />
+        <Media source={project.coverUrl ?? project.images[0]?.url} name={project.title} style={[styles.cover, { borderRadius: radius.xl, backgroundColor: colors.surfaceMuted }]} />
       )}
       <Txt variant="subheading">{project.title}</Txt>
       {where ? (

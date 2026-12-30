@@ -1,7 +1,7 @@
 import { SignInState } from "@/components/orders/SignInState";
 import { ReviewSheet } from "@/components/reviews/ReviewSheet";
 import { Stars } from "@/components/reviews/Stars";
-import { Button, EmptyState, ErrorState, Media, Press, RowSkeleton, ScreenHeader, Segmented, Txt } from "@/components/ui";
+import { EmptyState, ErrorState, haptic, Icon, IconButton, Media, Press, RowSkeleton, ScreenHeader, Segmented, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -69,30 +69,31 @@ export default function ReviewsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="My reviews" />
+      <ScreenHeader />
       <FlatList
         data={shown === "waiting" ? waiting : done}
         keyExtractor={(row) => row.key}
         contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 90 }]}
         refreshControl={<RefreshControl refreshing={false} onRefresh={() => void refresh()} tintColor={colors.muted} />}
         ListHeaderComponent={
-          rows.length > 0 ? (
-            <View style={styles.top}>
-              <Segmented
-                value={shown}
-                onChange={setPicked}
-                options={[
-                  { value: "waiting", label: `To review (${waiting.length})` },
-                  { value: "done", label: `Reviewed (${done.length})` },
-                ]}
-              />
+          <View style={styles.top}>
+              <Txt variant="title">{waiting.length ? "How was it?" : "Your reviews"}</Txt>
+              {rows.length > 0 ? (
+                <Segmented
+                  value={shown}
+                  onChange={setPicked}
+                  options={[
+                    { value: "waiting", label: `To review (${waiting.length})` },
+                    { value: "done", label: `Reviewed (${done.length})` },
+                  ]}
+                />
+              ) : null}
               {notYet ? (
                 <Txt variant="label" weight="regular" color="muted">
                   You can review that product once your order of it has been delivered.
                 </Txt>
               ) : null}
-            </View>
-          ) : undefined
+          </View>
         }
         ListEmptyComponent={
           isLoading ? (
@@ -111,42 +112,43 @@ export default function ReviewsScreen() {
             <EmptyState compact icon="star" title="No reviews written yet" message="Anything you review shows here, and you can change it later." />
           )
         }
-        renderItem={({ item, index }) => (
-          <View style={[styles.row, index ? { borderTopWidth: 1, borderTopColor: colors.line } : null]}>
-            <Press
-              sink={0.99}
-              accessibilityLabel={item.title}
-              accessibilityHint="Opens the product"
-              onPress={() => openProductDetail({ id: item.productId, title: item.title, imageUrl: item.imageUrl ?? undefined })}
-              style={styles.item}
-            >
-              <Media source={item.imageUrl} name={item.title} width={56} style={styles.photo} />
+        renderItem={({ item }) => (
+          <View style={[styles.row, { backgroundColor: colors.surfaceMuted }]}>
+            <View style={styles.item}>
+              <Press
+                accessibilityLabel={item.title}
+                accessibilityHint="Opens the product"
+                onPress={() => openProductDetail({ id: item.productId, title: item.title, imageUrl: item.imageUrl ?? undefined })}
+              >
+                <Media source={item.imageUrl} name={item.title} width={84} style={styles.photo} />
+              </Press>
               <View style={styles.words}>
-                <Txt variant="label" weight="semibold" numberOfLines={2}>
+                <Txt weight="bold" numberOfLines={2}>
                   {item.title}
                 </Txt>
                 <Txt variant="small" color="muted">
                   Delivered {onDay(item.deliveredAt)}
                 </Txt>
+                {item.review ? <Stars value={item.review.rating} size={18} /> : null}
               </View>
-            </Press>
+              {item.review ? <IconButton icon="pencil" label={`Change your review of ${item.title}`} onPress={() => setOpenKey(item.key)} /> : null}
+            </View>
             {item.review ? (
-              <View style={styles.review}>
-                <Stars value={item.review.rating} />
-                <Txt variant="label" weight="regular" color="muted">
-                  {item.review.comment}
-                </Txt>
-              </View>
-            ) : null}
-            <Button
-              size="sm"
-              variant="outline"
-              icon={item.review ? "pencil" : "star"}
-              label={item.review ? "Edit" : "Rate and review"}
-              accessibilityLabel={`${item.review ? "Edit your review of" : "Rate and review"} ${item.title}`}
-              onPress={() => setOpenKey(item.key)}
-              style={styles.action}
-            />
+              item.review.comment ? <Txt>{item.review.comment}</Txt> : null
+            ) : (
+              <Press
+                onPress={() => {
+                  haptic.tap();
+                  setOpenKey(item.key);
+                }}
+                accessibilityLabel={`Rate ${item.title}`}
+                style={[styles.rate, { backgroundColor: colors.background }]}
+              >
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <Icon key={star} name="star-outline" size={30} color={colors.foreground} />
+                ))}
+              </Press>
+            )}
           </View>
         )}
       />
@@ -170,12 +172,11 @@ export default function ReviewsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { flexGrow: 1, width: "100%", maxWidth: 720, alignSelf: "center" },
-  top: { gap: 12, paddingTop: 4, paddingBottom: 8 },
+  top: { gap: 16, paddingTop: 4, paddingBottom: 16 },
   loading: { gap: 14, paddingTop: 12 },
-  row: { paddingVertical: 16, gap: 12 },
-  item: { flexDirection: "row", alignItems: "center", gap: 12 },
-  photo: { width: 56, height: 56, borderRadius: radius.md },
-  words: { flex: 1, minWidth: 0, gap: 3 },
-  review: { gap: 6 },
-  action: { alignSelf: "flex-start" },
+  row: { padding: 14, gap: 14, marginBottom: 12, borderRadius: radius.xl, borderCurve: "continuous" },
+  item: { flexDirection: "row", alignItems: "center", gap: 14 },
+  photo: { width: 84, height: 84, borderRadius: radius.md },
+  words: { flex: 1, minWidth: 0, gap: 4 },
+  rate: { flexDirection: "row", justifyContent: "space-evenly", alignItems: "center", minHeight: 58, borderRadius: radius.md, borderCurve: "continuous" },
 });

@@ -26,3 +26,6 @@ export function pinned<T>(items: readonly T[], ids: readonly string[], idOf: (it
   const first = ids.map((id) => items.find((item) => idOf(item) === id)).filter((item): item is T => item !== undefined);
   return [...first, ...items.filter((item) => !first.includes(item))];
 }
+
+/** The posters at the top of Home take this many campaigns; the "On now" row starts after them. */
+export const CAMPAIGN_POSTERS = 2;

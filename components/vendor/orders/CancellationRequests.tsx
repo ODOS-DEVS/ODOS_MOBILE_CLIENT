@@ -40,7 +40,7 @@ export function CancellationRequests({ orders, onOpen }: { orders: VendorOrder[]
           {orders.map((order) => {
             const reason = cancelReasonLabel(order.cancellationReasonCode);
             return (
-              <View key={order.id} style={[styles.request, { borderTopColor: colors.line }]}>
+              <View key={order.id} style={styles.request}>
                 <View style={styles.line}>
                   <Txt weight="semibold" tabular style={styles.words} onPress={onOpen ? () => onOpen(order) : undefined}>
                     Order {order.orderNumber}
@@ -59,7 +59,7 @@ export function CancellationRequests({ orders, onOpen }: { orders: VendorOrder[]
                 ) : null}
                 <View style={styles.actions}>
                   <Button label="Allow it" onPress={() => start(order, true)} style={styles.action} accessibilityLabel={`Allow the cancellation of order ${order.orderNumber}`} />
-                  <Button label="Decline it" variant="outline" onPress={() => start(order, false)} style={styles.action} accessibilityLabel={`Decline the cancellation of order ${order.orderNumber}`} />
+                  <Button label="Decline it" variant="ghost" onPress={() => start(order, false)} style={styles.action} accessibilityLabel={`Decline the cancellation of order ${order.orderNumber}`} />
                 </View>
               </View>
             );
@@ -129,10 +129,10 @@ function AnswerSheet({ order, approve, open, onClose }: { order: VendorOrder; ap
 }
 
 const styles = StyleSheet.create({
-  box: { borderRadius: radius.lg, padding: 16, gap: 14 },
+  box: { borderRadius: radius.xl, borderCurve: "continuous", padding: 20, gap: 16 },
   head: { flexDirection: "row", gap: 10 },
   words: { flex: 1, minWidth: 0, gap: 2 },
-  request: { borderTopWidth: 1, paddingTop: 12, gap: 4 },
+  request: { gap: 4 },
   line: { flexDirection: "row", gap: 12, justifyContent: "space-between" },
   actions: { flexDirection: "row", gap: 10, marginTop: 8 },
   action: { flex: 1 },

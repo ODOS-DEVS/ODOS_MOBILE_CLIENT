@@ -96,7 +96,7 @@ export default function ServiceCard({
           {service.providerVerification === "verified" ? <Icon name="badge-check" size={14} color={colors.success} /> : null}
         </View>
       ) : null}
-      <Txt weight="semibold" numberOfLines={2} style={service.providerName ? styles.title : styles.titleFirst}>
+      <Txt variant="subheading" accessibilityRole="none" numberOfLines={2} style={service.providerName ? styles.title : styles.titleFirst}>
         {service.title}
       </Txt>
       <View style={styles.facts}>
@@ -117,7 +117,7 @@ export default function ServiceCard({
         ) : null}
       </View>
       <View style={styles.bottom}>
-        <Txt weight="semibold" tabular>
+        <Txt weight="extrabold" tabular>
           {price.before ? <Txt variant="small" color="muted">{`${price.before} `}</Txt> : null}
           {price.amount}
           {price.after ? <Txt variant="small" color="muted">{` ${price.after}`}</Txt> : null}
@@ -136,14 +136,14 @@ export default function ServiceCard({
 }
 
 export function ServiceCardSkeleton({ width }: { width?: number }) {
-  return <CardSkeleton width={width} ratio={4 / 3} />;
+  return <CardSkeleton width={width} ratio={1} />;
 }
 
 const styles = StyleSheet.create({
-  photo: { aspectRatio: 4 / 3, borderRadius: radius.lg },
+  photo: { aspectRatio: 1, borderRadius: radius.xl, borderCurve: "continuous" },
   provider: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 10 },
   shrink: { flexShrink: 1 },
-  title: { marginTop: 1, lineHeight: 21 },
+  title: { marginTop: 1, lineHeight: 22 },
   titleFirst: { marginTop: 10, lineHeight: 21 },
   facts: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 2, marginTop: 6 },
   fact: { flexDirection: "row", alignItems: "center", gap: 4 },

@@ -1,10 +1,12 @@
 import { Chip, formatMoney, formatPrice, QuantityStepper, TextField, Txt } from "@/components/ui";
-import { CedisField } from "@/components/vendor/CedisField";
+import { type } from "@/components/ui/Txt";
+import { radius } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
 import { MAX_LINE_QUANTITY } from "@/utils/cartLines";
 import { offerIdeas, offerSums } from "@/utils/offerMath";
-import { parseCedis } from "@/utils/priceInput";
+import { editCedis, parseCedis } from "@/utils/priceInput";
 import React, { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, TextInput, View } from "react-native";
 
 const MOST_WORDS = 500;
 
@@ -21,7 +23,7 @@ export function useOfferDraft(start: Partial<OfferDraft> = {}) {
   return useState<OfferDraft>({ price: "", quantity: 1, message: "", ...start });
 }
 
-/** Price, how many and a few words. Used for a first offer and for an answer to one. */
+/** One big number to say, then how many and a few words. Used for a first offer and for an answer to one. */
 export function OfferFields({
   draft,
   onChange,
@@ -35,21 +37,44 @@ export function OfferFields({
   stock?: number | null;
   showIdeas?: boolean;
 }) {
-  const { amount } = parseCedis(draft.price);
+  const { colors } = useTheme();
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const { amount, problem } = parseCedis(draft.price);
   const sums = offerSums(amount, draft.quantity, listed);
+  const good = sums && !sums.tooHigh;
   const set = (part: Partial<OfferDraft>) => onChange({ ...draft, ...part });
+  const wrong = sums?.tooHigh ? `It's listed at ${formatMoney(listed)}. Offer less, or just buy it.` : (refusal ?? problem);
 
   return (
     <View style={styles.fields}>
       <View style={styles.group}>
-        <CedisField
-          label="Your offer per unit"
-          value={draft.price}
-          onChangeText={(price) => set({ price })}
-          placeholder={listed.toFixed(2)}
-          errorMessage={sums?.tooHigh ? `That is at or above the listed price. Buy it at ${formatMoney(listed)}.` : undefined}
-          containerStyle={styles.field}
-        />
+        <View style={[styles.price, { backgroundColor: colors.surfaceMuted }]}>
+          <Txt variant="heading" accessibilityRole="none" color="muted" maxFontSizeMultiplier={1.3}>
+            GH₵
+          </Txt>
+          <TextInput
+            value={draft.price}
+            onChangeText={(raw) => {
+              const edit = editCedis(draft.price, raw);
+              setRefusal(edit.notice);
+              if (edit.value !== draft.price) set({ price: edit.value });
+            }}
+            onBlur={() => setRefusal(null)}
+            keyboardType="decimal-pad"
+            placeholder={String(Math.floor(listed * 0.9))}
+            placeholderTextColor={colors.line}
+            selectionColor={colors.accent}
+            maxFontSizeMultiplier={1.3}
+            accessibilityLabel="Your price for each one, in cedis"
+            style={[type.hero, styles.input, { color: wrong ? colors.danger : colors.foreground }]}
+          />
+        </View>
+        <Txt variant="label" align="center" color={wrong ? "danger" : good ? "success" : "muted"} accessibilityLiveRegion="polite">
+          {wrong ??
+            (good
+              ? `${sums.percent > 0 ? `${sums.percent}% less than` : "Just under"} the ${formatPrice(listed)} asked${draft.quantity > 1 ? `. ${formatMoney(sums.total)} for ${draft.quantity}` : ""}`
+              : `The seller asks ${formatPrice(listed)}`)}
+        </Txt>
         {showIdeas ? (
           <View style={styles.ideas}>
             {offerIdeas(listed).map((idea) => (
@@ -57,49 +82,40 @@ export function OfferFields({
             ))}
           </View>
         ) : null}
-        <Txt variant="small" color={sums && !sums.tooHigh ? "success" : "muted"} accessibilityLiveRegion="polite">
-          {sums && !sums.tooHigh
-            ? `${sums.percent > 0 ? `${sums.percent}% below the listed price` : "Just below the listed price"}, ${formatMoney(sums.saving)} off in total`
-            : `Listed at ${formatMoney(listed)}`}
-        </Txt>
       </View>
 
       <View style={styles.quantity}>
         <View style={styles.words}>
-          <Txt variant="label">Quantity</Txt>
+          <Txt variant="subheading">How many?</Txt>
           <Txt variant="small" color="muted">
-            The agreed price will cover exactly this many. Ask again for more later.
+            The price will cover exactly this many.
           </Txt>
         </View>
         <QuantityStepper value={draft.quantity} max={Math.max(1, Math.min(stock || MAX_LINE_QUANTITY, MAX_LINE_QUANTITY))} onChange={(quantity) => set({ quantity })} />
       </View>
 
       <TextField
-        label="Message"
+        label="Say something"
         hint="Optional"
         value={draft.message}
         onChangeText={(message) => set({ message })}
-        placeholder="Tell the seller why, buying several, collecting in person…"
+        placeholder="I'm buying three, can you help me?"
         maxLength={MOST_WORDS}
         multiline
-        numberOfLines={3}
+        numberOfLines={2}
         containerStyle={styles.field}
       />
-
-      {sums && !sums.tooHigh ? (
-        <Txt variant="label" accessibilityLiveRegion="polite">
-          You are offering {formatMoney(amount ?? 0)} each for {draft.quantity}, {formatMoney(sums.total)} total
-        </Txt>
-      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  fields: { gap: 20 },
-  group: { gap: 10 },
+  fields: { gap: 24 },
+  group: { gap: 12 },
+  price: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 96, borderRadius: radius.xl, borderCurve: "continuous", paddingHorizontal: 20 },
+  input: { minWidth: 90, flexShrink: 1, lineHeight: undefined, paddingVertical: 12 },
+  ideas: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 },
   field: { marginBottom: 0 },
-  ideas: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   quantity: { flexDirection: "row", alignItems: "center", gap: 14 },
   words: { flex: 1, gap: 2 },
 });

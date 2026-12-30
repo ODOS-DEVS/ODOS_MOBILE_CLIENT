@@ -1,4 +1,4 @@
-import { Chip, haptic, Press, Skeleton, Txt } from "@/components/ui";
+import { Button, Chip, haptic, Press, Skeleton, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { BookingSlot } from "@/types/service";
@@ -7,7 +7,7 @@ import { problemText } from "@/utils/problemText";
 import React from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 
-const DAY_WIDTH = 60;
+const DAY_WIDTH = 68;
 
 export function DayStrip({ days, value, onChange, inset }: { days: string[]; value: string | null; onChange: (day: string) => void; inset: number }) {
   const { colors } = useTheme();
@@ -36,12 +36,12 @@ export function DayStrip({ days, value, onChange, inset }: { days: string[]; val
             accessibilityRole="radio"
             accessibilityState={{ checked: picked }}
             accessibilityLabel={date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
-            style={[styles.day, { borderColor: picked ? colors.foreground : colors.line, backgroundColor: picked ? colors.foreground : colors.surface }]}
+            style={[styles.day, { backgroundColor: picked ? colors.foreground : colors.surfaceMuted }]}
           >
-            <Txt variant="small" color={picked ? "background" : "muted"} maxFontSizeMultiplier={1.2}>
-              {date.toLocaleDateString("en-GB", { weekday: "short" })}
+            <Txt variant="small" weight="semibold" color={picked ? "background" : "muted"} maxFontSizeMultiplier={1.2}>
+              {dayLabel(item) === "Today" ? "Today" : date.toLocaleDateString("en-GB", { weekday: "short" })}
             </Txt>
-            <Txt variant="subheading" color={picked ? "background" : "foreground"} tabular maxFontSizeMultiplier={1.2}>
+            <Txt variant="heading" accessibilityRole="none" weight="extrabold" color={picked ? "background" : "foreground"} tabular maxFontSizeMultiplier={1.2}>
               {date.getDate()}
             </Txt>
             <Txt variant="caption" color={picked ? "background" : "muted"} maxFontSizeMultiplier={1.2}>
@@ -69,6 +69,7 @@ export function TimeGrid({
   value,
   onChange,
   onRetry,
+  onNextDay,
 }: {
   day: string;
   times: BookingSlot[] | undefined;
@@ -77,7 +78,10 @@ export function TimeGrid({
   value: string | null;
   onChange: (startAt: string) => void;
   onRetry: () => void;
+  /** Offers the day after when this one is full. */
+  onNextDay?: () => void;
 }) {
+  const { colors } = useTheme();
   if (error) {
     return (
       <View style={styles.answer}>
@@ -91,17 +95,20 @@ export function TimeGrid({
   if (isLoading || !times) {
     return (
       <View accessibilityLabel="Checking availability" accessibilityLiveRegion="polite" style={styles.chips}>
-        {[0, 1, 2, 3].map((index) => (
-          <Skeleton key={index} width={76} height={40} />
+        {[0, 1, 2, 3, 4, 5].map((index) => (
+          <Skeleton key={index} height={56} round={radius.md} style={styles.time} />
         ))}
       </View>
     );
   }
   if (!times.length) {
     return (
-      <Txt variant="label" weight="regular" color="muted" accessibilityLiveRegion="polite">
-        {`Nothing free on ${dayLabel(day)}. Try another day.`}
-      </Txt>
+      <View style={[styles.full, { backgroundColor: colors.surfaceMuted }]}>
+        <Txt weight="semibold" accessibilityLiveRegion="polite" style={styles.grow}>
+          {`Nothing free on ${dayLabel(day).replace(/^To/, "to")}.`.replace("on to", "to")}
+        </Txt>
+        {onNextDay ? <Button size="sm" label="Try the next day" onPress={onNextDay} /> : null}
+      </View>
     );
   }
   const groups = PARTS.map((part, index) => ({
@@ -120,7 +127,22 @@ export function TimeGrid({
           </Txt>
           <View style={styles.chips}>
             {group.times.map((slot) => (
-              <Chip key={slot.startAt} label={timeLabel(slot.startAt)} selected={slot.startAt === value} onPress={() => onChange(slot.startAt)} />
+              <Press
+                key={slot.startAt}
+                sink={0.94}
+                onPress={() => {
+                  haptic.tap();
+                  onChange(slot.startAt);
+                }}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: slot.startAt === value }}
+                accessibilityLabel={timeLabel(slot.startAt)}
+                style={[styles.time, { backgroundColor: slot.startAt === value ? colors.foreground : colors.surfaceMuted }]}
+              >
+                <Txt weight="bold" tabular color={slot.startAt === value ? "background" : "foreground"} maxFontSizeMultiplier={1.4}>
+                  {timeLabel(slot.startAt)}
+                </Txt>
+              </Press>
             ))}
           </View>
         </View>
@@ -130,9 +152,13 @@ export function TimeGrid({
 }
 
 const styles = StyleSheet.create({
-  day: { width: DAY_WIDTH, minHeight: 78, borderWidth: 1, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", paddingVertical: 6 },
+  day: { width: DAY_WIDTH, minHeight: 94, borderRadius: radius.lg, borderCurve: "continuous", gap: 1, alignItems: "center", justifyContent: "center", paddingVertical: 6 },
   answer: { gap: 10, alignItems: "flex-start" },
-  groups: { gap: 14 },
-  group: { gap: 8 },
+  groups: { gap: 22 },
+  group: { gap: 10 },
+  // Three to a row, whatever the width.
+  time: { flexGrow: 1, flexBasis: "30%", maxWidth: "32%", minHeight: 56, borderRadius: radius.md, borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
+  full: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, borderRadius: radius.lg, padding: 16 },
+  grow: { flexGrow: 1, flexShrink: 1 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

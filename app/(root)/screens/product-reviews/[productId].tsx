@@ -1,5 +1,6 @@
 import { ReviewRow } from "@/components/reviews/ReviewRow";
-import { Button, EmptyState, ErrorState, RowSkeleton, ScreenHeader } from "@/components/ui";
+import { Stars } from "@/components/reviews/Stars";
+import { Button, EmptyState, ErrorState, RowSkeleton, ScreenHeader, Txt } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import { useProductReviews } from "@/hooks/useReviews";
 import { useResponsive } from "@/styles/responsive";
@@ -17,20 +18,38 @@ export default function ProductReviewsScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { horizontalPadding } = useResponsive();
-  const { productId, title } = useLocalSearchParams<{ productId: string; title?: string }>();
+  const { productId, title, rating, count } = useLocalSearchParams<{ productId: string; title?: string; rating?: string; count?: string }>();
+  const score = Number(rating) || 0;
   const [limit, setLimit] = useState(PAGE);
   const { reviews, isLoadingProductReviews, productReviewsError, refreshProductReviews } = useProductReviews(productId, limit);
+  // The count is stored with the product, so it can outlive reviews that were removed or whose writer is blocked.
+  const nothingToRead = !isLoadingProductReviews && !productReviewsError && reviews.length === 0;
   const first = isLoadingProductReviews && reviews.length === 0;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="Reviews" subtitle={title} />
+      <ScreenHeader title={title ?? "Reviews"} />
       <FlatList
         data={reviews}
         keyExtractor={(review) => review.id}
-        renderItem={({ item, index }) => <ReviewRow review={item} divider={index > 0} onBlockChange={() => void refreshProductReviews()} />}
+        renderItem={({ item }) => <ReviewRow review={item} onBlockChange={() => void refreshProductReviews()} />}
         contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 90 }]}
         refreshControl={<RefreshControl refreshing={false} onRefresh={() => void refreshProductReviews()} tintColor={colors.muted} />}
+        ListHeaderComponent={
+          score > 0 && !nothingToRead ? (
+            <View style={styles.score}>
+              <Txt variant="hero" tabular style={styles.big}>
+                {score.toFixed(1)}
+              </Txt>
+              <View style={styles.words}>
+                <Stars value={score} size={20} />
+                <Txt variant="label" color="muted">
+                  from {count} {count === "1" ? "review" : "reviews"}
+                </Txt>
+              </View>
+            </View>
+          ) : undefined
+        }
         ListEmptyComponent={
           first ? (
             <View accessibilityLabel="Loading reviews" style={styles.loading}>
@@ -61,6 +80,9 @@ export default function ProductReviewsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { flexGrow: 1, width: "100%", maxWidth: 720, alignSelf: "center" },
+  content: { flexGrow: 1, gap: 32, paddingTop: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
+  score: { flexDirection: "row", alignItems: "center", gap: 16 },
+  big: { fontSize: 64, lineHeight: 70 },
+  words: { gap: 6 },
   loading: { gap: 14, paddingTop: 12 },
 });

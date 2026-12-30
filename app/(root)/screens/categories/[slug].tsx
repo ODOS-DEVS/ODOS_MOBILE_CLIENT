@@ -1,11 +1,12 @@
 import { FilterBar } from "@/components/catalog/FilterBar";
-import { PageIntro } from "@/components/catalog/PageIntro";
+import { PageBar, PageIntro } from "@/components/catalog/PageIntro";
 import { ProductList } from "@/components/catalog/ProductList";
 import { ProductShelf } from "@/components/home/ProductForms";
-import { Chip, ChipRow, IconButton, Media, ScreenHeader, SectionHeader } from "@/components/ui";
-import { radius } from "@/constants/theme";
+import { Chip, ChipRow, IconButton, SectionHeader } from "@/components/ui";
+import { clothFor } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
-import { useCatalogCategories, useCatalogProducts } from "@/hooks/useCatalog";
+import { useCatalogProducts } from "@/hooks/useCatalog";
+import { useAisles } from "@/hooks/useStockedCategories";
 import { useInfiniteCatalogProducts } from "@/hooks/useInfiniteCatalogProducts";
 import { countWords, showWords, useFilteredProducts, useFilterStores } from "@/hooks/useProductFilters";
 import { useResponsive } from "@/styles/responsive";
@@ -20,15 +21,18 @@ const NEW_IN = 8;
 export default function CategoryScreen() {
   const params = useLocalSearchParams<{ slug: string; title?: string; image?: string; subcategory?: string }>();
   const { colors } = useTheme();
-  const { width, horizontalPadding: pad } = useResponsive();
-  const { categories } = useCatalogCategories();
+  const { horizontalPadding: pad } = useResponsive();
+  const { aisles, empty } = useAisles();
   const { stores, freeStores } = useFilterStores();
   const [type, setType] = useState<string | undefined>(params.subcategory || undefined);
   const [filters, setFilters] = useState<ProductFilters>({});
 
-  const category = categories.find(({ slug }) => slug === params.slug);
+  // The same cloth and photo as its tile on the wall.
+  const place = aisles.findIndex(({ slug }) => slug === params.slug);
+  const category = place < 0 ? empty.find(({ slug }) => slug === params.slug) : aisles[place];
+  const cloth = clothFor(params.slug, place < 0 ? undefined : place);
   const title = category?.title ?? params.title ?? "Category";
-  const photo = category?.imageUrl ?? params.image;
+  const photo = category?.imageUrl ?? aisles[place]?.productPhoto ?? params.image;
   const types = category?.subcategories ?? [];
   const everything = needsEverything(filters);
 
@@ -49,9 +53,9 @@ export default function CategoryScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader
-        title={title}
-        actions={<IconButton icon="search" label="Search" onPress={() => router.push("/(root)/screens/search")} />}
+      <PageBar
+        cloth={cloth}
+        actions={<IconButton icon="search" variant="soft" label="Search" onPress={() => router.push("/(root)/screens/search")} />}
       />
       <ProductList
         {...pages}
@@ -86,12 +90,7 @@ export default function CategoryScreen() {
         }
         header={
           <>
-            {photo ? (
-              <View style={{ paddingHorizontal: pad, paddingTop: 4 }}>
-                <Media source={photo} name={title} width={width - pad * 2} style={styles.photo} />
-              </View>
-            ) : null}
-            {category?.subtitle ? <PageIntro message={category.subtitle} inset={pad} /> : null}
+            <PageIntro title={title} message={category?.subtitle} inset={pad} cloth={cloth} photo={photo} />
             {types.length ? (
               <ChipRow inset={pad} style={styles.types}>
                 <Chip label="All" selected={!type} onPress={() => setType(undefined)} />
@@ -127,7 +126,6 @@ export default function CategoryScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  photo: { aspectRatio: 2, borderRadius: radius.lg, marginBottom: 8 },
   types: { marginBottom: 24 },
   recent: { marginBottom: 36 },
 });

@@ -1,16 +1,21 @@
 import { Txt } from "@/components/ui";
-import { useTheme } from "@/context/ThemeContext";
 import React from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
-/** One part of an order's page: a rule, its name, and what is in it. */
-export function Panel({ title, children, style }: { title: string; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
-  const { colors } = useTheme();
+/** One part of an order's page: its name, how far it is, and what is in it. */
+export function Panel({ title, side, children, style }: { title: string; side?: string; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[styles.panel, { borderTopColor: colors.line }, style]}>
-      <Txt variant="subheading" accessibilityRole="header">
-        {title}
-      </Txt>
+    <View style={[styles.panel, style]}>
+      <View style={styles.head}>
+        <Txt variant="heading" style={styles.label}>
+          {title}
+        </Txt>
+        {side ? (
+          <Txt variant="label" color="muted" tabular accessibilityLiveRegion="polite">
+            {side}
+          </Txt>
+        ) : null}
+      </View>
       {children}
     </View>
   );
@@ -45,7 +50,8 @@ export function Line({
 }
 
 const styles = StyleSheet.create({
-  panel: { borderTopWidth: 1, paddingTop: 20, paddingBottom: 24, gap: 14 },
+  panel: { paddingTop: 30, gap: 16 },
+  head: { flexDirection: "row", alignItems: "baseline", gap: 12 },
   line: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 16 },
   label: { flex: 1 },
   value: { flexShrink: 1, maxWidth: "60%" },

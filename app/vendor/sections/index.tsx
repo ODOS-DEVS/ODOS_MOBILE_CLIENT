@@ -2,7 +2,6 @@ import { Badge, Button, Chip, confirm, EmptyState, ErrorState, IconButton, ListR
 import { SellerScreen, SellerScroll } from "@/components/vendor/SellerScreen";
 import { SellerSection } from "@/components/vendor/SellerSection";
 import { radius } from "@/constants/theme";
-import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { useVendorSession } from "@/hooks/useVendorSession";
@@ -16,7 +15,6 @@ import { StyleSheet, View } from "react-native";
 import Animated, { LinearTransition, useReducedMotion } from "react-native-reanimated";
 
 export default function VendorSectionsScreen() {
-  const { colors } = useTheme();
   const calm = useReducedMotion();
   const { session } = useVendorSession();
   const storeId = useStoreStore((state) => state.storeProfile?.id);
@@ -85,7 +83,7 @@ export default function VendorSectionsScreen() {
   const at = more ? (rows ?? []).findIndex((entry) => entry.id === more.id) : -1;
 
   return (
-    <SellerScreen title="Storefront" requires="products" actions={<IconButton icon="plus" label="New section" onPress={() => setAdding(true)} />}>
+    <SellerScreen title="Storefront" requires="products" actions={<IconButton icon="plus" variant="soft" label="New section" onPress={() => setAdding(true)} />}>
       {sections.error && !rows ? (
         <ErrorState error={sections.error} onRetry={() => void sections.refresh()} />
       ) : (
@@ -98,14 +96,14 @@ export default function VendorSectionsScreen() {
             </View>
           ) : rows.length ? (
             <>
-              <Txt color="muted">Group your products into rows shoppers scroll through on your store page. They show in this order.</Txt>
+              <Txt color="muted">Rows on your store page, in this order.</Txt>
               <View>
                 {rows.map((section) => (
-                  <Animated.View key={section.id} layout={calm ? undefined : LinearTransition.duration(220)} style={[styles.row, { borderBottomColor: colors.line }]}>
+                  <Animated.View key={section.id} layout={calm ? undefined : LinearTransition.duration(220)} style={styles.row}>
                     <Press onPress={() => router.push(`/vendor/sections/${section.id}` as never)} sink={0.99} accessibilityLabel={`${section.title}, ${plural(section.productCount, "product")}${section.isActive ? "" : ", hidden"}. Edit`} style={styles.main}>
                       <Media source={section.coverImageUrl} name={section.title} style={styles.cover} />
                       <View style={styles.words}>
-                        <Txt weight="medium" numberOfLines={2}>
+                        <Txt variant="subheading" numberOfLines={2}>
                           {section.title}
                         </Txt>
                         <Txt variant="small" color={section.productCount ? "muted" : "warning"}>
@@ -155,9 +153,9 @@ export default function VendorSectionsScreen() {
       <Sheet open={more !== null} onClose={() => setMore(null)} title={more?.title ?? "Section"}>
         {more ? (
           <View style={styles.menu}>
-            <ListRow icon="arrow-up" title="Move up" divider disabled={busy || at <= 0} onPress={() => void move(more, -1)} />
-            <ListRow icon="arrow-down" title="Move down" divider disabled={busy || at === (rows?.length ?? 0) - 1} onPress={() => void move(more, 1)} />
-            <ListRow icon={more.isActive ? "eye-off" : "eye"} title={more.isActive ? "Hide from shoppers" : "Show to shoppers"} divider disabled={busy} onPress={() => void show(more)} />
+            <ListRow icon="arrow-up" title="Move up" disabled={busy || at <= 0} onPress={() => void move(more, -1)} />
+            <ListRow icon="arrow-down" title="Move down" disabled={busy || at === (rows?.length ?? 0) - 1} onPress={() => void move(more, 1)} />
+            <ListRow icon={more.isActive ? "eye-off" : "eye"} title={more.isActive ? "Hide from shoppers" : "Show to shoppers"} disabled={busy} onPress={() => void show(more)} />
             <ListRow icon="trash-2" title="Delete" destructive disabled={busy} onPress={() => void remove(more)} />
           </View>
         ) : (
@@ -169,9 +167,9 @@ export default function VendorSectionsScreen() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", borderBottomWidth: 1, paddingVertical: 12 },
+  row: { flexDirection: "row", alignItems: "center", paddingVertical: 8 },
   main: { flex: 1, flexDirection: "row", alignItems: "center", gap: 14, minHeight: 56 },
-  cover: { width: 56, height: 56, borderRadius: radius.md },
+  cover: { width: 76, height: 76, borderRadius: radius.lg },
   words: { flex: 1, minWidth: 0, gap: 2 },
   badge: { flexDirection: "row", marginTop: 2 },
   ideas: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

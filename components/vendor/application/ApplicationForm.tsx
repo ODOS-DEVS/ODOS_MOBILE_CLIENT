@@ -1,29 +1,33 @@
-import { BottomBar, Button, ScreenHeader, Txt, useReducedMotion } from "@/components/ui";
+import { BottomBar, Button, haptic, Notice, ScreenHeader, Txt, useReducedMotion } from "@/components/ui";
 import { BusinessStep, KindStep, LookStep, PlaceStep, StoreStep, VerifyStep } from "@/components/vendor/application/ApplicationSteps";
 import type { StepProps } from "@/components/vendor/application/parts";
 import { WorkStep } from "@/components/vendor/application/WorkStep";
 import { SaveButton, SellerScroll } from "@/components/vendor/SellerScreen";
+import { StepDots } from "@/components/vendor/StepDots";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
+import { useStepBack } from "@/hooks/useStepBack";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { ApiError } from "@/services/apiClient";
 import { getBusinessCategories } from "@/services/sellerApplicationService";
 import { fetchServiceCategories } from "@/services/serviceMarketplaceService";
 import { useVendorStore } from "@/stores/vendorStore";
+import { useResponsive } from "@/styles/responsive";
 import type { VendorApplication } from "@/types/vendor";
-import { applicationForm, draftFrom, missingFrom, newDraft, sells, stepsFor, type ApplicationDraft, type StepId } from "@/utils/sellerApplication";
+import { applicationForm, draftFrom, forgetApplication, keepApplication, keptApplication, missingFrom, newDraft, sells, stepsFor, type ApplicationDraft, type StepId } from "@/utils/sellerApplication";
 import { router } from "expo-router";
-import React, { useEffect, useRef, useState } from "react";
-import { BackHandler, StyleSheet, View } from "react-native";
-import Animated, { FadeInRight, FadeInLeft, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import React, { useEffect, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import Animated, { FadeInRight, FadeInLeft } from "react-native-reanimated";
 
 /** The application a page at a time, so no page asks for more than a phone screen holds. */
 export function ApplicationForm({ previous }: { previous: VendorApplication | null }) {
   const { colors } = useTheme();
   const calm = useReducedMotion();
+  const { horizontalPadding } = useResponsive();
   const { refreshCurrentUser } = useAuth();
   const { session, user } = useVendorSession();
   const { showSuccessToast, showErrorToast, showInfoToast } = useToast();
@@ -33,8 +37,9 @@ export function ApplicationForm({ previous }: { previous: VendorApplication | nu
   const trades = useSellerQuery("service-categories", fetchServiceCategories);
 
   const [start] = useState(() => (previous ? draftFrom(previous) : newDraft(user?.phone_number)));
-  const [draft, setDraft] = useState<ApplicationDraft>(start);
-  const [stepId, setStepId] = useState<StepId>("kind");
+  const [kept] = useState(() => (user?.id ? keptApplication(user.id) : null));
+  const [draft, setDraft] = useState<ApplicationDraft>(() => (kept ? { ...start, ...kept.answers } : start));
+  const [stepId, setStepId] = useState<StepId>(kept?.step ?? "kind");
   const [back, setBack] = useState(false);
   const [tried, setTried] = useState<Set<StepId>>(new Set());
   const [sending, setSending] = useState(false);
@@ -49,11 +54,22 @@ export function ApplicationForm({ previous }: { previous: VendorApplication | nu
   const step = steps[at];
   const last = at === steps.length - 1;
   const missing = missingFrom(shown);
-  useUnsavedGuard(draft !== start && !sent, "Your application hasn’t been sent, and your answers will be lost.");
+  const userId = user?.id;
+  // Written a moment after the typing stops, so it can be picked up again another day.
+  useEffect(() => {
+    if (!userId || sent || (draft === start && stepId === "kind")) return;
+    const wait = setTimeout(() => keepApplication(userId, stepId, draft), 300);
+    return () => clearTimeout(wait);
+  }, [draft, sent, start, stepId, userId]);
+  // Only what isn't kept on the phone can be lost by leaving.
+  const unkept = Boolean(draft.certificate || draft.logo?.file || draft.banner?.file || draft.shopPhoto?.file || draft.portfolio.some((photo) => photo.file) || draft.ghanaCard !== start.ghanaCard || draft.address !== start.address);
+  useUnsavedGuard(unkept && !sent, "Your answers are kept on this phone, but you’ll need to add your address, photos, certificate and Ghana Card number again.");
 
   useEffect(() => {
-    if (sent) router.replace("/vendor/application-status" as never);
-  }, [sent]);
+    if (!sent) return;
+    if (userId) forgetApplication(userId);
+    router.replace("/vendor/application-status" as never);
+  }, [sent, userId]);
 
   const go = (id: StepId, backwards: boolean) => {
     setBack(backwards);
@@ -64,21 +80,11 @@ export function ApplicationForm({ previous }: { previous: VendorApplication | nu
     else if (router.canGoBack()) router.back();
     else router.replace("/(root)/(tabs)/profile" as never);
   };
-  const latestBack = useRef(goBack);
-  useEffect(() => {
-    latestBack.current = goBack;
-  });
-  useEffect(() => {
-    if (at === 0) return;
-    const press = BackHandler.addEventListener("hardwareBackPress", () => {
-      latestBack.current();
-      return true;
-    });
-    return () => press.remove();
-  }, [at]);
+  useStepBack(at > 0, goBack);
 
   const next = () => {
     if (missing.some((entry) => entry.step === step.id)) {
+      haptic.warning();
       setTried((now) => new Set(now).add(step.id));
       const count = missing.filter((entry) => entry.step === step.id).length;
       showErrorToast(count === 1 ? "One thing on this page still needs an answer." : `${count} things on this page still need an answer.`);
@@ -118,16 +124,14 @@ export function ApplicationForm({ previous }: { previous: VendorApplication | nu
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
       <ScreenHeader title={previous ? "Apply again" : "Sell on ODOS"} onBack={goBack} />
-      <Progress part={(at + 1) / steps.length} label={`Step ${at + 1} of ${steps.length}`} />
+      <View style={{ paddingHorizontal: horizontalPadding }}>
+        <StepDots at={at} of={steps.length} />
+      </View>
       <View style={styles.fill}>
         <SellerScroll key={step.id} gap={20}>
           <Animated.View entering={calm ? undefined : (back ? FadeInLeft : FadeInRight).duration(220)} style={styles.step}>
-            <View style={styles.title}>
-              <Txt variant="small" color="muted">{`Step ${at + 1} of ${steps.length}`}</Txt>
-              <Txt variant="title" accessibilityRole="header">
-                {step.title}
-              </Txt>
-            </View>
+            <Txt variant="title">{step.title}</Txt>
+            {kept && step.id === kept.step && !unkept ? <Notice message="Welcome back. We kept your answers, but not your address, Ghana Card number or photos, so add those again." /> : null}
             {step.id === "kind" ? <KindStep {...props} servicesOpen={trades.data?.length !== 0} /> : null}
             {step.id === "business" ? <BusinessStep {...props} categories={categories} /> : null}
             {step.id === "store" ? <StoreStep {...props} /> : null}
@@ -158,21 +162,7 @@ export function ApplicationForm({ previous }: { previous: VendorApplication | nu
   );
 }
 
-function Progress({ part, label }: { part: number; label: string }) {
-  const { colors } = useTheme();
-  const calm = useReducedMotion();
-  const fill = useAnimatedStyle(() => ({ width: withTiming(`${part * 100}%`, { duration: calm ? 0 : 260 }) }), [calm, part]);
-  return (
-    <View accessibilityRole="progressbar" accessibilityLabel={label} style={[styles.track, { backgroundColor: colors.line }]}>
-      <Animated.View style={[styles.bar, { backgroundColor: colors.accent }, fill]} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   step: { gap: 20, paddingTop: 8 },
-  title: { gap: 4 },
-  track: { height: 3 },
-  bar: { height: 3 },
 });

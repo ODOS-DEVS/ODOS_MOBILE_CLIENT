@@ -26,11 +26,11 @@ export function CounterSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title="Your price"
+      title="Name your price"
       description={title}
-      footer={<Button full size="lg" variant="accent" label="Send counteroffer" loading={isSending} disabled={!offer} onPress={() => offer && onSend(offer)} />}
+      footer={<Button full size="lg" variant="accent" label="Send my price" loading={isSending} disabled={!offer} onPress={() => offer && onSend(offer)} />}
     >
-      <OfferFields draft={draft} onChange={setDraft} listed={listed} />
+      <OfferFields draft={draft} onChange={setDraft} listed={listed} showIdeas />
     </Sheet>
   );
 }

@@ -24,7 +24,7 @@ export function PickProductRow({
 }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.wrap, { borderBottomColor: colors.line }]}>
+    <View>
       <Press
         onPress={onToggle}
         disabled={locked}
@@ -34,10 +34,10 @@ export function PickProductRow({
         accessibilityLabel={`${product.name}, ${formatMoney(product.price)}${badge ? `, ${badge.label}` : ""}`}
         style={styles.row}
       >
-        <Icon name={picked ? "circle-check" : "circle"} size={22} color={picked ? colors.accentInk : locked ? colors.line : colors.muted} />
+        <Icon name={picked ? "circle-check" : "circle"} size={26} color={picked ? colors.accentInk : locked ? colors.line : colors.muted} />
         <Media source={product.imageUrl} name={product.name} style={styles.photo} />
         <View style={styles.words}>
-          <Txt weight="medium" numberOfLines={2}>
+          <Txt weight="semibold" numberOfLines={2}>
             {product.name}
           </Txt>
           <Txt variant="small" color="muted" tabular>
@@ -56,9 +56,8 @@ export function PickProductRow({
 }
 
 const styles = StyleSheet.create({
-  wrap: { borderBottomWidth: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 72, paddingVertical: 10 },
-  photo: { width: 48, height: 48, borderRadius: radius.md },
+  photo: { width: 60, height: 60, borderRadius: radius.md },
   words: { flex: 1, minWidth: 0, gap: 2 },
   badge: { alignItems: "flex-start", paddingTop: 4 },
 });

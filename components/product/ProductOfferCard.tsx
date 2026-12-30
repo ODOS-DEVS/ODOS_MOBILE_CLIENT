@@ -1,63 +1,59 @@
 import { openNegotiation } from "@/components/negotiation/MakeOfferSheet";
 import type { ProductOffer } from "@/components/product/useProductOffer";
-import { Button, formatMoney, Icon, Txt } from "@/components/ui";
-import { radius } from "@/constants/theme";
-import { useTheme } from "@/context/ThemeContext";
+import { formatPrice, Icon, Press, Txt } from "@/components/ui";
+import { cloth, radius } from "@/constants/theme";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
-/** The seller will talk about the price. Shows where that talk has got to. */
+/** The seller will talk about the price. The whole panel opens that talk, wherever it has got to. */
 export function ProductOfferCard({ offer, note, onMake }: { offer: ProductOffer; note?: string; onMake: () => void }) {
-  const { colors } = useTheme();
   const { agreed, open } = offer;
   const last = open?.latestOffer;
   const myTurn = open?.awaiting === "customer";
+  const look = agreed ? cloth.leaf : cloth.maize;
 
-  const [title, message, label, act] = agreed
+  const [title, message, act] = agreed
     ? [
-        `You agreed ${formatMoney(agreed.unitPrice)} each`,
-        `It covers ${agreed.quantity === 1 ? "one" : `up to ${agreed.quantity}`} and only you can use it. It's applied when you add this to your cart.`,
-        "See the agreement",
+        "You have a deal",
+        `${agreed.quantity === 1 ? "For one" : `For up to ${agreed.quantity}`}, and only for you. It's used when you add this to your cart.`,
         () => openNegotiation(agreed.negotiationId),
       ]
     : open
       ? [
-          myTurn && last ? `The seller offers ${formatMoney(last.unitPrice)} each` : last ? `You offered ${formatMoney(last.unitPrice)} each` : "Your offer is open",
-          myTurn ? "Accept it, or come back with your own price." : "Waiting on the seller. We'll tell you when they answer.",
-          myTurn ? "Answer the seller" : "See your offer",
+          myTurn ? "The seller answered" : "You made an offer",
+          myTurn ? "Take it, or come back with your own price." : "We'll tell you when the seller answers.",
           () => openNegotiation(open.id),
         ]
-      : [
-          "This seller accepts offers",
-          "Propose your own price. If the seller agrees you can check out at that price, and only you can use it.",
-          "Make an offer",
-          onMake,
-        ];
+      : ["Name your price", note ? `The seller says: ${note}` : "This seller takes offers. If they say yes, the price is yours alone.", onMake];
+  const amount = agreed?.unitPrice ?? last?.unitPrice;
+  const ink = { color: look.ink };
 
   return (
-    <View style={[styles.card, { backgroundColor: agreed ? colors.successSoft : colors.accentSoft }]}>
-      <View style={styles.head}>
-        <Icon name="handshake" size={22} color={agreed ? colors.success : colors.accentInk} />
-        <Txt weight="semibold" style={styles.title}>
+    <Press sink={0.98} onPress={act} accessibilityLabel={[title, amount ? `${formatPrice(amount)} each` : "", message].filter(Boolean).join(". ")} style={[styles.panel, { backgroundColor: look.fill }]}>
+      <View style={styles.words}>
+        <Txt variant="heading" accessibilityRole="text" style={ink}>
           {title}
         </Txt>
-      </View>
-      <Txt variant="label" weight="regular">
-        {message}
-      </Txt>
-      {note && !agreed && !open ? (
-        <Txt variant="label" weight="regular" color="muted">
-          Seller says: {note}
+        <Txt variant="small" style={ink}>
+          {message}
         </Txt>
-      ) : null}
-      <Button label={label} variant="outline" onPress={act} style={styles.button} />
-    </View>
+      </View>
+      <View style={[styles.tag, { backgroundColor: look.soft }]}>
+        {amount ? (
+          <Txt variant="subheading" weight="extrabold" tabular maxFontSizeMultiplier={1.3} style={{ color: agreed ? cloth.leaf.ink : look.ink }}>
+            {formatPrice(amount)}
+          </Txt>
+        ) : (
+          <Icon name="handshake" size={26} color={look.ink} />
+        )}
+      </View>
+    </Press>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.lg, padding: 16, gap: 8 },
-  head: { flexDirection: "row", alignItems: "center", gap: 10 },
-  title: { flex: 1 },
-  button: { alignSelf: "flex-start", marginTop: 4 },
+  panel: { flexDirection: "row", alignItems: "center", gap: 14, borderRadius: radius.xl, borderCurve: "continuous", padding: 20, overflow: "hidden" },
+  words: { flex: 1, minWidth: 0, gap: 4 },
+  // A price tag hung a little crooked, as in a market.
+  tag: { minWidth: 58, minHeight: 58, alignItems: "center", justifyContent: "center", borderRadius: radius.md, paddingHorizontal: 12, transform: [{ rotate: "6deg" }] },
 });

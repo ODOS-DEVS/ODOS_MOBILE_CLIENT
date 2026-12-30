@@ -226,6 +226,18 @@ export function useOrder(orderId?: string) {
       change((t, id) => ordersService.createReturn(t, id, payload), () => void load()),
     [change, load],
   );
+  const setReceiver = useCallback(
+    (name: string | null) => change((t, id) => ordersService.setReceiver(t, id, name), accept),
+    [accept, change],
+  );
+  const setLocation = useCallback(
+    (place: { latitude: number; longitude: number }) => change((t, id) => ordersService.setLocation(t, id, place), accept),
+    [accept, change],
+  );
+  const getNewCode = useCallback(
+    (packageId: string) => change((t, id) => ordersService.newCode(t, id, packageId), accept),
+    [accept, change],
+  );
   const removeOrder = useCallback(() => change((t, id) => ordersService.remove(t, id), () => {}), [change]);
 
   return {
@@ -241,6 +253,9 @@ export function useOrder(orderId?: string) {
     rateDelivery,
     cancelOrder,
     createReturn,
+    setReceiver,
+    setLocation,
+    getNewCode,
     removeOrder,
   };
 }

@@ -1,19 +1,21 @@
 import { BirthDateField } from "@/components/account/BirthDateField";
 import { ProfilePhoto } from "@/components/account/ProfilePhoto";
-import { SettingsSection } from "@/components/account/SettingsPage";
+import KeyboardAwareScrollView from "@/components/layout/KeyboardAwareScrollView";
 import PhoneVerificationField from "@/components/profile/PhoneVerificationField";
-import { Button, Chip, haptic, Notice, TextField, Txt } from "@/components/ui";
+import { BottomBar, Button, Chip, haptic, Notice, TextField, Txt } from "@/components/ui";
 import { RegionCityFields } from "@/components/vendor/RegionCityFields";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { usePhoneVerification } from "@/hooks/usePhoneVerification";
 import type { AuthFieldErrors, AuthUser, ProfileUpdatePayload } from "@/types/auth";
+import { useResponsive } from "@/styles/responsive";
 import { formatBirthDateForApi, parseBirthDateInput } from "@/utils/dateOfBirth";
 import { buildFullName, parseFullName, validateNameParts } from "@/utils/fullName";
 import { matchGhanaRegion } from "@/utils/ghanaLocations";
 import { formatPhoneInput, validateGhanaPhone } from "@/utils/phone";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const GENDERS = [
   { value: "Male", label: "Male" },
@@ -45,6 +47,8 @@ function changesOf(before: Draft, now: Draft): ProfileUpdatePayload {
 export function ProfileForm({ user }: { user: AuthUser }) {
   const { updateProfile, isUpdatingProfile } = useAuth();
   const { showSuccessToast } = useToast();
+  const insets = useSafeAreaInsets();
+  const { horizontalPadding } = useResponsive();
   const [draft, setDraft] = useState(() => draftOf(user));
   const [errors, setErrors] = useState<AuthFieldErrors & { firstName?: string; lastName?: string }>({});
   const change = changesOf(draftOf(user), draft);
@@ -73,10 +77,12 @@ export function ProfileForm({ user }: { user: AuthUser }) {
   };
 
   return (
-    <SettingsSection title="Personal details" description="Your name and contact details, as sellers and delivery riders see them.">
-      <ProfilePhoto user={user} />
-
-      <View>
+    <>
+      <KeyboardAwareScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 40 }]}>
+        <ProfilePhoto user={user} />
+        <Txt variant="title" style={styles.title}>
+          Your details
+        </Txt>
         <TextField
           label="First name"
           value={draft.firstName}
@@ -119,11 +125,14 @@ export function ProfileForm({ user }: { user: AuthUser }) {
           </View>
         </View>
         <RegionCityFields region={draft.region} city={draft.city} onChange={set} errors={errors} />
-      </View>
-
-      <Notice tone="danger" message={errors.general ?? ""} />
-      <Button size="lg" full label="Save changes" disabled={!changed} loading={isUpdatingProfile} onPress={() => void save()} />
-    </SettingsSection>
+        <Notice tone="danger" message={errors.general ?? ""} />
+      </KeyboardAwareScrollView>
+      {changed ? (
+        <BottomBar>
+          <Button size="lg" variant="accent" label="Save changes" loading={isUpdatingProfile} onPress={() => void save()} style={styles.fill} />
+        </BottomBar>
+      ) : null}
+    </>
   );
 }
 
@@ -162,6 +171,9 @@ function PhoneField({ user }: { user: AuthUser }) {
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  content: { paddingTop: 4, width: "100%", maxWidth: 640, alignSelf: "center" },
+  title: { marginBottom: 18 },
   gender: { gap: 8, marginBottom: 16 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

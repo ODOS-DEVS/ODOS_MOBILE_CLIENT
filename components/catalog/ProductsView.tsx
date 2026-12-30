@@ -1,14 +1,15 @@
 import { FilterBar } from "@/components/catalog/FilterBar";
-import { PageIntro } from "@/components/catalog/PageIntro";
+import { PageBar, PageIntro } from "@/components/catalog/PageIntro";
 import { ProductList } from "@/components/catalog/ProductList";
-import { ScreenHeader } from "@/components/ui";
+import { IconButton } from "@/components/ui";
+import { cloth } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useCatalogCategories } from "@/hooks/useCatalog";
 import { useInfiniteCatalogProducts } from "@/hooks/useInfiniteCatalogProducts";
 import { countWords, showWords, useFilteredProducts, useFilterStores } from "@/hooks/useProductFilters";
 import { useResponsive } from "@/styles/responsive";
 import { activeCount, filtersFromRoute, needsEverything, type ProductFilters } from "@/utils/productFilters";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import React, { useMemo, useState } from "react";
 import { View } from "react-native";
 
@@ -46,11 +47,13 @@ export function ProductsView({ preset }: { preset?: "new" | "popular" }) {
     categories.find(({ slug }) => slug === filters.category)?.title ??
     (filters.store ? `Products from ${stores.find(({ id }) => id === filters.store)?.title ?? "this store"}` : undefined) ??
     (tag === "new" ? "New arrivals" : tag === "popular" ? "Popular products" : flashEvent ? "Flash sale" : "All products");
+  // A shelf with a character of its own opens on cloth. A plain list gets straight to the products.
+  const colour = tag === "new" ? cloth.sky : tag === "popular" ? cloth.rose : undefined;
   const waiting = pages.isLoading || (pages.isCollecting && !products.length);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScreenHeader />
+      <PageBar cloth={colour} actions={<IconButton icon="search" variant="soft" label="Search" onPress={() => router.push("/(root)/screens/search")} />} />
       <ProductList
         {...pages}
         products={products}
@@ -69,7 +72,13 @@ export function ProductsView({ preset }: { preset?: "new" | "popular" }) {
         }}
         header={
           <>
-            <PageIntro title={title} message={waiting ? "Looking…" : countWords(products.length, more)} inset={horizontalPadding} />
+            <PageIntro
+              title={title}
+              message={waiting ? "Looking…" : countWords(products.length, more)}
+              inset={horizontalPadding}
+              cloth={colour}
+              photo={colour ? products[0]?.image : undefined}
+            />
             <FilterBar
               filters={filters}
               onChange={setChosen}

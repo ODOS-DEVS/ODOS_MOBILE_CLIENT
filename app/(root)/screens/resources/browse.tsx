@@ -83,8 +83,8 @@ export default function BrowseResourcesScreen() {
               <Txt variant="small" color="muted" tabular accessibilityLiveRegion="polite">
                 {results.data?.total} {results.data?.total === 1 ? "resource" : "resources"}
               </Txt>
-              {items.map((resource, index) => (
-                <ResourceRow key={resource.id} resource={resource} showSummary divider={index < items.length - 1} />
+              {items.map((resource) => (
+                <ResourceRow key={resource.id} resource={resource} showSummary />
               ))}
             </View>
           ) : results.isLoading ? (
@@ -96,8 +96,8 @@ export default function BrowseResourcesScreen() {
           {guides.length ? (
             <View>
               <SectionHeader title="Step by step in the app" style={styles.header} />
-              {guides.map((guide, index) => (
-                <GuideRow key={guide.slug} guide={guide} isRead={isRead(guide.slug)} divider={index < guides.length - 1} />
+              {guides.map((guide) => (
+                <GuideRow key={guide.slug} guide={guide} isRead={isRead(guide.slug)} />
               ))}
             </View>
           ) : null}

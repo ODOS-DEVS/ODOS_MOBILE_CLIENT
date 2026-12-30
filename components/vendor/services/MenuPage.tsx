@@ -3,6 +3,7 @@ import { SellerScreen, SellerScroll, SellerSkeleton } from "@/components/vendor/
 import { SellerSection } from "@/components/vendor/SellerSection";
 import { ExtraSheet, PackageSheet } from "@/components/vendor/services/MenuSheets";
 import { useListing, useListingMenu } from "@/components/vendor/services/useListing";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useVendorSession } from "@/hooks/useVendorSession";
@@ -104,10 +105,12 @@ export function MenuPage({ serviceId }: { serviceId: string }) {
 function MenuRow({ name, price, note, lines = [], off, onEdit, onRemove }: { name: string; price: number; note: string; lines?: string[]; off: boolean; onEdit: () => void; onRemove: () => void }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.row, { borderBottomColor: colors.line }]}>
+    <View style={[styles.row, { backgroundColor: colors.surfaceMuted }]}>
       <Press sink={0.99} onPress={onEdit} accessibilityLabel={[name, formatMoney(price), note, off ? "Not offered" : null].filter(Boolean).join(", ")} accessibilityHint="Opens it to change" style={styles.words}>
         <Txt weight="semibold">{name}</Txt>
-        <Txt tabular>{formatMoney(price)}</Txt>
+        <Txt variant="heading" accessibilityRole="none" weight="extrabold" tabular>
+          {formatMoney(price)}
+        </Txt>
         {note ? (
           <Txt variant="small" color="muted">
             {note}
@@ -131,7 +134,7 @@ function MenuRow({ name, price, note, lines = [], off, onEdit, onRemove }: { nam
 
 const styles = StyleSheet.create({
   start: { alignSelf: "flex-start" },
-  row: { flexDirection: "row", alignItems: "flex-start", paddingVertical: 14, borderBottomWidth: 1 },
+  row: { flexDirection: "row", alignItems: "flex-start", borderRadius: radius.lg, borderCurve: "continuous", padding: 16, paddingRight: 6, marginBottom: 10 },
   words: { flex: 1, minWidth: 0, gap: 2 },
   line: { flexDirection: "row", alignItems: "center", gap: 6 },
 });

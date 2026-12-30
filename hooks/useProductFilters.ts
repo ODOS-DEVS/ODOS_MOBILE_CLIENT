@@ -24,7 +24,8 @@ export function useFilteredProducts(products: CatalogProductItem[], filters: Pro
 /** "24 products", or "More than 20 products" while only some have been fetched. */
 export function countWords(count: number, more = false) {
   if (more && count > 0) return `More than ${count} products`;
+  if (!count) return "Nothing yet";
   return `${count} ${count === 1 ? "product" : "products"}`;
 }
 
-export const showWords = (count: number, more = false) => (more || !count ? "Show products" : `Show ${countWords(count)}`);
+export const showWords = (count: number, more = false) => (more ? "Show products" : count ? `Show ${countWords(count)}` : "Nothing matches yet");

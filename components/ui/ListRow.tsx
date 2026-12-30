@@ -114,11 +114,13 @@ export function ToggleRow({
   );
 }
 
-/** Holds rows that belong together. */
-export function RowGroup({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+/** Holds rows that belong together. `soft` is a quiet fill in place of the outline. */
+export function RowGroup({ children, soft = false, style }: { children: React.ReactNode; soft?: boolean; style?: StyleProp<ViewStyle> }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.line }, style]}>{children}</View>
+    <View style={[styles.group, soft ? { backgroundColor: colors.surfaceMuted, borderWidth: 0 } : { backgroundColor: colors.surface, borderColor: colors.line }, style]}>
+      {children}
+    </View>
   );
 }
 

@@ -60,7 +60,7 @@ export function SuggestionForm({
 
   if (state === "sent") {
     return (
-      <View style={[styles.wrap, { borderTopColor: colors.line }]} accessibilityLiveRegion="polite">
+      <View style={styles.wrap} accessibilityLiveRegion="polite">
         <View style={styles.done}>
           <Icon name="circle-check" size={22} color={colors.success} />
           <Txt variant="heading">Thanks, we&apos;ve got it</Txt>
@@ -74,7 +74,7 @@ export function SuggestionForm({
   }
 
   return (
-    <View style={[styles.wrap, { borderTopColor: colors.line }]}>
+    <View style={styles.wrap}>
       <View style={styles.intro}>
         <Txt variant="heading">{heading}</Txt>
         <Txt color="muted">{description}</Txt>
@@ -103,7 +103,7 @@ export function SuggestionForm({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 16, paddingTop: 28, borderTopWidth: 1 },
+  wrap: { gap: 16, paddingTop: 4 },
   intro: { gap: 6 },
   done: { flexDirection: "row", alignItems: "center", gap: 10 },
   who: { gap: 10 },

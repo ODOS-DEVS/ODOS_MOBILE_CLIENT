@@ -1,10 +1,11 @@
-import { Button, duration, ease, formatMoney, Icon, IconButton, Txt, useReducedMotion } from "@/components/ui";
+import { Button, duration, ease, formatMoney, haptic, Icon, IconButton, Press, Txt, useReducedMotion } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
+import { useVendorOrderActions } from "@/hooks/useVendorOrderActions";
 import { useVendorOrdersStore } from "@/stores/vendorOrdersStore";
 import { shopReceives } from "@/utils/shopPayout";
 import type { VendorOrderAlertPayload } from "@/utils/vendorOrderAlertBus";
-import { lineOptions } from "@/utils/vendorOrderFulfillment";
+import { lineOptions, READY_IN_CHOICES } from "@/utils/vendorOrderFulfillment";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Animated, Modal, Pressable, StyleSheet, View } from "react-native";
@@ -24,6 +25,7 @@ export default function VendorOrderAlertOverlay({
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { advance } = useVendorOrderActions();
   const reduced = useReducedMotion();
   const order = useVendorOrdersStore((state) => (alert ? state.byId[alert.orderId] : undefined));
   const [shown] = useState(() => new Animated.Value(0));
@@ -133,6 +135,33 @@ export default function VendorOrderAlertOverlay({
           {receives === null ? `${formatMoney(alert.totalAmount)} of goods` : `${formatMoney(receives)} to you`}
         </Txt>
 
+        {order && order.status === "pending" && order.cancellationStatus !== "requested" ? (
+          <View style={styles.ready}>
+            <Txt variant="label">Accept it, ready in</Txt>
+            <View style={styles.times}>
+              {READY_IN_CHOICES.map(({ minutes, label }) => (
+                <Press
+                  key={minutes}
+                  accessibilityLabel={`Accept, ready in ${label}`}
+                  onPress={() => {
+                    haptic.press();
+                    onDismiss();
+                    void advance(order, minutes);
+                  }}
+                  style={[styles.time, { backgroundColor: colors.accent }]}
+                >
+                  <Txt variant="subheading" color="accentForeground" tabular maxFontSizeMultiplier={1.3}>
+                    {label.split(" ")[0]}
+                  </Txt>
+                  <Txt variant="caption" color="accentForeground" maxFontSizeMultiplier={1.2}>
+                    {label.split(" ")[1]}
+                  </Txt>
+                </Press>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
         <View style={styles.actions}>
           <Button
             label="Got it"
@@ -144,7 +173,7 @@ export default function VendorOrderAlertOverlay({
             }}
             style={styles.quiet}
           />
-          <Button label="Open order" variant="accent" onPress={open} style={styles.main} />
+          <Button label="Open order" onPress={open} style={styles.main} />
         </View>
       </Animated.View>
     </Modal>
@@ -168,6 +197,9 @@ const styles = StyleSheet.create({
   bell: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   words: { flex: 1, minWidth: 0 },
   lines: { gap: 4 },
+  ready: { gap: 8 },
+  times: { flexDirection: "row", gap: 8 },
+  time: { flex: 1, minHeight: 60, borderRadius: radius.md, borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
   actions: { flexDirection: "row", gap: 10 },
   quiet: { flex: 1 },
   main: { flex: 1.6 },

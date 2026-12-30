@@ -14,7 +14,7 @@ export function CtaPanel({ cta, heading = "Ready to try it?" }: { cta: ResolvedC
   const href = open ? cta.href : cta.action.href;
   if (!canOpenLink(href)) return null;
   return (
-    <View style={[styles.panel, { borderColor: colors.line, backgroundColor: colors.surface }]}>
+    <View style={[styles.panel, { backgroundColor: colors.surfaceMuted }]}>
       <Txt variant="subheading">{open ? heading : cta.label}</Txt>
       {open ? null : (
         <View style={styles.reason}>
@@ -72,7 +72,7 @@ export function FeedbackPanel({
 }
 
 const styles = StyleSheet.create({
-  panel: { gap: 10, padding: 16, borderWidth: 1, borderRadius: radius.lg },
+  panel: { gap: 10, padding: 18, borderRadius: radius.lg },
   reason: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
   fill: { flex: 1 },
   button: { alignSelf: "flex-start", marginTop: 2 },

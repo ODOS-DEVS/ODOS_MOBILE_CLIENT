@@ -1,4 +1,5 @@
 import { EmptyState, formatMoney, Icon, SectionHeader, ShowMoreButton, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { WalletTransaction } from "@/types/order";
 import { onDayAt } from "@/utils/orderDates";
@@ -13,33 +14,28 @@ export function WalletActivity({ transactions }: { transactions: WalletTransacti
   const { colors } = useTheme();
   const [shown, setShown] = useState(PAGE);
   return (
-    <View style={styles.section}>
-      <SectionHeader title="Recent activity" />
+    <View>
+      <SectionHeader title="In and out" />
       {transactions.length === 0 ? (
-        <EmptyState compact icon="receipt" title="Nothing yet" message="Your top-ups, payments and refunds will show here." />
+        <EmptyState compact icon="receipt" title="Nothing yet" message="Money you add, spend or get back shows here." />
       ) : (
-        <View>
-          {transactions.slice(0, shown).map((entry, index) => {
+        <View style={styles.rows}>
+          {transactions.slice(0, shown).map((entry) => {
             const credit = entry.amount >= 0;
             const tag = walletKindTag(entry.kind);
             return (
-              <View key={entry.id} style={[styles.row, index ? { borderTopWidth: 1, borderTopColor: colors.line } : null]}>
+              <View key={entry.id} style={styles.row}>
                 <View style={[styles.mark, { backgroundColor: credit ? colors.successSoft : colors.surfaceMuted }]}>
-                  <Icon name={credit ? "arrow-down-left" : "arrow-up-right"} size={16} color={credit ? colors.success : colors.muted} />
+                  <Icon name={credit ? "arrow-down-left" : "arrow-up-right"} size={20} strokeWidth={2.4} color={credit ? colors.success : colors.foreground} />
                 </View>
                 <View style={styles.words}>
                   <Txt variant="label">{entry.title}</Txt>
-                  {tag ? (
-                    <Txt variant="small" color="muted">
-                      {tag}
-                    </Txt>
-                  ) : null}
                   <Txt variant="small" color="muted">
-                    {onDayAt(entry.created_at)}
+                    {[tag, onDayAt(entry.created_at)].filter(Boolean).join(", ")}
                   </Txt>
                 </View>
                 <Txt
-                  variant="label"
+                  weight="bold"
                   tabular
                   color={credit ? "success" : "foreground"}
                   accessibilityLabel={`${credit ? "In" : "Out"}, ${formatMoney(Math.abs(entry.amount))}`}
@@ -58,8 +54,8 @@ export function WalletActivity({ transactions }: { transactions: WalletTransacti
 }
 
 const styles = StyleSheet.create({
-  section: { gap: 10 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
-  mark: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
+  rows: { gap: 18 },
+  row: { flexDirection: "row", alignItems: "center", gap: 14 },
+  mark: { width: 48, height: 48, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
   words: { flex: 1, minWidth: 0, gap: 1 },
 });

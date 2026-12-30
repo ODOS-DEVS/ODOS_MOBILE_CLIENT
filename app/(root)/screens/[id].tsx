@@ -1,18 +1,18 @@
+import { useDotFlight } from "@/components/brand/DotFlight";
 import { FlashSaleCountdown } from "@/components/deals/FlashSaleCountdown";
 import ProductImageGalleryModal from "@/components/media/ProductImageGalleryModal";
-import MakeOfferSheet from "@/components/negotiation/MakeOfferSheet";
+import MakeOfferSheet, { openNegotiation } from "@/components/negotiation/MakeOfferSheet";
 import { BuyBar } from "@/components/product/BuyBar";
 import { PriceAlert } from "@/components/product/PriceAlert";
-import ProductGallery from "@/components/product/ProductGallery";
-import { ProductHeader } from "@/components/product/ProductHeader";
+import ProductGallery, { galleryHeight } from "@/components/product/ProductGallery";
+import { PRODUCT_HEADER, ProductHeader } from "@/components/product/ProductHeader";
 import { ProductOfferCard } from "@/components/product/ProductOfferCard";
 import { ColourOptions, SizeOptions } from "@/components/product/ProductOptions";
 import { ProductRail } from "@/components/product/ProductRail";
 import { ProductReviews } from "@/components/product/ProductReviews";
-import { ProductSeller, SellerLine } from "@/components/product/ProductSeller";
+import { DeliveryFrom, ProductSeller } from "@/components/product/ProductSeller";
 import { ProductDescription, ProductSpecs } from "@/components/product/ProductWords";
 import { useBottomChrome } from "@/components/product/useBottomChrome";
-import { useFlyToCart } from "@/components/product/useFlyToCart";
 import { useProductOffer } from "@/components/product/useProductOffer";
 import { ReportLink } from "@/components/safety";
 import {
@@ -26,24 +26,26 @@ import {
   Price,
   QuantityStepper,
   Rating,
-  Rule,
   ScreenHeader,
   Skeleton,
   Txt,
 } from "@/components/ui";
 import { useAnimatedValue } from "@/components/ui/motion";
+import { radius } from "@/constants/theme";
 import { useCart } from "@/context/CartContext";
 import { useProfile } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useCatalogProduct, type CatalogProductItem } from "@/hooks/useCatalog";
 import { useStore } from "@/hooks/useCommerce";
+import { useDeliveryPriceFrom } from "@/hooks/useDeliveryQuote";
 import { useForYouRecommendations, useSimilarProducts } from "@/hooks/useRecommendations";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { BEHAVIOR_EVENT_TYPES, trackBehaviorEvent } from "@/services/behaviorTracking";
 import { useResponsive } from "@/styles/responsive";
-import { addLine, maxQuantity, MAX_LINE_QUANTITY, roundMoney, type CartLineInput } from "@/utils/cartLines";
+import { maxQuantity, MAX_LINE_QUANTITY, roundMoney, type CartLineInput } from "@/utils/cartLines";
 import { getSecondsRemaining } from "@/utils/countdown";
+import { pinOf } from "@/utils/delivery";
 import { CachedFetchError } from "@/utils/fetchCache";
 import { resolveApiMediaUrl, resolveImageSource } from "@/utils/media";
 import { productImages } from "@/utils/productImages";
@@ -51,7 +53,7 @@ import { shareProduct } from "@/utils/shareCatalog";
 import { cleanOptions, initialOption, missingChoice } from "@/utils/variantChoice";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
+import { Animated, StyleSheet, useWindowDimensions, View, type ScrollViewInstance, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type Params = {
@@ -66,6 +68,8 @@ type Params = {
 };
 
 const LOW_STOCK = 5;
+/** How far the panel rises over the photo. */
+const OVERLAP = 30;
 const positive = (value?: string) => (Number(value) > 0 ? Number(value) : undefined);
 
 export default function ProductScreen() {
@@ -124,13 +128,12 @@ function ProductPage({ onRetry }: { onRetry: () => void }) {
 function ProductLoading() {
   const { colors } = useTheme();
   const { width, height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   return (
     <View accessibilityLabel="Loading product" style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Skeleton width={width} height={insets.top + Math.min(width, height * 0.5)} />
-      <View style={styles.loading}>
-        <Skeleton width="80%" height={26} />
-        <Skeleton width="40%" height={26} />
+      <Skeleton width={width} height={galleryHeight(width, height)} />
+      <View style={[styles.panel, styles.loading, { backgroundColor: colors.background }]}>
+        <Skeleton width="45%" height={38} />
+        <Skeleton width="85%" height={26} />
         <Skeleton height={90} />
       </View>
     </View>
@@ -150,6 +153,8 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
   const similar = useSimilarProducts({ productId: product.id, limit: 8 });
   const forYou = useForYouRecommendations({ limit: 12 });
 
+  const { throwToCart } = useDotFlight();
+  const addRef = useRef<ViewInstance>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const optionsAt = useRef(0);
   const scrollY = useAnimatedValue(0);
@@ -173,9 +178,10 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
   const missing = isLoading ? null : missingChoice({ sizes, colors: colours }, size, color);
 
   const images = useMemo(() => productImages(product), [product]);
-  const { root: screenRef, from: addRef, cart: cartRef, bump, fly, overlay } = useFlyToCart(images[0], title);
   const offer = useProductOffer(product.id, size, color, Boolean(product.isNegotiable));
   const agreed = offer.agreed;
+  const deliveryFrom = useDeliveryPriceFrom(product.storeId ?? undefined, pinOf(selectedAddress));
+  const photoHeight = galleryHeight(width, height);
 
   const line: CartLineInput = {
     id: product.id,
@@ -236,7 +242,7 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
   const showOptions = () => {
     haptic.warning();
     setShowMissing(true);
-    scroll.current?.scrollTo({ y: Math.max(0, optionsAt.current - insets.top - 80), animated: true });
+    scroll.current?.scrollTo({ y: Math.max(0, optionsAt.current - insets.top - PRODUCT_HEADER - 16), animated: true });
   };
 
   const add = () => {
@@ -251,7 +257,7 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
       );
       return;
     }
-    void fly(() => void addItemsToCart([{ ...line, quantity: count }]));
+    throwToCart(addRef.current, () => void addItemsToCart([{ ...line, quantity: count }]));
   };
 
   const buyNow = () => {
@@ -272,7 +278,9 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
     });
   };
 
+  const talk = offer.agreed?.negotiationId ?? offer.open?.id;
   const makeOffer = () => {
+    if (talk) return openNegotiation(talk);
     if (missing) return showOptions();
     if (requireAuth({ title: "Log in to make an offer", message: "The seller answers you by name, so offers need an account." })) setIsOffering(true);
   };
@@ -281,15 +289,13 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
   const others = forYou.products.filter((item) => item.id !== product.id && !similar.products.some((near) => near.id === item.id)).slice(0, 8);
 
   return (
-    <View ref={screenRef} collapsable={false} style={[styles.screen, { backgroundColor: colors.background }]}>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ProductHeader
         title={title}
         scrollY={scrollY}
-        solidAt={Math.min(width, height * 0.5) - 40}
+        solidAt={photoHeight - insets.top - PRODUCT_HEADER - 24}
         wishlistProduct={{ ...product, title, reviews: product.reviews }}
         onShare={() => void shareProduct({ id: product.id, title, price, storeName: store?.title }).catch(() => undefined)}
-        cartRef={cartRef}
-        cartScale={bump}
       />
       <Animated.ScrollView
         ref={scroll}
@@ -297,98 +303,88 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
         contentContainerStyle={styles.content}
       >
-        <ProductGallery
-          images={images}
-          title={title}
-          activeIndex={Math.min(photo, Math.max(0, images.length - 1))}
-          onActiveIndexChange={setPhoto}
-          onPressImage={() => setIsGalleryOpen(true)}
-          idPrefix={`product-${product.id}`}
-          horizontalPadding={horizontalPadding}
-          topInset={insets.top}
-        />
+        <View>
+          <ProductGallery
+            images={images}
+            title={title}
+            activeIndex={Math.min(photo, Math.max(0, images.length - 1))}
+            onActiveIndexChange={setPhoto}
+            onPressImage={() => setIsGalleryOpen(true)}
+            idPrefix={`product-${product.id}`}
+            scrollY={scrollY}
+          />
 
-        <View style={[wide, styles.main]}>
-          <View style={styles.intro}>
-            {store ? <SellerLine store={store} /> : null}
-            <Txt variant="title" accessibilityRole="header">
-              {title}
-            </Txt>
-            {product.rating && reviewCount > 0 ? <Rating value={product.rating} count={reviewCount} /> : null}
-            <Price value={price} compareAt={product.oldPrice} size="lg" />
-            {percent > 0 || onSale || product.isNegotiable ? (
-              <View style={styles.badges}>
-                {percent > 0 ? <Badge label={`Save ${percent}%`} tone="accent" /> : null}
-                {onSale ? <Badge label="Flash sale" tone="warning" icon="zap" /> : null}
-                {product.isNegotiable ? <Badge label="Price negotiable" icon="handshake" /> : null}
-              </View>
-            ) : null}
-            {onSale ? <FlashSaleCountdown endsAt={product.flashSaleEndsAt} /> : null}
-          </View>
-
-          {onBreak ? (
-            <Notice
-              tone="warning"
-              title={shopGone ? "This shop isn't on ODOS right now" : "This shop is taking a break"}
-              message={store?.vacationMessage?.trim() || "It isn't taking orders right now. You can still save this for later."}
-            />
-          ) : null}
-
-          {isLoading ? (
+          <View style={[wide, styles.panel, { backgroundColor: colors.background }]}>
             <View style={styles.intro}>
-              <Skeleton height={48} />
-              <Skeleton height={90} />
-            </View>
-          ) : (
-            <>
-              <View
-                style={styles.options}
-                onLayout={(event) => {
-                  // Reported against the padded block, which starts right under the photos.
-                  optionsAt.current = event.nativeEvent.layout.y + Math.min(width, height * 0.5) + insets.top;
-                }}
-              >
-                {colours.length > 0 ? (
-                  <ColourOptions options={colours} value={color} onChange={setColor} missing={showMissing && !color} />
-                ) : null}
-                {sizes.length > 0 ? <SizeOptions options={sizes} value={size} onChange={setSize} missing={showMissing && !size} /> : null}
-                <View style={styles.quantity}>
-                  <QuantityStepper value={count} max={most} disabled={soldOut} onChange={setQuantity} />
-                  <Txt
-                    variant="label"
-                    weight={soldOut || stock <= LOW_STOCK ? "medium" : "regular"}
-                    color={soldOut ? "danger" : stock <= LOW_STOCK ? "warning" : "muted"}
-                    accessibilityLiveRegion="polite"
-                    style={styles.stock}
-                  >
-                    {soldOut
-                      ? "Currently sold out"
-                      : stock <= LOW_STOCK
-                        ? `Only ${stock} left in stock`
-                        : agreed && count >= agreed.quantity
-                          ? `Your agreed price covers ${agreed.quantity}`
-                          : "In stock"}
-                  </Txt>
-                </View>
+              <View style={styles.priceRow}>
+                <Price value={price} compareAt={product.oldPrice} size="lg" style={styles.price} />
+                {percent > 0 ? <Badge label={`Save ${percent}%`} tone="accent" /> : null}
               </View>
+              <Txt variant="heading" weight="semibold">
+                {title}
+              </Txt>
+              {onSale ? <FlashSaleCountdown endsAt={product.flashSaleEndsAt} /> : null}
+              {product.rating && reviewCount > 0 ? <Rating value={product.rating} count={reviewCount} /> : null}
+              <DeliveryFrom amount={onBreak ? null : deliveryFrom} />
+            </View>
 
-              {product.isNegotiable && !soldOut ? <ProductOfferCard offer={offer} note={product.negotiationNote} onMake={makeOffer} /> : null}
-
-              <ProductDescription text={product.description} />
-              <ProductSpecs specs={cleanOptions(product.specifications)} />
-              <PriceAlert productId={product.id} price={price} />
-              <Rule />
-              <ProductSeller
-                product={product}
-                store={store}
-                line={soldOut || onBreak || missing ? null : addLine([], { ...line, quantity: count })[0]}
-                address={selectedAddress}
+            {onBreak ? (
+              <Notice
+                tone="warning"
+                title={shopGone ? "This shop isn't on ODOS right now" : "This shop is taking a break"}
+                message={store?.vacationMessage?.trim() || "It isn't taking orders right now. You can still save this for later."}
               />
-              <Rule />
-              <ProductReviews productId={product.id} title={title} rating={product.rating} count={reviewCount} />
-              <ReportLink target="product" targetId={product.id} />
-            </>
-          )}
+            ) : null}
+
+            {isLoading ? (
+              <View style={styles.intro}>
+                <Skeleton height={48} />
+                <Skeleton height={90} />
+              </View>
+            ) : (
+              <>
+                <View
+                  style={styles.options}
+                  onLayout={(event) => {
+                    // Reported against the panel, which rises over the photo's lower edge.
+                    optionsAt.current = event.nativeEvent.layout.y + photoHeight - OVERLAP;
+                  }}
+                >
+                  {colours.length > 0 ? (
+                    <ColourOptions options={colours} value={color} onChange={setColor} missing={showMissing && !color} />
+                  ) : null}
+                  {sizes.length > 0 ? <SizeOptions options={sizes} value={size} onChange={setSize} missing={showMissing && !size} /> : null}
+                  <View style={styles.quantity}>
+                    <QuantityStepper value={count} max={most} disabled={soldOut} onChange={setQuantity} />
+                    <Txt
+                      variant="label"
+                      weight={soldOut || stock <= LOW_STOCK ? "medium" : "regular"}
+                      color={soldOut ? "danger" : stock <= LOW_STOCK ? "warning" : "muted"}
+                      accessibilityLiveRegion="polite"
+                      style={styles.stock}
+                    >
+                      {soldOut
+                        ? "Currently sold out"
+                        : stock <= LOW_STOCK
+                          ? `Only ${stock} left in stock`
+                          : agreed && count >= agreed.quantity
+                            ? `Your agreed price covers ${agreed.quantity}`
+                            : "In stock"}
+                    </Txt>
+                  </View>
+                </View>
+
+                {product.isNegotiable && !soldOut ? <ProductOfferCard offer={offer} note={product.negotiationNote} onMake={makeOffer} /> : null}
+
+                <ProductDescription text={product.description} />
+                <ProductSpecs specs={cleanOptions(product.specifications)} />
+                <PriceAlert productId={product.id} price={price} />
+                <ProductSeller product={product} store={store} />
+                <ProductReviews productId={product.id} title={title} rating={product.rating} count={reviewCount} />
+                <ReportLink target="product" targetId={product.id} />
+              </>
+            )}
+          </View>
         </View>
 
         <ProductRail title="Similar products" products={similar.products} isLoading={similar.isLoading} sourceScreen="product_detail_similar" inset={horizontalPadding} />
@@ -401,12 +397,12 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
         choice={`${count > 1 ? `${count} × ` : ""}${variant || (count > 1 ? formatMoney(agreed?.unitPrice ?? price) : agreed ? "Your agreed price" : "")}`}
         blocked={blocked}
         onBlocked={showOptions}
+        offer={product.isNegotiable && !soldOut && !onBreak ? { label: agreed ? "See your deal" : offer.open ? "See your offer" : "Make an offer", onPress: makeOffer } : null}
         addRef={addRef}
         onAdd={add}
         onBuyNow={buyNow}
         onHeight={setBarHeight}
       />
-      {overlay}
 
       <ProductImageGalleryModal
         visible={isGalleryOpen && images.length > 0}
@@ -433,12 +429,13 @@ function ProductBody({ product, isLoading }: { product: CatalogProductItem; isLo
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  loading: { padding: 20, gap: 14 },
-  content: { paddingBottom: 32, gap: 32 },
-  main: { gap: 24, paddingTop: 0 },
+  loading: { paddingHorizontal: 20, gap: 14 },
+  content: { paddingBottom: 32, gap: 36 },
+  panel: { marginTop: -OVERLAP, paddingTop: 26, gap: 30, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderCurve: "continuous" },
   intro: { gap: 10 },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  options: { gap: 20 },
+  priceRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  price: { flexShrink: 1 },
+  options: { gap: 26 },
   quantity: { flexDirection: "row", alignItems: "center", gap: 14 },
   stock: { flex: 1 },
 });

@@ -88,11 +88,11 @@ export function Composer({ placeholder, onSend, sending = false, attachments = f
     else showErrorToast("That was too short to send.");
   };
 
-  const box = [styles.box, { backgroundColor: colors.surface, borderColor: focused ? colors.foreground : colors.line }];
+  const box = [styles.box, { backgroundColor: colors.surfaceMuted, borderColor: focused ? colors.foreground : "transparent" }];
   const speak = attachments && !text.trim() && !photo;
 
   return (
-    <View style={[styles.wrap, { backgroundColor: colors.background, borderTopColor: colors.line, paddingBottom: Math.max(insets.bottom, 10) }]}>
+    <View style={[styles.wrap, { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 10) }]}>
       {photo ? (
         <View style={styles.photoRow}>
           <Media source={photo.uri} name="Photo" alt="Photo to send" width={64} style={styles.photo} />
@@ -119,7 +119,7 @@ export function Composer({ placeholder, onSend, sending = false, attachments = f
                 Recording
               </Txt>
             </View>
-            <IconButton icon="check" label="Finish recording" variant="accent" onPress={() => void finish()} />
+            <IconButton icon="check" label="Finish recording" variant="accent" size={48} onPress={() => void finish()} />
           </>
         ) : voice ? (
           <>
@@ -129,11 +129,11 @@ export function Composer({ placeholder, onSend, sending = false, attachments = f
                 <VoiceNote uri={voice.uri} seconds={voice.durationSeconds} />
               </View>
             </View>
-            <IconButton icon="send" label="Send voice message" variant="accent" disabled={sending} onPress={() => void sendVoice()} />
+            <IconButton icon="send" label="Send voice message" variant="accent" size={48} disabled={sending} onPress={() => void sendVoice()} />
           </>
         ) : (
           <>
-            {attachments ? <IconButton icon="image" label="Add a photo" onPress={() => void pick()} /> : null}
+            {attachments ? <IconButton icon="image" size={48} iconSize={22} label="Add a photo" onPress={() => void pick()} /> : null}
             {dictation ? (
               <IconButton
                 icon={dictation.listening ? "stop" : "mic"}
@@ -157,9 +157,9 @@ export function Composer({ placeholder, onSend, sending = false, attachments = f
               />
             </View>
             {speak ? (
-              <IconButton icon="mic" label="Record a voice message" variant="soft" onPress={() => void record()} />
+              <IconButton icon="mic" label="Record a voice message" variant="soft" size={48} onPress={() => void record()} />
             ) : (
-              <IconButton icon="send" label="Send" variant="accent" disabled={!ready} onPress={() => void send()} />
+              <IconButton icon="send" label="Send" variant="accent" size={48} disabled={!ready} onPress={() => void send()} />
             )}
           </>
         )}
@@ -185,9 +185,9 @@ function RecordingDot() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { borderTopWidth: 1, paddingTop: 10, paddingHorizontal: 10, gap: 10 },
-  row: { flexDirection: "row", alignItems: "flex-end", gap: 6, width: "100%", maxWidth: 720, alignSelf: "center" },
-  box: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 22, minHeight: 44, justifyContent: "center" },
+  wrap: { paddingTop: 8, paddingHorizontal: 10, gap: 10 },
+  row: { flexDirection: "row", alignItems: "flex-end", gap: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
+  box: { flex: 1, minWidth: 0, borderWidth: 2, borderRadius: 24, borderCurve: "continuous", minHeight: 48, justifyContent: "center" },
   bar: { flexDirection: "row", alignItems: "center", justifyContent: "flex-start", gap: 10, paddingHorizontal: 14 },
   fill: { flex: 1 },
   input: {

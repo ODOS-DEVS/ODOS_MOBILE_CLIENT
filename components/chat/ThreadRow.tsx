@@ -16,18 +16,17 @@ export function threadFace(thread: ChatThread, selling: boolean): { name: string
 export function ThreadRow({
   thread,
   selling = false,
-  divider = true,
   onPress,
 }: {
   thread: ChatThread;
   selling?: boolean;
-  divider?: boolean;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
   const { name, photo } = threadFace(thread, selling);
   const unread = thread.unreadCount;
-  const about = thread.service?.title ?? thread.product?.title;
+  const subject = thread.service?.title ? thread.service : thread.product;
+  const about = subject?.title;
   const last = previewText(thread.lastMessageText) || (selling ? "Opened a conversation" : "Say hello");
   const when = threadTime(thread);
 
@@ -36,20 +35,23 @@ export function ThreadRow({
       sink={0.99}
       onPress={onPress}
       accessibilityLabel={[name, unread ? `${unread} new` : null, last, about ? `About ${about}` : null, when].filter(Boolean).join(", ")}
-      style={[styles.row, divider ? { borderBottomWidth: 1, borderBottomColor: colors.line } : null]}
+      style={styles.row}
     >
-      <Media source={photo} name={name} width={48} style={styles.face} />
+      <View>
+        <Media source={photo} name={name} width={58} style={styles.face} />
+        {about ? <Media source={subject?.imageUrl} name={about} width={28} style={[styles.about, { borderColor: colors.background }]} /> : null}
+      </View>
       <View style={styles.words}>
         <View style={styles.line}>
-          <Txt weight={unread ? "semibold" : "medium"} numberOfLines={1} style={styles.name}>
+          <Txt weight={unread ? "extrabold" : "semibold"} numberOfLines={1} style={styles.name}>
             {name}
           </Txt>
-          <Txt variant="caption" color={unread ? "accentInk" : "muted"} tabular>
+          <Txt variant="caption" weight={unread ? "bold" : "medium"} color={unread ? "accentInk" : "muted"} tabular>
             {when}
           </Txt>
         </View>
         <View style={styles.line}>
-          <Txt variant="small" weight={unread ? "medium" : "regular"} color={unread ? "foreground" : "muted"} numberOfLines={1} style={styles.name}>
+          <Txt variant="label" weight={unread ? "semibold" : "regular"} color={unread ? "foreground" : "muted"} numberOfLines={1} style={styles.name}>
             {last}
           </Txt>
           {unread ? (
@@ -71,8 +73,9 @@ export function ThreadRow({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 72, paddingVertical: 12 },
-  face: { width: 48, height: 48, borderRadius: radius.full },
+  row: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 84, paddingVertical: 10 },
+  face: { width: 58, height: 58, borderRadius: radius.full },
+  about: { position: "absolute", right: -7, bottom: -3, width: 28, height: 28, borderRadius: 10, borderWidth: 2 },
   words: { flex: 1, minWidth: 0, gap: 2 },
   line: { flexDirection: "row", alignItems: "center", gap: 8 },
   name: { flex: 1, minWidth: 0 },

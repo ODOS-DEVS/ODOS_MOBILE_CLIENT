@@ -1,7 +1,7 @@
 import { openNegotiation } from "@/components/negotiation/MakeOfferSheet";
 import { SignInState } from "@/components/orders/SignInState";
-import { Chip, ChipRow, EmptyState, ErrorState, formatMoney, Media, Press, RowSkeleton, ScreenHeader, Segmented, Txt } from "@/components/ui";
-import { radius } from "@/constants/theme";
+import { Chip, ChipRow, EmptyState, ErrorState, formatMoney, formatPrice, Media, Press, RowSkeleton, ScreenHeader, Segmented, Txt } from "@/components/ui";
+import { cloth, radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { countNegotiations, listNegotiations, type Negotiation, type NegotiationActor, type NegotiationFilter } from "@/services/negotiationService";
@@ -57,7 +57,7 @@ export default function NegotiationsScreen() {
   if (!isHydrating && !user) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
-        <ScreenHeader title="Negotiations" />
+        <ScreenHeader title="Offers" />
         <SignInState icon="handshake" title="Log in to see your offers" message="Offers you make and the sellers' answers are kept with your account." />
       </View>
     );
@@ -65,7 +65,7 @@ export default function NegotiationsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="Negotiations" />
+      <ScreenHeader title="Offers" />
       {sells ? (
         <View style={[styles.role, { paddingHorizontal: horizontalPadding }]}>
           <Segmented
@@ -97,26 +97,26 @@ export default function NegotiationsScreen() {
             tintColor={colors.muted}
           />
         }
-        renderItem={({ item, index }) => <NegotiationRow row={item} viewer={role} divider={index > 0} />}
+        renderItem={({ item }) => <OfferRow row={item} viewer={role} />}
         ListEmptyComponent={
           !current ? (
-            <View accessibilityLabel="Loading negotiations" style={styles.loading}>
+            <View accessibilityLabel="Loading offers" style={styles.loading}>
               <RowSkeleton />
               <RowSkeleton />
               <RowSkeleton />
             </View>
           ) : current.error ? (
-            <ErrorState title="We couldn't load your negotiations" error={current.error} onRetry={() => void load()} />
+            <ErrorState title="We couldn't load your offers" error={current.error} onRetry={() => void load()} />
           ) : filter !== "all" ? (
             <EmptyState compact icon="handshake" title="Nothing here" action={{ label: "Show all", onPress: () => setFilter("all") }} />
           ) : (
             <EmptyState
               icon="handshake"
-              title="No negotiations yet"
+              title="No offers yet"
               message={
                 role === "customer"
-                  ? "Find a product marked “Price negotiable” and make the seller an offer."
-                  : "Offers from shoppers on your negotiable products will appear here."
+                  ? "Some sellers let you name your price. Look for “Make an offer” on a product."
+                  : "When a shopper names a price for one of your products, it lands here."
               }
               action={role === "customer" ? { label: "Browse products", onPress: () => router.push("/(root)/screens/products") } : undefined}
             />
@@ -127,41 +127,38 @@ export default function NegotiationsScreen() {
   );
 }
 
-function NegotiationRow({ row, viewer, divider }: { row: Negotiation; viewer: NegotiationActor; divider: boolean }) {
+/** The product, and the last price said about it. The ones waiting on me stand out in colour. */
+function OfferRow({ row, viewer }: { row: Negotiation; viewer: NegotiationActor }) {
   const { colors } = useTheme();
   const price = row.agreement?.agreedUnitPrice ?? row.latestOffer?.unitPrice ?? null;
-  const mine = row.awaiting === viewer;
+  const myMove = row.status === "open" && row.awaiting === viewer;
   const summary = negotiationSummary(row, viewer);
   const who = viewer === "vendor" ? (row.customerName ?? "Shopper") : (row.storeName ?? "Seller");
-  const variant = [row.selectedColor, row.selectedSize].filter(Boolean).join(", ");
+  const mine = row.latestOffer?.actorRole === viewer;
+  const tag = myMove ? cloth.maize : row.status === "agreed" ? cloth.leaf : null;
+  const quiet = !tag && row.status !== "open";
   return (
-    <Press
-      sink={0.99}
-      onPress={() => openNegotiation(row.id)}
-      accessibilityLabel={`${row.productTitle}, ${who}, ${summary}${price ? `, ${formatMoney(price)}` : ""}`}
-      style={[styles.row, divider ? { borderTopWidth: 1, borderTopColor: colors.line } : null]}
-    >
-      <Media source={row.productImageUrl} name={row.productTitle} width={56} style={styles.photo} />
+    <Press sink={0.98} onPress={() => openNegotiation(row.id)} accessibilityLabel={`${row.productTitle}, ${who}, ${summary}${price ? `, ${formatMoney(price)}` : ""}`} style={styles.row}>
+      <Media source={row.productImageUrl} name={row.productTitle} width={84} style={[styles.photo, quiet ? styles.quiet : null]} />
       <View style={styles.words}>
-        <Txt variant="label" weight="semibold" numberOfLines={2}>
+        <Txt variant="small" color="muted" numberOfLines={1}>
+          {who}
+        </Txt>
+        <Txt variant="subheading" numberOfLines={1}>
           {row.productTitle}
         </Txt>
-        <Txt variant="small" color="muted" numberOfLines={2}>
-          {variant ? `${who}, ${variant}` : who}
-        </Txt>
-        <Txt variant="small" weight={mine ? "semibold" : "regular"} color={mine ? "accentInk" : row.status === "agreed" ? "success" : "muted"}>
-          {summary}
-        </Txt>
-      </View>
-      <View>
-        {price ? (
-          <Txt variant="label" weight="semibold" tabular align="right">
-            {formatMoney(price)}
+        <View style={styles.said}>
+          {price ? (
+            <View style={[styles.bubble, mine && !tag ? styles.nibRight : styles.nibLeft, { backgroundColor: tag?.fill ?? colors.surfaceMuted }]}>
+              <Txt variant="label" weight="extrabold" tabular style={tag ? { color: tag.ink } : null}>
+                {formatPrice(price)}
+              </Txt>
+            </View>
+          ) : null}
+          <Txt variant="small" color={myMove ? "foreground" : "muted"} weight={myMove ? "bold" : undefined} numberOfLines={2} style={styles.summary}>
+            {row.status === "agreed" ? (viewer === "customer" ? "It's a deal. Ready to buy" : "It's a deal") : summary}
           </Txt>
-        ) : null}
-        <Txt variant="small" color="muted" tabular align="right" style={price ? styles.listed : null}>
-          {formatMoney(row.listedUnitPrice)}
-        </Txt>
+        </View>
       </View>
     </Press>
   );
@@ -172,8 +169,13 @@ const styles = StyleSheet.create({
   role: { paddingBottom: 12 },
   content: { flexGrow: 1, paddingTop: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
   loading: { gap: 14, paddingTop: 12 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14 },
-  photo: { width: 56, height: 56, borderRadius: radius.md },
+  row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 10 },
+  photo: { width: 84, height: 84, borderRadius: radius.lg },
+  quiet: { opacity: 0.5 },
   words: { flex: 1, minWidth: 0, gap: 2 },
-  listed: { textDecorationLine: "line-through" },
+  said: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
+  bubble: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 },
+  nibLeft: { borderBottomLeftRadius: 4 },
+  nibRight: { borderBottomRightRadius: 4 },
+  summary: { flex: 1 },
 });

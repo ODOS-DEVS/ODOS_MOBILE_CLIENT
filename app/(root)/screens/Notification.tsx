@@ -1,6 +1,6 @@
 import { NoticeRow } from "@/components/activity/NoticeRow";
 import { SignInState } from "@/components/orders/SignInState";
-import { Button, EmptyState, ErrorState, IconButton, RowSkeleton, ScreenHeader, Segmented, Txt } from "@/components/ui";
+import { Button, Chip, EmptyState, ErrorState, IconButton, RowSkeleton, ScreenHeader, Txt } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useActivityFeed, type ActivityItem } from "@/hooks/useActivityFeed";
@@ -74,7 +74,6 @@ export default function NotificationScreen() {
   return (
     <View style={page}>
       <ScreenHeader
-        title="Notifications"
         actions={<IconButton icon="settings" label="Notification settings" onPress={() => router.push(SETTINGS)} />}
       />
       <SectionList
@@ -90,27 +89,22 @@ export default function NotificationScreen() {
           if (hasMoreActivity && !isLoadingMore) void loadMoreActivity();
         }}
         ListHeaderComponent={
-          feed.items.length ? (
-            <View style={[styles.head, { paddingHorizontal: horizontalPadding }]}>
-              <Segmented
-                options={[
-                  { value: "all", label: "All" },
-                  { value: "unread", label: "Unread" },
-                ]}
-                value={show}
-                onChange={setShow}
-              />
-              <View style={styles.count}>
-                <Txt variant="label" color="muted" style={styles.grow} accessibilityLiveRegion="polite">
-                  {unread ? `${unread} unread` : "You’re all caught up"}
-                </Txt>
-                {unread ? <Button label="Mark all read" size="sm" variant="ghost" loading={marking} onPress={() => void markAll()} /> : null}
+          <View style={[styles.head, { paddingHorizontal: horizontalPadding }]}>
+            <Txt variant="title" accessibilityLiveRegion="polite">
+              {waiting ? "Notifications" : unread ? `${unread} new` : feed.items.length ? "All caught up" : "Notifications"}
+            </Txt>
+            {feed.items.length ? (
+              <View style={styles.tools}>
+                <Chip label="All" selected={show === "all"} onPress={() => setShow("all")} />
+                <Chip label="Unread" selected={show === "unread"} onPress={() => setShow("unread")} />
+                <View style={styles.grow} />
+                {unread ? <Button label="Mark all read" size="sm" variant="ghost" loading={marking} onPress={() => void markAll()} style={styles.mark} /> : null}
               </View>
-            </View>
-          ) : undefined
+            ) : null}
+          </View>
         }
         renderSectionHeader={({ section }) => (
-          <Txt variant="subheading" accessibilityRole="header" style={[styles.day, { paddingHorizontal: horizontalPadding }]}>
+          <Txt variant="heading" style={[styles.day, { paddingHorizontal: horizontalPadding }]}>
             {section.title}
           </Txt>
         )}
@@ -145,8 +139,9 @@ export default function NotificationScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  head: { paddingTop: 8, gap: 4 },
-  count: { flexDirection: "row", alignItems: "center", minHeight: 48 },
+  head: { paddingTop: 4, gap: 12 },
+  tools: { flexDirection: "row", alignItems: "center", gap: 8 },
+  mark: { paddingHorizontal: 0 },
   grow: { flex: 1 },
-  day: { paddingTop: 16, paddingBottom: 4 },
+  day: { paddingTop: 22, paddingBottom: 6 },
 });

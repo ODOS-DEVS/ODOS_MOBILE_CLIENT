@@ -1,51 +1,60 @@
-import { Icon, IconButton, ListRow, Rule, Txt } from "@/components/ui";
-import { radius } from "@/constants/theme";
-import { useTheme } from "@/context/ThemeContext";
+import { Icon, Press, Txt } from "@/components/ui";
+import { ClothButton, ClothPanel } from "@/components/vendor/ClothPanel";
+import { cloth } from "@/constants/theme";
 import type { SetupStep } from "@/utils/sellerSetup";
 import { router } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-/** The next thing to set up leads; what is finished shrinks to a count. */
+const { ink } = cloth.sky;
+const go = (step: SetupStep) => router.push(step.href as never);
+
+/** One thing to set up at a time. The rest can be opened, and what is finished is only a count. */
 export function SetupChecklist({ steps, onHide }: { steps: SetupStep[]; onHide: () => void }) {
-  const { colors } = useTheme();
-  const left = steps.filter((step) => !step.done);
-  const done = steps.length - left.length;
+  const [all, setAll] = useState(false);
+  const [next, ...rest] = steps.filter((step) => !step.done);
+  const done = steps.filter((step) => step.done).length;
+  if (!next) return null;
   return (
-    <View style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-      <View style={styles.head}>
-        <View style={styles.words}>
-          <Txt variant="subheading" accessibilityRole="header">
-            Get your store ready
-          </Txt>
-          <Txt variant="small" color="muted" tabular>{`${done} of ${steps.length} done`}</Txt>
-        </View>
-        <IconButton icon="x" label="Hide this list" onPress={onHide} />
-      </View>
+    <ClothPanel tone="sky" eyebrow={`Get your store ready, ${done} of ${steps.length} done`} title={next.title} body={next.detail}>
+      <Press onPress={onHide} accessibilityLabel="Hide this list" style={styles.hide}>
+        <Icon name="x" size={20} color={ink} />
+      </Press>
       <View style={styles.track} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {steps.map((step, index) => (
-          <View key={step.id} style={[styles.part, { backgroundColor: index < done ? colors.success : colors.line }]} />
+          <View key={step.id} style={[styles.part, { backgroundColor: ink, opacity: index < done ? 1 : 0.18 }]} />
         ))}
       </View>
-      {left.map((step, index) => (
-        <React.Fragment key={step.id}>
-          {index > 0 ? <Rule /> : null}
-          <ListRow
-            title={step.title}
-            description={index === 0 ? step.detail : undefined}
-            leading={<Icon name="circle" size={20} color={index === 0 ? colors.accentInk : colors.muted} />}
-            onPress={() => router.push(step.href as never)}
-          />
-        </React.Fragment>
-      ))}
-    </View>
+      <View style={styles.row}>
+        <ClothButton tone="sky" label="Do this now" onPress={() => go(next)} />
+        {rest.length && !all ? (
+          <Press onPress={() => setAll(true)} accessibilityLabel={`Show ${rest.length} more steps`} style={styles.more}>
+            <Txt variant="label" style={{ color: ink }}>
+              {rest.length} more
+            </Txt>
+          </Press>
+        ) : null}
+      </View>
+      {all
+        ? rest.map((step) => (
+            <Press key={step.id} sink={0.99} onPress={() => go(step)} accessibilityLabel={step.title} style={styles.step}>
+              <Txt variant="label" style={[styles.words, { color: ink }]}>
+                {step.title}
+              </Txt>
+              <Icon name="chevron-right" size={18} color={ink} />
+            </Press>
+          ))
+        : null}
+    </ClothPanel>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: 1, borderRadius: radius.lg, paddingBottom: 4 },
-  head: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 16, paddingRight: 6, paddingTop: 8 },
+  hide: { position: "absolute", top: 6, right: 6, width: 48, height: 48, alignItems: "center", justifyContent: "center" },
+  track: { flexDirection: "row", gap: 5, marginTop: 10 },
+  part: { flex: 1, height: 6, borderRadius: 3 },
+  row: { flexDirection: "row", alignItems: "center", gap: 8 },
+  more: { minHeight: 48, justifyContent: "center", paddingHorizontal: 14, marginTop: 12 },
+  step: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
   words: { flex: 1 },
-  track: { flexDirection: "row", gap: 3, paddingHorizontal: 16, paddingVertical: 10 },
-  part: { flex: 1, height: 4, borderRadius: 2 },
 });

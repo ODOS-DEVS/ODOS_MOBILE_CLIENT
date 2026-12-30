@@ -59,6 +59,18 @@ export const ordersService = {
       json: { reason_code: request.reasonCode, note: request.note },
     }),
 
+  /** Someone else will take it at the door. Null: the shopper does. */
+  setReceiver: (accessToken: Token, orderId: string, name: string | null) =>
+    apiJson<Order>(at(orderId, "/receiver"), { method: "PUT", accessToken, json: { name } }),
+
+  /** Answers 409, with the reason in words, when the place is farther than the delivery that was paid for. */
+  setLocation: (accessToken: Token, orderId: string, place: { latitude: number; longitude: number }) =>
+    apiJson<Order>(at(orderId, "/location"), { method: "PUT", accessToken, json: place }),
+
+  /** A fresh handover code, after five wrong tries locked the last one. */
+  newCode: (accessToken: Token, orderId: string, packageId: string) =>
+    apiJson<Order>(at(orderId, `/packages/${encodeURIComponent(packageId)}/new-code`), { method: "POST", accessToken }),
+
   /** Takes a cancelled order out of the shopper's list. */
   remove: (accessToken: Token, orderId: string) => apiJson<unknown>(at(orderId), { method: "DELETE", accessToken }),
 

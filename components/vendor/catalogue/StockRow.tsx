@@ -1,10 +1,9 @@
-import { formatPrice, IconButton, Media, Txt } from "@/components/ui";
-import Fonts from "@/constants/Fonts";
+import { formatPrice, Media, Txt } from "@/components/ui";
+import { CountStepper } from "@/components/vendor/catalogue/CountStepper";
 import { radius } from "@/constants/theme";
-import { useTheme } from "@/context/ThemeContext";
 import type { VendorProduct } from "@/types/store";
 import React, { memo, useEffect, useRef, useState } from "react";
-import { StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 
 /** Long enough that five taps on plus make one save. */
 const SETTLE_MS = 900;
@@ -20,7 +19,6 @@ export const StockRow = memo(function StockRow({
   note: string | null;
   onSave: (product: VendorProduct, stock: number) => Promise<boolean>;
 }) {
-  const { colors, isDark } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   // Beside the name there is no room left for the name itself.
   const stacked = width / fontScale < 360;
@@ -63,10 +61,10 @@ export const StockRow = memo(function StockRow({
   const out = shown <= 0;
   const low = !out && shown <= 2;
   return (
-    <View style={[styles.row, stacked && styles.stacked, { borderBottomColor: colors.line }]}>
+    <View style={[styles.row, stacked && styles.stacked]}>
       <Media source={product.imageUrl} name={product.name} style={styles.photo} />
       <View style={[styles.words, stacked && styles.wide]}>
-        <Txt weight="medium" numberOfLines={2}>
+        <Txt weight="semibold" numberOfLines={3}>
           {product.name}
         </Txt>
         <Txt variant="small" color="muted" tabular>
@@ -83,38 +81,27 @@ export const StockRow = memo(function StockRow({
           </Txt>
         ) : null}
       </View>
-      <View style={[styles.stepper, stacked && styles.under, { borderColor: colors.line, backgroundColor: colors.surface }]}>
-        <IconButton icon="minus" label={`One less ${product.name}`} disabled={shown <= 0} onPress={() => change(shown - 1)} size={44} />
-        <TextInput
-          value={draft ?? String(product.stock)}
-          onChangeText={(text) => {
-            const digits = text.replace(/\D/g, "").slice(0, 6);
-            if (timer.current) clearTimeout(timer.current);
-            waiting.current = digits ? Number(digits) : null;
-            setDraft(digits);
-          }}
-          onBlur={() => (waiting.current === null ? setDraft(null) : void save())}
-          keyboardType="number-pad"
-          returnKeyType="done"
-          selectTextOnFocus
-          accessibilityLabel={`Stock for ${product.name}`}
-          selectionColor={colors.accent}
-          keyboardAppearance={isDark ? "dark" : "light"}
-          style={[styles.count, { color: colors.foreground }]}
-        />
-        <IconButton icon="plus" label={`One more ${product.name}`} onPress={() => change(shown + 1)} size={44} />
-      </View>
+      <CountStepper
+        name={product.name}
+        text={draft ?? String(product.stock)}
+        onStep={change}
+        onType={(digits) => {
+          if (timer.current) clearTimeout(timer.current);
+          waiting.current = digits ? Number(digits) : null;
+          setDraft(digits);
+        }}
+        onBlur={() => (waiting.current === null ? setDraft(null) : void save())}
+        style={stacked ? styles.under : undefined}
+      />
     </View>
   );
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, paddingVertical: 14 },
-  photo: { width: 52, height: 52, borderRadius: 10, alignSelf: "flex-start" },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 11 },
+  photo: { width: 60, height: 60, borderRadius: radius.md, alignSelf: "flex-start" },
   stacked: { flexWrap: "wrap" },
   wide: { flexBasis: 0, flexGrow: 1, minWidth: 180 },
-  under: { marginLeft: 64 },
+  under: { marginLeft: 72 },
   words: { flex: 1, minWidth: 0, gap: 2 },
-  stepper: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderRadius: radius.md },
-  count: { width: 44, height: 44, padding: 0, textAlign: "center", fontFamily: Fonts.title, fontSize: 16, fontVariant: ["tabular-nums"] },
 });

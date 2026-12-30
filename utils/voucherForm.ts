@@ -20,9 +20,9 @@ export type VoucherDraft = {
 export type VoucherErrors = Partial<Record<keyof VoucherDraft, string>>;
 
 export const VOUCHER_WHO: { value: VendorVoucherAvailability; label: string; help: string }[] = [
-  { value: "auto", label: "Automatic", help: "Applies for eligible shoppers without claiming first." },
-  { value: "claim", label: "Claimable", help: "Shoppers save it from your store page into their wallet." },
-  { value: "assigned", label: "Gifted", help: "Only shoppers you send it to can use it." },
+  { value: "auto", label: "Everyone, by itself", help: "Comes off at checkout when an order qualifies." },
+  { value: "claim", label: "Whoever saves it", help: "Shoppers save it from your store page." },
+  { value: "assigned", label: "People I choose", help: "Only shoppers you send it to can use it." },
 ];
 
 export const EMPTY_VOUCHER: VoucherDraft = {
@@ -131,4 +131,13 @@ export function voucherState(voucher: VendorVoucher, now = Date.now()): { label:
   if (!voucher.isActive) return { label: "Paused", tone: "neutral" };
   if (voucher.startsAt && Date.parse(voucher.startsAt) > now) return { label: "Starts soon", tone: "neutral" };
   return { label: "Live", tone: "success" };
+}
+
+/** A code and a title to start from, so nobody has to invent one: "SAVE10" and "10% off". */
+export function voucherNames(draft: VoucherDraft): { code: string; title: string } {
+  const value = parseCedis(draft.value).amount;
+  if (!value) return { code: "", title: "" };
+  return draft.kind === "percent"
+    ? { code: `SAVE${Math.round(value)}`, title: `${value}% off` }
+    : { code: `${Math.round(value)}OFF`, title: `${formatPrice(value)} off` };
 }

@@ -1,4 +1,5 @@
-import { Badge, BottomBar, Button, confirm, Icon, IconButton, Media, Notice, Press, ScreenHeader, Txt } from "@/components/ui";
+import { BottomBar, Button, confirm, IconButton, ListRow, Media, Notice, RowGroup, ScreenHeader, Txt } from "@/components/ui";
+import { Reveal } from "@/components/brand/Reveal";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
@@ -10,20 +11,18 @@ import { deliveryIsActive, phoneHref } from "@/utils/deliveryStatus";
 import { pickCroppedImage } from "@/utils/imagePicker";
 import { riderCanBeFollowed } from "@/utils/liveTracking";
 import { resolveApiMediaUrl } from "@/utils/media";
-import { shortDay, shortDayTime } from "@/utils/shortDate";
+import { shortDayTime } from "@/utils/shortDate";
 import {
   canCancelVendorOrder,
   canNotifyDeparture,
-  deliveryMethodLabel,
-  isVendorOrderOverdue,
+  deliveryText,
+  isCollect,
   isWaitingToGoAgain,
   nextStep,
   queueOf,
+  shopSendsIt,
   vendorOrderAddress,
   vendorOrderIsOpen,
-  vendorOrderStatusLabel,
-  vendorOrderStatusTone,
-  waitLabel,
 } from "@/utils/vendorOrderFulfillment";
 import React, { useState } from "react";
 import { Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -31,22 +30,16 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CancellationRequests } from "./CancellationRequests";
 import { CancelOrderSheet } from "./CancelOrderSheet";
 import { LiveRider, RiderPanel } from "./OrderDelivery";
-import { OrderItems } from "./OrderItems";
-import { OrderProgress } from "./OrderProgress";
+import { HandOverSheet } from "./HandOverSheet";
+import { OrderHistorySheet } from "./OrderHistorySheet";
+import { OrderItems, OrderMoney } from "./OrderItems";
+import { OrderStage } from "./OrderStage";
 import { PackingSlipSheet } from "./PackingSlipSheet";
-import { Line, Panel } from "./Panel";
+import { Panel } from "./Panel";
+import { useNextStep } from "./ReadyInSheet";
 import { ChooseRiderSheet } from "./RiderSheets";
 
 type Job = "advance" | "photo" | "notify" | "request" | null;
-
-/** Why there is no next button, when it isn't obvious. */
-function waitingFor(order: VendorOrder) {
-  if (isWaitingToGoAgain(order)) return "This package is waiting to go out again. Agree a new time with the customer.";
-  if (order.status === "out_for_delivery") {
-    return "The customer confirms delivery in their own app. A shop can’t mark an order delivered.";
-  }
-  return null;
-}
 
 /** One order, from packing it to being paid for it. The next step stays under the thumb. */
 export function OrderDetail({
@@ -66,7 +59,7 @@ export function OrderDetail({
   const actions = useVendorOrderActions();
   const busy = useVendorOrdersStore((state) => state.busyIds.includes(order.id));
   const [job, setJob] = useState<Job>(null);
-  const [sheet, setSheet] = useState<"slip" | "cancel" | "rider" | null>(null);
+  const [sheet, setSheet] = useState<"slip" | "cancel" | "rider" | "code" | "history" | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const open = vendorOrderIsOpen(order.status);
@@ -74,15 +67,20 @@ export function OrderDetail({
   const again = isWaitingToGoAgain(order);
   const asked = order.cancellationStatus === "requested" && open;
   const next = asked ? null : nextStep(order);
+  const { go, sheet: readyIn } = useNextStep();
+  // The customer comes for it, or an ODOS rider does: then there is nothing to send.
+  const sends = shopSendsIt(order);
+  const collecting = isCollect(order);
   // Packed, on the shelf and nobody has it. A rider collects from one shop only.
-  const canChooseRider = ridersOn && !live && !asked && order.packageCount === 1 && (order.status === "ready" || again);
+  const canChooseRider = sends && ridersOn && !live && !asked && order.packageCount === 1 && (order.status === "ready" || again);
   const canRequestRider =
-    ridersOn && open && order.status !== "out_for_delivery" && !live && !asked && !canChooseRider && order.packageCount === 1 && !deliveryIsActive(order.delivery?.status);
+    sends && ridersOn && open && order.status !== "out_for_delivery" && !live && !asked && !canChooseRider && !deliveryIsActive(order.delivery?.status);
   // The shop took it out itself, which ended the search for a rider.
   const sentWithoutRider = order.delivery?.status === "cancelled" && (order.status === "out_for_delivery" || order.status === "delivered");
   const address = vendorOrderAddress(order);
   const phone = order.customerPhone;
-  const why = waitingFor(order);
+  const askCode = order.needsCustomerCode && open && !live && !asked && !again && !next;
+  const sendAgain = again && sends && !asked;
   const photo = resolveApiMediaUrl(order.dispatchPhotoUrl);
 
   const run = async (name: Exclude<Job, null>, work: () => Promise<unknown>) => {
@@ -111,30 +109,19 @@ export function OrderDetail({
   };
 
   const goAgain = () => run("advance", () => actions.sendAgain(order));
-  const advance = () => run("advance", () => actions.advance(order));
 
+  const acts = Boolean(next || canChooseRider || sendAgain || askCode);
   const frame = { width: "100%" as const, maxWidth: contentMaxWidth, alignSelf: "center" as const };
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScreenHeader
         title={`Order ${order.orderNumber}`}
-        actions={
-          <>
-            <IconButton icon="receipt-text" label="Packing slip" onPress={() => setSheet("slip")} />
-            {phone ? (
-              <IconButton
-                icon="phone"
-                label={`Call ${order.customerName ?? "the customer"}`}
-                onPress={() => openLink(phoneHref(phone), `This phone can’t make calls. The number is ${phone}.`)}
-              />
-            ) : null}
-          </>
-        }
+        actions={<IconButton icon="receipt-text" variant="soft" label="Packing slip" onPress={() => setSheet("slip")} />}
       />
       <ScrollView
         style={styles.screen}
-        contentContainerStyle={{ paddingBottom: next || canChooseRider || again ? 8 : insets.bottom + 24 }}
+        contentContainerStyle={{ paddingBottom: acts ? 24 : insets.bottom + 32 }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -152,20 +139,11 @@ export function OrderDetail({
           <View style={{ paddingHorizontal: horizontalPadding }}>
             <View style={styles.head}>
               {asked ? <CancellationRequests orders={[order]} /> : null}
-              <View style={styles.badges}>
-                <Badge label={vendorOrderStatusLabel(order)} tone={vendorOrderStatusTone(order)} />
-                {isVendorOrderOverdue(order) ? <Badge label={waitLabel(order)} tone="danger" icon="clock" /> : null}
-              </View>
-              <Txt variant="label" weight="regular" color="muted">
-                Placed {shortDayTime(order.placedAt)}
-                {order.packageCount > 1 ? `, bag ${order.packageNumber} of ${order.packageCount}` : ""}
-              </Txt>
-              {order.packageCount > 1 ? (
-                <Notice
-                  message={`This order has items from ${order.packageCount} shops. Everything here is your bag only. The customer may ask about items another shop is sending.`}
-                />
-              ) : null}
-              {why && !live ? <Notice message={why} /> : null}
+              {live ? null : (
+                <Reveal>
+                  <OrderStage order={order} />
+                </Reveal>
+              )}
               {order.rescheduleNote ? <Notice tone="warning" title="The customer asked for another time" message={order.rescheduleNote} /> : null}
               {order.deliveryProblem ? <Notice tone="danger" title="Delivery problem" message={order.deliveryProblem} /> : null}
             </View>
@@ -174,120 +152,95 @@ export function OrderDetail({
 
             <OrderItems order={order} />
 
-            <Panel title="Deliver to">
-              <View style={styles.block}>
-                <Txt weight="semibold">{order.customerName ?? "Customer"}</Txt>
-                <Txt>{address || "No address on file"}</Txt>
-                <Txt variant="label" weight="regular" color="muted">
-                  {deliveryMethodLabel(order.deliveryMethod)}
-                </Txt>
+            <Panel title={collecting ? "Who collects it" : "Who it’s for"}>
+              <View style={styles.person}>
+                <View style={styles.who}>
+                  <Txt variant="subheading">{order.receiverName ?? order.customerName ?? "Customer"}</Txt>
+                  {order.receiverName && order.customerName ? (
+                    <Txt variant="label" weight="regular" color="muted">
+                      {collecting ? "Ordered by" : "Takes it in for"} {order.customerName}
+                    </Txt>
+                  ) : null}
+                  {collecting ? null : <Txt>{address || "No address on file"}</Txt>}
+                  <Txt variant="label" color="muted">
+                    {deliveryText(order)}
+                  </Txt>
+                </View>
+                {phone ? (
+                  <IconButton
+                    icon="phone"
+                    variant="soft"
+                    size={52}
+                    label={`Call ${order.customerName ?? "the customer"} on ${phone}`}
+                    onPress={() => openLink(phoneHref(phone), `This phone can’t make calls. The number is ${phone}.`)}
+                  />
+                ) : null}
+                {address && open && !live && sends ? (
+                  <IconButton
+                    icon="navigation"
+                    variant="soft"
+                    size={52}
+                    label="Directions to the customer"
+                    onPress={() =>
+                      openLink(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`, "We couldn’t open a map on this phone.")
+                    }
+                  />
+                ) : null}
               </View>
               {order.deliveryInstructions ? <Notice title="Delivery note" message={order.deliveryInstructions} /> : null}
-              <View style={styles.pair}>
-                {phone ? (
-                  <Button
-                    label="Call"
-                    icon="phone"
-                    variant="outline"
-                    accessibilityLabel={`Call ${order.customerName ?? "the customer"} on ${phone}`}
-                    onPress={() => openLink(phoneHref(phone), `This phone can’t make calls. The number is ${phone}.`)}
-                    style={styles.half}
-                  />
-                ) : null}
-                {address && open && !live ? (
-                  <Button
-                    label="Directions"
-                    icon="map-pin"
-                    variant="outline"
-                    onPress={() =>
-                      openLink(
-                        `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`,
-                        "We couldn’t open a map on this phone.",
-                      )
-                    }
-                    style={styles.half}
-                  />
-                ) : null}
-              </View>
             </Panel>
 
-            {open && !live && !asked ? (
-              <Panel title="Sending it out">
-                {canRequestRider ? (
-                  <Button full variant="outline" icon="bike" label="Request an ODOS rider" loading={job === "request"} disabled={busy} onPress={() => void requestRider()} />
-                ) : null}
-                {canNotifyDeparture(order) ? (
-                  <Button
-                    full
-                    variant="outline"
-                    icon="bell-ring"
-                    label={order.departureNotifiedAt ? "Notify again" : "Notify departure"}
-                    accessibilityHint="Tells the customer you’re on the way"
-                    loading={job === "notify"}
+            {open && sends && !live && !asked && order.status !== "pending" ? (
+              <Panel title="Getting it there">
+                <RowGroup soft>
+                  {canRequestRider ? (
+                    <ListRow
+                      icon="bike"
+                      title={job === "request" ? "Asking riders" : "Give it to an ODOS rider"}
+                      description="They collect it from you, and the delivery fee pays them"
+                      disabled={busy}
+                      onPress={() => void requestRider()}
+                    />
+                  ) : null}
+                  {canNotifyDeparture(order) ? (
+                    <ListRow
+                      icon="bell-ring"
+                      title={order.departureNotifiedAt ? "Tell the customer again" : "Tell the customer you’re coming"}
+                      description={order.departureNotifiedAt ? `Told on ${shortDayTime(order.departureNotifiedAt)}` : "Sends them a message now"}
+                      disabled={busy}
+                      onPress={() => void run("notify", () => actions.notifyDeparture(order))}
+                    />
+                  ) : null}
+                  <ListRow
+                    icon="camera"
+                    title={job === "photo" ? "Adding the photo" : photo ? "Change the photo of the package" : "Add a photo of the package"}
+                    description="The customer sees how it was packed"
                     disabled={busy}
-                    onPress={() => void run("notify", () => actions.notifyDeparture(order))}
+                    onPress={() => void addPhoto()}
                   />
-                ) : null}
-                {order.departureNotifiedAt ? (
-                  <Txt variant="small" color="muted">
-                    The customer was told on {shortDayTime(order.departureNotifiedAt)}.
-                  </Txt>
-                ) : null}
-                <Button
-                  full
-                  variant="outline"
-                  icon="camera"
-                  label={photo ? "Replace dispatch photo" : "Add dispatch photo"}
-                  loading={job === "photo"}
-                  disabled={busy}
-                  onPress={() => void addPhoto()}
-                />
-                {photo ? null : (
-                  <Txt variant="small" color="muted">
-                    A photo of the packed order, shown to the customer.
-                  </Txt>
-                )}
+                </RowGroup>
               </Panel>
             ) : null}
 
             {photo ? (
-              <Panel title="Dispatch photo">
-                <Media source={photo} name="Dispatch photo" alt={`Dispatch photo for order ${order.orderNumber}`} style={styles.photo} />
+              <Panel title="How it was packed">
+                <Media source={photo} name="Package photo" alt={`Photo of the package for order ${order.orderNumber}`} style={styles.photo} />
               </Panel>
             ) : null}
 
-            <Panel title="Payment">
-              <Line label="Method" value={order.paymentLabel ?? "Not recorded"} />
-              <Line
-                label="Your money"
-                value={
-                  order.status === "cancelled"
-                    ? "None, refunded to the shopper"
-                    : order.isSettled
-                      ? "In your earnings"
-                      : order.status === "delivered"
-                        ? "Not in your earnings yet"
-                        : "Comes to you after delivery"
-                }
-              />
-              {order.paidAt ? <Line label="Paid" value={shortDay(order.paidAt) ?? ""} /> : null}
-            </Panel>
+            <OrderMoney order={order} />
 
-            <OrderProgress order={order} />
-
-            {canCancelVendorOrder(order) && !asked ? (
-              <Press onPress={() => setSheet("cancel")} disabled={busy} style={styles.cancel}>
-                <Icon name="package-x" size={18} color={colors.danger} />
-                <Txt variant="label" weight="semibold" color="danger">
-                  Cancel order
-                </Txt>
-              </Press>
-            ) : null}
+            <RowGroup soft style={styles.last}>
+              <ListRow icon="history" title="Order history" onPress={() => setSheet("history")} />
+              {canCancelVendorOrder(order) && !asked ? (
+                <ListRow destructive icon="package-x" title="Cancel order" disabled={busy} onPress={() => setSheet("cancel")} />
+              ) : null}
+            </RowGroup>
           </View>
         </View>
       </ScrollView>
 
-      {next || again || canChooseRider ? (
+      {acts ? (
         <BottomBar>
           {canChooseRider ? (
             <Button
@@ -299,22 +252,27 @@ export function OrderDetail({
               style={styles.main}
             />
           ) : null}
-          {again && !asked ? (
+          {askCode ? (
+            <Button size="lg" variant="accent" icon="lock-keyhole" label="Enter the customer’s code" disabled={busy} onPress={() => setSheet("code")} style={styles.main} />
+          ) : null}
+          {sendAgain ? (
             <Button size="lg" variant="accent" label="Send it out myself" loading={job === "advance"} disabled={busy} onPress={() => void goAgain()} style={styles.main} />
           ) : next ? (
             <Button
               size="lg"
               variant={canChooseRider ? "outline" : "accent"}
               label={next.label}
-              loading={job === "advance"}
-              disabled={busy}
-              onPress={() => void advance()}
+              loading={busy}
+              onPress={() => void go([order])}
               style={styles.main}
             />
           ) : null}
         </BottomBar>
       ) : null}
 
+      {readyIn}
+      <HandOverSheet order={order} open={sheet === "code"} onClose={() => setSheet(null)} />
+      <OrderHistorySheet order={order} open={sheet === "history"} onClose={() => setSheet(null)} />
       <PackingSlipSheet order={order} open={sheet === "slip"} onClose={() => setSheet(null)} />
       <ChooseRiderSheet order={order} open={sheet === "rider" && canChooseRider} onClose={() => setSheet(null)} />
       {queueOf(order.status) !== "done" ? (
@@ -326,12 +284,10 @@ export function OrderDetail({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  head: { gap: 10, paddingTop: 8, paddingBottom: 20 },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  block: { gap: 2 },
-  pair: { flexDirection: "row", gap: 10 },
-  half: { flex: 1, paddingHorizontal: 12 },
+  head: { gap: 12, paddingTop: 8 },
+  person: { flexDirection: "row", alignItems: "center", gap: 10 },
+  who: { flex: 1, minWidth: 0 },
+  last: { marginTop: 32 },
   photo: { width: "100%", aspectRatio: 4 / 3, borderRadius: radius.lg },
-  cancel: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 52 },
   main: { flex: 1, paddingHorizontal: 12 },
 });

@@ -1,6 +1,7 @@
 import { CampaignCard } from "@/components/campaign/CampaignCard";
 import { PageIntro } from "@/components/catalog/PageIntro";
-import { CardSkeleton, EmptyState, ErrorState, ScreenHeader } from "@/components/ui";
+import { EmptyState, ErrorState, ScreenHeader, Skeleton } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useMerchandisingCampaigns } from "@/hooks/useMerchandisingCampaigns";
 import { useResponsive } from "@/styles/responsive";
@@ -36,19 +37,19 @@ export default function CampaignsScreen() {
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => <CampaignCard campaign={item} width={card} sourceScreen="campaigns" />}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void pull()} tintColor={colors.muted} />}
-        ListHeaderComponent={<PageIntro title="Campaigns" message="Shopping events running on ODOS right now." inset={0} />}
+        ListHeaderComponent={<PageIntro title="On now" message="Shopping events across ODOS." inset={0} />}
         ListEmptyComponent={
           isLoading ? (
             <View accessibilityLabel="Loading campaigns" style={styles.waiting}>
-              <CardSkeleton width={card} ratio={16 / 9} />
-              <CardSkeleton width={card} ratio={16 / 9} />
+              <Skeleton width={card} height={card * 0.95} round={radius.xl} />
+              <Skeleton width={card} height={card * 0.95} round={radius.xl} />
             </View>
           ) : problem ? (
             <ErrorState error={problem} onRetry={() => void refresh()} />
           ) : (
             <EmptyState
               icon="calendar-range"
-              title="No campaigns running"
+              title="Nothing on right now"
               message="Seasonal sales and shopping events will appear here when they go live."
               action={{ label: "See today’s deals", onPress: () => router.push("/(root)/screens/deals") }}
             />
@@ -65,6 +66,6 @@ const Space = () => <View style={styles.space} />;
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   list: { paddingBottom: 96 },
-  space: { height: 32 },
-  waiting: { gap: 32 },
+  space: { height: 16 },
+  waiting: { gap: 16 },
 });

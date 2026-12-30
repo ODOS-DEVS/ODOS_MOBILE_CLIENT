@@ -16,15 +16,15 @@ export function ServiceWorkSections({ work }: { work: ServiceWork }) {
     <>
       <SellerSection title="Coming up" actionLabel="All bookings" onAction={toBookings}>
         {work.diary.length ? (
-          <RowGroup>
-            {work.diary.slice(0, 4).map((job, index, list) => (
+          <RowGroup soft>
+            {work.diary.slice(0, 4).map((job) => (
               <ListRow
                 key={job.id}
                 icon="calendar"
                 title={when(job.startsAt)}
                 description={[job.title, job.customer, job.city].filter(Boolean).join(", ")}
                 value={formatMoney(job.amount)}
-                divider={index < list.length - 1}
+               
                 onPress={toBookings}
               />
             ))}
@@ -35,9 +35,9 @@ export function ServiceWorkSections({ work }: { work: ServiceWork }) {
       </SellerSection>
       {work.quotesToPrice.length ? (
         <SellerSection title="Quote requests" actionLabel="View all" onAction={toBookings}>
-          <RowGroup>
-            {work.quotesToPrice.slice(0, 3).map((quote, index, list) => (
-              <ListRow key={quote.id} title={quote.reference} description={quote.brief} divider={index < list.length - 1} onPress={toBookings} />
+          <RowGroup soft>
+            {work.quotesToPrice.slice(0, 3).map((quote) => (
+              <ListRow key={quote.id} title={quote.reference} description={quote.brief} onPress={toBookings} />
             ))}
           </RowGroup>
         </SellerSection>

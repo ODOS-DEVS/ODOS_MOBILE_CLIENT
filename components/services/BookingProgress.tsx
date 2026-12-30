@@ -1,9 +1,10 @@
 import { Txt } from "@/components/ui";
-import { duration, ease, useAnimatedValue, useReducedMotion } from "@/components/ui/motion";
-import { useTheme } from "@/context/ThemeContext";
+import { spring, useReducedMotion } from "@/components/ui/motion";
+import { cloth } from "@/constants/theme";
 import type { Booking, BookingHold } from "@/types/service";
-import React, { useEffect } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from "react-native-reanimated";
 
 /** How far a job has come, in the steps both sides know. Null once it is off the path. */
 export function bookingSteps(booking: Booking, hold: BookingHold | null | undefined): { labels: string[]; done: number } | null {
@@ -19,50 +20,55 @@ export function bookingSteps(booking: Booking, hold: BookingHold | null | undefi
   return { labels, done };
 }
 
-export function BookingProgress({ labels, done, stopped = false }: { labels: string[]; done: number; stopped?: boolean }) {
-  const { colors } = useTheme();
+const DOT = 20;
+const LINE = 6;
+
+/** The dot, travelling the road of a job. It stands at the last step that is behind it. */
+export function BookingProgress({ labels, done, stopped = false, ink, track }: { labels: string[]; done: number; stopped?: boolean; ink: string; track: string }) {
   const reduced = useReducedMotion();
-  const fill = useAnimatedValue(0);
+  const [width, setWidth] = useState(0);
+  // Each step has an equal share of the road, and its stop is at the end of it.
+  const to = done / labels.length;
+  const at = useSharedValue(reduced ? to : 0);
   useEffect(() => {
-    if (reduced) fill.setValue(done);
-    else Animated.timing(fill, { toValue: done, duration: duration.sheet * 2, easing: ease.move, useNativeDriver: false }).start();
-  }, [done, fill, reduced]);
+    at.set(reduced ? to : withDelay(260, withSpring(to, spring.settle)));
+  }, [at, reduced, to]);
+  const road = useAnimatedStyle(() => ({ width: DOT + at.value * (width - DOT) }));
+  const dot = useAnimatedStyle(() => ({ transform: [{ translateX: at.value * (width - DOT) }] }));
 
   return (
     <View
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={done >= labels.length ? `${labels[labels.length - 1]}. All done.` : `${done ? `${labels[done - 1]}. ` : ""}Next, ${labels[done].toLowerCase()}.`}
-      style={styles.row}
+      style={styles.wrap}
     >
-      {labels.map((label, index) => {
-        const reached = index < done;
-        return (
-          <View key={label} style={styles.step}>
-            <View style={[styles.track, { backgroundColor: colors.line }]}>
-              <Animated.View
-                style={[
-                  styles.fill,
-                  {
-                    backgroundColor: stopped ? colors.danger : colors.success,
-                    width: fill.interpolate({ inputRange: [index, index + 1], outputRange: ["0%", "100%"], extrapolate: "clamp" }),
-                  },
-                ]}
-              />
-            </View>
-            <Txt variant="caption" weight={reached ? "semibold" : "regular"} color={reached ? "foreground" : "muted"} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-              {label}
-            </Txt>
-          </View>
-        );
-      })}
+      <View style={styles.road} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+        <View style={[styles.line, styles.whole, { backgroundColor: track }]} />
+        {width ? (
+          <>
+            <Animated.View style={[styles.line, { backgroundColor: ink }, road]} />
+            <Animated.View style={[styles.dot, { borderColor: ink, backgroundColor: stopped ? ink : cloth.dot.fill }, dot]} />
+          </>
+        ) : null}
+      </View>
+      <View style={styles.names}>
+        {labels.map((label, index) => (
+          <Txt key={label} variant="caption" weight={index < done ? "bold" : "medium"} align="right" numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.name, { color: ink }]}>
+            {label}
+          </Txt>
+        ))}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: 6 },
-  step: { flex: 1, gap: 7 },
-  track: { height: 5, borderRadius: 3, overflow: "hidden" },
-  fill: { height: "100%", borderRadius: 3 },
+  wrap: { gap: 8 },
+  road: { height: DOT, justifyContent: "center" },
+  line: { position: "absolute", left: 0, height: LINE, borderRadius: LINE / 2 },
+  whole: { right: 0 },
+  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 4 },
+  names: { flexDirection: "row" },
+  name: { flex: 1 },
 });

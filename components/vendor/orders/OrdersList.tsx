@@ -2,57 +2,61 @@ import {
   Button,
   Chip,
   ChipRow,
-  confirm,
   EmptyState,
   ErrorState,
   Icon,
   IconButton,
   Press,
   RowSkeleton,
-  ScreenHeader,
   Sheet,
   Txt,
 } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
-import { useToast } from "@/context/ToastContext";
-import { useVendorOrderActions } from "@/hooks/useVendorOrderActions";
 import { useVendorSession } from "@/hooks/useVendorSession";
 import { useVendorOrdersStore } from "@/stores/vendorOrdersStore";
 import { useResponsive } from "@/styles/responsive";
-import type { VendorOrder, VendorOrderTab } from "@/types/vendorOrder";
-import { phoneHref } from "@/utils/deliveryStatus";
+import type { VendorOrder, VendorOrderStatus, VendorOrderTab } from "@/types/vendorOrder";
 import {
   bulkSteps,
   isVendorOrderOverdue,
   queueOf,
   sortVendorOrders,
   VENDOR_ORDER_SORTS,
-  VENDOR_ORDER_STATUS_LABELS,
   type VendorOrderSort,
 } from "@/utils/vendorOrderFulfillment";
 import { router, useFocusEffect } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Linking, RefreshControl, StyleSheet, View } from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CancellationRequests } from "./CancellationRequests";
 import { Choice, ChoiceGroup } from "./Choice";
 import { OrderRow } from "./OrderRow";
-import { OrdersSummary } from "./OrdersSummary";
-import { PackingSlipSheet } from "./PackingSlipSheet";
+import { useNextStep } from "./ReadyInSheet";
 import { SearchBox } from "./SearchBox";
 
 const TABS: { value: VendorOrderTab; label: string }[] = [
-  { value: "overdue", label: "Overdue" },
+  { value: "overdue", label: "Late" },
   { value: "new", label: "New" },
-  { value: "active", label: "Active" },
+  { value: "active", label: "In hand" },
   { value: "done", label: "Done" },
 ];
 
 const EMPTY: Record<VendorOrderTab, { title: string; message: string }> = {
-  overdue: { title: "Nothing is overdue", message: "An order that waits more than 45 minutes shows here first." },
+  overdue: { title: "Nothing is late", message: "An order that waits more than 45 minutes shows here." },
   new: { title: "No new orders", message: "New orders will appear here as soon as customers check out." },
-  active: { title: "Nothing in progress", message: "Orders you’re packing or sending out show here." },
+  active: { title: "Nothing in hand", message: "Orders you’re packing or sending out show here." },
   done: { title: "No finished orders yet", message: "Delivered and cancelled orders are kept here." },
 };
+
+/** The heading over orders waiting for the same thing, in the order the work is done. */
+const GROUPS: Partial<Record<VendorOrderStatus, string>> = {
+  pending: "Accept these",
+  confirmed: "Pack these",
+  processing: "Being packed",
+  ready: "Packed and waiting",
+  out_for_delivery: "On the way",
+};
+const GROUP_ORDER = Object.keys(GROUPS);
 
 const isTab = (value: string | null | undefined): value is VendorOrderTab => TABS.some((tab) => tab.value === value);
 
@@ -64,8 +68,8 @@ export function OrdersList({ bottomInset, tabParam, back }: { bottomInset: numbe
   const { colors } = useTheme();
   const { horizontalPadding, contentMaxWidth } = useResponsive();
   const { accessToken: token } = useVendorSession();
-  const { showToast } = useToast();
-  const actions = useVendorOrderActions();
+  const { top } = useSafeAreaInsets();
+  const { go, sheet: readyIn } = useNextStep();
   const store = useVendorOrdersStore();
   const { byId, queues, query, summary, requestIds, busyIds, load, loadAll, loadMore, search, refreshSummary } = store;
 
@@ -79,20 +83,20 @@ export function OrdersList({ bottomInset, tabParam, back }: { bottomInset: numbe
   const [sort, setSort] = useState<VendorOrderSort | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [selection, setSelection] = useState<string[] | null>(null);
-  const [moving, setMoving] = useState(false);
-  const [slip, setSlip] = useState<VendorOrder | null>(null);
-  const [slipOpen, setSlipOpen] = useState(false);
+  const [searching, setSearching] = useState(Boolean(query));
 
   // Late orders are in both of the server's open queues, oldest first in each.
   const sources = useMemo(() => (tab === "overdue" ? (["new", "active"] as const) : ([tab] as const)), [tab]);
   const natural: VendorOrderSort = tab === "done" ? "newest" : "waiting";
   const order = tab === "overdue" ? natural : (sort ?? natural);
+  // Put under headings by what they wait for, unless the seller asked for another order.
+  const grouped = order === natural && (tab === "new" || tab === "active");
 
   const refresh = useCallback(async () => {
-    // Any other order is only true over the whole queue.
-    const fetch = order === natural ? load : loadAll;
+    // Groups, lateness and any other order are only true over the whole queue.
+    const fetch = tab === "done" && order === natural ? load : loadAll;
     await Promise.all([refreshSummary(token), ...sources.map((queue) => fetch(token, queue))]);
-  }, [load, loadAll, natural, order, refreshSummary, sources, token]);
+  }, [load, loadAll, natural, order, refreshSummary, sources, tab, token]);
 
   useFocusEffect(
     useCallback(() => {
@@ -115,8 +119,10 @@ export function OrdersList({ bottomInset, tabParam, back }: { bottomInset: numbe
   const overdueLimit = summary?.overdueMinutes;
   const orders = useMemo(() => {
     const rows = sources.flatMap((queue) => queues[queue].ids.map((id) => byId[id])).filter(Boolean);
-    return sortVendorOrders(tab === "overdue" ? rows.filter((row) => isVendorOrderOverdue(row, now, overdueLimit)) : rows, order);
-  }, [byId, now, order, overdueLimit, queues, sources, tab]);
+    const sorted = sortVendorOrders(tab === "overdue" ? rows.filter((row) => isVendorOrderOverdue(row, now, overdueLimit)) : rows, order);
+    // Sorting keeps the order of equals, so each group stays oldest first.
+    return grouped ? sorted.sort((a, b) => GROUP_ORDER.indexOf(a.status) - GROUP_ORDER.indexOf(b.status)) : sorted;
+  }, [byId, grouped, now, order, overdueLimit, queues, sources, tab]);
 
   const states = sources.map((queue) => queues[queue]);
   const waiting = states.some((state) => !state.loaded && !state.error);
@@ -142,68 +148,70 @@ export function OrdersList({ bottomInset, tabParam, back }: { bottomInset: numbe
   const toggle = useCallback((row: VendorOrder) => {
     setSelection((ids) => (ids?.includes(row.id) ? ids.filter((id) => id !== row.id) : [...(ids ?? []), row.id]));
   }, []);
-  const advance = useCallback((row: VendorOrder) => void actions.advance(row), [actions]);
-  const call = useCallback(
-    (row: VendorOrder) => {
-      const phone = row.customerPhone;
-      if (phone) Linking.openURL(phoneHref(phone)).catch(() => showToast(`This phone can’t make calls. The number is ${phone}.`, "error"));
-    },
-    [showToast],
-  );
-  const showSlip = useCallback((row: VendorOrder) => {
-    setSlip(row);
-    setSlipOpen(true);
-  }, []);
+  const advance = useCallback((row: VendorOrder) => void go([row]), [go]);
 
   const picked = orders.filter((row) => selection?.includes(row.id));
   const steps = bulkSteps(picked);
   const allPicked = orders.length > 0 && picked.length === orders.length;
 
-  const moveAll = async (step: (typeof steps)[number]) => {
-    const many = step.orders.length;
-    const agreed = await confirm({
-      title: `${step.label}: ${many} ${many === 1 ? "order" : "orders"}?`,
-      message: `${many === 1 ? "It moves" : "They all move"} to ${VENDOR_ORDER_STATUS_LABELS[step.status].toLowerCase()}, and ${many === 1 ? "the customer is" : "the customers are"} told.`,
-      confirmLabel: step.label,
-    });
-    if (!agreed) return;
-    setMoving(true);
-    const stuck = await actions.advanceAll(step.orders);
-    setMoving(false);
-    // What didn't go through stays chosen, ready to try again.
-    setSelection((ids) => {
+  const moveAll = (step: (typeof steps)[number]) =>
+    void go(step.orders, (stuck) => {
+      // What didn't go through stays chosen, ready to try again.
       const moved = new Set(step.orders.map((row) => row.id).filter((id) => !stuck.includes(id)));
-      const left = (ids ?? []).filter((id) => !moved.has(id));
-      return left.length ? left : null;
+      setSelection((ids) => {
+        const left = (ids ?? []).filter((id) => !moved.has(id));
+        return left.length ? left : null;
+      });
     });
-  };
 
   const frame = { width: "100%" as const, maxWidth: contentMaxWidth, alignSelf: "center" as const };
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScreenHeader
-        title={selection ? `${picked.length} chosen` : "Orders"}
-        back={back}
-        actions={
-          selection ? (
+      <View style={[frame, { paddingTop: top + 8 }]}>
+        <View style={[styles.top, { paddingHorizontal: horizontalPadding }]}>
+          {back && !selection ? (
+            <IconButton icon="arrow-left" variant="soft" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(root)/(tabs)/vendor"))} />
+          ) : null}
+          <Txt variant="title" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
+            {selection ? `${picked.length} chosen` : "Orders"}
+          </Txt>
+          {selection ? (
             <>
-              <Button size="sm" variant="ghost" label={allPicked ? "Choose none" : "Choose all"} onPress={() => setSelection(allPicked ? [] : orders.map((row) => row.id))} />
-              <IconButton icon="x" label="Stop choosing" onPress={() => setSelection(null)} />
+              <Button size="sm" variant="ghost" label={allPicked ? "None" : "All"} accessibilityLabel={allPicked ? "Choose none" : "Choose all"} onPress={() => setSelection(allPicked ? [] : orders.map((row) => row.id))} />
+              <IconButton icon="x" variant="soft" label="Stop choosing" onPress={() => setSelection(null)} />
             </>
           ) : (
             <>
+              <IconButton
+                icon={searching ? "x" : "search"}
+                variant="soft"
+                label={searching ? "Close search" : "Search your orders"}
+                onPress={() => {
+                  setTyped("");
+                  setSearching(!searching);
+                }}
+              />
+              {tab === "overdue" ? null : <IconButton icon="arrow-up-down" variant="soft" label="Sort orders" selected={order !== natural} onPress={() => setSorting(true)} />}
               {tab !== "done" && orders.length > 1 ? (
-                <IconButton icon="check-check" label="Choose several orders" onPress={() => setSelection([])} />
+                <IconButton icon="list-checks" variant="soft" label="Choose several orders" onPress={() => setSelection([])} />
               ) : null}
-              {tab === "overdue" ? null : <IconButton icon="arrow-up-down" label="Sort orders" selected={order !== natural} onPress={() => setSorting(true)} />}
             </>
-          )
-        }
-      />
-      <View style={frame}>
-        <ChipRow inset={horizontalPadding}>
-          {TABS.map((option) => (
+          )}
+        </View>
+        {searching ? (
+          <SearchBox
+            value={typed}
+            onChange={setTyped}
+            autoFocus
+            label="Search your orders"
+            placeholder="Number, name or phone"
+            style={{ marginHorizontal: horizontalPadding, marginBottom: 10 }}
+          />
+        ) : null}
+        <ChipRow inset={horizontalPadding} style={styles.chips}>
+          {/* "Late" is there while something is late, and gets out of the way when nothing is. */}
+          {TABS.filter((option) => option.value !== "overdue" || tab === "overdue" || counts.overdue).map((option) => (
             <Chip
               key={option.value}
               label={option.label}
@@ -213,13 +221,6 @@ export function OrdersList({ bottomInset, tabParam, back }: { bottomInset: numbe
             />
           ))}
         </ChipRow>
-        <SearchBox
-          value={typed}
-          onChange={setTyped}
-          label="Search your orders"
-          placeholder="Order number, customer or phone"
-          style={{ marginHorizontal: horizontalPadding, marginTop: 10, marginBottom: 8 }}
-        />
       </View>
 
       <FlatList
@@ -248,23 +249,24 @@ export function OrdersList({ bottomInset, tabParam, back }: { bottomInset: numbe
           query || selection ? undefined : (
             <View style={styles.header}>
               <CancellationRequests orders={requests} onOpen={openOrder} />
-              {summary && summary.total > 0 ? <OrdersSummary summary={summary} onOpen={chooseTab} /> : null}
             </View>
           )
         }
-        renderItem={({ item }) => (
-          <OrderRow
-            order={item}
-            busy={busyIds.includes(item.id)}
-            selecting={selection !== null}
-            selected={selection?.includes(item.id) ?? false}
-            onOpen={openOrder}
-            onToggle={toggle}
-            onStartSelecting={toggle}
-            onAdvance={advance}
-            onCall={call}
-            onSlip={showSlip}
-          />
+        renderItem={({ item, index }) => (
+          <>
+            {grouped && item.status !== orders[index - 1]?.status ? (
+              <GroupHeading status={item.status} count={orders.filter((row) => row.status === item.status).length} />
+            ) : null}
+            <OrderRow
+              order={item}
+              busy={busyIds.includes(item.id)}
+              selecting={selection !== null}
+              selected={selection?.includes(item.id) ?? false}
+              onOpen={openOrder}
+              onToggle={toggle}
+              onAdvance={advance}
+            />
+          </>
         )}
         ListEmptyComponent={
           problem ? (
@@ -300,16 +302,17 @@ export function OrdersList({ bottomInset, tabParam, back }: { bottomInset: numbe
       />
 
       {selection ? (
-        <View style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.line, paddingBottom: Math.max(12, bottomInset) }]}>
+        <View style={[styles.bar, { backgroundColor: colors.background, paddingBottom: Math.max(12, bottomInset) }]}>
           <View style={[frame, styles.steps]}>
             {steps.length > 0 ? (
               steps.map((step) => (
                 <Button
                   key={step.status}
                   label={`${step.label} (${step.orders.length})`}
-                  variant={step === steps[0] ? "primary" : "outline"}
-                  loading={moving}
-                  onPress={() => void moveAll(step)}
+                  size="lg"
+                  variant={step === steps[0] ? "accent" : "outline"}
+                  loading={step.orders.some((row) => busyIds.includes(row.id))}
+                  onPress={() => moveAll(step)}
                   style={styles.step}
                 />
               ))
@@ -318,7 +321,7 @@ export function OrdersList({ bottomInset, tabParam, back }: { bottomInset: numbe
                 <Icon name="info" size={18} color={colors.muted} />
                 <Txt variant="label" weight="regular" color="muted" style={styles.hintText}>
                   {picked.length === 0
-                    ? "Choose orders to confirm, prepare or mark ready together."
+                    ? "Tap the orders to move on together."
                     : "These go out one at a time. Open each order to hand it over."}
                 </Txt>
               </View>
@@ -329,10 +332,9 @@ export function OrdersList({ bottomInset, tabParam, back }: { bottomInset: numbe
 
       <Sheet open={sorting} onClose={() => setSorting(false)} title="Sort orders">
         <ChoiceGroup title="Show first">
-          {VENDOR_ORDER_SORTS.map((option, index) => (
+          {VENDOR_ORDER_SORTS.map((option) => (
             <Choice
               key={option.value}
-              first={index === 0}
               label={option.label}
               picked={order === option.value}
               onPick={() => {
@@ -343,17 +345,32 @@ export function OrdersList({ bottomInset, tabParam, back }: { bottomInset: numbe
           ))}
         </ChoiceGroup>
       </Sheet>
-      <PackingSlipSheet order={slip} open={slipOpen} onClose={() => setSlipOpen(false)} />
+      {readyIn}
+    </View>
+  );
+}
+
+function GroupHeading({ status, count }: { status: VendorOrderStatus; count: number }) {
+  return (
+    <View style={styles.group}>
+      <Txt variant="heading" accessibilityLabel={`${GROUPS[status]}, ${count}`}>{GROUPS[status]}</Txt>
+      <Txt variant="subheading" color="muted" tabular accessible={false}>
+        {count}
+      </Txt>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  chips: { marginBottom: 6 },
   list: { flex: 1 },
-  header: { gap: 12, paddingTop: 4 },
+  header: { paddingBottom: 4 },
   more: { minHeight: 56, justifyContent: "center" },
-  bar: { borderTopWidth: 1, paddingTop: 12, paddingHorizontal: 16 },
+  bar: { borderTopLeftRadius: 28, borderTopRightRadius: 28, borderCurve: "continuous", paddingTop: 14, paddingHorizontal: 16, boxShadow: "0 -6px 24px rgba(23,20,31,0.08)" },
+  top: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 56, paddingBottom: 8 },
+  title: { flex: 1, minWidth: 0 },
+  group: { flexDirection: "row", alignItems: "baseline", gap: 8, paddingTop: 14, paddingBottom: 12 },
   steps: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   step: { flexGrow: 1 },
   hint: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, flex: 1 },

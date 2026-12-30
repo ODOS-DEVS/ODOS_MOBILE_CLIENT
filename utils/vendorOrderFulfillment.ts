@@ -3,6 +3,7 @@ import type { VendorCancelReason, VendorOrder, VendorOrderQueue, VendorOrderStat
 import { deliveryIsActive } from "@/utils/deliveryStatus";
 import { formatElapsed } from "@/utils/elapsed";
 import { riderCanBeFollowed } from "@/utils/liveTracking";
+import { onShortDay } from "@/utils/orderDates";
 import { shopReceives } from "@/utils/shopPayout";
 
 // "delivered" is not a step here: the customer confirms it, or the rider's code does.
@@ -15,10 +16,10 @@ const NEXT: Partial<Record<VendorOrderStatus, VendorOrderStatus>> = {
 
 /** Said on the button that takes the order to its next step. */
 const NEXT_LABEL: Partial<Record<VendorOrderStatus, string>> = {
-  pending: "Confirm order",
-  confirmed: "Start preparing",
-  processing: "Mark ready",
-  ready: "Dispatch",
+  pending: "Accept order",
+  confirmed: "Start packing",
+  processing: "It’s packed",
+  ready: "Send it out",
 };
 
 export const VENDOR_ORDER_STATUS_LABELS: Record<VendorOrderStatus, string> = {
@@ -31,7 +32,7 @@ export const VENDOR_ORDER_STATUS_LABELS: Record<VendorOrderStatus, string> = {
   cancelled: "Cancelled",
 };
 
-export const VENDOR_ORDER_STEPS: VendorOrderStatus[] = [
+const STEPS: VendorOrderStatus[] = [
   "pending",
   "confirmed",
   "processing",
@@ -47,11 +48,34 @@ export function queueOf(status: VendorOrderStatus): VendorOrderQueue {
 
 export const vendorOrderIsOpen = (status: VendorOrderStatus) => queueOf(status) !== "done";
 
-/** The step the shop takes next, or null when a rider has the order and the pickup code moves it on. */
+export const isCollect = (order: Pick<VendorOrder, "deliveryMethod">) => order.deliveryMethod === "collect";
+
+/** An order the customer collects never goes out. */
+export const vendorOrderSteps = (order: Pick<VendorOrder, "deliveryMethod">) =>
+  isCollect(order) ? STEPS.filter((step) => step !== "out_for_delivery") : STEPS;
+
+/** Whether getting it to the customer is up to the shop. */
+export const shopSendsIt = (order: Pick<VendorOrder, "deliveryMethod" | "odosCollects">) => !isCollect(order) && !order.odosCollects;
+
+/** "Ready in" is asked when an order is accepted, and again on packing if it was skipped. */
+export const asksWhenReady = (order: Pick<VendorOrder, "status" | "readyBy">) =>
+  order.status === "pending" || (order.status === "confirmed" && !order.readyBy);
+
+export const READY_IN_CHOICES = [
+  { minutes: 15, label: "15 minutes" },
+  { minutes: 30, label: "30 minutes" },
+  { minutes: 60, label: "1 hour" },
+  { minutes: 120, label: "2 hours" },
+] as const;
+
+/** The step the shop takes next, or null when the order moves on without it. */
 export function nextStep(order: VendorOrder): { status: VendorOrderStatus; label: string } | null {
   const status = NEXT[order.status];
   const label = NEXT_LABEL[order.status];
+  // Once a rider has it, the pickup code moves the order on.
   if (!status || !label || riderCanBeFollowed(order.delivery?.status, "seller")) return null;
+  // Nothing for this shop to send: the customer comes for it, or an ODOS rider does.
+  if (order.status === "ready" && !shopSendsIt(order)) return null;
   return { status, label };
 }
 
@@ -73,12 +97,16 @@ export function canNotifyDeparture(order: Pick<VendorOrder, "status">) {
   return order.status === "ready" || order.status === "out_for_delivery";
 }
 
-export function vendorOrderStatusLabel(order: Pick<VendorOrder, "status" | "deliveryStatus">) {
+type StatusRead = Pick<VendorOrder, "status" | "deliveryStatus" | "deliveryMethod">;
+
+export function vendorOrderStatusLabel(order: StatusRead) {
   if (order.status === "out_for_delivery" && order.deliveryStatus === "rescheduled") return "Rescheduled";
+  if (isCollect(order) && order.status === "ready") return "Ready to collect";
+  if (isCollect(order) && order.status === "delivered") return "Collected";
   return VENDOR_ORDER_STATUS_LABELS[order.status] ?? order.status.replace(/_/g, " ");
 }
 
-export function vendorOrderStatusTone(order: Pick<VendorOrder, "status" | "deliveryStatus">) {
+export function vendorOrderStatusTone(order: StatusRead) {
   if (order.status === "cancelled") return "danger" as const;
   if (order.status === "delivered") return "success" as const;
   if (vendorOrderStatusLabel(order) === "Rescheduled" || order.status === "pending") return "warning" as const;
@@ -108,12 +136,35 @@ export function isVendorOrderOverdue(order: VendorOrder, now = Date.now(), limit
   return vendorOrderIsOpen(order.status) && waitMinutes(order, now) >= limit;
 }
 
-export function deliveryMethodLabel(method: string | null) {
+const DAY_MS = 86_400_000;
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** "today", "tomorrow" or "Thursday 31 Dec". Ghana is on UTC all year. */
+export function dayName(date: string, now = Date.now()): string | null {
+  const day = Date.parse(`${date}T00:00:00Z`);
+  if (Number.isNaN(day)) return null;
+  const away = Math.round((day - Math.floor(now / DAY_MS) * DAY_MS) / DAY_MS);
+  if (away === 0) return "today";
+  if (away === 1) return "tomorrow";
+  return `${DAYS[new Date(day).getUTCDay()]} ${onShortDay(`${date}T12:00:00Z`)}`;
+}
+
+/** Orders priced by distance promise a day; older ones have the names they were sold under. */
+function deliveryMethodLabel(method: string | null, deliverOn: string | null) {
+  if (method === "collect") return "Customer collects";
+  if (deliverOn) return method === "same_day" ? "Fast delivery" : "Day delivery";
   if (method === "express") return "Express delivery";
   if (method === "same_day") return "Same-day delivery";
   if (!method || method === "economy" || method === "standard") return "Standard delivery";
   const words = method.replace(/_/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** "Day delivery, tomorrow". The day only matters while the order is open. */
+export function deliveryText(order: VendorOrder, now = Date.now()) {
+  const label = deliveryMethodLabel(order.deliveryMethod, order.deliverOn);
+  const day = order.deliverOn && vendorOrderIsOpen(order.status) && !isCollect(order) ? dayName(order.deliverOn, now) : null;
+  return day ? `${label}, ${day}` : label;
 }
 
 export const vendorOrderAddress = (order: VendorOrder) =>
@@ -142,7 +193,7 @@ export function sortVendorOrders(orders: VendorOrder[], sort: VendorOrderSort) {
 
 /**
  * Chosen orders by the step they would take, so the button can say what will happen to how
- * many. Dispatch is left out: each package leaves with its own rider, one handover at a time.
+ * many. Sending out is left out: each package leaves with its own rider, one handover at a time.
  */
 export function bulkSteps(orders: VendorOrder[]) {
   const steps = new Map<VendorOrderStatus, { status: VendorOrderStatus; label: string; orders: VendorOrder[] }>();
@@ -203,8 +254,10 @@ export function buildPackingSlip(order: VendorOrder) {
     order.packageCount > 1 ? `Bag ${order.packageNumber} of ${order.packageCount}` : null,
     order.customerName,
     order.customerPhone,
-    vendorOrderAddress(order) || null,
-    deliveryMethodLabel(order.deliveryMethod),
+    order.receiverName ? `Goes to ${order.receiverName}` : null,
+    isCollect(order) ? null : vendorOrderAddress(order) || null,
+    deliveryText(order),
+    order.odosCollects ? "An ODOS rider comes for it" : null,
     order.deliveryInstructions ? `Note: ${order.deliveryInstructions}` : null,
     "",
     ...order.items.map((line) => {

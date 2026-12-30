@@ -16,12 +16,15 @@ export function SettingsPage({ title, account = true, children }: { title: strin
   const waiting = account && !user;
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <ScreenHeader title={title} />
+      <ScreenHeader title={waiting ? title : undefined} />
       {waiting && !isHydrating ? (
         <SignInState icon="user" title="Log in first" message="These settings belong to your account." />
       ) : (
-        <ScrollView contentContainerStyle={{ paddingTop: 8, paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 40 }}>
-          <View style={styles.column}>{waiting ? <Skeleton height={240} /> : children}</View>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 4, paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 40 }}>
+          <View style={styles.column}>
+            <Txt variant="title">{title}</Txt>
+            {waiting ? <Skeleton height={240} /> : children}
+          </View>
         </ScrollView>
       )}
     </View>
@@ -48,7 +51,7 @@ export function SettingsSection({ title, description, children }: { title: strin
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  column: { gap: 32, width: "100%", maxWidth: 640, alignSelf: "center" },
+  column: { gap: 28, width: "100%", maxWidth: 640, alignSelf: "center" },
   section: { gap: 12 },
   words: { gap: 4 },
 });

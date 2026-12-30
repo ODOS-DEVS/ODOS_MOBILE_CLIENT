@@ -1,6 +1,7 @@
 import MarketCard from "@/components/cards/MarketCard";
 import { PageIntro } from "@/components/catalog/PageIntro";
-import { CardSkeleton, EmptyState, ErrorState, ScreenHeader } from "@/components/ui";
+import { EmptyState, ErrorState, ScreenHeader, Skeleton } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useMarketsWithCounts } from "@/hooks/useMarketsWithCounts";
 import { PRODUCT_CARD_GAP_X, useResponsive } from "@/styles/responsive";
@@ -34,12 +35,12 @@ export default function MarketsScreen() {
         contentContainerStyle={styles.list}
         renderItem={({ item }) => <MarketCard market={item} width={card} />}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void pull()} tintColor={colors.muted} />}
-        ListHeaderComponent={<PageIntro title="Markets" message="Physical trading hubs. Pick one to see the vendors trading there." inset={pad} />}
+        ListHeaderComponent={<PageIntro title="Markets" message="Pick a market and walk its stalls." inset={pad} />}
         ListEmptyComponent={
           isLoading ? (
             <View accessibilityLabel="Loading markets" style={[styles.waiting, { paddingHorizontal: pad }]}>
               {Array.from({ length: columns * 2 }, (_, index) => (
-                <CardSkeleton key={index} width={card} ratio={3 / 4} />
+                <Skeleton key={index} width={card} height={card / 0.75} round={radius.xl} />
               ))}
             </View>
           ) : problem ? (

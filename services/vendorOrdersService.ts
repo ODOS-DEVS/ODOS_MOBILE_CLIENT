@@ -38,6 +38,11 @@ type VendorOrderRead = {
   customer_name?: string | null;
   customer_phone?: string | null;
   delivery_method?: string | null;
+  deliver_on?: string | null;
+  ready_by?: string | null;
+  odos_collects?: boolean;
+  needs_customer_code?: boolean;
+  receiver_name?: string | null;
   address_street?: string | null;
   address_city?: string | null;
   address_region?: string | null;
@@ -116,6 +121,11 @@ export function toVendorOrder(read: VendorOrderRead): VendorOrder {
     customerName: text(read.customer_name),
     customerPhone: text(read.customer_phone),
     deliveryMethod: text(read.delivery_method),
+    deliverOn: text(read.deliver_on),
+    readyBy: read.ready_by ?? null,
+    odosCollects: Boolean(read.odos_collects),
+    needsCustomerCode: Boolean(read.needs_customer_code),
+    receiverName: text(read.receiver_name),
     addressStreet: text(read.address_street),
     addressCity: text(read.address_city),
     addressRegion: text(read.address_region),
@@ -215,8 +225,13 @@ async function change(accessToken: Token, orderId: string, rest: string, json?: 
   return toVendorOrder(await apiJson<VendorOrderRead>(path(orderId, rest), { accessToken, method, json }));
 }
 
-export const setVendorOrderStatus = (accessToken: Token, orderId: string, status: VendorOrderStatus) =>
-  change(accessToken, orderId, "/status", { status }, "PATCH");
+/** `readyInMinutes` tells riders and the customer when to expect it packed. */
+export const setVendorOrderStatus = (accessToken: Token, orderId: string, status: VendorOrderStatus, readyInMinutes?: number) =>
+  change(accessToken, orderId, "/status", { status, ready_in_minutes: readyInMinutes }, "PATCH");
+
+/** The customer's code ends an order the shop hands over itself. */
+export const handOverVendorOrder = (accessToken: Token, orderId: string, code: string) =>
+  change(accessToken, orderId, "/handover", { code });
 
 export async function acknowledgeVendorOrderOnServer(accessToken: Token, orderId: string) {
   await apiFetch(path(orderId, "/acknowledge"), { accessToken, method: "POST" });
