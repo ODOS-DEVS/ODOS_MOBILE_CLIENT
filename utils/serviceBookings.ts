@@ -63,21 +63,33 @@ export function toBookingStatus(status: unknown): BookingStatus {
   return value in PROVIDER_MOVES ? (value as BookingStatus) : "pending_provider";
 }
 
-/** A job paid for in advance can't be accepted straight to confirmed: the customer would never be asked to pay. */
-export function providerActions(booking: Pick<Booking, "status" | "paymentTiming" | "isSelfBooking">): BookingStatus[] {
+/** As early as the API lets work begin. */
+const EARLIEST_START = 12 * 60 * 60_000;
+
+/** True once the time someone asked for has gone by unanswered. */
+export const missedRequest = (booking: Pick<Booking, "status" | "scheduledStartAt">, now: number) =>
+  booking.status === "pending_provider" && booking.scheduledStartAt !== null && Date.parse(booking.scheduledStartAt) <= now;
+
+/**
+ * A job paid for in advance can't be accepted straight to confirmed: the customer
+ * would never be asked to pay. One whose time has passed can only be declined.
+ */
+export function providerActions(booking: Pick<Booking, "status" | "paymentTiming" | "isSelfBooking" | "scheduledStartAt">, now: number): BookingStatus[] {
   if (booking.isSelfBooking) return [];
   const moves = PROVIDER_MOVES[booking.status];
+  if (missedRequest(booking, now)) return ["declined"];
+  if (booking.status === "confirmed") {
+    const tooEarly = booking.scheduledStartAt !== null && Date.parse(booking.scheduledStartAt) - now > EARLIEST_START;
+    return tooEarly ? moves.filter((next) => next !== "in_progress") : moves;
+  }
   if (booking.status !== "pending_provider") return moves;
   return moves.filter((next) => next !== (booking.paymentTiming === "free" ? "pending_payment" : "confirmed"));
 }
 
 /** The one step worth offering from a list. A job days away has nothing to start yet. */
 export function providerNextStep(booking: Pick<Booking, "status" | "paymentTiming" | "isSelfBooking" | "scheduledStartAt">, now: number): BookingStatus | null {
-  const next = providerActions(booking)[0];
-  if (!next || next === "cancelled") return null;
-  const start = booking.scheduledStartAt ? Date.parse(booking.scheduledStartAt) : NaN;
-  const soon = !Number.isFinite(start) || start - now < 12 * 60 * 60_000;
-  if (next === "in_progress" && !soon) return null;
+  const next = providerActions(booking, now)[0];
+  if (!next || next === "cancelled" || next === "declined") return null;
   return next === "completed" && completionOpensAt(booking.scheduledStartAt, now) ? null : next;
 }
 

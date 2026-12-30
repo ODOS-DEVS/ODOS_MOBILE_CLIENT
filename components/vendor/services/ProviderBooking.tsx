@@ -1,3 +1,4 @@
+import { openThread } from "@/components/chat/ThreadList";
 import { bookingAddress, BookingFacts, BookingHistory, BookingMoney, bookingWhen } from "@/components/services/BookingFacts";
 import { BookingProgress, bookingSteps } from "@/components/services/BookingProgress";
 import { DisputePanel, useDispute } from "@/components/services/DisputePanel";
@@ -7,15 +8,17 @@ import { SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
 import { StateCard } from "@/components/vendor/SellerSection";
 import { AssignSheet, RefuseSheet } from "@/components/vendor/services/BookingSheets";
 import { useBookingMoves } from "@/components/vendor/services/useBookingMoves";
+import { useToast } from "@/context/ToastContext";
 import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { useVendorSession } from "@/hooks/useVendorSession";
+import { openBookingChat } from "@/services/chatService";
 import { fetchBooking, fetchBookingHold } from "@/services/serviceMarketplaceService";
 import type { Booking, BookingHold, BookingStatus } from "@/types/service";
 import { cancelledPaymentNote } from "@/utils/bookingTerms";
 import { onDayAt } from "@/utils/orderDates";
-import { BOOKING_ACTION_LABELS, completionOpensAt, isBookingOpen, keepDetail, providerActions } from "@/utils/serviceBookings";
+import { problemText } from "@/utils/problemText";
+import { BOOKING_ACTION_LABELS, completionOpensAt, isBookingOpen, keepDetail, missedRequest, providerActions } from "@/utils/serviceBookings";
 import { timeLeft } from "@/utils/timeLeft";
-import { router } from "expo-router";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -53,13 +56,20 @@ function headline(booking: Booking, hold: BookingHold | undefined): string {
   }
 }
 
+/** A day to pay, or less when the work starts sooner than that. */
+const payWindow = (booking: Booking, now: number) => {
+  const start = booking.scheduledStartAt ? Date.parse(booking.scheduledStartAt) : NaN;
+  return start - now < 24 * 60 * 60_000 ? "until it starts" : "24 hours";
+};
+
 /** Where the job stands, and what the provider should do about it. */
 function standing(booking: Booking, hold: BookingHold | undefined, now: number): string {
   const free = booking.paymentTiming === "free";
   const who = booking.customerName ?? "The customer";
   switch (booking.status) {
     case "pending_provider":
-      return free ? `${who} is waiting for your answer.` : `${who} is waiting for your answer. If you accept, they have 24 hours to pay.`;
+      if (missedRequest(booking, now)) return `The time ${booking.customerName ?? "the customer"} asked for has passed. Decline this one, and they can book another time.`;
+      return free ? `${who} is waiting for your answer.` : `${who} is waiting for your answer. If you accept, they have ${payWindow(booking, now)} to pay.`;
     case "pending_payment": {
       const left = timeLeft(booking.paymentDeadlineAt);
       return `Waiting for ${booking.customerName ?? "the customer"} to pay${left ? `. They have ${left} left` : ""}. Don’t start until they have.`;
@@ -84,7 +94,7 @@ function standing(booking: Booking, hold: BookingHold | undefined, now: number):
     case "declined":
       return "You declined this one.";
     case "expired":
-      return "This ran out of time, so your slot was opened again.";
+      return booking.paymentDeadlineAt ? "It wasn’t paid for in time, so your slot was opened again." : "The time they asked for passed without an answer.";
     case "disputed":
       return "The customer raised a problem. The payment stays held while ODOS looks at it with both of you.";
   }
@@ -105,10 +115,23 @@ function Job({ booking, setBooking, refresh, refreshing }: { booking: Booking; s
     setBooking(keepDetail(booking, next));
     void refreshAll();
   };
+  const { showErrorToast } = useToast();
+  const [opening, setOpening] = useState(false);
+  const message = async () => {
+    if (opening) return;
+    setOpening(true);
+    try {
+      openThread(await openBookingChat(booking.id, accessToken), true);
+    } catch (error) {
+      showErrorToast(problemText(error, "That chat didn’t open. Check your connection and try again."));
+    } finally {
+      setOpening(false);
+    }
+  };
   const { move, busy } = useBookingMoves(update, () => void refreshAll());
 
   const hold = holdQuery.data;
-  const actions = providerActions(booking);
+  const actions = providerActions(booking, now);
   const onward = actions.filter((to) => to !== "declined" && to !== "cancelled");
   const refusal = actions.find((to) => to === "declined" || to === "cancelled");
   const early = completionOpensAt(booking.scheduledStartAt, now) !== null;
@@ -122,7 +145,7 @@ function Job({ booking, setBooking, refresh, refreshing }: { booking: Booking; s
     ...(open && booking.status !== "disputed" && !booking.isSelfBooking
       ? [{ icon: "users" as const, label: booking.assignedMember?.fullName.split(" ")[0] ?? "Who’s going?", hint: "Chooses who from your team does this job", onPress: () => setAssigning(true) }]
       : []),
-    { icon: "message-circle", label: "Messages", onPress: () => router.push("/vendor/chats" as never) },
+    ...(booking.isSelfBooking ? [] : [{ icon: "message-circle" as const, label: "Message", onPress: () => void message() }]),
   ];
 
   return (

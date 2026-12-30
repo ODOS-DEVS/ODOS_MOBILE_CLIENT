@@ -113,8 +113,10 @@ function nextStep(booking: Booking, hold: BookingHold | undefined): string {
     }
     case "declined":
       return `${provider} couldn’t take this one. You haven’t been charged.`;
-    case "expired":
-      return "This booking ran out of time, so the slot was let go. You haven’t been charged.";
+    case "expired": {
+      const late = booking.paymentDeadlineAt ? "It wasn’t paid for in time, so the slot was let go." : `${provider} didn’t answer in time.`;
+      return booking.paymentStatus === "refunded" ? `${late} Your payment came in after that, and it’s back in your ODOS wallet.` : `${late} You haven’t been charged.`;
+    }
     case "disputed":
       return "ODOS is reviewing this booking with you and the provider. The payment stays held until it’s settled.";
   }

@@ -169,6 +169,13 @@ export async function ensureStoreChatThread(input: EnsureChatThreadInput, token?
   );
 }
 
+/** A provider writing to the person who booked them. */
+export async function openBookingChat(bookingId: string, token?: Token) {
+  return mapThread(
+    await apiJson<ChatThreadApi>(`/chat/threads/booking/${encodeURIComponent(bookingId)}`, { method: "POST", accessToken: await signedIn(token) }),
+  );
+}
+
 export async function ensureSupportChatThread(input: EnsureSupportChatThreadInput, token?: Token) {
   return mapThread(
     await apiJson<ChatThreadApi>("/chat/threads/support", {

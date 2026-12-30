@@ -35,7 +35,7 @@ export const ProviderBookingRow = memo(function ProviderBookingRow({
   const title = booking.serviceTitle ?? `Booking ${booking.bookingNumber}`;
   const where = bookingAddress(booking);
   const status = bookingStatusLabel(booking.status, "provider");
-  const asking = providerActions(booking).includes("declined");
+  const asking = providerActions(booking, now).includes("declined");
   const working = open && !asking && booking.status !== "disputed" && !booking.isSelfBooking;
 
   const body = (

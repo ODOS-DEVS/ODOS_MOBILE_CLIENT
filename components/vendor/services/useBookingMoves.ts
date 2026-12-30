@@ -9,7 +9,7 @@ import { useCallback, useState } from "react";
 
 const DONE: Partial<Record<BookingStatus, string>> = {
   confirmed: "Accepted. The customer has been told.",
-  pending_payment: "Accepted. The customer has 24 hours to pay.",
+  pending_payment: "Accepted. The customer has been asked to pay.",
   declined: "Declined. The customer has been told.",
   in_progress: "Work started.",
   completed: "Marked complete. The customer has been asked to confirm.",
