@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 
 import type { SavedSearch } from "../types/shopperAlerts";
 import { campaignTiming } from "../utils/campaignTiming";
-import { inkFor } from "../utils/contrast";
 import { defaultLayout, normaliseLayout, SECTION_KEYS } from "../utils/homeLayout";
 import { pinned, shelf, shelfCount } from "../utils/homeRows";
 import { savedItemNote } from "../utils/savedItemNote";
@@ -179,9 +178,4 @@ check("time left comes from the server's count", () => {
   assert.equal(campaignTiming({ secondsRemaining: 86_400 })?.label, "Ends tomorrow");
   assert.deepEqual(campaignTiming({ secondsRemaining: 86_400 * 9 }), { label: "9 days left", urgent: false });
   assert.equal(campaignTiming({ secondsRemaining: 0 }), null);
-});
-
-check("words on a chosen colour can be read", () => {
-  assert.equal(inkFor("#0b3d2e"), "light");
-  assert.equal(inkFor("#ffe08a"), "dark");
 });

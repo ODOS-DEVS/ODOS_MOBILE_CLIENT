@@ -29,3 +29,14 @@ export function addressProblems(draft: AddressDraft): AddressErrors {
   if (draft.gpsCode.trim() && !looksLikeGhanaGpsCode(draft.gpsCode)) errors.gpsCode = "A GhanaPost GPS code looks like GA-143-2301.";
   return errors;
 }
+
+type Place = { [part in "houseNumber" | "street" | "area" | "city"]?: string | null };
+
+/** Where it is on one line. Many type the house number into the street, or the town as the area, so nothing is said twice. */
+export function placeLine({ houseNumber, street, area, city }: Place): string {
+  const number = houseNumber?.trim();
+  // A whole word, or "1" would be taken as said by "12 Jacaranda Close".
+  const said = Boolean(number) && `${street?.trim().toLowerCase()} `.replace(",", " ").startsWith(`${number?.toLowerCase()} `);
+  const sameTown = area?.trim().toLowerCase() === city?.trim().toLowerCase();
+  return [said ? null : number, street, sameTown ? null : area, city].filter(Boolean).join(", ");
+}

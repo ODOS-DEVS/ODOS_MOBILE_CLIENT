@@ -31,7 +31,9 @@ assert.equal(initialOption(["One size"]), "One size");
 assert.equal(initialOption(["S", "M"]), null);
 assert.equal(initialOption([]), null);
 const shirt = { sizes: ["S", "M"], colors: ["Gold", "Blue"] };
-assert.equal(missingChoice(shirt, null, null), "Select a size");
+// The page asks for the colour first.
+assert.equal(missingChoice(shirt, null, null), "Select a colour");
+assert.equal(missingChoice(shirt, null, "Blue"), "Select a size");
 assert.equal(missingChoice(shirt, "M", null), "Select a colour");
 assert.equal(missingChoice(shirt, "M", "Blue"), null);
 assert.equal(missingChoice({ sizes: [], colors: [] }, null, null), null);
@@ -71,7 +73,7 @@ const fresh = refreshLines(lines, new Map([["p1", { id: "p1", title: "Kente Stol
 assert.equal(fresh[0].price, 140);
 assert.equal(fresh[0].quantity, 3);
 assert.equal(lineProblem(fresh[0]), "Only 2 left");
-assert.equal(lineProblem(refreshLines(lines, new Map([["p1", { id: "p1", gone: true as const }]]))[0]), "No longer sold");
+assert.equal(lineProblem(refreshLines(lines, new Map([["p1", { id: "p1", gone: true as const }]]))[0]), "Not available right now");
 const bare = refreshLines(addLine([], stole), new Map([["p1", { id: "p1", title: "Kente Stole", price: 140, sizes: ["M", "L"] }]]));
 assert.equal(bare[0].toChoose, "Select a size");
 
@@ -109,7 +111,8 @@ assert.doesNotMatch(unknown.message, /vendor-product-/);
 assert.equal(unknown.fix, undefined);
 assert.deepEqual(fixOf("The promo code SAVE10 is no longer valid for this order. Remove it and check the total before paying."), { kind: "removeVoucher" });
 assert.deepEqual(describeCheckoutProblem("Some item prices changed. Refresh your cart and try again.", cart), {
-  message: "Some item prices changed. Refresh your cart and try again.",
+  message: "A price changed while you were checking out. We've updated your order, so check the new total before you pay.",
+  updated: true,
 });
 
 assert.deepEqual(

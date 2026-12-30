@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { noticeHref, noticeTone, targetFromPush } from "../utils/notificationRoutes";
+import { isShopNotice, noticeHref, noticeTone, targetFromPush } from "../utils/notificationRoutes";
 import { screenForWebPath } from "../utils/webRoutes";
 
 // A website product link carries the name before the id.
@@ -51,6 +51,9 @@ const EXPECTED: Record<string, string | null> = {
   courier_earnings: null,
   courier_home: null,
   courier_offer: null,
+  courier_day: null,
+  rider_alert: null,
+  support_chat: "/(root)/screens/support/chat",
 };
 for (const [type, href] of Object.entries(EXPECTED)) assert.equal(go(type, ID), href, type);
 
@@ -83,8 +86,39 @@ assert.equal(
 assert.equal(go("vendor_chat"), "/vendor/chats");
 
 // Who a booking notice is for
-assert.equal(go("booking", ID, "booking_request"), "/vendor/bookings");
+assert.equal(go("booking", ID, "booking_request"), "/vendor/bookings/7d1f");
+assert.equal(go("booking", null, "booking_request"), "/vendor/bookings");
+assert.equal(go("booking", ID, "booking_confirmed_seller"), "/vendor/bookings/7d1f");
+assert.equal(go("booking", ID, "booking_disputed"), "/vendor/bookings/7d1f");
 assert.equal(go("booking", ID, "booking_accepted"), "/(root)/screens/services/booking/7d1f");
+
+// Staff alerts name an order the reader doesn't own
+assert.equal(go("order", ID, "delivery_overdue"), null);
+
+// The shop's own notices, picked out of a feed that also holds its owner's shopping
+const forShop = (kind: string, routeType: string | null = null) => isShopNotice({ kind, routeType });
+for (const [kind, route] of [
+  ["vendor_order_received", "vendor_order"],
+  ["order_cancelled", "vendor_order"],
+  ["order_reschedule_requested", "vendor_order"],
+  ["wallet_credit", "vendor_wallet"],
+  ["vendor_approved", "profile"],
+  ["booking_confirmed_seller", "booking"],
+  ["booking_request", "booking"],
+  ["negotiation_agreed_seller", "negotiation"],
+  ["quotation_requested", "provider_quotation"],
+  ["payout_paid", null],
+] as const) assert.ok(forShop(kind, route), kind);
+for (const [kind, route] of [
+  ["order_placed", "order"],
+  ["order_cancelled", "order"],
+  ["vendor_departing", "order"],
+  ["voucher_expiring_soon", "customer_vouchers"],
+  ["wallet_refund", "customer_wallet"],
+  ["booking_confirmed", "booking"],
+  ["withdrawal_updated", "courier_earnings"],
+  ["negotiation_agreed", "negotiation"],
+] as const) assert.ok(!forShop(kind, route), kind);
 
 // Notices with only "your profile", or nothing
 assert.equal(go("profile", ID, "vendor_approved"), "/vendor/dashboard");

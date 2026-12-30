@@ -23,7 +23,7 @@ import {
   nextStep,
   vendorOrderStatusLabel,
 } from "../utils/vendorOrderFulfillment";
-import { vendorReturnActions, vendorReturnIsOpen } from "../utils/vendorReturns";
+import { vendorReturnActions, vendorReturnIsOpen, vendorReturnNeedsShop } from "../utils/vendorReturns";
 
 // What the shop is paid
 const paid = (netAmount: number | null, deliveryFee: number, shopDeliveryShare: number, fleet?: string, status = "delivered") =>
@@ -100,12 +100,16 @@ assert.equal(formatElapsed(61), "1 hour 1 minute");
 assert.equal(formatElapsed(26 * 60), "1 day 2 hours");
 
 // Returns
+const asked = (status: string) => ({ status, requestType: "refund", odosSettles: false });
 assert.ok(vendorReturnIsOpen("awaiting_return") && vendorReturnIsOpen("received"));
 for (const status of ["requested", "under_review", "approved", "awaiting_return"]) {
-  assert.ok(!vendorReturnActions(status).some((action) => action.status === "refunded"), "never refund before the item is back");
+  assert.ok(!vendorReturnActions(asked(status)).some((action) => action.status === "refunded"), "never refund before the item is back");
 }
-assert.deepEqual(vendorReturnActions("received").map((action) => action.status), ["refunded"]);
-assert.deepEqual(vendorReturnActions("refunded"), []);
+assert.deepEqual(vendorReturnActions(asked("received")).map((action) => action.status), ["refunded"]);
+assert.deepEqual(vendorReturnActions({ ...asked("received"), odosSettles: true }), [], "a big refund is paid by ODOS");
+assert.equal(vendorReturnActions({ ...asked("received"), requestType: "exchange" })[0].label, "Refund instead");
+assert.deepEqual(vendorReturnActions(asked("refunded")), []);
+assert.ok(!vendorReturnNeedsShop({ ...asked("received"), odosSettles: true }) && vendorReturnNeedsShop(asked("requested")));
 
 // Withdrawing
 assert.equal(withdrawalProblem("150.50", 200), null);

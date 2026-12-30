@@ -1,17 +1,9 @@
 import { Badge, Button, Card, IconButton, Press, Txt } from "@/components/ui";
 import type { Address } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
+import { placeLine } from "@/utils/addressForm";
 import React from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-
-/** Where it is on one line. Many type the house number into the street, or the town as the area, so nothing is said twice. */
-function placeLine({ houseNumber, street, area, city }: Address) {
-  const number = houseNumber?.trim();
-  // A whole word, or "1" would be taken as said by "12 Jacaranda Close".
-  const said = Boolean(number) && `${street?.trim().toLowerCase()} `.replace(",", " ").startsWith(`${number?.toLowerCase()} `);
-  const sameTown = area?.trim().toLowerCase() === city?.trim().toLowerCase();
-  return [said ? null : number, street, sameTown ? null : area, city].filter(Boolean).join(", ");
-}
 
 /** One saved address. */
 export function AddressCard({
