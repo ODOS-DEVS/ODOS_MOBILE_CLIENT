@@ -21,7 +21,7 @@ const termsOf = (offer: StoreVoucherOffer) => {
 export default function StoreVouchersStrip({ storeId, inset }: { storeId: string; inset: number }) {
   const { colors } = useTheme();
   const { fetchStoreVouchers } = useVouchers();
-  const { busyId, isSaved, save, use } = useSaveOffer();
+  const { busyId, isSaved, save, use } = useSaveOffer({ stay: true });
   const [offers, setOffers] = useState<StoreVoucherOffer[]>([]);
   useEffect(() => {
     let live = true;

@@ -2,11 +2,10 @@ import { SignInState } from "@/components/orders/SignInState";
 import { BottomBar, Button, Chip, ChipRow, EmptyState, ErrorState, haptic, ScreenHeader, Sheet, Skeleton, TextField } from "@/components/ui";
 import { VoucherCard } from "@/components/wallet/VoucherCard";
 import { useAuth } from "@/context/AuthContext";
-import { useCart } from "@/context/CartContext";
-import { useProfile } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
-import { useVouchers, type VoucherStatus, type VoucherWalletItem } from "@/hooks/useVouchers";
+import { useOfferAtCheckout } from "@/hooks/useSaveOffer";
+import { useVouchers, type VoucherStatus } from "@/hooks/useVouchers";
 import { useResponsive } from "@/styles/responsive";
 import * as Clipboard from "expo-clipboard";
 import { router } from "expo-router";
@@ -24,7 +23,7 @@ export default function VouchersScreen() {
   const { horizontalPadding } = useResponsive();
   const { user, isHydrating } = useAuth();
   const { vouchers, isLoadingVouchers, vouchersError, refreshVouchers, redeemCode } = useVouchers();
-  const use = useVoucherAtCheckout();
+  const use = useOfferAtCheckout();
   const { showInfoToast } = useToast();
   const [filter, setFilter] = useState<VoucherStatus>("active");
   const [isAdding, setIsAdding] = useState(false);
@@ -100,20 +99,6 @@ export default function VouchersScreen() {
       />
     </View>
   );
-}
-
-/** Keeps a voucher for checkout and goes where it can be spent. */
-function useVoucherAtCheckout() {
-  const { showInfoToast } = useToast();
-  const { setCheckoutVoucherCode } = useProfile();
-  const { cartItemCount } = useCart();
-  return (voucher: VoucherWalletItem) => {
-    setCheckoutVoucherCode(voucher.code);
-    showInfoToast(`${voucher.code} will be tried at checkout`);
-    if (cartItemCount > 0) router.navigate("/(root)/(tabs)/cart");
-    else if (voucher.storeId) router.push({ pathname: "/(root)/screens/stores/[id]", params: { id: voucher.storeId } });
-    else router.push("/(root)/screens/products");
-  };
 }
 
 function CodeSheet({ open, onClose, onRedeem }: { open: boolean; onClose: () => void; onRedeem: (code: string) => Promise<boolean> }) {
