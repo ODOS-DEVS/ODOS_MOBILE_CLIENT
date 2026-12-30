@@ -30,8 +30,9 @@ export function ProductPromises({
   total?: number;
 }) {
   const limit = freeDeliveryFrom(badge);
-  const earned = limit !== null && total !== undefined && total >= limit;
-  const free = amount === 0 || (amount !== null && earned);
+  // Out of reach or no address yet: no price is known, so nothing is promised either.
+  const earned = amount !== null && limit !== null && total !== undefined && total >= limit;
+  const free = amount === 0 || earned;
   const offer = !badge || amount === 0 ? null : earned ? `This order is over ${formatPrice(limit)}, so it comes free.` : `${badge}.`;
   return (
     <RowGroup>
@@ -74,7 +75,11 @@ export function ProductSeller({ product, store }: { product: CatalogProductItem;
                 <Txt variant="label" weight="bold" numberOfLines={2} style={styles.name}>
                   {store.title}
                 </Txt>
-                {store.verified ? <Icon name="badge-check" size={15} color={colors.accentInk} /> : null}
+                {store.verified ? (
+                  <View style={styles.mark}>
+                    <Icon name="badge-check" size={15} color={colors.accentInk} />
+                  </View>
+                ) : null}
               </View>
               {store.rating && !store.isOnVacation ? (
                 <Rating value={store.rating} />
@@ -113,4 +118,5 @@ const styles = StyleSheet.create({
   words: { flex: 1, minWidth: 0, gap: 3 },
   named: { flexDirection: "row", alignItems: "center", gap: 5 },
   name: { flexShrink: 1 },
+  mark: { flexShrink: 0 },
 });

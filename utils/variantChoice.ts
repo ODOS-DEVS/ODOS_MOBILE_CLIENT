@@ -10,10 +10,10 @@ export function initialOption(options: string[]): string | null {
   return options.length === 1 ? options[0] : null;
 }
 
-/** What still has to be chosen before this can go in the cart, as a button label, or null. */
+/** What still has to be chosen before this can go in the cart, as a button label, or null. In the order the page asks. */
 export function missingChoice(product: Options, size: string | null, color: string | null): string | null {
-  if (product.sizes.length > 0 && !size) return "Select a size";
   if (product.colors.length > 0 && !color) return "Select a colour";
+  if (product.sizes.length > 0 && !size) return "Select a size";
   return null;
 }
 

@@ -130,7 +130,7 @@ export default function CategoriesScreen() {
           onPress={fold}
         />
         <View style={styles.grow}>
-          <SearchField embedded placeholder="Search products and shops" onPress={() => router.push("/(root)/screens/search")} />
+          <SearchField embedded placeholder="Search products" onPress={() => router.push("/(root)/screens/search")} />
         </View>
       </View>
       {folded && aisles.length ? (

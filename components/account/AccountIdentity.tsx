@@ -18,7 +18,7 @@ const PROFILE = "/(root)/screens/profileScreens/CustomerProfile" as Href;
 function memberSince(iso?: string) {
   const date = new Date(iso ?? "");
   if (Number.isNaN(date.getTime())) return null;
-  return `On ODOS since ${date.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}`;
+  return `On ODOS since ${date.toLocaleDateString("en-GB", { month: "short", year: "numeric" })}`;
 }
 
 /** Who is using the app, on one line. */
@@ -39,7 +39,7 @@ export function AccountIdentity({ onSettings }: { onSettings: () => void }) {
               {user.full_name}
             </Txt>
             {since ? (
-              <Txt variant="small" color="muted" numberOfLines={1}>
+              <Txt variant="small" color="muted">
                 {since}
               </Txt>
             ) : null}

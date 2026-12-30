@@ -39,6 +39,8 @@ const NAMED: Record<string, string> = {
   nude: "#e3bc9a",
   mint: "#a7e3c4",
   lime: "#a3e635",
+  "lime green": "#a3e635",
+  chartreuse: "#c5e01b",
   turquoise: "#2dd4bf",
   "army green": "#4b5320",
   "royal blue": "#1d4ed8",

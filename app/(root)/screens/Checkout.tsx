@@ -344,7 +344,7 @@ function CheckoutForm() {
       <BottomBar
         note={
           <View style={styles.secure}>
-            <Icon name="lock" size={13} color={colors.muted} />
+            <Icon name={blocked || paying?.problem ? "circle-alert" : "lock"} size={13} color={blocked || paying?.problem ? colors.warning : colors.muted} />
             <Txt variant="caption" color={blocked || paying?.problem ? "warning" : "muted"} style={styles.shrink} accessibilityLiveRegion="polite">
               {blocked
                 ? `${blocked.title}: ${(lineProblem(blocked) ?? blocked.toChoose ?? "").toLowerCase()}`

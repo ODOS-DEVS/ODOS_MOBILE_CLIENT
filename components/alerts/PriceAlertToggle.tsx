@@ -1,4 +1,4 @@
-import { Chip } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { usePriceAlert } from "@/hooks/useShopperAlerts";
 import React from "react";
 
@@ -6,10 +6,12 @@ import React from "react";
 export function PriceAlertToggle({ productId }: { productId: string }) {
   const { isOn, toggle } = usePriceAlert(productId);
   return (
-    <Chip
-      label={isOn ? "Price alert on" : "Price alert"}
-      icon="bell"
-      selected={isOn}
+    <Button
+      size="sm"
+      variant={isOn ? "ghost" : "outline"}
+      label={isOn ? "Alert on" : "Price alert"}
+      icon={isOn ? "check" : "bell"}
+      accessibilityLabel={isOn ? "Turn the price alert off" : "Tell me when the price drops"}
       onPress={() => void toggle()}
     />
   );

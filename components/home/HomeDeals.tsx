@@ -11,7 +11,7 @@ import { pinned } from "@/utils/homeRows";
 import { openProductDetail } from "@/utils/productNavigation";
 import { router } from "expo-router";
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 
 const TILE = 116;
 const offBy = (product: CatalogProductItem) => discountPercent(product.price ?? 0, product.oldPrice);
@@ -48,6 +48,7 @@ function Reduction({ product }: { product: CatalogProductItem }) {
 /** What is reduced, in one slim row, with the clock when a sale is running. */
 export function HomeDeals({ config, inset }: HomeSectionProps) {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
   const { data, isLoading, refresh } = useDealsHub();
   const { reduced: onSale } = useHomeProducts();
   const running = data?.flashEvents?.[0];
@@ -60,6 +61,8 @@ export function HomeDeals({ config, inset }: HomeSectionProps) {
   const sale = inSale.length ? running : undefined;
   const products = pinned(sale ? inSale : cheaper, config.featured, (product) => product.id).slice(0, config.limit ?? 10);
   if (!products.length) return null;
+  // On the smallest phones the name of the sale and its clock need the room.
+  const tight = Boolean(sale) && width < 360;
   const open = () =>
     sale ? router.push({ pathname: "/(root)/screens/flash-sales", params: { event: sale.slug } }) : router.push("/(root)/screens/deals");
 
@@ -73,9 +76,11 @@ export function HomeDeals({ config, inset }: HomeSectionProps) {
         {sale ? <FlashClock endsAt={sale.endsAt} /> : null}
         <View style={styles.grow} />
         <Press accessibilityRole="link" accessibilityLabel="See all deals" onPress={open} hitSlop={8} style={styles.all}>
-          <Txt variant="label" color="muted">
-            See all
-          </Txt>
+          {tight ? null : (
+            <Txt variant="label" color="muted">
+              See all
+            </Txt>
+          )}
           <Icon name="chevron-right" size={15} color={colors.muted} />
         </Press>
       </View>
