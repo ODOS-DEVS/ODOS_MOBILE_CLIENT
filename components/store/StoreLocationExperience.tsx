@@ -7,6 +7,7 @@ import { useResponsive } from "@/styles/responsive";
 import { buildMapsSearchUrl, formatStoreAddress } from "@/utils/location";
 import { getMapbox, ODOS_DARK_MAP_STYLE_URL, ODOS_MAP_STYLE_URL, toMapboxPosition } from "@/utils/mapboxConfig";
 import type { Camera } from "@rnmapbox/maps";
+import { phoneHref } from "@/utils/contactLinks";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -121,7 +122,7 @@ export default function StoreLocationExperience({ store }: { store: StoreItem })
         <View style={styles.actions}>
           {directions ? <Button label="Get directions" icon="navigation" style={styles.grow} onPress={() => void Linking.openURL(directions)} /> : null}
           {store.phone ? (
-            <Button label="Call" icon="phone" variant="outline" style={directions ? null : styles.grow} onPress={() => void Linking.openURL(`tel:${store.phone}`)} />
+            <Button label="Call" icon="phone" variant="outline" style={directions ? null : styles.grow} onPress={() => void Linking.openURL(phoneHref(store.phone!))} />
           ) : null}
         </View>
       </View>

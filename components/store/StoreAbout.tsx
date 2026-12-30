@@ -4,6 +4,7 @@ import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import type { StoreItem } from "@/hooks/useCommerce";
 import { computeStoreOpenStatus, getDayKey, getWeekScheduleRows } from "@/utils/storeHours";
+import { mailHref, phoneHref } from "@/utils/contactLinks";
 import React from "react";
 import { Linking, StyleSheet, View } from "react-native";
 
@@ -29,8 +30,8 @@ export function StoreAbout({ store, delivery }: { store: StoreItem; /** What bri
 
   const rows: ListRowProps[] = [
     ...(where ? [{ icon: "map-pin" as const, title: where, description: "See it on the map", onPress: () => openStoreMap(store) }] : []),
-    ...(store.phone ? [{ icon: "phone" as const, title: store.phone, description: "Call", onPress: () => void Linking.openURL(`tel:${store.phone}`) }] : []),
-    ...(store.email ? [{ icon: "mail" as const, title: store.email, description: "Email", onPress: () => void Linking.openURL(`mailto:${store.email}`) }] : []),
+    ...(store.phone ? [{ icon: "phone" as const, title: store.phone, description: "Call", onPress: () => void Linking.openURL(phoneHref(store.phone!)) }] : []),
+    ...(store.email ? [{ icon: "mail" as const, title: store.email, description: "Email", onPress: () => void Linking.openURL(mailHref(store.email!)) }] : []),
   ];
 
   return (

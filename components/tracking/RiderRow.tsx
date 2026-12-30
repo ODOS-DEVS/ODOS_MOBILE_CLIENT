@@ -1,7 +1,8 @@
 import { Button, Icon, Txt } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
-import { phoneHref, vehicleLabel } from "@/utils/deliveryStatus";
+import { phoneHref } from "@/utils/contactLinks";
+import { vehicleLabel } from "@/utils/deliveryStatus";
 import React from "react";
 import { Linking, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { VehicleIcon } from "./VehicleIcon";

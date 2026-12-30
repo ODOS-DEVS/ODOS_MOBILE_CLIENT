@@ -105,9 +105,6 @@ export function vehicleLabel(type: string | null | undefined): string | null {
   return type ? (VEHICLES[type] ?? humanise(type)) : null;
 }
 
-/** A phone link that dials, whatever spaces or dashes the number was saved with. */
-export const phoneHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
-
 /** Statuses after which nothing more will happen without a person stepping in. */
 const FINISHED = new Set(["delivered", "cancelled", "returned", "delivery_failed", "disputed"]);
 

@@ -5,6 +5,7 @@ import type { StoreItem } from "@/hooks/useCommerce";
 import { useSaveStore } from "@/hooks/useSavedStores";
 import { computeStoreOpenStatus, formatTimeLabel, getDayKey } from "@/utils/storeHours";
 import { router } from "expo-router";
+import { phoneHref } from "@/utils/contactLinks";
 import React from "react";
 import { Linking, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -96,7 +97,7 @@ export function StoreTop({
         />
         <Button label="Message" icon="message-circle" variant="outline" onPress={onChat} style={styles.action} accessibilityLabel={`Message ${store.title}`} />
         {store.phone ? (
-          <IconButton icon="phone" variant="soft" size={46} label={`Call ${store.title}`} onPress={() => void Linking.openURL(`tel:${store.phone}`)} style={styles.call} />
+          <IconButton icon="phone" variant="soft" size={46} label={`Call ${store.title}`} onPress={() => void Linking.openURL(phoneHref(store.phone!))} style={styles.call} />
         ) : null}
       </View>
       {store.isOnVacation ? (
