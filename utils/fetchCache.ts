@@ -61,6 +61,9 @@ export type CachedFetchOptions = {
 // of requiring a manual tap.
 const FETCH_RETRY_DELAYS_MS = [0, 2000, 5000, 10000];
 const FETCH_TIMEOUT_MS = 20_000;
+// A server that is waking up is worth waiting for. A phone with no connection
+// is not: the shopper should soon be told, instead of watching grey blocks.
+const OFFLINE_RETRY_WINDOW_MS = 4_000;
 
 function delay(ms: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -121,6 +124,7 @@ async function fetchOnce<T>(url: string, init?: RequestInit): Promise<T> {
 
 async function fetchFresh<T>(url: string, init?: RequestInit): Promise<T> {
   const asked = generation;
+  const startedAt = Date.now();
   let lastError: unknown;
   for (let attempt = 0; attempt < FETCH_RETRY_DELAYS_MS.length; attempt += 1) {
     if (attempt > 0) {
@@ -135,7 +139,9 @@ async function fetchFresh<T>(url: string, init?: RequestInit): Promise<T> {
       return data;
     } catch (error) {
       lastError = error;
-      if (!isRetryableFetchError(error)) {
+      const waitNext = FETCH_RETRY_DELAYS_MS[attempt + 1] ?? 0;
+      const unreachable = classifyFetchError(error) === "network";
+      if (!isRetryableFetchError(error) || (unreachable && Date.now() - startedAt + waitNext > OFFLINE_RETRY_WINDOW_MS)) {
         throw error;
       }
     }

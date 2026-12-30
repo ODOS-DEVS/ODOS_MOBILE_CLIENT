@@ -102,7 +102,7 @@ export function SearchResults({
           <View style={[styles.top, { paddingHorizontal: pad }]}>
             <View style={styles.grow}>
               <Txt variant="label" color="muted" accessibilityLiveRegion="polite">
-                {isLoading ? "Searching…" : isCut && !narrowed ? `The ${MOST_RESULTS} closest matches` : products.length || !(shops.length || services.length) ? countWords(products.length) : `${shops.length + services.length} found`}
+                {isLoading ? "Searching…" : problem && !found.length ? "" : isCut && !narrowed ? `The ${MOST_RESULTS} closest matches` : products.length || !(shops.length || services.length) ? countWords(products.length) : `${shops.length + services.length} found`}
               </Txt>
               {didYouMean ? (
                 <Press onPress={() => onSearch(didYouMean)} accessibilityLabel={`Search for ${didYouMean} instead`} style={styles.mean}>

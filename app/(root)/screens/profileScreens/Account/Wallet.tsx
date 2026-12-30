@@ -61,7 +61,7 @@ export default function WalletScreen() {
           ) : customerWallet ? (
             <WalletBalance balance={customerWallet.available_balance} onAdd={() => setIsAdding(true)} />
           ) : (
-            <ErrorState title="We couldn't load your wallet" onRetry={refresh} retrying={isPulling} />
+            <ErrorState title="We couldn't load your wallet" message="Check your connection and try again." onRetry={refresh} retrying={isPulling} />
           )}
         </View>
         {loading ? null : <SavedMethods />}

@@ -129,7 +129,7 @@ function CheckoutForm() {
   const basket = useCheckoutLines(buyNow);
   const { lines, isReady } = basket;
   const deliverTo = useDeliverTo();
-  const { paymentMethods, customerWallet, isLoadingProfileData, checkoutPaymentId, setCheckoutPaymentId } = useProfile();
+  const { addresses, paymentMethods, customerWallet, isLoadingProfileData, profileDataError, refreshProfileData, checkoutPaymentId, setCheckoutPaymentId } = useProfile();
   const { selectedMethodId, setSelectedMethodId } = useDeliveryStore();
   const { place, isPlacing } = usePlaceOrder();
   const [notes, setNotes] = useState("");
@@ -174,6 +174,8 @@ function CheckoutForm() {
   const fromWallet = paying?.kind === "wallet";
 
   const blocked = lines.find((line) => lineProblem(line) || line.toChoose);
+  // Without this, an empty address form looks as if the saved ones were lost.
+  const detailsMissing = profileDataError !== null && (addresses.length === 0 || customerWallet === null);
 
   if (isReady && lines.length === 0) {
     return (
@@ -293,7 +295,26 @@ function CheckoutForm() {
         pointerEvents={isPlacing ? "none" : "auto"}
         contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding }]}
       >
-        {basket.failed ? (
+        {detailsMissing ? (
+          <Notice
+            tone="warning"
+            title="We couldn't load your saved details"
+            message="Your addresses and ways to pay are safe. Check your connection and try again."
+            action={
+              <Button
+                label="Try again"
+                size="sm"
+                variant="outline"
+                onPress={() => {
+                  void refreshProfileData();
+                  void basket.refresh();
+                  delivery.retry();
+                }}
+                style={styles.inline}
+              />
+            }
+          />
+        ) : basket.failed ? (
           <Notice
             tone="warning"
             title="We couldn't check the latest prices"
