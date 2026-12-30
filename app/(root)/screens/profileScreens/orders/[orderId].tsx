@@ -196,8 +196,7 @@ function OrderPage({ order, ...controls }: PageProps) {
 
   const afterSaleFor = (item: OrderItem) => ({
     request: latestReturnFor(order, item.id),
-    // The API takes returns once the whole order has arrived.
-    blocked: returnBlockedBecause(order, item) ?? (delivered ? null : "You can return this once the rest of your order has arrived"),
+    blocked: returnBlockedBecause(order, item),
     reviewed: reviews.some((r) => r.orderId === order.id && r.productId === item.product_id),
     onReturn: () => setReturning({ order, item }),
     onReview: () => router.push(buildReviewComposerRoute({ orderId: order.id, productId: item.product_id }) as Href),

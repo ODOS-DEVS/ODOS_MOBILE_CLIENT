@@ -217,6 +217,15 @@ export async function removeDayOff(accessToken: string, id: string) {
   await apiFetch(`${BASE}/availability/exceptions/${enc(id)}`, { method: "DELETE", accessToken });
 }
 
+/** One person does every service, so a booking takes the time for all of them. A team's are booked side by side. */
+export async function worksAlone(accessToken: string): Promise<boolean> {
+  return (await apiJson<{ works_alone: boolean }>(`${BASE}/working-style`, { accessToken })).works_alone;
+}
+
+export async function setWorksAlone(accessToken: string, alone: boolean) {
+  await apiFetch(`${BASE}/working-style`, send(accessToken, "PUT", { works_alone: alone }));
+}
+
 /* Bookings and quote requests */
 
 export async function listProviderBookings(accessToken: string) {
