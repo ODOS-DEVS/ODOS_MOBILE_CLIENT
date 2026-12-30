@@ -91,7 +91,7 @@ export function noticeHref({ kind, routeType, targetId }: NoticeTarget): string 
   if (type === "profile") return byKind(kind) ?? PROFILE;
   if (type === "customer_chat" || type === "vendor_chat") return chatHref(id, type === "vendor_chat");
   // Asked for or paid to the provider, whose bookings are on the seller's side.
-  if (type === "booking" && (kind === "booking_request" || kind === "booking_released")) {
+  if (type === "booking" && (kind === "booking_request" || kind === "booking_released" || kind === "booking_review")) {
     return id ? `/vendor/bookings/${encodeURIComponent(id)}` : "/vendor/bookings";
   }
   if (PLAIN[type]) return PLAIN[type];

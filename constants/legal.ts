@@ -33,8 +33,8 @@ export const DATA_CONTROLS: DataControl[] = [
   },
   {
     icon: "bell",
-    label: "Choose what you're notified about",
-    description: "Order updates, deals and account alerts, each separately.",
+    label: "Choose what you’re notified about",
+    description: "Turn off deals, shop messages or everything.",
     href: "/(root)/screens/profileScreens/personalization/Notification",
   },
   {

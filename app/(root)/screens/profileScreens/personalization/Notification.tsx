@@ -18,11 +18,8 @@ const SWITCHES: Switch[] = [
     description: "Its own sound, and reminders until you pack the order",
     seller: true,
   },
-  { key: "discountNotifications", saved: (user) => user.discount_notifications, title: "Deals and vouchers", description: "Sales and limited-time offers" },
-  { key: "storeNotifications", saved: (user) => user.store_notifications, title: "Shop messages", description: "Chats and shop updates" },
-  { key: "systemNotifications", saved: (user) => user.system_notifications, title: "System updates", description: "Security and account notices" },
-  { key: "locationNotifications", saved: (user) => user.location_notifications, title: "Location alerts", description: "Delivery and location reminders" },
-  { key: "locationUpdates", saved: (user) => user.location_updates, title: "Live location updates", description: "Smoother delivery tracking when enabled" },
+  { key: "discountNotifications", saved: (user) => user.discount_notifications, title: "Deals and vouchers", description: "Sales, price drops and vouchers about to run out" },
+  { key: "storeNotifications", saved: (user) => user.store_notifications, title: "Shop messages", description: "New messages in your chats" },
 ];
 
 export default function NotificationSettingsScreen() {
@@ -37,7 +34,7 @@ export default function NotificationSettingsScreen() {
       {user ? (
         <SettingsSection
           title="On this phone"
-          description="Everything stays in your notifications list, even with these off."
+          description="Order, booking and payment news always comes while notifications are allowed. Everything stays in your notifications list."
         >
           <RowGroup>
             <ToggleRow
