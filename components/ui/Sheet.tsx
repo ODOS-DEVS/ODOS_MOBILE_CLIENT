@@ -18,6 +18,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+const DOUBLE_TAP_MS = 400;
+
 export type SheetProps = {
   open: boolean;
   onClose: () => void;
@@ -45,12 +47,16 @@ export function Sheet({ open, onClose, title, description, children, footer, scr
   const shown = useAnimatedValue(0);
   const pull = useAnimatedValue(0);
   const close = useRef(onClose);
+  const openedAt = useRef(0);
   useEffect(() => {
     close.current = onClose;
   });
 
   useEffect(() => {
-    if (open) pull.setValue(0);
+    if (open) {
+      pull.setValue(0);
+      openedAt.current = Date.now();
+    }
     Animated.timing(shown, {
       toValue: open ? 1 : 0,
       duration: reduced ? 0 : open ? duration.sheet : duration.change,
@@ -79,6 +85,11 @@ export function Sheet({ open, onClose, title, description, children, footer, scr
     [pull],
   );
 
+  // The second tap of a double tap lands outside the sheet the first one opened.
+  const tapOutside = () => {
+    if (Date.now() - openedAt.current > DOUBLE_TAP_MS) onClose();
+  };
+
   if (!mounted) return null;
   const safeBottom = Math.max(insets.bottom, 12);
 
@@ -86,7 +97,7 @@ export function Sheet({ open, onClose, title, description, children, footer, scr
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.backdrop, opacity: shown }]}>
-          <Pressable style={styles.fill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+          <Pressable style={styles.fill} onPress={tapOutside} accessibilityRole="button" accessibilityLabel="Close" />
         </Animated.View>
         <Animated.View
           accessibilityViewIsModal

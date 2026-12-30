@@ -20,8 +20,14 @@ export function useNextStep() {
 
   const run = useCallback(
     async ({ orders, after }: Asked, readyIn?: number) => {
-      if (orders.length > 1) after?.(await actions.advanceAll(orders, readyIn));
-      else after?.((await actions.advance(orders[0], readyIn)) ? [] : [orders[0].id]);
+      // Worked out before `after?.()`: with nobody listening, its arguments would never run.
+      const stuck =
+        orders.length > 1
+          ? await actions.advanceAll(orders, readyIn)
+          : (await actions.advance(orders[0], readyIn))
+            ? []
+            : [orders[0].id];
+      after?.(stuck);
     },
     [actions],
   );
