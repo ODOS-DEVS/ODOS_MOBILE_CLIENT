@@ -16,11 +16,16 @@ export default function RescheduleRequestSheet({
   packages: PackageView[];
   busy: boolean;
   onClose: () => void;
-  onSubmit: (request: { note?: string; packageId?: string }) => void;
+  onSubmit: (request: { note: string; packageId?: string }) => void;
 }) {
   const [note, setNote] = useState("");
+  const [asked, setAsked] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const about = packages.find((p) => p.id === chosen)?.id ?? packages[0]?.id;
+  const send = () => {
+    setAsked(true);
+    if (note.trim()) onSubmit({ note: note.trim(), packageId: about });
+  };
 
   return (
     <Sheet
@@ -29,7 +34,7 @@ export default function RescheduleRequestSheet({
       title="Reschedule"
       description="The shop gets your note and will be in touch about a new time."
       footer={
-        <Button full label="Request reschedule" loading={busy} onPress={() => onSubmit({ note: note.trim() || undefined, packageId: about })} />
+        <Button full label="Request reschedule" loading={busy} onPress={send} />
       }
     >
       <View style={styles.body}>
@@ -45,6 +50,7 @@ export default function RescheduleRequestSheet({
           label="When would suit you better?"
           value={note}
           onChangeText={setNote}
+          errorMessage={asked && !note.trim() ? "Say when suits you." : undefined}
           multiline
           maxLength={280}
           placeholder="Tomorrow morning, or after 5pm"

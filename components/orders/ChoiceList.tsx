@@ -22,6 +22,12 @@ export function ChoiceList<T extends string>({
   return (
     <View style={styles.wrap}>
       <Txt variant="label">{label}</Txt>
+      {/* Above the answers: below a long list nobody would see it. */}
+      {errorMessage ? (
+        <Txt variant="small" color="danger" accessibilityRole="alert">
+          {errorMessage}
+        </Txt>
+      ) : null}
       <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.list, { borderColor: errorMessage ? colors.danger : colors.line }]}>
         {options.map((option, index) => {
           const chosen = option.value === value;
@@ -48,11 +54,6 @@ export function ChoiceList<T extends string>({
           );
         })}
       </View>
-      {errorMessage ? (
-        <Txt variant="small" color="danger" accessibilityRole="alert">
-          {errorMessage}
-        </Txt>
-      ) : null}
     </View>
   );
 }

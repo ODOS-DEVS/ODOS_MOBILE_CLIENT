@@ -22,7 +22,8 @@ export default function CancelOrderSheet({
   onClose: () => void;
   onSubmit: (reasonCode: string, note: string | null) => void;
 }) {
-  const [reasonCode, setReasonCode] = useState(SHOPPER_CANCEL_REASONS[0].value);
+  const [reasonCode, setReasonCode] = useState<string | null>(null);
+  const [asked, setAsked] = useState(false);
   const [note, setNote] = useState("");
   const { requiresReview, reason } = cancellability(order);
 
@@ -47,7 +48,10 @@ export default function CancelOrderSheet({
             variant="danger"
             label={requiresReview ? "Request cancellation" : "Cancel order"}
             loading={busy}
-            onPress={() => onSubmit(reasonCode, note.trim() || null)}
+            onPress={() => {
+              setAsked(true);
+              if (reasonCode) onSubmit(reasonCode, note.trim() || null);
+            }}
           />
           <Button full variant="ghost" label="Keep my order" disabled={busy} onPress={onClose} />
         </View>
@@ -55,7 +59,7 @@ export default function CancelOrderSheet({
     >
       <View style={styles.body}>
         <Txt color="muted">{outcome}</Txt>
-        <ChoiceList label="Why are you cancelling?" options={SHOPPER_CANCEL_REASONS} value={reasonCode} onChange={setReasonCode} />
+        <ChoiceList label="Why are you cancelling?" options={SHOPPER_CANCEL_REASONS} value={reasonCode} onChange={setReasonCode} errorMessage={asked && !reasonCode ? "Choose why, so the shop knows." : undefined} />
         <TextField
           label="Anything else?"
           hint="Optional"
