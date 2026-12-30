@@ -1,4 +1,4 @@
-import { rewriteMoneyText } from "@/utils/moneyText";
+import { rewardWords, rewriteMoneyText } from "@/utils/moneyText";
 import { API_BASE_URL } from "@/constants/auth";
 import { mapProduct, type CatalogProductItem, type ProductApiItem } from "@/hooks/useCatalog";
 import { useCachedQuery } from "@/hooks/useCachedQuery";
@@ -65,7 +65,7 @@ const mapPromotion = (item: PromotionApiItem): StoreVoucherOffer => ({
   availability: item.availability,
   storeId: item.store_id,
   storeName: item.store_name,
-  rewardText: rewriteMoneyText(item.reward_text),
+  rewardText: rewardWords(item.reward_text),
   minSubtotal: Number(item.min_subtotal ?? 0),
   maxDiscount: item.max_discount,
   chosenProductsOnly: item.chosen_products_only,

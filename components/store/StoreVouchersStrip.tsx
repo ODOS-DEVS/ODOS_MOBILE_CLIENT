@@ -47,7 +47,7 @@ export default function StoreVouchersStrip({ storeId, inset }: { storeId: string
                 <Txt variant="label" weight="bold" color="accentInk" numberOfLines={1}>
                   {offer.rewardText}
                 </Txt>
-                <Txt variant="caption" numberOfLines={1}>
+                <Txt variant="caption" numberOfLines={3}>
                   {termsOf(offer)}
                 </Txt>
               </View>
@@ -74,6 +74,6 @@ export default function StoreVouchersStrip({ storeId, inset }: { storeId: string
 const styles = StyleSheet.create({
   strip: { marginBottom: 20 },
   ticket: { flexDirection: "row", alignItems: "center", borderRadius: radius.md, borderCurve: "continuous", minHeight: 56 },
-  words: { maxWidth: 190, paddingLeft: 14, paddingRight: 12, gap: 1 },
+  words: { maxWidth: 190, paddingLeft: 14, paddingRight: 12, paddingVertical: 8, gap: 1 },
   cut: { alignSelf: "stretch", justifyContent: "center", borderLeftWidth: 1, borderStyle: "dashed", paddingHorizontal: 2 },
 });

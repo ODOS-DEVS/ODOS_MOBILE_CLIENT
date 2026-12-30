@@ -12,3 +12,9 @@ export function rewriteMoneyText(text: string) {
     formatPrice(Number(whole.replace(/,/g, "") + (pesewas ?? ""))),
   );
 }
+
+/** What a voucher gives: "BUY 2 GET 1 FREE" as "Buy 2 get 1 free". */
+export function rewardWords(text: string) {
+  const words = rewriteMoneyText(text).replace(/\b(BUY|GET|FREE|OFF|DELIVERY)\b/g, (word) => word.toLowerCase());
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

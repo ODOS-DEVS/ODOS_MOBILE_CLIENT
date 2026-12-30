@@ -17,7 +17,7 @@ export function WalletActivity({ transactions }: { transactions: WalletTransacti
     <View>
       <SectionHeader title="History" />
       {transactions.length === 0 ? (
-        <EmptyState compact icon="receipt" title="Nothing yet" message="Money you add, spend or get back shows here." />
+        <EmptyState compact icon="receipt-text" title="Nothing yet" message="Money you add, spend or get back shows here." />
       ) : (
         <View style={styles.rows}>
           {transactions.slice(0, shown).map((entry) => {

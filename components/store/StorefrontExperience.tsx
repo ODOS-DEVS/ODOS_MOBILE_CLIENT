@@ -1,4 +1,4 @@
-import { closedWords } from "@/components/cards/StoreCard";
+import { closedWords, deliveryWords } from "@/components/cards/StoreCard";
 import { coverHeight, PlaceCard, type Figure } from "@/components/store/PlaceCard";
 import { Button, formatPrice, IconButton, Media, Notice } from "@/components/ui";
 import type { StoreItem } from "@/hooks/useCommerce";
@@ -81,7 +81,7 @@ export function StoreTop({
         hours={hours}
         isOpen={Boolean(hours) && !closedWords(store)}
         figures={loaded ? figures : null}
-        badge={delivers && from !== 0 ? store.deliveryBadge?.replace(/^Free over/, "Free delivery over") : null}
+        badge={delivers && from !== 0 ? (store.deliveryBadge ? deliveryWords(store) : null) : null}
         inset={inset}
       />
 

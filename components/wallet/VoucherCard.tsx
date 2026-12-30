@@ -18,7 +18,7 @@ export function VoucherCard({ voucher, onUse, onCopy }: { voucher: VoucherWallet
     <Card outline style={styles.card}>
       <View style={styles.words}>
         <Txt variant="heading" accessibilityRole="none" color={active ? "foreground" : "muted"}>
-          {voucher.rewardText.replace(/\bOFF\b/, "off")}
+          {voucher.rewardText}
         </Txt>
         <Txt variant="label" color={active ? "foreground" : "muted"}>
           {voucher.title}

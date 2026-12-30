@@ -24,7 +24,7 @@ export const openStore = (store: Pick<StoreItem, "id" | "title" | "imageUrl" | "
 
 /** What this shop asks to deliver, in its own words when it has an offer. */
 export function deliveryWords({ deliveryBadge, deliveryFeeFrom }: Pick<StoreItem, "deliveryBadge" | "deliveryFeeFrom">) {
-  if (deliveryBadge) return deliveryBadge;
+  if (deliveryBadge) return deliveryBadge.replace(/^Free over/, "Free delivery over");
   if (typeof deliveryFeeFrom !== "number") return null;
   return deliveryFeeFrom > 0 ? `Delivery from ${formatPrice(deliveryFeeFrom)}` : "Free delivery";
 }

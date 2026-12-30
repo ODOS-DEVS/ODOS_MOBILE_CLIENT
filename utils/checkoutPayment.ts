@@ -25,9 +25,10 @@ const ANYONE: PayWay[] = [
 
 export function savedMethodDetail(method: PaymentMethod): string {
   if (method.type === "momo") return method.phone ?? "Mobile money";
-  return [method.cardLast4 ? `Ends in ${method.cardLast4}` : null, method.expiry ? `expires ${method.expiry}` : null]
-    .filter(Boolean)
-    .join(", ") || "Bank card";
+  // "Visa ending 4242" has said the number already.
+  const ending = method.cardLast4 && !method.label.includes(method.cardLast4) ? `Ends in ${method.cardLast4}` : null;
+  const expiry = method.expiry ? `${ending ? "expires" : "Expires"} ${method.expiry}` : null;
+  return [ending, expiry].filter(Boolean).join(", ") || "Bank card";
 }
 
 /** Saved methods, then the wallet, then the two anyone can use. */

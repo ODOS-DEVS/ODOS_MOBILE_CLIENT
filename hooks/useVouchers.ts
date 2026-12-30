@@ -1,4 +1,4 @@
-import { rewriteMoneyText } from "@/utils/moneyText";
+import { rewardWords, rewriteMoneyText } from "@/utils/moneyText";
 import { ACCESS_TOKEN_STORAGE_KEY, API_BASE_URL } from "@/constants/auth";
 import { formatApiDetail } from "@/services/apiClient";
 import { useAuth } from "@/context/AuthContext";
@@ -184,7 +184,7 @@ function mapWalletItem(item: VoucherWalletApiItem): VoucherWalletItem {
     availability: item.availability,
     storeId: item.store_id ?? undefined,
     storeName: item.store_name ?? undefined,
-    rewardText: rewriteMoneyText(item.reward_text),
+    rewardText: rewardWords(item.reward_text),
     minSubtotal: item.min_subtotal,
     maxDiscount: item.max_discount,
     chosenProductsOnly: item.chosen_products_only,
@@ -205,7 +205,7 @@ function mapStoreVoucher(item: StoreVoucherApiItem): StoreVoucherOffer {
     availability: item.availability,
     storeId: item.store_id ?? undefined,
     storeName: item.store_name ?? undefined,
-    rewardText: rewriteMoneyText(item.reward_text),
+    rewardText: rewardWords(item.reward_text),
     minSubtotal: item.min_subtotal,
     maxDiscount: item.max_discount,
     chosenProductsOnly: item.chosen_products_only,
@@ -227,7 +227,7 @@ function mapVoucherPreview(item: VoucherPreviewApiItem): VoucherPreview {
     availability: item.availability,
     storeId: item.store_id ?? undefined,
     storeName: item.store_name ?? undefined,
-    rewardText: rewriteMoneyText(item.reward_text),
+    rewardText: rewardWords(item.reward_text),
     discountAmount: item.discount_amount,
     eligibleSubtotalAmount: item.eligible_subtotal_amount,
     subtotalAmount: item.subtotal_amount,
