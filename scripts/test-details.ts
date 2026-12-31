@@ -8,6 +8,7 @@ import { joinNames, resolveActiveDeliveryMethod, visitsOf, whatHappensNext, type
 import { deliveryStep } from "../utils/deliveryStatus";
 import { rewardWords, rewriteMoneyText } from "../utils/moneyText";
 import { formatPhoneInput, normalizeGhanaPhone, validateGhanaPhone } from "../utils/phone";
+import { placeNameProblem, tidyPlaceName } from "../utils/placeName";
 import { normalizeWhatsappUrl } from "../utils/social";
 
 // A house number is said once, and never lost
@@ -85,5 +86,22 @@ assert.deepEqual(ids(mergeMessages([one, two], [one, two], [two])), ["2"], "dele
 const sending = said("temp", { text: "hello", isSending: true });
 assert.deepEqual(ids(mergeMessages([one], [one, sending], [one])), ["1", "temp"], "still on its way out");
 assert.deepEqual(ids(mergeMessages([one], [one, sending], [one, said("3", { text: "hello" })])), ["1", "3"], "sent, though its answer isn't here yet");
+
+// A town typed by hand: the same cases as the API's tests/test_custom_towns.py.
+const keptTowns: [string, string][] = [
+  ["Agbozume", "Agbozume"],
+  ["  Ada   (Foah) ", "Ada (Foah)"],
+  ["Teshie-Nungua", "Teshie-Nungua"],
+  ["St. John's, Community 18/19", "St. John's, Community 18/19"],
+  ["Ɔdɔ Kɛse", "Ɔdɔ Kɛse"],
+  ["Ada\nFoah", "Ada Foah"],
+  ["Ho\u200b\u202eHoe", "HoHoe"],
+];
+const refusedTowns = ["", "  ", "A", "12345", "...", "<b>Ho</b>", "https://evil.com", "www.evil", "prize.shop", "Ho 🎁", "=SUM(A1)", "Ho; drop", "{{7*7}}", "\u200b\u200b", "a".repeat(81)];
+for (const [typed, name] of keptTowns) {
+  assert.equal(placeNameProblem(typed), null, typed);
+  assert.equal(tidyPlaceName(typed), name);
+}
+for (const typed of refusedTowns) assert.ok(placeNameProblem(typed), JSON.stringify(typed));
 
 console.log("details: ok");

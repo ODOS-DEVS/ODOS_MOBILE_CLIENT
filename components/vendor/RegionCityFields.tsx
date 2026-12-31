@@ -1,8 +1,19 @@
 import { SelectField } from "@/components/vendor/SelectField";
 import { getCitiesForRegion, GHANA_REGIONS, matchGhanaRegion } from "@/utils/ghanaLocations";
+import { LONGEST_PLACE, placeNameProblem, tidyPlaceName } from "@/utils/placeName";
 import React, { useMemo } from "react";
 
 const REGIONS = GHANA_REGIONS.map((region) => ({ value: region as string, label: region as string }));
+
+const OWN_TOWN = {
+  row: "My town isn’t listed",
+  label: "Name of your town",
+  placeholder: "eg. Agbozume",
+  button: "Use this town",
+  longest: LONGEST_PLACE,
+  tidy: tidyPlaceName,
+  problem: placeNameProblem,
+};
 
 /** Region, then a town in it. Changing the region clears a town that may not be there. */
 export function RegionCityFields({
@@ -35,7 +46,7 @@ export function RegionCityFields({
         value={city}
         placeholder={region ? "Choose a city or town" : "Choose a region first"}
         options={cities}
-        allowCustom
+        own={OWN_TOWN}
         disabled={!region}
         onChange={(next) => onChange({ region, city: next })}
         // Without a region this one cannot be answered yet, so only the region is asked for.

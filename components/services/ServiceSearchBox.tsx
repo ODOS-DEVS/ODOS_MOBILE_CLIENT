@@ -3,6 +3,7 @@ import { haptic, Icon, IconButton, Press, Sheet, Txt } from "@/components/ui";
 import { SearchBox } from "@/components/vendor/orders/SearchBox";
 import { useTheme } from "@/context/ThemeContext";
 import { getCitiesForRegion } from "@/utils/ghanaLocations";
+import { placeNameProblem, tidyPlaceName } from "@/utils/placeName";
 import React, { useMemo, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 
@@ -28,7 +29,7 @@ export function ServiceSearchBox({
   const towns = useMemo(() => {
     const found = [...new Set(TOWNS)].filter((town) => town.toLowerCase().includes(words));
     // Providers write their own areas, so anywhere can be asked for.
-    return words.length > 1 && !found.some((town) => town.toLowerCase() === words) ? [typed.trim(), ...found] : found;
+    return !placeNameProblem(typed) && !found.some((town) => town.toLowerCase() === words) ? [tidyPlaceName(typed), ...found] : found;
   }, [typed, words]);
 
   const choose = (town: string) => {
@@ -61,7 +62,7 @@ export function ServiceSearchBox({
           renderItem={({ item }) => (
             <Press sink={0.99} onPress={() => choose(item)} accessibilityLabel={item} accessibilityState={{ selected: item === place }} style={styles.town}>
               <Txt weight={item === place ? "semibold" : "regular"} style={styles.words}>
-                {item}
+                {TOWNS.includes(item) ? item : `Use “${item}”`}
               </Txt>
               {item === place ? <Icon name="check" size={20} color={colors.accentInk} /> : null}
             </Press>
