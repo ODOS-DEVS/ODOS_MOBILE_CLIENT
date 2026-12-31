@@ -40,7 +40,7 @@ export function OrderReference({ order }: { order: Order }) {
             title={isOrderDelivered(order) ? "Delivered to" : "Going to"}
             lines={[
               order.receiver_name ? `${order.receiver_name} will receive it for ${order.address_full_name}` : order.address_full_name,
-              order.address_street,
+              order.address_line || order.address_street,
               [order.address_city, order.address_region].filter(Boolean).join(", "),
               order.address_phone,
               order.delivery_instructions && `Note for the rider: ${order.delivery_instructions}`,

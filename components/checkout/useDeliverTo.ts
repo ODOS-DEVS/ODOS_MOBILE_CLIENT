@@ -1,12 +1,14 @@
 import { useAuth } from "@/context/AuthContext";
 import { useProfile, type Address } from "@/context/ProfileContext";
 import { usePhoneVerification } from "@/hooks/usePhoneVerification";
+import { streetToSend, tidyLandmark } from "@/utils/addressWords";
 import { pinOf, type DeliveryPin } from "@/utils/delivery";
 import { matchGhanaRegion } from "@/utils/ghanaLocations";
 import { validateGhanaPhone } from "@/utils/phone";
 import { useState } from "react";
 
-export type DeliverTo = Pick<Address, "fullName" | "phone" | "street" | "city" | "region">;
+type Found = "area" | "houseNumber" | "landmark" | "gpsCode" | "deliveryInstructions";
+export type DeliverTo = Pick<Address, "fullName" | "phone" | "street" | "city" | "region" | Found>;
 export type DeliverToErrors = Partial<Record<keyof DeliverTo, string>>;
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -20,6 +22,7 @@ export function useDeliverTo() {
     fullName: user?.full_name ?? "",
     phone: user?.phone_number ?? "",
     street: "",
+    landmark: "",
     city: "",
     region: "",
   }));
@@ -38,7 +41,7 @@ export function useDeliverTo() {
   const phoneProblem = to.phone.trim() ? validateGhanaPhone(to.phone) : "Enter a phone number";
   if (phoneProblem) errors.phone = phoneProblem;
   const canCollect = Object.keys(errors).length === 0;
-  if (!to.street.trim()) errors.street = "Enter the street or a landmark";
+  if (!streetToSend(to)) errors.landmark = "Say what it is near, so the rider can find it";
   if (!matchGhanaRegion(to.region)) errors.region = "Choose a region";
   if (!to.city.trim()) errors.city = "Choose a city or town";
 
@@ -76,8 +79,9 @@ export function useDeliverTo() {
     /** Saves a typed address for next time. Resolves to false only if it was asked for and failed. */
     keepForNextTime: async () => {
       if (saved || !keep || !canKeep) return true;
-      if (addresses.some((address) => same(address.street, typed.street) && same(address.city, typed.city))) return true;
-      const id = await addAddress({ ...typed, ...typedPin, label: typed.city.trim(), isDefault: addresses.length === 0 }).catch(() => null);
+      const street = streetToSend(typed);
+      if (addresses.some((address) => same(address.street, street) && same(address.city, typed.city))) return true;
+      const id = await addAddress({ ...typed, ...typedPin, street, landmark: tidyLandmark(typed.landmark ?? "") || null, label: typed.city.trim(), isDefault: addresses.length === 0 }).catch(() => null);
       return Boolean(id);
     },
   };

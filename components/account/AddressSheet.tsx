@@ -1,13 +1,16 @@
 import { AddressPin, type Pin } from "@/components/account/AddressPin";
+import { LandmarkField } from "@/components/account/LandmarkField";
 import { Button, Chip, haptic, Notice, Press, Sheet, TextField, ToggleRow, Txt } from "@/components/ui";
 import PhoneVerificationField from "@/components/profile/PhoneVerificationField";
 import { RegionCityFields } from "@/components/vendor/RegionCityFields";
 import { useAuth } from "@/context/AuthContext";
 import { useProfile, type Address } from "@/context/ProfileContext";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { usePhoneVerification } from "@/hooks/usePhoneVerification";
 import { useVisit } from "@/hooks/useVisit";
 import { addressProblems, type AddressDraft, type AddressErrors } from "@/utils/addressForm";
+import { placeLine, realStreet, streetToSend, tidyLandmark } from "@/utils/addressWords";
 import { matchGhanaRegion } from "@/utils/ghanaLocations";
 import { normalizeGhanaGpsCode } from "@/utils/ghanaGpsCode";
 import { formatPhoneInput } from "@/utils/phone";
@@ -17,10 +20,12 @@ import { StyleSheet, View } from "react-native";
 
 /** Three short steps, and the fields that can be wrong in each. */
 const STEPS: { name: string; fields: (keyof AddressDraft)[] }[] = [
-  { name: "Where", fields: ["region", "city", "street"] },
-  { name: "Who", fields: ["fullName", "phone"] },
-  { name: "Extras", fields: ["label", "area", "houseNumber", "landmark", "gpsCode", "deliveryInstructions"] },
+  { name: "Where", fields: ["region", "city", "area"] },
+  { name: "Finding it", fields: ["landmark", "street", "houseNumber", "gpsCode", "deliveryInstructions"] },
+  { name: "Who", fields: ["fullName", "phone", "label"] },
 ];
+/** The server keeps no more than this of a note on an order. */
+const MOST_NOTES = 280;
 const LABELS = ["Home", "Work", "Family"];
 
 const text = (value?: string | null) => value?.trim() || null;
@@ -44,20 +49,21 @@ export function AddressSheet({
 }
 
 function AddressForm({ open, address, onClose, onSaved }: { open: boolean; address: Address | null; onClose: () => void; onSaved: (id: string) => void }) {
+  const { colors } = useTheme();
   const { user } = useAuth();
   const { addresses, addAddress, updateAddress } = useProfile();
   const [draft, setDraft] = useState<AddressDraft>(() => ({
     label: address?.label ?? (addresses.length ? "" : "Home"),
     fullName: address?.fullName ?? user?.full_name ?? "",
     phone: address?.phone ?? user?.phone_number ?? "",
-    street: address?.street ?? "",
+    street: address ? realStreet(address) : "",
     region: matchGhanaRegion(address?.region ?? user?.region ?? "") ?? "",
     city: address?.city ?? user?.city ?? "",
     area: address?.area ?? "",
     houseNumber: address?.houseNumber ?? "",
     landmark: address?.landmark ?? "",
     gpsCode: address?.gpsCode ?? "",
-    deliveryInstructions: address?.deliveryInstructions ?? "",
+    deliveryInstructions: (address?.deliveryInstructions ?? "").slice(0, MOST_NOTES),
   }));
   const [pin, setPin] = useState<Pin | null>(() =>
     address?.latitude != null && address.longitude != null
@@ -73,6 +79,7 @@ function AddressForm({ open, address, onClose, onSaved }: { open: boolean; addre
   const [errors, setErrors] = useState<AddressErrors>({});
   const [problem, setProblem] = useState("");
   const [saving, setSaving] = useState(false);
+  const [hasMore, setHasMore] = useState(Boolean(draft.street || draft.houseNumber || draft.gpsCode));
   // The API keeps an address only with a number proved by text message, as the rider will call it.
   const verification = usePhoneVerification(draft.phone, { linkToProfile: false, treatAsVerifiedIf: address?.phone });
 
@@ -84,7 +91,7 @@ function AddressForm({ open, address, onClose, onSaved }: { open: boolean; addre
       return left;
     });
     setProblem("");
-    if (pin && ("street" in next || "city" in next || "region" in next)) setPinInDoubt(true);
+    if (pin && ("city" in next || "region" in next)) setPinInDoubt(true);
   };
 
   const goTo = (next: number) => {
@@ -103,8 +110,8 @@ function AddressForm({ open, address, onClose, onSaved }: { open: boolean; addre
     if (wrong >= 0) {
       haptic.error();
       setStep(wrong);
-      // The last step is long, and its field may be out of sight below the button.
-      setProblem(wrong === STEPS.length - 1 ? found.gpsCode ?? "" : "");
+      if (found.gpsCode) setHasMore(true);
+      setProblem("");
     }
     return wrong;
   };
@@ -118,7 +125,7 @@ function AddressForm({ open, address, onClose, onSaved }: { open: boolean; addre
   const save = async () => {
     if (firstWrong(STEPS.length - 1) >= 0) return;
     if (pin && pinInDoubt) {
-      goTo(STEPS.length - 1);
+      goTo(0);
       setProblem("Say whether the pin is still right.");
       return;
     }
@@ -128,12 +135,12 @@ function AddressForm({ open, address, onClose, onSaved }: { open: boolean; addre
       label: draft.label.trim() || "Address",
       fullName: draft.fullName.trim(),
       phone: draft.phone.trim(),
-      street: draft.street.trim(),
+      street: streetToSend(draft),
       region: draft.region,
       city: draft.city.trim(),
       area: text(draft.area),
       houseNumber: text(draft.houseNumber),
-      landmark: text(draft.landmark),
+      landmark: tidyLandmark(draft.landmark) || null,
       deliveryInstructions: text(draft.deliveryInstructions),
       gpsCode: draft.gpsCode.trim() ? normalizeGhanaGpsCode(draft.gpsCode) : null,
       latitude: pin?.latitude ?? null,
@@ -177,26 +184,72 @@ function AddressForm({ open, address, onClose, onSaved }: { open: boolean; addre
         <Steps at={step} reached={reached} onGo={(index) => (index > reached ? next() : goTo(index))} />
         {step === 0 ? (
           <>
+            <AddressPin
+              pin={pin}
+              inDoubt={pinInDoubt}
+              onChange={(moved, found) => {
+                // Only what is still empty: whoever typed a town knows better than the phone.
+                if (found && !draft.city && found.region) set({ region: found.region, city: found.city, area: draft.area || found.area });
+                setPin(moved);
+                setPinInDoubt(false);
+                setProblem("");
+              }}
+              onKeep={() => {
+                setPinInDoubt(false);
+                setProblem("");
+              }}
+            />
             <RegionCityFields region={draft.region} city={draft.city} onChange={set} errors={errors} />
-            <TextField
-              label="Street"
-              value={draft.street}
-              onChangeText={(street) => set({ street })}
-              autoComplete="street-address"
-              textContentType="streetAddressLine1"
-              maxLength={255}
-              errorMessage={errors.street}
-            />
-            <TextField
-              label="What is it near?"
-              helperText="How a rider will actually find you."
-              placeholder="eg. Blue filling station"
-              value={draft.landmark}
-              onChangeText={(landmark) => set({ landmark })}
-              maxLength={255}
-            />
+            <TextField label="Area" hint="Optional" placeholder="eg. Iron City" value={draft.area} onChangeText={(area) => set({ area })} maxLength={120} />
           </>
         ) : step === 1 ? (
+          <>
+            <LandmarkField value={draft.landmark} onChange={(landmark) => set({ landmark })} errorMessage={errors.landmark} />
+            <TextField
+              label="What should the rider look for?"
+              hint="Optional"
+              placeholder="eg. Blue gate, second house on the left"
+              value={draft.deliveryInstructions}
+              onChangeText={(deliveryInstructions) => set({ deliveryInstructions })}
+              multiline
+              maxLength={MOST_NOTES}
+            />
+            {hasMore ? (
+              <>
+                <TextField
+                  label="Street"
+                  hint="Optional"
+                  value={draft.street}
+                  onChangeText={(street) => set({ street, landmark: draft.landmark })}
+                  autoComplete="street-address"
+                  textContentType="streetAddressLine1"
+                  maxLength={255}
+                />
+                <TextField label="House number" hint="Optional" placeholder="eg. 12B" value={draft.houseNumber} onChangeText={(houseNumber) => set({ houseNumber })} maxLength={40} />
+                <TextField
+                  label="GhanaPost GPS"
+                  hint="Optional"
+                  placeholder="eg. GA-143-2301"
+                  value={draft.gpsCode}
+                  onChangeText={(gpsCode) => set({ gpsCode })}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  errorMessage={errors.gpsCode}
+                />
+              </>
+            ) : (
+              <Button size="sm" variant="outline" icon="plus" label="Street, house number or GhanaPost" onPress={() => setHasMore(true)} style={styles.more} />
+            )}
+            {tidyLandmark(draft.landmark) || draft.street.trim() ? (
+              <View style={[styles.read, { backgroundColor: colors.surfaceMuted }]}>
+                <Txt variant="small" color="muted">
+                  The rider will read
+                </Txt>
+                <Txt variant="label">{placeLine({ ...draft, landmark: tidyLandmark(draft.landmark) })}</Txt>
+              </View>
+            ) : null}
+          </>
+        ) : (
           <>
             <TextField
               label="Who is it for?"
@@ -220,49 +273,12 @@ function AddressForm({ open, address, onClose, onSaved }: { open: boolean; addre
                 if (result.success) haptic.success();
               }}
             />
-          </>
-        ) : (
-          <>
             <TextField label="Name this place" placeholder="Home" value={draft.label} onChangeText={(label) => set({ label })} maxLength={80} containerStyle={styles.name} />
             <View style={styles.labels}>
               {LABELS.map((label) => (
                 <Chip key={label} label={label} selected={draft.label === label} onPress={() => set({ label })} />
               ))}
             </View>
-            <AddressPin
-              pin={pin}
-              inDoubt={pinInDoubt}
-              onChange={(moved) => {
-                setPin(moved);
-                setPinInDoubt(false);
-                setProblem("");
-              }}
-              onKeep={() => {
-                setPinInDoubt(false);
-                setProblem("");
-              }}
-            />
-            <TextField label="Area" hint="Optional" placeholder="eg. East Legon" value={draft.area} onChangeText={(area) => set({ area })} maxLength={120} />
-            <TextField label="House number" hint="Optional" placeholder="eg. 12B" value={draft.houseNumber} onChangeText={(houseNumber) => set({ houseNumber })} maxLength={40} />
-            <TextField
-              label="GhanaPost GPS"
-              hint="Optional"
-              placeholder="eg. GA-143-2301"
-              value={draft.gpsCode}
-              onChangeText={(gpsCode) => set({ gpsCode })}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              errorMessage={errors.gpsCode}
-            />
-            <TextField
-              label="Note for the rider"
-              hint="Optional"
-              placeholder="eg. Call on arrival, blue gate"
-              value={draft.deliveryInstructions}
-              onChangeText={(deliveryInstructions) => set({ deliveryInstructions })}
-              multiline
-              maxLength={500}
-            />
             <ToggleRow
               title="Choose it first at checkout"
               description={address?.isDefault ? "To change it, choose another address first" : undefined}
@@ -307,5 +323,7 @@ const styles = StyleSheet.create({
   bar: { height: 6, borderRadius: 3 },
   name: { marginBottom: 10 },
   labels: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 22 },
+  more: { alignSelf: "flex-start", marginBottom: 22 },
+  read: { gap: 4, padding: 14, marginBottom: 8, borderRadius: radius.md, borderCurve: "continuous" },
   flush: { paddingHorizontal: 0 },
 });

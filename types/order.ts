@@ -30,6 +30,10 @@ export type OrderPayload = {
   address_street: string;
   address_city: string;
   address_region: string;
+  address_landmark?: string | null;
+  address_house_number?: string | null;
+  address_area?: string | null;
+  address_gps_code?: string | null;
   /** Both or neither, and in Ghana. */
   address_latitude?: number | null;
   address_longitude?: number | null;
@@ -288,6 +292,8 @@ export type Order = {
   address_street: string;
   address_city: string;
   address_region: string;
+  /** Landmark, street, area and GhanaPost code in one line. An older server sends only the street. */
+  address_line?: string | null;
   payment_type: string;
   payment_label: string;
   payment_network: string | null;

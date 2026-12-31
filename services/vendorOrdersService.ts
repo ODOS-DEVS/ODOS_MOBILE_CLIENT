@@ -45,6 +45,8 @@ type VendorOrderRead = {
   needs_customer_code?: boolean;
   receiver_name?: string | null;
   address_street?: string | null;
+  /** Landmark, street, area and GhanaPost code in one line. */
+  address_line?: string | null;
   address_city?: string | null;
   address_region?: string | null;
   payment_label?: string | null;
@@ -128,7 +130,7 @@ export function toVendorOrder(read: VendorOrderRead): VendorOrder {
     odosCollects: Boolean(read.odos_collects),
     needsCustomerCode: Boolean(read.needs_customer_code),
     receiverName: text(read.receiver_name),
-    addressStreet: text(read.address_street),
+    addressStreet: text(read.address_line) ?? text(read.address_street),
     addressCity: text(read.address_city),
     addressRegion: text(read.address_region),
     paymentLabel: text(read.payment_label),

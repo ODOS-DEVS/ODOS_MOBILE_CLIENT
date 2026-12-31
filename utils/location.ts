@@ -1,3 +1,4 @@
+import { matchGhanaRegion } from "@/utils/ghanaLocations";
 import * as Location from "expo-location";
 
 import { looksLikeGhanaGpsCode, normalizeGhanaGpsCode } from "@/utils/ghanaGpsCode";
@@ -185,6 +186,17 @@ export async function reverseGeocodeStoreLocation(
   } catch {
     return null;
   }
+}
+
+/** The region, town and area a spot is in, as far as the phone knows. Never throws. */
+export async function placeAt({ latitude, longitude }: StoreCoordinates) {
+  const [entry] = await Location.reverseGeocodeAsync({ latitude, longitude }).catch(() => []);
+  return {
+    name: formatGeocodedAddress(entry),
+    region: matchGhanaRegion(entry?.region ?? "") ?? "",
+    city: entry?.city?.trim() || entry?.subregion?.trim() || "",
+    area: entry?.district?.trim() ?? "",
+  };
 }
 
 export function getStoreLocationValidationError(

@@ -1,16 +1,18 @@
+import { LandmarkField } from "@/components/account/LandmarkField";
 import { ChoiceRow } from "@/components/checkout/ChoiceRow";
 import { PickRow } from "@/components/checkout/PickRow";
 import type { DeliverToState } from "@/components/checkout/useDeliverTo";
 import { Button, Icon, Sheet, TextField, ToggleRow, Txt } from "@/components/ui";
 import { RegionCityFields } from "@/components/vendor/RegionCityFields";
 import { useTheme } from "@/context/ThemeContext";
+import { placeLine } from "@/utils/addressWords";
 import { formatPhoneInput } from "@/utils/phone";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 /** The server keeps no more than this. */
-const MOST_NOTES = 280;
+export const MOST_NOTES = 280;
 
 /** Where it goes, and who it is for. Someone who collects is only asked who they are. */
 export function CheckoutPlace({
@@ -30,7 +32,7 @@ export function CheckoutPlace({
   const { addresses, saved, typed, errors, change, pin } = state;
   const [isChoosing, setIsChoosing] = useState(false);
   const [isNoting, setIsNoting] = useState(false);
-  const where = saved ? [saved.street, saved.city].filter(Boolean).join(", ") : "";
+  const where = saved ? placeLine(saved) : "";
 
   const manage = () => {
     setIsChoosing(false);
@@ -73,15 +75,8 @@ export function CheckoutPlace({
           />
           {collecting ? null : (
             <>
-              <TextField
-                label="Street or landmark"
-                value={typed.street}
-                onChangeText={(street) => change({ street })}
-                errorMessage={errors.street}
-                autoComplete="street-address"
-                textContentType="streetAddressLine1"
-              />
               <RegionCityFields region={typed.region} city={typed.city} onChange={change} errors={errors} />
+              <LandmarkField value={typed.landmark ?? ""} onChange={(landmark) => change({ landmark })} errorMessage={errors.landmark} />
               {state.canKeep ? <ToggleRow title="Save this address for next time" value={state.keep} onChange={state.setKeep} style={styles.flush} /> : null}
             </>
           )}
@@ -100,7 +95,7 @@ export function CheckoutPlace({
           value={notes}
           onChangeText={onNotes}
           autoFocus={!notes}
-          placeholder="Blue gate, call when you arrive"
+          placeholder="eg. Blue gate, second house on the left"
           maxLength={MOST_NOTES}
           multiline
           numberOfLines={2}
@@ -115,7 +110,7 @@ export function CheckoutPlace({
               key={address.id}
               title={address.label || address.fullName}
               badge={address.isDefault ? "Default" : undefined}
-              detail={`${[address.street, address.city].filter(Boolean).join(", ")}\n${address.fullName}, ${address.phone}`}
+              detail={`${placeLine(address)}\n${address.fullName}, ${address.phone}`}
               selected={saved?.id === address.id}
               onPress={() => {
                 state.choose(address.id);

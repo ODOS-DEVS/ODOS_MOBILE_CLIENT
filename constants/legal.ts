@@ -5,7 +5,7 @@ export { SUPPORT_EMAIL } from "@/constants/contact";
 export { PRIVACY_POLICY, RETURNS_POLICY, SELL_ON_ODOS, TERMS_OF_SERVICE, type LegalDocument } from "@/constants/legalDocuments";
 
 /** Where questions about the policies go. */
-export const LEGAL_EMAIL = "odos.infos@gmail.com";
+export const LEGAL_EMAIL = "legal@odos.market";
 
 /** The pages the App Store listing points at sit next to the API. */
 export const WEB_BASE_URL = API_BASE_URL.replace(/\/api\/?$/, "");

@@ -163,7 +163,7 @@ function Receipt({ order }: { order: Order }) {
         <Txt variant="small" color="muted" selectable>
           {[
             order.address_full_name,
-            collecting ? null : order.address_street,
+            collecting ? null : order.address_line || order.address_street,
             collecting ? null : [order.address_city, order.address_region].filter(Boolean).join(", "),
             order.address_phone,
           ]

@@ -1,5 +1,5 @@
 import { CheckoutPayment } from "@/components/checkout/CheckoutPayment";
-import { CheckoutPlace } from "@/components/checkout/CheckoutPlace";
+import { CheckoutPlace, MOST_NOTES } from "@/components/checkout/CheckoutPlace";
 import { CheckoutProblemSheet } from "@/components/checkout/CheckoutProblemSheet";
 import { CheckoutSpeed } from "@/components/checkout/CheckoutSpeed";
 import { CheckoutVoucherField } from "@/components/checkout/CheckoutVoucherField";
@@ -44,6 +44,7 @@ import { cartCount, cartSubtotal, lineProblem, maxQuantity, roundMoney, toOrderI
 import { payWays } from "@/utils/checkoutPayment";
 import { describeCheckoutProblem, type CheckoutProblem } from "@/utils/checkoutProblem";
 import { resolveActiveDeliveryMethod } from "@/utils/delivery";
+import { streetToSend, tidyLandmark } from "@/utils/addressWords";
 import { matchGhanaRegion } from "@/utils/ghanaLocations";
 import { paymentUnavailableReason, preselectPaymentMethod } from "@/utils/paymentChoice";
 import { router, useLocalSearchParams } from "expo-router";
@@ -132,7 +133,9 @@ function CheckoutForm() {
   const { addresses, paymentMethods, customerWallet, isLoadingProfileData, profileDataError, refreshProfileData, checkoutPaymentId, setCheckoutPaymentId } = useProfile();
   const { selectedMethodId, setSelectedMethodId } = useDeliveryStore();
   const { place, isPlacing } = usePlaceOrder();
-  const [notes, setNotes] = useState("");
+  // The note saved with the address, until something else is written for this order.
+  const [ownNotes, setNotes] = useState<string | null>(null);
+  const notes = ownNotes ?? deliverTo.to.deliveryInstructions?.slice(0, MOST_NOTES) ?? "";
   const [isPinning, setIsPinning] = useState(false);
   const [isListing, setIsListing] = useState(false);
   const [refusal, setRefusal] = useState<{ problem: CheckoutProblem; unsure: boolean } | null>(null);
@@ -247,9 +250,17 @@ function CheckoutForm() {
       address_full_name: to.fullName.trim(),
       address_phone: to.phone.trim(),
       // An order that is collected carries the shop's own address.
-      address_street: collecting ? shop?.address?.trim() || "Collect from the shop" : to.street.trim(),
+      address_street: collecting ? shop?.address?.trim() || "Collect from the shop" : streetToSend(to),
       address_city: collecting ? shop?.city?.trim() || goesTo : to.city.trim(),
       address_region: goesTo,
+      ...(collecting
+        ? null
+        : {
+            address_landmark: tidyLandmark(to.landmark ?? "") || null,
+            address_house_number: to.houseNumber?.trim() || null,
+            address_area: to.area?.trim() || null,
+            address_gps_code: to.gpsCode?.trim() || null,
+          }),
       address_latitude: collecting ? null : (pin?.latitude ?? null),
       address_longitude: collecting ? null : (pin?.longitude ?? null),
       delivery_instructions: (!collecting && notes.trim()) || null,

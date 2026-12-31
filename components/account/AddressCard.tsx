@@ -1,7 +1,7 @@
 import { Badge, Button, Card, IconButton, Press, Txt } from "@/components/ui";
 import type { Address } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
-import { placeLine } from "@/utils/addressForm";
+import { placeLine } from "@/utils/addressWords";
 import React from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
@@ -43,11 +43,6 @@ export function AddressCard({
           <Txt variant="label" weight="regular">
             {where}
           </Txt>
-          {address.landmark ? (
-            <Txt variant="label" weight="regular" color="muted">
-              {address.landmark}
-            </Txt>
-          ) : null}
           {person ? (
             <Txt variant="label" weight="regular" color="muted">
               {person}

@@ -2,6 +2,7 @@ import type { DeliverTo } from "@/components/checkout/useDeliverTo";
 import { Button, haptic, Icon, Sheet, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
+import { realStreet, splitLandmark } from "@/utils/addressWords";
 import { isInGhana, type DeliveryPin } from "@/utils/delivery";
 import { DEFAULT_MAP_REGION, ensureLocationPermission, geocodeStoreAddress, reverseGeocodeStoreLocation } from "@/utils/location";
 import { fromMapboxPosition, getMapbox, isMapboxEnabled, ODOS_DARK_MAP_STYLE_URL, ODOS_MAP_STYLE_URL, toMapboxPosition } from "@/utils/mapboxConfig";
@@ -35,7 +36,8 @@ function PinPicker({ start, to, onDone }: { start: DeliveryPin | null; to: Deliv
   const camera = useRef<MapboxCamera>(null);
   // Null in Expo Go and browsers: standing there and the address still work.
   const Mapbox = Platform.OS !== "web" && isMapboxEnabled ? getMapbox() : null;
-  const typedPlace = [to.street, to.city].map((part) => part.trim()).filter(Boolean).join(", ");
+  const street = realStreet(to) || splitLandmark(to.landmark ?? "").place;
+  const typedPlace = [street, to.city].map((part) => part.trim()).filter(Boolean).join(", ");
 
   useEffect(() => {
     if (!pin) return;
@@ -74,7 +76,7 @@ function PinPicker({ start, to, onDone }: { start: DeliveryPin | null; to: Deliv
         put({ latitude: coords.latitude, longitude: coords.longitude }, true);
         return;
       }
-      const found = await geocodeStoreAddress(to.street, { city: to.city, region: to.region });
+      const found = await geocodeStoreAddress(street, { city: to.city, region: to.region });
       if (found) put({ latitude: found.latitude, longitude: found.longitude }, true);
       else setProblem("We couldn't find that address. Use “I'm there now” when you are at the door.");
     } catch {
