@@ -41,6 +41,7 @@ const TARGETS: Record<ReportTarget, { title: string; seen: string; reasons: Repo
   },
   store: { title: "Report this shop", seen: `ODOS will look at the shop. ${SHOP_NOT_TOLD}`, reasons: LISTING },
   product: { title: "Report this product", seen: `ODOS will look at the product. ${SHOP_NOT_TOLD}`, reasons: LISTING },
+  service: { title: "Report this service", seen: "ODOS will look at the service. The provider isn’t told who reported it.", reasons: LISTING },
 };
 
 export const reportWords = (target: ReportTarget) => TARGETS[target];
