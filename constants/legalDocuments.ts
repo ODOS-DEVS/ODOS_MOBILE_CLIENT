@@ -47,6 +47,44 @@ export const PRIVACY_POLICY: LegalDocument = {
               term: "Location",
               body: "only if you allow it, to estimate delivery and, for sellers, to place a shop on a map. The app works without it.",
             },
+            {
+              term: "Your birthday and gender",
+              body: "optional. They are on your profile only if you add them, and you can remove them at any time.",
+            },
+            {
+              term: "Chats, photos and voice notes",
+              body: "what you send to shops, to ODOS support and to the ODOS Assistant, and photos you add to a return or a problem report. ODOS staff may read a chat that is reported to us or that you ask us to help with.",
+            },
+            {
+              term: "Reviews",
+              body: "what you write and the stars you give. Everyone can see them.",
+            },
+            {
+              term: "Your device",
+              body: "an address for notifications, so we can send you order updates, and reports when the app crashes, so we can fix it. Crash reports don’t carry your name.",
+            },
+          ],
+        },
+      ],
+    },
+    {
+      heading: "If you sell on ODOS",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            {
+              term: "Your application",
+              body: "your name, phone number, Ghana Card number, shop details and, if you have one, your business certificate, so we can check who sells on ODOS. Only ODOS staff who approve sellers can see your Ghana Card number and certificate.",
+            },
+            {
+              term: "Your payout details",
+              body: "your mobile money or bank account and your withdrawals, so we can pay you.",
+            },
+            {
+              term: "Your shop page",
+              body: "your shop’s name, photos and place on the map are public, so shoppers can find you. Your shop’s phone and email are shown only if you choose to.",
+            },
           ],
         },
       ],
@@ -68,6 +106,10 @@ export const PRIVACY_POLICY: LegalDocument = {
             {
               term: "Your location during a delivery",
               body: "shown to the shop and the customer waiting for it until the delivery is done, also when your phone is locked. To draw your route, your position is sent to a routing service without your name.",
+            },
+            {
+              term: "An emergency",
+              body: "if you tell ODOS you are in danger or your vehicle has broken down, we get your name, phone number and where you are, so we can help.",
             },
             {
               term: "Your pay",
@@ -98,7 +140,11 @@ export const PRIVACY_POLICY: LegalDocument = {
           items: [
             {
               term: "Sellers you buy from",
-              body: "your name, delivery address and phone number, so they can deliver the order. Nothing else.",
+              body: "your name, delivery address and phone number, so they can deliver the order, and anything you send them in a chat.",
+            },
+            {
+              term: "The rider who brings your order",
+              body: "your name, delivery address and phone number, so they can find you and hand it over.",
             },
             {
               term: "Payment providers",
@@ -106,7 +152,27 @@ export const PRIVACY_POLICY: LegalDocument = {
             },
             {
               term: "Messaging and email providers",
-              body: "to send verification codes, receipts and order updates.",
+              body: "to send verification codes, receipts, order updates and notifications.",
+            },
+            {
+              term: "Google and Apple",
+              body: "if you sign in with them, they tell us your name and email, and Google your photo. If you speak instead of typing, your phone’s speech service, usually theirs, turns it into words.",
+            },
+            {
+              term: "The ODOS Assistant’s AI service",
+              body: "when you use the Assistant, your messages and what it needs to answer them, such as your name, delivery address, cart and recent orders, go to an outside AI service.",
+            },
+            {
+              term: "Maps",
+              body: "Mapbox draws the maps in the app and sees the area you look at.",
+            },
+            {
+              term: "Image hosting",
+              body: "photos you add are stored with a hosting service.",
+            },
+            {
+              term: "Crash reports",
+              body: "Sentry receives the reports sent when the app crashes.",
             },
           ],
         },
@@ -160,7 +226,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       blocks: [
         {
           kind: "text",
-          body: "ODOS is a marketplace. Independent sellers list and sell their own products, and each one fulfils and delivers the orders they receive. Your purchase contract for the goods is with the seller. ODOS runs the platform, handles payment, and holds both sides to the rules below.",
+          body: "ODOS is a marketplace. Independent sellers list and sell their own products, and each one packs the orders they receive. Orders are delivered by the seller or by an ODOS rider, or collected by you. Your purchase contract for the goods is with the seller. ODOS runs the platform, handles payment, and holds both sides to the rules below.",
         },
       ],
     },
@@ -178,7 +244,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       blocks: [
         {
           kind: "text",
-          body: "An order total is calculated on our servers at checkout and is what you are charged. One order may include items from several sellers; each part is fulfilled and delivered separately by the seller concerned.",
+          body: "An order total is calculated on our servers at checkout and is what you are charged. One order may include items from several sellers; each seller fulfils their own part. Parts may be delivered separately by the seller concerned, or collected and brought together in one visit by an ODOS rider. Checkout shows which before you pay.",
         },
         {
           kind: "text",
@@ -191,7 +257,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       blocks: [
         {
           kind: "text",
-          body: "Eligible items may be returned within the stated period in the condition described. Refunds are issued to the original payment method or to your ODOS wallet once a return is verified.",
+          body: "Eligible items may be returned within the stated period in the condition described. Once a return is verified, the refund goes to your ODOS wallet.",
         },
       ],
     },
@@ -213,7 +279,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       blocks: [
         {
           kind: "text",
-          body: "Describe what you sell accurately, keep stock and prices current, fulfil orders you accept, and handle returns within the stated terms. You arrange delivery and keep the delivery fee. Commission is deducted from your settlement at the rate shown in your seller wallet. We may suspend a shop that repeatedly fails these.",
+          body: "Describe what you sell accurately, keep stock and prices current, fulfil orders you accept, and handle returns within the stated terms. When your own rider delivers, you keep the delivery fee. When an ODOS rider delivers, the fee pays for that delivery. Commission is deducted from your settlement at the rate shown in your seller wallet. We may suspend a shop that repeatedly fails these.",
         },
       ],
     },
@@ -223,6 +289,10 @@ export const TERMS_OF_SERVICE: LegalDocument = {
         {
           kind: "text",
           body: "Don’t list illegal or counterfeit goods, misrepresent what you are selling, interfere with the service, or attempt to access accounts that are not yours.",
+        },
+        {
+          kind: "text",
+          body: "ODOS has no tolerance for objectionable content or abusive users. Don’t post or send anything that is hateful, threatening, sexual or violent, or that harasses anyone. You can report content and block people in the app. We remove what breaks these rules and may close the account behind it.",
         },
       ],
     },
@@ -252,9 +322,8 @@ export const RETURNS_POLICY: LegalDocument = {
           kind: "text",
           body:
             "Eligible items can be returned within the stated return period in the condition " +
-            "described. Start a return from the order screen. Refund timing depends on how you " +
-            "paid — Mobile Money and card refunds are processed by the payment provider after " +
-            "the return is verified.",
+            "described. Start a return from the order screen. Once the shop has the item back, " +
+            "or says it can stay with you, the refund goes to your ODOS wallet.",
         },
       ],
     },
