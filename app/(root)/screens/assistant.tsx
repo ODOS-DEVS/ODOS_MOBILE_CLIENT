@@ -3,7 +3,7 @@ import { AssistantMessageRow } from "@/components/assistant/AssistantMessageRow"
 import { AssistantPermission } from "@/components/assistant/AssistantPermission";
 import { Composer } from "@/components/chat/Composer";
 import { ConversationFrame, ConversationHeader } from "@/components/chat/Conversation";
-import { IconButton, ListRow, Notice, Press, RowGroup, Txt } from "@/components/ui";
+import { Chip, IconButton, ListRow, Press, RowGroup, Txt } from "@/components/ui";
 import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
@@ -18,12 +18,12 @@ import { useAuth } from "@/context/AuthContext";
 import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useMemo, useRef } from "react";
-import { FlatList, StyleSheet, View } from "react-native";
+import { FlatList, ScrollView, StyleSheet, View } from "react-native";
 
 const openSupport = () =>
   router.push({ pathname: "/(root)/screens/support/chat", params: { subject: "Help from the ODOS Assistant", fallback: "/(root)/screens/assistant" } });
 
-/** The ODOS Assistant: finds products and stores, and answers about orders. */
+/** The ODOS Assistant: finds and compares products, services and shops, and answers about orders. */
 export default function AssistantScreen() {
   const params = useLocalSearchParams<Record<string, string>>();
   const { colors } = useTheme();
@@ -43,6 +43,7 @@ export default function AssistantScreen() {
   // Its hello heads the page, not as a message.
   const newestFirst = useMemo(() => messages.filter((message) => message.id !== "welcome").reverse(), [messages]);
   const started = newestFirst.length > 0;
+  const followUps = newestFirst[0]?.followUps ?? [];
   const latest = messages[messages.length - 1]?.id;
 
   const onRate = useCallback(
@@ -94,29 +95,22 @@ export default function AssistantScreen() {
                       {context?.product_title || context?.store_name ? "What would you like to know?" : "What are you looking for?"}
                     </Txt>
                     <Txt variant="small" color="muted" style={styles.hello}>
-                      {context?.product_title || context?.store_name ? messages[0]?.content : "I’ll look through every shop on ODOS, or help with an order."}
+                      {context?.product_title || context?.store_name ? messages[0]?.content : "Say it your way, with a price or a colour. I can also follow your orders."}
                     </Txt>
                   </View>
-                  {nudge ? (
+                  {/* The words above already say which shop this is about. */}
+                  {nudge && nudge.kind !== "store_reference" ? (
                     <Press sink={0.99} onPress={() => void send(nudge.prompt)} style={[styles.nudge, { backgroundColor: colors.accentSoft }]}>
                       <Txt variant="label">{nudge.message}</Txt>
                     </Press>
                   ) : null}
                   <RowGroup>
-                    {openingQuestions(screen, context).map((question, index, all) => (
-                      <ListRow key={question} title={question} divider={index < all.length - 1} onPress={() => void send(question)} />
+                    {openingQuestions(screen, context).map(({ icon, question }, index, all) => (
+                      <ListRow key={question} icon={icon} title={question} divider={index < all.length - 1} onPress={() => void send(question)} />
                     ))}
                   </RowGroup>
                 </View>
               )
-            }
-            ListFooterComponent={
-              status && !status.enabled ? (
-                <Notice
-                  style={styles.notice}
-                  message="I can only look things up by name right now. What I find is real and in the shops."
-                />
-              ) : undefined
             }
             renderItem={({ item }) => (
               <AssistantMessageRow
@@ -130,6 +124,20 @@ export default function AssistantScreen() {
               />
             )}
           />
+          {/* One tap to go on, just above where they would type it. */}
+          {followUps.length && !sending ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              style={styles.nextBar}
+              contentContainerStyle={styles.next}
+            >
+              {followUps.map((question) => (
+                <Chip key={question} label={question} onPress={() => void send(question)} style={[styles.ask, { borderColor: colors.line, backgroundColor: colors.background }]} />
+              ))}
+            </ScrollView>
+          ) : null}
           <Composer
             placeholder="Ask about anything on ODOS"
             sending={sending}
@@ -157,8 +165,10 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   // A short conversation starts at the top of the screen, not above the box.
   content: { flexGrow: 1, justifyContent: "flex-end", paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16, width: "100%", maxWidth: 720, alignSelf: "center" },
+  nextBar: { flexGrow: 0, width: "100%", maxWidth: 720, alignSelf: "center" },
+  next: { gap: 8, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 2 },
+  ask: { borderWidth: 1 },
   opening: { gap: 14, paddingTop: 8 },
   hello: { marginTop: 2 },
   nudge: { minHeight: 44, justifyContent: "center", borderRadius: radius.lg, paddingHorizontal: 14, paddingVertical: 10 },
-  notice: { marginBottom: 16 },
 });
