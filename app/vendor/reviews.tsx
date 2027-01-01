@@ -1,385 +1,243 @@
-import {
-  AccountEmptyState,
-  AccountFilterChips,
-  AccountListCard,
-} from "@/components/account/AccountUi";
-import {
-  VendorPageIntro,
-  VendorScreenShell,
-  vendorStyles,
-} from "@/components/vendor/VendorUi";
-import CommerceImage from "@/components/media/CommerceImage";
-import Fonts from "@/constants/Fonts";
+import { Badge, Button, EmptyState, Icon, ErrorState, Media, Notice, Press, Rating, RowSkeleton, Segmented, Sheet, ShowMoreButton, TextField, Txt } from "@/components/ui";
+import { SellerScreen, useSellerBottom } from "@/components/vendor/SellerScreen";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
-import { useRequireVendor } from "@/hooks/useRequireVendor";
+import { useSellerPages } from "@/hooks/useSellerPages";
+import { useSellerQuery } from "@/hooks/useSellerQuery";
+import { useVendorSession } from "@/hooks/useVendorSession";
+import { getSellerTotals } from "@/services/sellerInsightsService";
 import { fetchVendorReviews, replyToVendorReview } from "@/services/vendorService";
+import { useResponsive } from "@/styles/responsive";
 import type { VendorReview } from "@/types/vendor";
-import { resolveApiMediaUrl } from "@/utils/media";
-import { rMS, rS, rV, useResponsive } from "@/styles/responsive";
-import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect } from "expo-router";
-import React, { useCallback, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  RefreshControl,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { longDay, plural } from "@/utils/sellerFigures";
+import React, { useEffect, useState } from "react";
+import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 
-type ReviewFilter = "all" | "unanswered";
+type Show = "all" | "unanswered";
+const REPLY_MAX = 1000;
+/** Somewhere to start, so a reply takes a tap and a few words. */
+const STARTS = {
+  happy: ["Thank you! We’re glad you like it.", "Thank you for shopping with us. See you again soon."],
+  unhappy: ["We’re sorry about this. Send us a message and we’ll put it right.", "Thank you for telling us. We’ll do better next time."],
+};
 
 export default function VendorReviewsScreen() {
-  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { showToast } = useToast();
-  const { contentMaxWidth } = useResponsive();
-  const { hasVendorAccess, isCheckingVendorAccess, session } = useRequireVendor();
-  const [reviews, setReviews] = useState<VendorReview[]>([]);
-  const [filter, setFilter] = useState<ReviewFilter>("all");
-  const [draftReplies, setDraftReplies] = useState<Record<string, string>>({});
-  const [replyingId, setReplyingId] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const reviewsCountRef = useRef(0);
-  reviewsCountRef.current = reviews.length;
+  const { horizontalPadding } = useResponsive();
+  const bottom = useSellerBottom();
+  const [show, setShow] = useState<Show>("all");
+  const [replying, setReplying] = useState<VendorReview | null>(null);
+  const totals = useSellerQuery("totals", getSellerTotals);
+  const reviews = useSellerPages<VendorReview>({ key: "reviews", pageSize: 50, load: fetchVendorReviews, idOf: (review) => review.id });
+  const { items, hasMore, isLoadingMore, error, loadMore } = reviews;
+  const rows = show === "all" ? items : items.filter((review) => !review.vendorReply);
 
-  const load = useCallback(async () => {
-    try {
-      setError(null);
-      const rows = await fetchVendorReviews(session);
-      setReviews(rows);
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error ? loadError.message : "Could not load reviews.",
-      );
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, [session]);
+  // The server has no "unanswered" filter, so keep reading until some show or the list ends.
+  const searching = show === "unanswered" && rows.length < 5 && hasMore && !error;
+  useEffect(() => {
+    if (searching && !isLoadingMore) void loadMore();
+  }, [isLoadingMore, loadMore, searching]);
 
-  useFocusEffect(
-    useCallback(() => {
-      if (!hasVendorAccess) return undefined;
-      if (reviewsCountRef.current === 0) {
-        setIsLoading(true);
-      }
-      void load();
-      return undefined;
-    }, [hasVendorAccess, load]),
-  );
-
-  const visibleReviews = useMemo(
-    () => reviews.filter((item) => !item.isHidden),
-    [reviews],
-  );
-  const filteredReviews = useMemo(() => {
-    if (filter === "unanswered") {
-      return visibleReviews.filter((item) => !item.vendorReply?.trim());
-    }
-    return visibleReviews;
-  }, [filter, visibleReviews]);
-  const unansweredCount = useMemo(
-    () => visibleReviews.filter((item) => !item.vendorReply?.trim()).length,
-    [visibleReviews],
-  );
-  const avgRating =
-    visibleReviews.length > 0
-      ? visibleReviews.reduce((sum, item) => sum + item.rating, 0) / visibleReviews.length
-      : null;
-
-  const handleReply = async (review: VendorReview) => {
-    const reply = (draftReplies[review.id] ?? "").trim();
-    if (!reply) {
-      showToast("Write a short reply before sending.", "error");
-      return;
-    }
-
-    setReplyingId(review.id);
-    try {
-      const updated = await replyToVendorReview(session, review.id, reply);
-      setReviews((current) =>
-        current.map((item) => (item.id === updated.id ? updated : item)),
-      );
-      setDraftReplies((current) => {
-        const next = { ...current };
-        delete next[review.id];
-        return next;
-      });
-      showToast("Reply posted.", "success");
-    } catch (replyError) {
-      showToast(
-        replyError instanceof Error ? replyError.message : "Could not post reply.",
-        "error",
-      );
-    } finally {
-      setReplyingId(null);
-    }
+  const refresh = () => {
+    void reviews.refresh();
+    void totals.refresh();
   };
 
-  if (isCheckingVendorAccess || !hasVendorAccess) {
-    return <VendorScreenShell title="Reviews" loading loadingLabel="Loading reviews..." />;
-  }
-
   return (
-    <VendorScreenShell title="Reviews">
-      <FlatList
-        data={filteredReviews}
-        keyExtractor={(item) => item.id}
-        showsVerticalScrollIndicator={false}
-        initialNumToRender={8}
-        maxToRenderPerBatch={6}
-        windowSize={7}
-        removeClippedSubviews
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={() => {
-              setIsRefreshing(true);
-              void load();
-            }}
-          />
-        }
-        contentContainerStyle={[
-          vendorStyles.listContent,
-          { paddingBottom: insets.bottom + rV(28) },
-        ]}
-        ListHeaderComponent={
-          <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth, gap: rV(12) }]}>
-            <VendorPageIntro
-              title="Customer feedback"
-              subtitle="Ratings left on your products after delivery. Reply to unanswered reviews."
-              stats={[
-                {
-                  value: avgRating ? avgRating.toFixed(1) : "—",
-                  label: "Avg rating",
-                },
-                { value: visibleReviews.length, label: "Reviews" },
-                { value: unansweredCount, label: "Unanswered" },
-              ]}
-              error={error}
-            />
-            <AccountFilterChips
-              options={[
-                { key: "all", label: "All" },
-                { key: "unanswered", label: "Unanswered" },
-              ]}
-              activeKey={filter}
-              onChange={setFilter}
-            />
-          </View>
-        }
-        ListEmptyComponent={
-          <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth }]}>
-            <AccountEmptyState
-              icon="star-outline"
-              title={
-                isLoading
-                  ? "Loading reviews"
-                  : error
-                    ? "Couldn't load reviews"
-                    : filter === "unanswered"
-                      ? "All caught up"
-                      : "No reviews yet"
-              }
-              message={
-                error ??
-                (filter === "unanswered"
-                  ? "There are no unanswered reviews right now."
-                  : "When shoppers rate your products, their feedback will appear here.")
-              }
-            />
-          </View>
-        }
-        renderItem={({ item }) => {
-          const image = resolveApiMediaUrl(item.productImageUrl);
-          const hasReply = Boolean(item.vendorReply?.trim());
-          const busy = replyingId === item.id;
-          return (
-            <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth }]}>
-              <AccountListCard>
-                <View style={{ flexDirection: "row", gap: rS(12) }}>
-                  <View
-                    style={{
-                      width: rS(52),
-                      height: rS(52),
-                      borderRadius: rMS(12),
-                      backgroundColor: colors.pill,
-                      overflow: "hidden",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    {image ? (
-                      <CommerceImage
-                        source={{ uri: image }}
-                        trackingId={`vendor-review-${item.id}`}
-                        recyclingKey={image}
-                        placeholderColor={colors.imagePlaceholder}
-                      />
-                    ) : (
-                      <Ionicons name="cube-outline" size={rMS(20)} color={colors.iconMuted} />
-                    )}
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                    <Text
-                      style={{
-                        fontFamily: Fonts.titleBold,
-                        fontSize: rMS(14),
-                        color: colors.text,
-                      }}
-                      numberOfLines={1}
-                    >
-                      {item.productTitle}
-                    </Text>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                      <View style={{ flexDirection: "row", gap: 2 }}>
-                        {Array.from({ length: 5 }).map((_, index) => (
-                          <Ionicons
-                            key={`${item.id}-star-${index}`}
-                            name={index < Math.round(item.rating) ? "star" : "star-outline"}
-                            size={rMS(13)}
-                            color={colors.ratingText}
-                          />
-                        ))}
-                      </View>
-                      <Text
-                        style={{
-                          flexShrink: 1,
-                          marginLeft: 4,
-                          fontFamily: Fonts.text,
-                          fontSize: rMS(12),
-                          color: colors.textMuted,
-                        }}
-                        numberOfLines={1}
-                      >
-                        {item.customerName || "Shopper"}
-                      </Text>
+    <SellerScreen title="Reviews">
+      {error && !items.length ? (
+        <ErrorState error={error} onRetry={refresh} />
+      ) : (
+        <FlatList
+          data={rows}
+          keyExtractor={(review) => review.id}
+          contentContainerStyle={{ paddingHorizontal: horizontalPadding, paddingBottom: bottom }}
+          refreshControl={<RefreshControl refreshing={reviews.isRefreshing} onRefresh={refresh} tintColor={colors.muted} colors={[colors.accent]} />}
+          onEndReachedThreshold={0.6}
+          onEndReached={() => void loadMore()}
+          ListHeaderComponent={
+            <View style={styles.head}>
+              {totals.data?.avgRating ? (
+                <View accessible accessibilityLabel={`${totals.data.avgRating.toFixed(1)} out of 5, from ${plural(totals.data.reviewCount, "review")}`} style={[styles.score, { borderColor: colors.line }]}>
+                  <Txt variant="title" accessibilityRole="none" tabular>
+                    {totals.data.avgRating.toFixed(1)}
+                  </Txt>
+                  <View style={styles.fill}>
+                    <View style={styles.stars}>
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Icon key={star} name="star" size={16} filled={star <= Math.round(totals.data?.avgRating ?? 0)} color={colors.accent} />
+                      ))}
                     </View>
-                    <Text
-                      style={{
-                        fontFamily: Fonts.text,
-                        fontSize: rMS(13),
-                        color: colors.textBody,
-                        lineHeight: rMS(18),
-                      }}
-                    >
-                      {item.comment}
-                    </Text>
-                    <Text
-                      style={{
-                        fontFamily: Fonts.text,
-                        fontSize: rMS(11.5),
-                        color: colors.textMuted,
-                      }}
-                    >
-                      {new Date(item.createdAt).toLocaleDateString()}
-                    </Text>
-
-                    {hasReply ? (
-                      <View
-                        style={{
-                          marginTop: rV(8),
-                          padding: rS(10),
-                          borderRadius: rMS(12),
-                          backgroundColor: colors.pill,
-                          gap: 4,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontFamily: Fonts.textBold,
-                            fontSize: rMS(11.5),
-                            color: colors.textMuted,
-                          }}
-                        >
-                          Your reply
-                          {item.vendorRepliedAt
-                            ? ` · ${new Date(item.vendorRepliedAt).toLocaleDateString()}`
-                            : ""}
-                        </Text>
-                        <Text
-                          style={{
-                            fontFamily: Fonts.text,
-                            fontSize: rMS(13),
-                            color: colors.textBody,
-                            lineHeight: rMS(18),
-                          }}
-                        >
-                          {item.vendorReply}
-                        </Text>
-                      </View>
-                    ) : (
-                      <View style={{ marginTop: rV(8), gap: rV(8) }}>
-                        <TextInput
-                          value={draftReplies[item.id] ?? ""}
-                          onChangeText={(text) =>
-                            setDraftReplies((current) => ({
-                              ...current,
-                              [item.id]: text,
-                            }))
-                          }
-                          placeholder="Write a public reply…"
-                          placeholderTextColor={colors.textMuted}
-                          editable={!busy}
-                          multiline
-                          style={{
-                            minHeight: rV(72),
-                            borderWidth: 1,
-                            borderColor: colors.inputBorder,
-                            backgroundColor: colors.inputBg,
-                            borderRadius: rMS(12),
-                            paddingHorizontal: rS(12),
-                            paddingVertical: rV(10),
-                            fontFamily: Fonts.text,
-                            fontSize: rMS(13),
-                            color: colors.text,
-                            textAlignVertical: "top",
-                          }}
-                        />
-                        <TouchableOpacity
-                          disabled={busy}
-                          onPress={() => void handleReply(item)}
-                          style={{
-                            alignSelf: "flex-start",
-                            backgroundColor: colors.inverseSurface,
-                            borderRadius: rMS(12),
-                            paddingHorizontal: rS(14),
-                            paddingVertical: rV(10),
-                            opacity: busy ? 0.6 : 1,
-                            flexDirection: "row",
-                            alignItems: "center",
-                            gap: 6,
-                          }}
-                        >
-                          {busy ? (
-                            <ActivityIndicator size="small" color={colors.onInverseSurface} />
-                          ) : null}
-                          <Text
-                            style={{
-                              fontFamily: Fonts.textBold,
-                              fontSize: rMS(12.5),
-                              color: colors.onInverseSurface,
-                            }}
-                          >
-                            Reply
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    )}
+                    <Txt variant="small" color="muted">{`From ${plural(totals.data.reviewCount, "review")}`}</Txt>
                   </View>
                 </View>
-              </AccountListCard>
+              ) : null}
+              {items.length ? (
+                <Segmented
+                  options={[
+                    { value: "all", label: "All" },
+                    { value: "unanswered", label: "To answer" },
+                  ]}
+                  value={show}
+                  onChange={setShow}
+                />
+              ) : null}
             </View>
-          );
+          }
+          ListEmptyComponent={
+            reviews.isLoading || searching ? (
+              <View>
+                <RowSkeleton />
+                <RowSkeleton />
+                <RowSkeleton />
+              </View>
+            ) : (
+              <EmptyState
+                icon="star"
+                title={items.length ? "All caught up" : "No reviews yet"}
+                message={items.length ? "Every review has a reply." : "Reviews shoppers leave on your products will show up here."}
+              />
+            )
+          }
+          ListFooterComponent={
+            error && items.length ? (
+              <View style={styles.foot}>
+                <Notice tone="warning" message="We couldn’t load more reviews." />
+                <Button label="Try again" variant="outline" onPress={() => void loadMore()} />
+              </View>
+            ) : isLoadingMore ? (
+              <RowSkeleton />
+            ) : hasMore && rows.length ? (
+              <ShowMoreButton onPress={() => void loadMore()} />
+            ) : undefined
+          }
+          renderItem={({ item }) => <Review review={item} onReply={() => setReplying(item)} />}
+        />
+      )}
+      <ReplySheet
+        key={replying?.id ?? "none"}
+        review={replying}
+        onClose={() => setReplying(null)}
+        onSaved={(saved) => {
+          reviews.update((now) => now.map((entry) => (entry.id === saved.id ? saved : entry)));
+          setReplying(null);
         }}
       />
-    </VendorScreenShell>
+    </SellerScreen>
   );
 }
+
+function Review({ review, onReply }: { review: VendorReview; onReply: () => void }) {
+  const { colors } = useTheme();
+  const who = review.customerName ?? "A shopper";
+  return (
+    <View style={[styles.review, { borderColor: colors.line }]}>
+      <View style={styles.product}>
+        <Media source={review.productImageUrl} name={review.productTitle} style={styles.photo} />
+        <View style={styles.fill}>
+          <Txt variant="label" numberOfLines={2}>
+            {review.productTitle}
+          </Txt>
+          <View style={styles.facts}>
+            <Rating value={review.rating} />
+            <Txt variant="small" color="muted">{`${who}, ${longDay(review.createdAt)}`}</Txt>
+          </View>
+        </View>
+      </View>
+      {review.isHidden ? (
+        <View style={styles.facts}>
+          <Badge label="Hidden from shoppers" tone="warning" />
+        </View>
+      ) : null}
+      {review.comment ? <Txt>{review.comment}</Txt> : null}
+      {review.vendorReply ? (
+        <View style={[styles.reply, { backgroundColor: colors.surfaceMuted }]}>
+          <Txt variant="small" color="muted">{`Your reply${review.vendorRepliedAt ? `, ${longDay(review.vendorRepliedAt)}` : ""}`}</Txt>
+          <Txt variant="label" weight="regular">
+            {review.vendorReply}
+          </Txt>
+        </View>
+      ) : null}
+      <Button
+        label={review.vendorReply ? "Edit your reply" : "Reply"}
+        accessibilityLabel={review.vendorReply ? `Edit your reply to ${who}` : `Reply to ${who}`}
+        size="sm"
+        variant={review.vendorReply ? "ghost" : "outline"}
+        onPress={onReply}
+        style={[styles.start, review.vendorReply ? styles.flush : null]}
+      />
+    </View>
+  );
+}
+
+function ReplySheet({ review, onClose, onSaved }: { review: VendorReview | null; onClose: () => void; onSaved: (review: VendorReview) => void }) {
+  const { colors } = useTheme();
+  const { session } = useVendorSession();
+  const { showSuccessToast, showErrorToast } = useToast();
+  const [text, setText] = useState(review?.vendorReply ?? "");
+  const [saving, setSaving] = useState(false);
+  const send = async () => {
+    if (!review) return;
+    setSaving(true);
+    try {
+      const saved = await replyToVendorReview(session.accessToken, review.id, text.trim());
+      showSuccessToast("Reply posted");
+      onSaved(saved);
+    } catch (error) {
+      showErrorToast(error instanceof Error ? error.message : "We couldn’t post that reply. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Sheet
+      open={review !== null}
+      onClose={onClose}
+      title={review?.vendorReply ? "Edit your reply" : `Reply to ${review?.customerName ?? "this shopper"}`}
+      description="Everyone who opens the product sees it."
+      footer={<Button label="Post reply" variant="accent" size="lg" loading={saving} disabled={!text.trim() || text.trim() === review?.vendorReply} onPress={() => void send()} />}
+    >
+      {review ? (
+        <Txt color="muted">{[`${plural(review.rating, "star")}.`, review.comment].filter(Boolean).join(" ")}</Txt>
+      ) : null}
+      {review && !text ? (
+        <View style={styles.starts}>
+          {STARTS[review.rating >= 4 ? "happy" : "unhappy"].map((start) => (
+            <Press key={start} onPress={() => setText(start)} sink={0.98} accessibilityLabel={`Start with: ${start}`} style={[styles.opener, { backgroundColor: colors.surfaceMuted }]}>
+              <Txt variant="label" weight="medium">
+                {start}
+              </Txt>
+            </Press>
+          ))}
+        </View>
+      ) : null}
+      <TextField
+        label="Your reply"
+        value={text}
+        onChangeText={setText}
+        multiline
+        numberOfLines={5}
+        maxLength={REPLY_MAX}
+        placeholder="Thank them, or explain what you’ll do differently."
+      />
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1, minWidth: 0 },
+  head: { gap: 14, paddingTop: 8, paddingBottom: 4 },
+  score: { flexDirection: "row", alignItems: "center", gap: 14, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 14 },
+  stars: { flexDirection: "row", gap: 2 },
+  starts: { gap: 8 },
+  opener: { minHeight: 44, justifyContent: "center", borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 10 },
+  review: { gap: 10, paddingVertical: 16, borderBottomWidth: 1 },
+  product: { flexDirection: "row", alignItems: "center", gap: 12 },
+  photo: { width: 48, height: 48, borderRadius: radius.md },
+  facts: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 4 },
+  reply: { borderRadius: radius.md, padding: 12, gap: 2 },
+  start: { alignSelf: "flex-start" },
+  flush: { marginLeft: -12 },
+  foot: { gap: 10, paddingVertical: 16 },
+});

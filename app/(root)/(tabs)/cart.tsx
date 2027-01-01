@@ -1,58 +1,40 @@
-import CartItemCard from "@/components/cards/CartItemCard";
-import CommerceEmptyState from "@/components/empty/CommerceEmptyState";
-import { NetworkErrorState } from "@/components/empty/NetworkErrorState";
-import { CartPageSkeleton } from "@/components/loaders/CommerceSkeletons";
-import ProfileHeader from "@/components/profile/ProfileHeader";
-import { useTabBarContentInsetFromContext } from "@/components/navigation/TabBarMetricsContext";
-import { AppColors } from "@/constants/Colors";
-import Fonts from "@/constants/Fonts";
-import { CartItem, cartLineUnitPrice, useCart } from "@/context/CartContext";
-import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { CartShopGroup } from "@/components/cart/CartShopGroup";
+import { UndoBar } from "@/components/cart/UndoBar";
+import { useTabBarMetricsContext } from "@/components/navigation/TabBarMetricsContext";
+import { UnreachedState } from "@/components/orders/SignInState";
+import { PendingPaymentBanner } from "@/components/payment/PendingPaymentBanner";
+import { BottomBar, Button, CardSkeleton, EmptyState, formatPrice, haptic, Icon, Notice, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
+import { useAuth } from "@/context/AuthContext";
+import { useCart, type CartItem } from "@/context/CartContext";
+import { useProfile } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
-import { rMS, rS, rV } from "@/styles/responsive";
-import { formatCurrency } from "@/utils/currency";
-import { Ionicons } from "@expo/vector-icons";
-import { router, useFocusEffect } from "expo-router";
-import React, { useCallback, useMemo } from "react";
-import {
-  Alert,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useStores } from "@/hooks/useCommerce";
+import { useDeliveryQuote } from "@/hooks/useDeliveryQuote";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { useResponsive } from "@/styles/responsive";
+import { cartSubtotal, groupLines, lineProblem } from "@/utils/cartLines";
+import { pinOf, visitsOf } from "@/utils/delivery";
+import { matchGhanaRegion } from "@/utils/ghanaLocations";
+import { router, useFocusEffect, type Href } from "expo-router";
+import React, { useCallback, useMemo, useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const MyCart = () => {
+type Removed = { items: { line: CartItem; index: number }[]; message: string };
+
+export default function CartScreen() {
   const { colors } = useTheme();
-  const tabBarInset = useTabBarContentInsetFromContext();
-  const {
-    cart,
-    increaseQty,
-    decreaseQty,
-    removeItem,
-    clearCart,
-    isSyncingCart,
-    refreshCart,
-    cartLoadError,
-    cartLoadErrorKind,
-  } = useCart();
+  const { horizontalPadding } = useResponsive();
+  const insets = useSafeAreaInsets();
+  const { barTotalHeight } = useTabBarMetricsContext();
+  const { user, isHydrating, isUnreached } = useAuth();
   const { requireAuth } = useRequireAuth();
-
-  const isEmpty = cart.length === 0;
-  const itemCount = useMemo(
-    () => cart.reduce((sum, item) => sum + item.quantity, 0),
-    [cart],
-  );
-  const subtotal = useMemo<number>(() => {
-    return cart.reduce(
-      (sum: number, item: CartItem) => sum + cartLineUnitPrice(item) * item.quantity,
-      0,
-    );
-  }, [cart]);
-
-  const stickyBarHeight = rV(76);
+  const { selectedAddress, checkoutVoucherCode } = useProfile();
+  const { cart, cartItemCount, isSyncingCart, cartLoadError, refreshCart, setQuantity, removeItem, restoreItem } = useCart();
+  const { stores, isLoading: storesLoading, error: storesError, refresh: refreshStores } = useStores({});
+  const [removed, setRemoved] = useState<Removed | null>(null);
+  const [isPulling, setIsPulling] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -60,283 +42,181 @@ const MyCart = () => {
     }, [refreshCart]),
   );
 
-  const openCheckout = () => {
-    if (
-      !requireAuth({
-        title: "Sign in to check out",
-        message:
-          "Log in or create an account to place orders and keep track of deliveries.",
-      })
-    ) {
-      return;
-    }
-
-    router.push({
-      pathname: "/screens/Checkout" as any,
-      params: { mode: "cart" },
-    });
-  };
-
-  const confirmClearCart = () => {
-    Alert.alert("Clear cart?", "Remove every item from your cart?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Clear cart",
-        style: "destructive",
-        onPress: () => {
-          void clearCart();
-        },
-      },
-    ]);
-  };
-
-  const showInitialLoader = isSyncingCart && isEmpty;
-
-  const styles = useMemo(
+  const groups = useMemo(
     () =>
-      StyleSheet.create({
-        container: {
-          flex: 1,
-          backgroundColor: colors.screen,
-        },
-        content: {
-          paddingHorizontal: rS(16),
-          paddingTop: rV(14),
-        },
-        emptyContent: {
-          flexGrow: 1,
-          paddingHorizontal: rS(16),
-          paddingTop: rV(8),
-        },
-        toolbar: {
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: rV(14),
-          gap: rS(12),
-        },
-        toolbarCopy: {
-          flex: 1,
-          gap: rV(2),
-        },
-        toolbarTitle: {
-          fontFamily: Fonts.titleBold,
-          fontSize: rMS(17),
-          color: colors.text,
-        },
-        toolbarMeta: {
-          fontFamily: Fonts.text,
-          fontSize: rMS(11.5),
-          color: colors.textMuted,
-        },
-        clearButton: {
-          borderRadius: rS(999),
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: colors.dangerText,
-          backgroundColor: colors.dangerSoft,
-          paddingHorizontal: rS(14),
-          paddingVertical: rV(8),
-        },
-        clearButtonText: {
-          color: colors.dangerText,
-          fontFamily: Fonts.titleBold,
-          fontSize: rMS(12),
-        },
-        bagCard: {
-          backgroundColor: colors.card,
-          borderRadius: rMS(20),
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: colors.cardBorder,
-          marginBottom: rV(16),
-          overflow: "hidden",
-        },
-        bagHeader: {
-          flexDirection: "row",
-          alignItems: "center",
-          gap: rS(8),
-          paddingHorizontal: rS(12),
-          paddingTop: rV(12),
-          paddingBottom: rV(8),
-          backgroundColor: colors.cardElevated,
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: colors.border,
-        },
-        bagIcon: {
-          width: rS(28),
-          height: rS(28),
-          borderRadius: rS(10),
-          backgroundColor: colors.card,
-          alignItems: "center",
-          justifyContent: "center",
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: colors.border,
-        },
-        bagTitle: {
-          flex: 1,
-          fontFamily: Fonts.titleBold,
-          fontSize: rMS(13),
-          color: colors.text,
-        },
-        stickyBar: {
-          position: "absolute",
-          left: rS(12),
-          right: rS(12),
-          bottom: tabBarInset,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: rS(10),
-          paddingTop: rV(10),
-          paddingHorizontal: rS(14),
-          borderRadius: rMS(20),
-          backgroundColor: colors.card,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: colors.border,
-          shadowColor: colors.shadow,
-          shadowOpacity: 0.08,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: -4 },
-          elevation: 12,
-        },
-        stickyCopy: {
-          flex: 1,
-          gap: rV(1),
-        },
-        stickyLabel: {
-          color: colors.textMuted,
-          fontFamily: Fonts.text,
-          fontSize: rMS(11.5),
-        },
-        stickyValue: {
-          color: colors.text,
-          fontFamily: Fonts.titleBold,
-          fontSize: rMS(20),
-        },
-        checkoutButton: {
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: rS(6),
-          minHeight: rV(44),
-          minWidth: rS(118),
-          borderRadius: rMS(14),
-          backgroundColor: colors.inverseSurface,
-          paddingHorizontal: rS(18),
-        },
-        checkoutButtonText: {
-          color: colors.onInverseSurface,
-          fontFamily: Fonts.titleBold,
-          fontSize: rMS(14),
-        },
-      }),
-    [colors, tabBarInset],
+      groupLines(cart, new Map(stores.map((store) => [store.id, store])), { storesLoaded: !storesLoading && !storesError }).map((group) => ({
+        ...group,
+        unavailable: group.unavailable || Boolean(group.store?.isOnVacation),
+      })),
+    [cart, stores, storesError, storesLoading],
   );
+  const closed = groups.filter((group) => group.unavailable);
+  const orderable = groups.filter((group) => !group.unavailable).flatMap((group) => group.lines);
+  // A line nobody can sell would make the server refuse to price the rest.
+  const sellable = orderable.filter((line) => !line.gone && line.stock !== 0);
+  const delivery = useDeliveryQuote({
+    lines: sellable,
+    region: selectedAddress ? matchGhanaRegion(selectedAddress.region) : null,
+    city: selectedAddress?.city || null,
+    pin: pinOf(selectedAddress),
+  });
+  const quote = delivery.isCurrent ? delivery.quote : null;
+  const byDay = quote?.options.find((option) => option.id === quote.selectedMethod);
+  // Without a place on the map, or a day it can come, there is no true price yet; checkout sorts that out.
+  const shipping = quote && !quote.needsPin && byDay?.available !== false ? quote.shippingAmount : null;
+  const visits = quote ? visitsOf(quote.packages) : [];
+  const total = cartSubtotal(sellable) + (shipping ?? 0);
+  const stuck = orderable.filter((line) => lineProblem(line) || line.toChoose);
+
+  const remove = (keys: string[], message: string) => {
+    setRemoved({ items: cart.flatMap((line, index) => (keys.includes(line.key) ? [{ line, index }] : [])), message });
+    keys.forEach((key) => void removeItem(key));
+  };
+  const undo = () => {
+    haptic.tap();
+    removed?.items.forEach(({ line, index }) => restoreItem(line, index));
+    setRemoved(null);
+  };
+
+  const checkout = () => {
+    const next: Href = { pathname: "/(root)/screens/Checkout", params: { mode: "cart" } };
+    if (requireAuth({ title: "Log in to check out", message: "Log in or create an account to place your order. Your cart stays as it is.", next })) {
+      router.push(next);
+    }
+  };
+
+  const block =
+    closed.length > 0
+      ? closed.length === 1
+        ? "One shop isn't taking orders. Remove its items to go on."
+        : `${closed.length} shops aren't taking orders. Remove their items to go on.`
+      : stuck.length > 0
+        ? stuck.every((line) => line.toChoose && !lineProblem(line))
+          ? `Choose a size or colour for ${stuck.length === 1 ? "1 item" : `${stuck.length} items`} to check out.`
+          : stuck.length === 1
+          ? "One item needs a change before you can check out."
+          : `${stuck.length} items need a change before you can check out.`
+        : null;
+
+  const bar = removed ? <UndoBar key={removed.items[0]?.line.key} message={removed.message} onUndo={undo} onDone={() => setRemoved(null)} /> : null;
 
   return (
-    <View style={styles.container}>
-      <ProfileHeader title="My Cart" showBackButton={false} />
-
-      {showInitialLoader ? (
-        <CartPageSkeleton />
-      ) : isEmpty ? (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={[
-            styles.emptyContent,
-            { paddingBottom: tabBarInset },
-          ]}
-        >
-          {cartLoadError ? (
-            <NetworkErrorState
-              kind={cartLoadErrorKind}
-              title="Couldn't load your cart"
-              onRetry={() => void refreshCart()}
-              isRetrying={isSyncingCart}
-            />
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, paddingTop: insets.top + 12 }, cart.length === 0 ? { paddingBottom: barTotalHeight } : null]}
+        refreshControl={
+          <RefreshControl
+            refreshing={isPulling}
+            onRefresh={() => {
+              setIsPulling(true);
+              void Promise.all([refreshCart(), refreshStores()]).finally(() => setIsPulling(false));
+            }}
+            tintColor={colors.muted}
+          />
+        }
+      >
+        <View>
+          <Txt variant="title">Your cart</Txt>
+          {cartItemCount > 0 ? (
+            <Txt variant="small" color="muted">
+              {`${cartItemCount} ${cartItemCount === 1 ? "item" : "items"} from ${groups.length} ${groups.length === 1 ? "shop" : "shops"}`}
+            </Txt>
+          ) : null}
+        </View>
+        <PendingPaymentBanner />
+        {cart.length === 0 ? (
+          (isSyncingCart && user) || isHydrating ? (
+            <View accessibilityLabel="Loading your cart" style={styles.loading}>
+              <CardSkeleton />
+            </View>
+          ) : isUnreached ? (
+            <UnreachedState />
           ) : (
-            <CommerceEmptyState
-              variant="quiet"
+            <EmptyState
+              icon="shopping-bag"
               title="Your cart is empty"
-              message="Items you add will stay here until you're ready to check out."
-              primaryLabel="Start shopping"
-              onPrimaryPress={() => router.push("/(root)/(tabs)/" as any)}
+              message="Fill it from as many shops as you like and pay once."
+              action={{ label: "Go shopping", onPress: () => router.push("/(root)/screens/products") }}
             />
-          )}
-        </ScrollView>
-      ) : (
-        <>
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={[
-              styles.content,
-              { paddingBottom: stickyBarHeight + tabBarInset + rV(16) },
-            ]}
-            refreshControl={
-              <RefreshControl
-                refreshing={isSyncingCart}
-                onRefresh={() => void refreshCart()}
-                tintColor={AppColors.primary}
+          )
+        ) : (
+          <>
+            {cartLoadError ? (
+              <Notice
+                tone="warning"
+                message="We couldn't check the latest prices and stock."
+                action={<Button size="sm" variant="outline" label="Try again" loading={isSyncingCart} onPress={() => void refreshCart()} style={styles.retry} />}
               />
+            ) : null}
+            {groups.map((group) => (
+              <CartShopGroup
+                key={group.storeId ?? "unknown"}
+                group={group}
+                pkg={quote?.packages.find((pkg) => pkg.storeId === group.storeId)}
+                onQuantity={setQuantity}
+                onRemove={(key) => remove([key], `Removed ${group.lines.find((line) => line.key === key)?.title ?? "item"}`)}
+                onRemoveAll={() => remove(group.lines.map((line) => line.key), `Removed everything from ${group.name}`)}
+              />
+            ))}
+            {visits.length > 0 && (quote?.packages.length ?? 0) > 1 ? (
+              <View style={[styles.visits, { backgroundColor: colors.surfaceMuted }]}>
+                <Icon name="motorbike" size={18} color={colors.foreground} />
+                <Txt variant="small" style={styles.words}>
+                  {visits.length === 1 ? "These shops are near each other, so everything comes in one visit." : `Your order comes in ${visits.length} visits, because the shops are far apart.`}
+                </Txt>
+              </View>
+            ) : null}
+          </>
+        )}
+      </ScrollView>
+
+      {cart.length > 0 ? (
+        <View style={{ paddingBottom: barTotalHeight }}>
+          {bar}
+          <BottomBar
+            style={styles.bar}
+            note={
+              block ? (
+                <Txt variant="small" color="warning" accessibilityLiveRegion="polite">
+                  {block}
+                </Txt>
+              ) : checkoutVoucherCode ? (
+                <Txt variant="small" color="muted">
+                  {`${checkoutVoucherCode} is applied at checkout.`}
+                </Txt>
+              ) : null
             }
           >
-            <View style={styles.toolbar}>
-              <View style={styles.toolbarCopy}>
-                <Text style={styles.toolbarTitle}>
-                  {itemCount} item{itemCount === 1 ? "" : "s"}
-                </Text>
-                <Text style={styles.toolbarMeta}>Pull down to refresh</Text>
+            {/* A long total pushes the button to the next line: it is never cut. */}
+            <View style={styles.pay}>
+              <View style={styles.total}>
+                <Txt variant="small" color="muted">
+                  {shipping === null ? "Before delivery" : shipping > 0 ? `With ${formatPrice(shipping)} delivery` : "Delivery is free"}
+                </Txt>
+                <Txt variant="heading" weight="extrabold" accessibilityRole="text" tabular>
+                  {formatPrice(total)}
+                </Txt>
               </View>
-              <TouchableOpacity
-                onPress={confirmClearCart}
-                style={styles.clearButton}
-                activeOpacity={0.82}
-              >
-                <Text style={styles.clearButtonText}>Clear</Text>
-              </TouchableOpacity>
+              <Button variant="accent" label="Checkout" disabled={Boolean(block) || sellable.length === 0} onPress={checkout} style={styles.go} />
             </View>
-
-            <View style={styles.bagCard}>
-              <View style={styles.bagHeader}>
-                <View style={styles.bagIcon}>
-                  <Ionicons name="bag-handle" size={rS(16)} color={AppColors.primary} />
-                </View>
-                <Text style={styles.bagTitle}>Your picks</Text>
-              </View>
-
-              {cart.map((item, index) => (
-                <CartItemCard
-                  key={item.id}
-                  {...item}
-                  price={cartLineUnitPrice(item)}
-                  listPrice={item.negotiatedUnitPrice != null ? item.price : null}
-                  embedded
-                  showDivider={index > 0}
-                  onIncrease={() => void increaseQty(item.id)}
-                  onDecrease={() => void decreaseQty(item.id)}
-                  onRemove={() => void removeItem(item.id)}
-                />
-              ))}
-            </View>
-          </ScrollView>
-
-          <View style={[styles.stickyBar, { paddingBottom: rV(12) }]}>
-            <View style={styles.stickyCopy}>
-              <Text style={styles.stickyLabel}>Subtotal</Text>
-              <Text style={styles.stickyValue}>{formatCurrency(subtotal)}</Text>
-            </View>
-            <TouchableOpacity
-              onPress={openCheckout}
-              style={styles.checkoutButton}
-              activeOpacity={0.9}
-              disabled={isSyncingCart}
-            >
-              <Text style={styles.checkoutButtonText}>Checkout</Text>
-              <Ionicons name="arrow-forward" size={rS(18)} color={colors.onPrimary} />
-            </TouchableOpacity>
-          </View>
-        </>
-      )}
+          </BottomBar>
+        </View>
+      ) : bar ? (
+        <View style={{ paddingBottom: barTotalHeight }}>{bar}</View>
+      ) : null}
     </View>
   );
-};
+}
 
-export default MyCart;
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { flexGrow: 1, gap: 14, paddingBottom: 20, width: "100%", maxWidth: 720, alignSelf: "center" },
+  visits: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: radius.lg, borderCurve: "continuous", padding: 12 },
+  words: { flex: 1 },
+  loading: { paddingTop: 8 },
+  retry: { alignSelf: "flex-start", marginTop: 6 },
+  bar: { paddingBottom: 12 },
+  pay: { flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 },
+  total: { flexGrow: 1, maxWidth: "100%" },
+  go: { flexGrow: 1, minWidth: 130, paddingHorizontal: 10 },
+});

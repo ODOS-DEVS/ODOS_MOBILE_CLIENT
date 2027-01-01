@@ -1,4 +1,7 @@
+import { matchGhanaRegion } from "@/utils/ghanaLocations";
 import * as Location from "expo-location";
+
+import { looksLikeGhanaGpsCode, normalizeGhanaGpsCode } from "@/utils/ghanaGpsCode";
 
 /**
  * The viewport shape this module has always produced. Previously imported as
@@ -29,8 +32,6 @@ export type StoreCoordinates = {
   longitude: number;
 };
 
-const GHANA_GPS_CODE_PATTERN = /^[A-Z]{2}-[A-Z0-9]{2,8}(-[A-Z0-9]{2,8})?$/i;
-
 export function hasStoreCoordinates(
   latitude?: number | null,
   longitude?: number | null,
@@ -41,15 +42,6 @@ export function hasStoreCoordinates(
     typeof longitude === "number" &&
     Number.isFinite(longitude)
   );
-}
-
-export function normalizeGhanaGpsCode(value: string) {
-  return value.trim().replace(/\s+/g, "").toUpperCase();
-}
-
-export function looksLikeGhanaGpsCode(value: string) {
-  const normalized = normalizeGhanaGpsCode(value);
-  return GHANA_GPS_CODE_PATTERN.test(normalized);
 }
 
 export function buildMapRegion(
@@ -86,7 +78,7 @@ export function buildMapsSearchUrl(
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
-export function formatStoreAddress(parts: Array<string | null | undefined>) {
+export function formatStoreAddress(parts: (string | null | undefined)[]) {
   return parts
     .map((value) => value?.trim())
     .filter(Boolean)
@@ -132,7 +124,7 @@ export async function geocodeStoreAddress(
   const granted = await ensureLocationPermission();
   if (!granted) {
     throw new Error(
-      "Allow location access so ODOS can find your store on the map.",
+      "Allow location access so ODOS can find your shop on the map.",
     );
   }
 
@@ -196,13 +188,24 @@ export async function reverseGeocodeStoreLocation(
   }
 }
 
+/** The region, town and area a spot is in, as far as the phone knows. Never throws. */
+export async function placeAt({ latitude, longitude }: StoreCoordinates) {
+  const [entry] = await Location.reverseGeocodeAsync({ latitude, longitude }).catch(() => []);
+  return {
+    name: formatGeocodedAddress(entry),
+    region: matchGhanaRegion(entry?.region ?? "") ?? "",
+    city: entry?.city?.trim() || entry?.subregion?.trim() || "",
+    area: entry?.district?.trim() ?? "",
+  };
+}
+
 export function getStoreLocationValidationError(
   address?: string | null,
   latitude?: number | null,
   longitude?: number | null,
 ) {
   if (!address?.trim()) {
-    return "Paste your GhanaPost GPS (e.g. GA-144) or describe where your store is.";
+    return "Paste your GhanaPost GPS (e.g. GA-144) or describe where your shop is.";
   }
 
   if (!hasStoreCoordinates(latitude, longitude)) {

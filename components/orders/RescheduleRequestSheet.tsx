@@ -1,120 +1,63 @@
-import { useTheme } from "@/context/ThemeContext";
-import Fonts from "@/constants/Fonts";
-import { rMS, rS, rV } from "@/styles/responsive";
+import { Button, Sheet, TextField } from "@/components/ui";
+import type { PackageView } from "@/utils/orderView";
 import React, { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { ChoiceList } from "./ChoiceList";
 
-type RescheduleRequestSheetProps = {
-  visible: boolean;
-  isSubmitting?: boolean;
-  onClose: () => void;
-  onSubmit: (note: string) => void;
-};
-
+/** Asks the shop to bring a package at another time. `packages` are the ones it can be asked about. */
 export default function RescheduleRequestSheet({
-  visible,
-  isSubmitting = false,
+  open,
+  packages,
+  busy,
   onClose,
   onSubmit,
-}: RescheduleRequestSheetProps) {
-  const { colors } = useTheme();
+}: {
+  open: boolean;
+  packages: PackageView[];
+  busy: boolean;
+  onClose: () => void;
+  onSubmit: (request: { note: string; packageId?: string }) => void;
+}) {
   const [note, setNote] = useState("");
+  const [asked, setAsked] = useState(false);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const about = packages.find((p) => p.id === chosen)?.id ?? packages[0]?.id;
+  const send = () => {
+    setAsked(true);
+    if (note.trim()) onSubmit({ note: note.trim(), packageId: about });
+  };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={[styles.backdrop, { backgroundColor: colors.backdrop }]} onPress={onClose}>
-        <Pressable
-          style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
-          onPress={(event) => event.stopPropagation()}
-        >
-          <Text style={[styles.title, { color: colors.text }]}>Not home right now?</Text>
-          <Text style={[styles.helper, { color: colors.textSecondary }]}>
-            Let the seller know instead of them guessing — add a note if it helps (e.g. &ldquo;back
-            in 30 min&rdquo; or &ldquo;leave with the security guard&rdquo;).
-          </Text>
-          <TextInput
-            value={note}
-            onChangeText={setNote}
-            placeholder="Optional note for the seller"
-            placeholderTextColor={colors.placeholder}
-            multiline
-            maxLength={280}
-            style={[
-              styles.input,
-              { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.inputBorder },
-            ]}
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Reschedule"
+      description="The shop gets your note and will be in touch about a new time."
+      footer={
+        <Button full label="Request reschedule" loading={busy} onPress={send} />
+      }
+    >
+      <View style={styles.body}>
+        {packages.length > 1 && about ? (
+          <ChoiceList
+            label="Which package?"
+            options={packages.map((p) => ({ value: p.id, label: p.storeName }))}
+            value={about}
+            onChange={setChosen}
           />
-          <View style={styles.actions}>
-            <Pressable
-              style={[styles.button, { backgroundColor: colors.surfaceMuted }]}
-              onPress={onClose}
-              disabled={isSubmitting}
-            >
-              <Text style={[styles.buttonText, { color: colors.text }]}>Cancel</Text>
-            </Pressable>
-            <Pressable
-              style={[styles.button, { backgroundColor: colors.inverseSurface }]}
-              onPress={() => onSubmit(note.trim())}
-              disabled={isSubmitting}
-            >
-              <Text style={[styles.buttonText, { color: colors.onInverseSurface }]}>
-                {isSubmitting ? "Sending..." : "Let seller know"}
-              </Text>
-            </Pressable>
-          </View>
-        </Pressable>
-      </Pressable>
-    </Modal>
+        ) : null}
+        <TextField
+          label="When would suit you better?"
+          value={note}
+          onChangeText={setNote}
+          errorMessage={asked && !note.trim() ? "Say when suits you." : undefined}
+          multiline
+          maxLength={280}
+          placeholder="Tomorrow morning, or after 5pm"
+        />
+      </View>
+    </Sheet>
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: rS(20),
-  },
-  sheet: {
-    width: "100%",
-    borderRadius: rMS(20),
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: rS(20),
-    gap: rV(6),
-  },
-  title: {
-    fontFamily: Fonts.titleBold,
-    fontSize: rMS(16),
-  },
-  helper: {
-    fontFamily: Fonts.text,
-    fontSize: rMS(12.5),
-    lineHeight: rMS(18),
-  },
-  input: {
-    marginTop: rV(10),
-    minHeight: rV(70),
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: rMS(14),
-    paddingHorizontal: rS(14),
-    paddingVertical: rV(10),
-    fontFamily: Fonts.text,
-    fontSize: rMS(13),
-    textAlignVertical: "top",
-  },
-  actions: {
-    flexDirection: "row",
-    gap: rS(10),
-    marginTop: rV(10),
-  },
-  button: {
-    flex: 1,
-    borderRadius: rMS(14),
-    paddingVertical: rV(13),
-    alignItems: "center",
-  },
-  buttonText: {
-    fontFamily: Fonts.titleBold,
-    fontSize: rMS(13.5),
-  },
-});
+const styles = StyleSheet.create({ body: { gap: 20 } });

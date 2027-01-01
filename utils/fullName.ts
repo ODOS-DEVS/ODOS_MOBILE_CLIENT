@@ -49,14 +49,10 @@ export function validateNameParts({
 
   if (!trimmedFirst) {
     errors.firstName = "Enter your first name.";
-  } else if (trimmedFirst.length < 2) {
-    errors.firstName = "First name must be at least 2 characters.";
   }
 
   if (!trimmedLast) {
     errors.lastName = "Enter your last name.";
-  } else if (trimmedLast.length < 2) {
-    errors.lastName = "Last name must be at least 2 characters.";
   }
 
   return Object.keys(errors).length > 0 ? errors : null;

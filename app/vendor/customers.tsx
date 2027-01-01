@@ -1,200 +1,189 @@
-import { AccountEmptyState, AccountListCard } from "@/components/account/AccountUi";
-import {
-  VendorPageIntro,
-  VendorScreenShell,
-  vendorStyles,
-} from "@/components/vendor/VendorUi";
-import Fonts from "@/constants/Fonts";
+import { Badge, Button, EmptyState, ErrorState, formatMoney, formatPrice, ListRow, Notice, RowGroup, RowSkeleton, Sheet, Txt } from "@/components/ui";
+import { SearchBox } from "@/components/vendor/orders/SearchBox";
+import { SellerScreen, useSellerBottom } from "@/components/vendor/SellerScreen";
+import { FigureGroup, FigureLine, SellerSection } from "@/components/vendor/SellerSection";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
-import { useRequireVendor } from "@/hooks/useRequireVendor";
+import { useSellerPages } from "@/hooks/useSellerPages";
+import { useSellerQuery } from "@/hooks/useSellerQuery";
+import { listVendorOrders } from "@/services/vendorOrdersService";
 import { fetchVendorCustomers } from "@/services/vendorService";
-import { useWorkspaceModeStore } from "@/stores/workspaceModeStore";
+import { useResponsive } from "@/styles/responsive";
 import type { VendorCustomer } from "@/types/vendor";
-import { rMS, rV, useResponsive } from "@/styles/responsive";
-import { router, useFocusEffect } from "expo-router";
-import React, { useCallback, useRef, useState } from "react";
-import { FlatList, Linking, RefreshControl, Text, TouchableOpacity, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { longDay, plural } from "@/utils/sellerFigures";
+import { shortDay } from "@/utils/shortDate";
+import { phoneForDialer, vendorOrderStatusLabel, vendorOrderStatusTone } from "@/utils/vendorOrderFulfillment";
+import { router } from "expo-router";
+import React, { useEffect, useState } from "react";
+import { FlatList, Linking, RefreshControl, StyleSheet, View } from "react-native";
 
 export default function VendorCustomersScreen() {
-  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { contentMaxWidth } = useResponsive();
-  const { hasVendorAccess, isCheckingVendorAccess, session } = useRequireVendor();
-  const workspaceMode = useWorkspaceModeStore((state) => state.mode);
-  const [customers, setCustomers] = useState<VendorCustomer[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const customersCountRef = useRef(0);
-  customersCountRef.current = customers.length;
-
-  const load = useCallback(async () => {
-    try {
-      setError(null);
-      const rows = await fetchVendorCustomers(session);
-      setCustomers(rows);
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error ? loadError.message : "Could not load customers.",
-      );
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, [session]);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!hasVendorAccess) return undefined;
-      if (customersCountRef.current === 0) {
-        setIsLoading(true);
-      }
-      void load();
-      return undefined;
-    }, [hasVendorAccess, load]),
-  );
-
-  const openOrders = () => {
-    if (workspaceMode === "sell_only") {
-      router.push("/(root)/(tabs)/seller-orders" as any);
-      return;
-    }
-    router.push("/vendor/orders" as any);
-  };
-
-  if (isCheckingVendorAccess || !hasVendorAccess) {
-    return (
-      <VendorScreenShell title="Customers" loading loadingLabel="Loading customers..." />
-    );
-  }
+  const { horizontalPadding } = useResponsive();
+  const bottom = useSellerBottom();
+  const [text, setText] = useState("");
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const wait = setTimeout(() => setQuery(text.trim()), 300);
+    return () => clearTimeout(wait);
+  }, [text]);
+  const customers = useSellerPages<VendorCustomer>({
+    key: `customers:${query}`,
+    load: (token, page) => fetchVendorCustomers(token, { ...page, q: query }),
+    idOf: (customer) => customer.customerKey,
+  });
+  const [open, setOpen] = useState<VendorCustomer | null>(null);
+  const { items, error } = customers;
 
   return (
-    <VendorScreenShell title="Customers">
-      <FlatList
-        data={customers}
-        keyExtractor={(item) => item.customerKey}
-        showsVerticalScrollIndicator={false}
-        initialNumToRender={10}
-        maxToRenderPerBatch={8}
-        windowSize={7}
-        removeClippedSubviews
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={() => {
-              setIsRefreshing(true);
-              void load();
-            }}
-          />
-        }
-        contentContainerStyle={[
-          vendorStyles.listContent,
-          { paddingBottom: insets.bottom + rV(28) },
-        ]}
-        ListHeaderComponent={
-          <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth }]}>
-            <VendorPageIntro
-              title="Your buyers"
-              subtitle="Tap a name to open orders. Contact details come from delivery info."
-              stats={[
-                { value: customers.length, label: "Buyers" },
-                {
-                  value: customers.filter((item) => item.orderCount > 1).length,
-                  label: "Repeat",
-                },
-              ]}
-              error={error}
-            />
-          </View>
-        }
-        ListEmptyComponent={
-          <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth }]}>
-            <AccountEmptyState
-              icon="people-outline"
-              title={
-                isLoading
-                  ? "Loading customers"
-                  : error
-                    ? "Couldn't load customers"
-                    : "No buyers yet"
-              }
-              message={
-                error ??
-                "When shoppers complete orders with your products, they will appear here."
-              }
-            />
-          </View>
-        }
-        renderItem={({ item }) => (
-          <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth }]}>
-            <AccountListCard>
-              <View style={{ gap: rV(6) }}>
-                <TouchableOpacity onPress={openOrders} activeOpacity={0.82}>
-                  <Text
-                    style={{
-                      fontFamily: Fonts.titleBold,
-                      fontSize: rMS(15),
-                      color: colors.text,
-                    }}
-                  >
-                    {item.customerName}
-                  </Text>
-                  <Text
-                    style={{
-                      marginTop: 4,
-                      fontFamily: Fonts.text,
-                      fontSize: rMS(12.5),
-                      color: colors.textMuted,
-                    }}
-                  >
-                    {item.orderCount} order{item.orderCount === 1 ? "" : "s"} ·{" "}
-                    {item.currency} {item.totalSpent.toLocaleString()}
-                  </Text>
-                  {item.lastOrderAt ? (
-                    <Text
-                      style={{
-                        marginTop: 2,
-                        fontFamily: Fonts.text,
-                        fontSize: rMS(12),
-                        color: colors.textMuted,
-                      }}
-                    >
-                      Last order {new Date(item.lastOrderAt).toLocaleDateString()}
-                    </Text>
-                  ) : null}
-                  <Text
-                    style={{
-                      marginTop: rV(6),
-                      fontFamily: Fonts.textBold,
-                      fontSize: rMS(12),
-                      color: colors.primary,
-                    }}
-                  >
-                    View orders
-                  </Text>
-                </TouchableOpacity>
-                {item.customerPhone ? (
-                  <TouchableOpacity
-                    onPress={() => void Linking.openURL(`tel:${item.customerPhone}`)}
-                    style={{ marginTop: rV(2) }}
-                  >
-                    <Text
-                      style={{
-                        fontFamily: Fonts.textBold,
-                        fontSize: rMS(13),
-                        color: colors.primary,
-                      }}
-                    >
-                      Call {item.customerPhone}
-                    </Text>
-                  </TouchableOpacity>
-                ) : null}
+    <SellerScreen title="Customers" requires="products">
+      {error && !items.length ? (
+        <ErrorState error={error} onRetry={() => void customers.refresh()} />
+      ) : (
+        <FlatList
+          data={items}
+          keyExtractor={(customer) => customer.customerKey}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          contentContainerStyle={{ paddingBottom: bottom }}
+          refreshControl={<RefreshControl refreshing={customers.isRefreshing} onRefresh={() => void customers.refresh()} tintColor={colors.muted} colors={[colors.accent]} />}
+          onEndReachedThreshold={0.6}
+          onEndReached={() => void customers.loadMore()}
+          ListHeaderComponent={
+            <View style={[styles.head, { paddingHorizontal: horizontalPadding }]}>
+              {items.length || text ? <SearchBox value={text} onChange={setText} label="Search customers" placeholder="Name or phone number" /> : null}
+            </View>
+          }
+          ListEmptyComponent={
+            customers.isLoading ? (
+              <View style={{ paddingHorizontal: horizontalPadding }}>
+                <RowSkeleton />
+                <RowSkeleton />
+                <RowSkeleton />
+                <RowSkeleton />
               </View>
-            </AccountListCard>
-          </View>
-        )}
-      />
-    </VendorScreenShell>
+            ) : query ? (
+              <EmptyState icon="search" title="No customers match" message="Try part of the name, or the last few digits of the phone number." />
+            ) : (
+              <EmptyState icon="users" title="No customers yet" message="Everyone who orders from you shows up here, with what they bought and how to reach them." />
+            )
+          }
+          ListFooterComponent={
+            error && items.length ? (
+              <View style={[styles.foot, { paddingHorizontal: horizontalPadding }]}>
+                <Notice tone="warning" message="We couldn’t load more customers." />
+                <Button label="Try again" variant="outline" onPress={() => void customers.loadMore()} />
+              </View>
+            ) : customers.isLoadingMore ? (
+              <View style={{ paddingHorizontal: horizontalPadding }}>
+                <RowSkeleton />
+              </View>
+            ) : undefined
+          }
+          renderItem={({ item }) => (
+            <View style={{ paddingHorizontal: horizontalPadding - 16 }}>
+              <ListRow
+                title={item.customerName}
+                description={`${plural(item.orderCount, "order")}${item.lastOrderAt ? `, last on ${shortDay(item.lastOrderAt)}` : ""}`}
+                leading={<Face name={item.customerName} />}
+                trailing={
+                  <Txt variant="label" weight="bold" tabular>
+                    {formatMoney(item.totalSpent)}
+                  </Txt>
+                }
+                accessibilityLabel={`${item.customerName}, ${plural(item.orderCount, "order")}, ${formatMoney(item.totalSpent)}`}
+                onPress={() => setOpen(item)}
+              />
+            </View>
+          )}
+        />
+      )}
+      <Sheet open={open !== null} onClose={() => setOpen(null)} title={open?.customerName ?? "Customer"}>
+        {open ? <Customer customer={open} onLeave={() => setOpen(null)} /> : <View />}
+      </Sheet>
+    </SellerScreen>
   );
 }
+
+function Face({ name }: { name: string }) {
+  const { colors } = useTheme();
+  const letters = name.split(/\s+/).map((word) => word[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+  return (
+    <View style={[styles.face, { backgroundColor: colors.surfaceMuted }]}>
+      <Txt variant="label" weight="bold" maxFontSizeMultiplier={1.2}>
+        {letters}
+      </Txt>
+    </View>
+  );
+}
+
+/** What they have spent, a way to reach them, and what they bought. */
+function Customer({ customer, onLeave }: { customer: VendorCustomer; onLeave: () => void }) {
+  const phone = phoneForDialer(customer.customerPhone);
+  const orders = useSellerQuery(`customer-orders:${customer.customerKey}`, async (token) => {
+    const queues = await Promise.all((["new", "active", "done"] as const).map((queue) => listVendorOrders(token, { queue, q: customer.customerName })));
+    const found = queues.flat().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    // The search matches names and numbers alike, and two people can share a name.
+    return found.filter((order) => order.customerName === customer.customerName && (!phone || phoneForDialer(order.customerPhone) === phone));
+  });
+  const address = orders.data?.[0];
+  const place = address ? [address.addressStreet, address.addressCity, address.addressRegion].filter(Boolean).join(", ") : "";
+  return (
+    <View style={styles.sheet}>
+      <FigureGroup
+        figures={[
+          { label: "Spent with you", value: formatPrice(customer.totalSpent) },
+          { label: "Orders", value: String(customer.orderCount) },
+          { label: "Usual order", value: formatPrice(customer.orderCount ? customer.totalSpent / customer.orderCount : 0) },
+        ]}
+      />
+      {phone ? (
+        <View style={styles.reach}>
+          <Button label="Call" icon="phone" accessibilityLabel={`Call ${customer.customerPhone}`} onPress={() => void Linking.openURL(`tel:${phone}`)} style={styles.grow} />
+          <Button label="Text" icon="message-square" variant="outline" accessibilityLabel={`Text ${customer.customerPhone}`} onPress={() => void Linking.openURL(`sms:${phone}`)} style={styles.grow} />
+        </View>
+      ) : (
+        <Txt color="muted">No phone number on file.</Txt>
+      )}
+      <View>
+        {customer.customerPhone ? <FigureLine label="Phone" value={customer.customerPhone} /> : null}
+        <FigureLine label="Last order" value={customer.lastOrderAt ? longDay(customer.lastOrderAt) : "None"} last={!place} />
+        {place ? <FigureLine label="Last delivered to" value={place} last /> : null}
+      </View>
+      <SellerSection title="Recent orders">
+        {orders.error && !orders.data ? (
+          <ErrorState error={orders.error} onRetry={() => void orders.refresh()} />
+        ) : !orders.data ? (
+          <RowSkeleton />
+        ) : orders.data.length ? (
+          <RowGroup>
+            {orders.data.map((order, index, all) => (
+              <ListRow
+                key={order.id}
+                title={order.orderNumber}
+                description={`${longDay(order.placedAt)}, ${formatMoney(order.totalAmount)}`}
+                trailing={<Badge label={vendorOrderStatusLabel(order)} tone={vendorOrderStatusTone(order)} />}
+                divider={index < all.length - 1}
+                onPress={() => {
+                  onLeave();
+                  router.push(`/vendor/orders/${order.id}` as never);
+                }}
+              />
+            ))}
+          </RowGroup>
+        ) : (
+          <Txt color="muted">No recent orders under this name.</Txt>
+        )}
+      </SellerSection>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { paddingTop: 4, paddingBottom: 6 },
+  face: { width: 40, height: 40, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
+  reach: { flexDirection: "row", gap: 10 },
+  grow: { flex: 1 },
+  foot: { gap: 10, paddingVertical: 16 },
+  sheet: { gap: 20 },
+});

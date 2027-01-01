@@ -12,18 +12,3 @@ export async function registerPushToken(accessToken: string, expoPushToken: stri
 
   return response.ok;
 }
-
-export async function unregisterPushToken(accessToken: string) {
-  try {
-    const response = await fetch(`${API_BASE_URL}/notifications/push-token`, {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    });
-
-    return response.ok;
-  } catch {
-    return false;
-  }
-}

@@ -34,6 +34,11 @@ yarn-error.*
 .env
 .env.*
 .env*.local
+# The templates must stay tracked. `.env.*` above matches them too, so each needs its own
+# negation or it silently never gets committed — which is how a template nobody can see
+# ends up being a template nobody uses.
+!.env.example
+!.env.local.example
 !.env.example
 
 # local tooling (do not commit)

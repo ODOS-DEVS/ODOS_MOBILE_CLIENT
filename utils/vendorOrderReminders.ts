@@ -1,8 +1,17 @@
-import type { VendorOrder } from "@/types/store";
 import type { VendorOrderAlertPayload } from "@/utils/vendorOrderAlertBus";
 import * as SecureStore from "expo-secure-store";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
+
+/** What a reminder needs to know about an order, whichever store it came from. */
+type RemindableOrder = {
+  id: string;
+  orderNumber: string;
+  status: string;
+  productCount: number;
+  totalAmount: number;
+  customerName?: string | null;
+};
 
 const STORAGE_KEY = "odos_vendor_order_reminder_state_v1";
 const REMINDER_TIERS_MINUTES = [5, 15, 30, 45] as const;
@@ -30,13 +39,8 @@ function runSerializedNotificationOp<T>(operation: () => Promise<T>): Promise<T>
   return next;
 }
 
-const ACTIVE_STATUSES = new Set([
-  "pending",
-  "confirmed",
-  "processing",
-  "ready",
-  "out_for_delivery",
-]);
+// Past these the order is packed, and what happens next depends on the rider.
+const NEEDS_ACTION = new Set(["pending", "confirmed", "processing"]);
 
 async function readState(): Promise<ReminderState> {
   try {
@@ -148,9 +152,9 @@ export async function scheduleVendorOrderReminders(payload: VendorOrderAlertPayl
         content: {
           title:
             minutes >= 30
-              ? `Urgent · Order #${payload.orderNumber}`
-              : `Reminder · Order #${payload.orderNumber}`,
-          body: `This order has been waiting ${minutes} minutes. Open Orders to fulfil it now.`,
+              ? `Order ${payload.orderNumber} is running late`
+              : `Order ${payload.orderNumber} is waiting`,
+          body: `It has been waiting ${minutes} minutes. Open it to take the next step.`,
           sound: "vendor_order.wav",
           priority: Notifications.AndroidNotificationPriority.MAX,
           data: {
@@ -185,41 +189,31 @@ export async function cancelVendorOrderReminders(orderId: string) {
   await cancelReminderNotifications(orderId);
 }
 
-export async function syncVendorOrderReminderState(orders: VendorOrder[]) {
-  const activeIds = new Set(
-    orders.filter((order) => ACTIVE_STATUSES.has(order.status)).map((order) => order.id),
-  );
+/** After this long a reminder is no use to anyone, whether or not its order was seen again. */
+const FORGET_AFTER_MS = 24 * 60 * 60 * 1000;
 
+/** Drops reminders for orders that have moved on. Only some orders are loaded, so an unknown one keeps its own. */
+export async function syncVendorOrderReminderState(orders: RemindableOrder[]) {
+  const finished = new Set(orders.filter((order) => !NEEDS_ACTION.has(order.status)).map((order) => order.id));
   const state = await readState();
-  const staleOrderIds: string[] = [];
-
-  for (const orderId of Object.keys(state)) {
-    if (!activeIds.has(orderId)) {
-      staleOrderIds.push(orderId);
-      delete state[orderId];
-    }
-  }
-
-  if (staleOrderIds.length === 0) {
-    return;
-  }
-
+  const stale = Object.keys(state).filter(
+    (orderId) => finished.has(orderId) || Date.now() - state[orderId].firstSeenAt > FORGET_AFTER_MS,
+  );
+  if (stale.length === 0) return;
+  for (const orderId of stale) delete state[orderId];
   await writeState(state);
-
-  for (const orderId of staleOrderIds) {
-    await cancelReminderNotifications(orderId);
-  }
+  for (const orderId of stale) await cancelReminderNotifications(orderId);
 }
 
 export async function findDueForegroundReminders(
-  orders: VendorOrder[],
+  orders: RemindableOrder[],
 ): Promise<VendorOrderAlertPayload[]> {
   const now = Date.now();
   const state = await readState();
   const due: VendorOrderAlertPayload[] = [];
 
   for (const order of orders) {
-    if (!ACTIVE_STATUSES.has(order.status)) {
+    if (!NEEDS_ACTION.has(order.status)) {
       continue;
     }
 
@@ -253,7 +247,7 @@ export async function findDueForegroundReminders(
   return due;
 }
 
-export function vendorOrderAlertToPayload(order: VendorOrder): VendorOrderAlertPayload {
+export function vendorOrderAlertToPayload(order: RemindableOrder): VendorOrderAlertPayload {
   return {
     orderId: order.id,
     orderNumber: order.orderNumber,

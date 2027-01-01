@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 
 import { useRealtime } from "@/context/RealtimeContext";
@@ -36,7 +36,9 @@ export function useChatMessagePolling(
   const isFocusedRef = useRef(false);
   const inFlightRef = useRef(false);
   const connectionStateRef = useRef(connectionState);
-  connectionStateRef.current = connectionState;
+  useEffect(() => {
+    connectionStateRef.current = connectionState;
+  }, [connectionState]);
 
   useFocusEffect(
     useCallback(() => {

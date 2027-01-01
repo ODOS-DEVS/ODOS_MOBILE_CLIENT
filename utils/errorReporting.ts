@@ -77,6 +77,15 @@ export function initErrorReporting() {
 
       enableAutoSessionTracking: true,
       enableNativeCrashHandling: true,
+
+      // The trail before a crash lists every address the app asked for, and some
+      // carry an email, a search or a place after the "?". Which page is enough.
+      // Printed text can hold anything at all, so none of it goes.
+      beforeBreadcrumb: (crumb) => {
+        if (crumb.category === "console") return null;
+        const url: unknown = crumb.data?.url;
+        return typeof url === "string" ? { ...crumb, data: { ...crumb.data, url: url.split(/[?#]/)[0] } } : crumb;
+      },
     });
   } catch {
     // If initialisation fails the app carries on unreported. Losing reports is

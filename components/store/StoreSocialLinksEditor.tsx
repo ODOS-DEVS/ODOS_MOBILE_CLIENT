@@ -1,100 +1,45 @@
-import TextInputField from "@/components/TextInputField";
-import Fonts from "@/constants/Fonts";
-import type { ThemeColors } from "@/constants/theme";
-import { useTheme } from "@/context/ThemeContext";
-import { rMS, rV } from "@/styles/responsive";
+import { TextField, type IconName } from "@/components/ui";
 import type { StoreSocialLinks } from "@/utils/social";
-import React, { useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import React from "react";
+import { View } from "react-native";
 
-type StoreSocialLinksEditorProps = {
-  value: StoreSocialLinks;
-  onChange: (value: StoreSocialLinks) => void;
-};
+type LinkField = keyof StoreSocialLinks;
 
-const FIELDS: Array<{
-  key: keyof StoreSocialLinks;
-  label: string;
-  icon: string;
-  placeholder: string;
-}> = [
-  {
-    key: "instagramUrl",
-    label: "Instagram",
-    icon: "logo-instagram",
-    placeholder: "@yourstore or instagram.com/yourstore",
-  },
-  {
-    key: "facebookUrl",
-    label: "Facebook",
-    icon: "logo-facebook",
-    placeholder: "facebook.com/yourstore",
-  },
-  {
-    key: "tiktokUrl",
-    label: "TikTok",
-    icon: "logo-tiktok",
-    placeholder: "@yourstore or tiktok.com/@yourstore",
-  },
-  {
-    key: "twitterUrl",
-    label: "X (Twitter)",
-    icon: "logo-twitter",
-    placeholder: "@yourstore or x.com/yourstore",
-  },
-  {
-    key: "websiteUrl",
-    label: "Website",
-    icon: "globe-outline",
-    placeholder: "yourstore.com",
-  },
+const FIELDS: { key: LinkField; label: string; icon: IconName; placeholder: string }[] = [
+  { key: "instagramUrl", label: "Instagram", icon: "logo-instagram", placeholder: "@yourstore" },
+  { key: "facebookUrl", label: "Facebook", icon: "logo-facebook", placeholder: "facebook.com/yourstore" },
+  { key: "tiktokUrl", label: "TikTok", icon: "video", placeholder: "@yourstore" },
+  { key: "twitterUrl", label: "X / Twitter", icon: "logo-twitter", placeholder: "@yourstore" },
+  { key: "websiteUrl", label: "Website", icon: "globe", placeholder: "yourstore.com" },
 ];
 
+/** The shop's pages elsewhere. A name or a full link both work. */
 export default function StoreSocialLinksEditor({
   value,
+  errors = {},
   onChange,
-}: StoreSocialLinksEditorProps) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-
+}: {
+  value: Record<LinkField, string>;
+  errors?: Partial<Record<LinkField, string>>;
+  onChange: (key: LinkField, text: string) => void;
+}) {
   return (
-    <View style={styles.wrap}>
-      <Text style={styles.title}>Social media links</Text>
-      <Text style={styles.helper}>
-        Optional. Paste a handle or full link — shoppers can tap these on your store page.
-      </Text>
-
+    <View>
       {FIELDS.map((field) => (
-        <TextInputField
+        <TextField
           key={field.key}
           label={field.label}
-          icon={field.icon as any}
+          icon={field.icon}
           placeholder={field.placeholder}
-          value={value[field.key] ?? ""}
-          onChangeText={(text) => onChange({ ...value, [field.key]: text })}
+          value={value[field.key]}
+          onChangeText={(text) => onChange(field.key, text)}
+          errorMessage={errors[field.key]}
           autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          maxLength={255}
         />
       ))}
     </View>
   );
-}
-
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    wrap: {
-      gap: rV(8),
-    },
-    title: {
-      color: colors.text,
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(14),
-    },
-    helper: {
-      marginBottom: rV(6),
-      color: colors.textMuted,
-      fontFamily: Fonts.text,
-      fontSize: rMS(12),
-      lineHeight: rMS(18),
-    },
-  });
 }

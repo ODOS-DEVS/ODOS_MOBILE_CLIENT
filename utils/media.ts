@@ -1,6 +1,8 @@
 import { API_BASE_URL } from "@/constants/auth";
 import { resolveCatalogImage } from "@/constants/catalogImages";
-import { File } from "expo-file-system";
+import { appendFile } from "@/utils/appendFile";
+import { File, Paths } from "expo-file-system";
+import { Platform } from "react-native";
 
 function getApiOrigin() {
   try {
@@ -46,19 +48,6 @@ export function resolveImageSource(
   return resolveCatalogImage(value ?? fallbackKey);
 }
 
-export function isLocalAssetUri(value?: string | null) {
-  if (!value?.trim()) {
-    return false;
-  }
-
-  const trimmed = value.trim();
-  return (
-    trimmed.startsWith("file://") ||
-    trimmed.startsWith("content://") ||
-    trimmed.startsWith("ph://")
-  );
-}
-
 function inferMimeType(uri: string) {
   const normalized = uri.toLowerCase();
   if (normalized.endsWith(".png")) {
@@ -85,40 +74,28 @@ function inferFileName(uri: string, fallbackName: string) {
 }
 
 /**
- * Attach a local image to a multipart upload.
- *
- * Appends an `expo-file-system` File rather than React Native's
- * `{ uri, name, type }` file descriptor, because global `fetch` in this SDK is
- * Expo's WinterCG implementation, not React Native's.
- *
- * That matters: winter fetch serialises multipart itself
- * (expo/src/winter/fetch/convertFormData.ts). It accepts a part that is a
- * Blob, or any object exposing `bytes()` — and rejects everything else with
- * "Unsupported FormData implementation" / "Unsupported FormDataPart
- * implementation". A `{ uri, name, type }` descriptor has no `bytes()`, so
- * every image upload threw before a single byte left the device.
- *
- * `File` is constructed synchronously and only read when fetch serialises the
- * body, so this stays a drop-in for the old synchronous call sites.
+ * A photo that is already online, such as the ones on a product being copied, as a file
+ * on this phone. The API only takes files: two products sharing one address would lose
+ * the photo together when either is deleted.
  */
-export function appendImageToFormData(
+async function localCopy(uri: string) {
+  if (Platform.OS === "web" || !/^https?:/i.test(uri)) return uri;
+  const extension = inferFileName(uri, "photo").split(".").pop();
+  const target = new File(Paths.cache, `copied-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`);
+  return (await File.downloadFileAsync(uri, target)).uri;
+}
+
+/** Adds a photo to an upload. Nothing is added when there is none. */
+export async function appendImageToFormData(
   formData: FormData,
   fieldName: string,
   uri?: string | null,
   fallbackName = fieldName,
 ) {
-  if (!uri?.trim() || !isLocalAssetUri(uri)) {
-    return;
-  }
-
-  const file = new File(uri);
-  // The multipart filename and content type are read off the part, and File
-  // derives them from the path — which loses the caller's intended name for
-  // URIs like ImagePicker's opaque cache paths. Pin both explicitly.
-  Object.defineProperties(file, {
-    name: { value: inferFileName(uri, fallbackName), configurable: true },
-    type: { value: inferMimeType(uri), configurable: true },
+  if (!uri?.trim()) return;
+  await appendFile(formData, fieldName, {
+    uri: await localCopy(uri.trim()),
+    name: inferFileName(uri, fallbackName),
+    type: inferMimeType(uri),
   });
-
-  formData.append(fieldName, file as unknown as Blob);
 }

@@ -1,32 +1,29 @@
 import { useAuth } from "@/context/AuthContext";
 import { useWorkspaceModeStore } from "@/stores/workspaceModeStore";
 import { canAccessVendorDashboard, normalizeVendorStatus } from "@/types/vendor";
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 
-/** Hydrates persisted workspace mode and resets sell-only when the user can't use it. */
+/**
+ * Reads the saved side, buying or selling, and takes selling away from someone
+ * who may no longer sell. Only once it is known who they are: the choice is
+ * saved, and an answer still on its way is not a no. Logging out resets it.
+ */
 export default function WorkspaceModeHydrator() {
-  const { user } = useAuth();
+  const { user, isHydrating } = useAuth();
   const hydrate = useWorkspaceModeStore((state) => state.hydrate);
+  const hydrated = useWorkspaceModeStore((state) => state.hydrated);
   const mode = useWorkspaceModeStore((state) => state.mode);
   const setMode = useWorkspaceModeStore((state) => state.setMode);
-
-  const isApprovedVendor = useMemo(() => {
-    if (!user) return false;
-    const status = normalizeVendorStatus(user.vendorStatus, user.roles);
-    return canAccessVendorDashboard(user.roles, status);
-  }, [user]);
 
   useEffect(() => {
     void hydrate();
   }, [hydrate]);
 
   useEffect(() => {
-    if (!user || !isApprovedVendor) {
-      if (mode === "sell_only") {
-        void setMode("shop_and_sell");
-      }
-    }
-  }, [isApprovedVendor, mode, setMode, user]);
+    if (isHydrating || !hydrated || !user || mode !== "sell_only") return;
+    const maySell = canAccessVendorDashboard(user.roles, normalizeVendorStatus(user.vendorStatus, user.roles));
+    if (!maySell) void setMode("shop_and_sell");
+  }, [hydrated, isHydrating, mode, setMode, user]);
 
   return null;
 }

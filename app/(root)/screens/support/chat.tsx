@@ -1,542 +1,133 @@
-import { AccountActionButton } from "@/components/account/AccountUi";
-import {
-  ChatComposer,
-  ChatCopyFeedback,
-  ChatLoadingCenter,
-  ChatMessagesEmpty,
-  ChatScreenHeader,
-  ChatScreenShell,
-  ChatScrollToBottomButton,
-  ChatStatusBadge,
-  ChatSupportContextPanel,
-  ChatTypingIndicator,
-  getSupportStatusMeta,
-  renderChatMessageItem,
-  useChatStyles,
-} from "@/components/chat/ChatUi";
-import Fonts from "@/constants/Fonts";
+import { Conversation, ConversationFrame, ConversationHeader } from "@/components/chat/Conversation";
+import { SignInState } from "@/components/orders/SignInState";
+import { Button, Icon, ScreenHeader, Txt, type IconName } from "@/components/ui";
+import { ODOS_PHONE_DISPLAY, ODOS_PHONE_URL, ODOS_WHATSAPP_URL } from "@/constants/contact";
+import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useChat } from "@/context/ChatContext";
-import { useChatMessagePolling } from "@/hooks/useChatMessagePolling";
-import { useRealtime } from "@/context/RealtimeContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
-import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { useConversation } from "@/hooks/useConversation";
 import { updateSupportThreadStatus } from "@/services/chatService";
-import { rMS } from "@/styles/responsive";
-import type { ChatAttachmentUpload } from "@/services/chatService";
-import { pickChatImage } from "@/utils/imagePicker";
+import type { ChatThread } from "@/types/chat";
 import { goBackOr } from "@/utils/navigation";
-import { Ionicons } from "@expo/vector-icons";
-import {
-  router,
-  useFocusEffect,
-  useLocalSearchParams,
-  type Href,
-} from "expo-router";
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import {
-  FlatList,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  StatusBar,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { problemText } from "@/utils/problemText";
+import { router, useLocalSearchParams, type Href } from "expo-router";
+import React, { useCallback, useState } from "react";
+import { Linking, StyleSheet, View } from "react-native";
 
-const getParam = (value: string | string[] | undefined) =>
-  Array.isArray(value) ? value[0] : value;
+const HELP: Href = "/(root)/screens/profileScreens/helpAndSupport/GetHelp";
 
+/** Talking to ODOS rather than to a shop. */
 export default function SupportChatScreen() {
-  const chatStyles = useChatStyles();
+  const params = useLocalSearchParams<{ subject?: string; fallback?: string; threadId?: string }>();
+  const { user, isHydrating } = useAuth();
+  const { ensureSupportThread } = useChat();
   const { colors } = useTheme();
-  const params = useLocalSearchParams();
-  const { user, accessToken } = useAuth();
-  const { requireAuth } = useRequireAuth();
-  const { showToast } = useToast();
-  const { connectionState } = useRealtime();
-  const {
-    ensureSupportThread,
-    getThreadById,
-    isLoadingSupportThreads,
-    loadMessages,
-    loadSupportThreads,
-    loadingThreadId,
-    messagesByThread,
-    sendMessage,
-    sendingThreadId,
-    supportThreads,
-  } = useChat();
+  const { subject } = params;
+  const start = useCallback(() => ensureSupportThread({ subject }), [ensureSupportThread, subject]);
+  const conversation = useConversation({ threadId: params.threadId, scope: "support", start });
+  const { thread, messages } = conversation;
+  // A link from outside can fill this in, and the router opens a web address in the browser.
+  const from = params.fallback?.match(/^\/(?!\/)/) ? (params.fallback as Href) : HELP;
+  const back = () => goBackOr(router, { fallback: from });
 
-  const requestedSubject = getParam(params.subject) ?? "";
-  const fallback = (getParam(params.fallback) ??
-    "/(root)/(tabs)/profile") as Href;
-  const initialThreadId = getParam(params.threadId) ?? "";
-
-  const [resolvedThreadId, setResolvedThreadId] = useState(initialThreadId);
-  const [input, setInput] = useState("");
-  const [isBootstrapping, setIsBootstrapping] = useState(false);
-  const [bootstrapError, setBootstrapError] = useState<string | null>(null);
-  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
-  const [copyFeedbackVisible, setCopyFeedbackVisible] = useState(false);
-  const [isAtBottom, setIsAtBottom] = useState(true);
-  const [pendingImage, setPendingImage] = useState<ChatAttachmentUpload | null>(null);
-  const copyFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const listRef = useRef<FlatList>(null);
-  const messagesByThreadRef = useRef(messagesByThread);
-  const bootstrapAttemptedRef = useRef(false);
-  const isAtBottomRef = useRef(true);
-  const viewerRole = useMemo(
-    () => (user?.roles.includes("vendor") ? "vendor" : "customer"),
-    [user?.roles],
-  );
-
-  messagesByThreadRef.current = messagesByThread;
-
-  const thread = getThreadById(resolvedThreadId) ?? supportThreads[0];
-  const messages = resolvedThreadId
-    ? (messagesByThread[resolvedThreadId] ?? [])
-    : [];
-  const isSending = sendingThreadId === resolvedThreadId;
-  const isLoadingMessages =
-    loadingThreadId === resolvedThreadId && messages.length === 0;
-  const statusMeta = getSupportStatusMeta(thread?.supportStatus, viewerRole, colors);
-
-  const showCopyFeedback = useCallback(() => {
-    if (copyFeedbackTimerRef.current) {
-      clearTimeout(copyFeedbackTimerRef.current);
-    }
-    setCopyFeedbackVisible(true);
-    copyFeedbackTimerRef.current = setTimeout(() => {
-      setCopyFeedbackVisible(false);
-      copyFeedbackTimerRef.current = null;
-    }, 1200);
-  }, []);
-
-  useEffect(
-    () => () => {
-      if (copyFeedbackTimerRef.current) {
-        clearTimeout(copyFeedbackTimerRef.current);
-      }
-    },
-    [],
-  );
-
-  const showBootstrapLoader =
-    !resolvedThreadId &&
-    (isBootstrapping ||
-      (isLoadingSupportThreads && supportThreads.length === 0));
-
-  useEffect(() => {
-    requireAuth({ title: "Sign in to contact support" });
-  }, [requireAuth]);
-
-  useEffect(() => {
-    if (initialThreadId) {
-      setResolvedThreadId(initialThreadId);
-    }
-  }, [initialThreadId]);
-
-  useEffect(() => {
-    if (resolvedThreadId || !supportThreads[0]?.id) {
-      return;
-    }
-    setResolvedThreadId(supportThreads[0].id);
-  }, [resolvedThreadId, supportThreads]);
-
-  const bootstrapThread = useCallback(async () => {
-    if (!user || resolvedThreadId) {
-      return;
-    }
-
-    setIsBootstrapping(true);
-    setBootstrapError(null);
-    try {
-      const createdThread = await ensureSupportThread({
-        subject:
-          requestedSubject ||
-          (viewerRole === "vendor"
-            ? "Vendor support request"
-            : "Customer support request"),
-      });
-      setResolvedThreadId(createdThread.id);
-    } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "We couldn't open support chat yet.";
-      setBootstrapError(message);
-      showToast(message);
-    } finally {
-      setIsBootstrapping(false);
-    }
-  }, [
-    ensureSupportThread,
-    requestedSubject,
-    resolvedThreadId,
-    showToast,
-    user,
-    viewerRole,
-  ]);
-
-  useFocusEffect(
-    useCallback(() => {
-      void loadSupportThreads({
-        silent: supportThreads.length > 0 || Boolean(resolvedThreadId),
-      });
-    }, [loadSupportThreads, resolvedThreadId, supportThreads.length]),
-  );
-
-  useEffect(() => {
-    if (!user || resolvedThreadId || bootstrapAttemptedRef.current) {
-      return;
-    }
-
-    if (supportThreads[0]?.id) {
-      return;
-    }
-
-    bootstrapAttemptedRef.current = true;
-    void bootstrapThread();
-  }, [bootstrapThread, resolvedThreadId, supportThreads, user]);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!resolvedThreadId) {
-        return;
-      }
-
-      let isCancelled = false;
-      const hasCachedMessages =
-        (messagesByThreadRef.current[resolvedThreadId]?.length ?? 0) > 0;
-
-      const syncMessages = async () => {
-        try {
-          await loadMessages(resolvedThreadId, { silent: hasCachedMessages });
-        } catch (error) {
-          if (!isCancelled) {
-            setBootstrapError(
-              error instanceof Error
-                ? error.message
-                : "We couldn't load this support conversation.",
-            );
-          }
-        }
-      };
-
-      void syncMessages();
-      return () => {
-        isCancelled = true;
-      };
-    }, [loadMessages, resolvedThreadId]),
-  );
-
-  // Chat updates over the websocket; this only covers the gap when that
-  // connection is down, since the effect above runs once per visit.
-  useChatMessagePolling(resolvedThreadId, loadMessages);
-
-  useEffect(() => {
-    if (!messages.length && !isSending) {
-      return;
-    }
-    if (!isSending && !isAtBottomRef.current) {
-      return;
-    }
-    const timeoutId = setTimeout(
-      () => listRef.current?.scrollToEnd({ animated: true }),
-      50,
-    );
-    return () => clearTimeout(timeoutId);
-  }, [isSending, messages.length]);
-
-  const handleScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
-      const distanceFromBottom =
-        contentSize.height - layoutMeasurement.height - contentOffset.y;
-      const nearBottom = distanceFromBottom < 120;
-      isAtBottomRef.current = nearBottom;
-      setIsAtBottom((prev) => (prev === nearBottom ? prev : nearBottom));
-    },
-    [],
-  );
-
-  const scrollToBottom = useCallback(() => {
-    listRef.current?.scrollToEnd({ animated: true });
-    isAtBottomRef.current = true;
-    setIsAtBottom(true);
-  }, []);
-
-  const onSend = async () => {
-    if (!resolvedThreadId || (!input.trim() && !pendingImage)) {
-      return;
-    }
-
-    const textToSend = input.trim();
-    const attachmentToSend = pendingImage ?? undefined;
-    setInput("");
-    setPendingImage(null);
-
-    try {
-      await sendMessage(resolvedThreadId, textToSend, attachmentToSend);
-    } catch (error) {
-      showToast(
-        error instanceof Error
-          ? error.message
-          : "We couldn't send that message.",
-      );
-    }
-  };
-
-  const handlePickPhoto = async () => {
-    const result = await pickChatImage();
-    if (!result.granted) {
-      showToast("Allow photo access to share images in chat.");
-      return;
-    }
-    if (result.tooLarge) {
-      showToast("That photo is too large. Try a smaller image.");
-      return;
-    }
-    if (!result.asset) {
-      return;
-    }
-    setPendingImage({
-      uri: result.asset.uri,
-      name: result.asset.fileName ?? "photo.jpg",
-      type: result.asset.mimeType,
-    });
-  };
-
-  const handleSendVoiceNote = async (uri: string, durationSeconds: number) => {
-    if (!resolvedThreadId) {
-      return;
-    }
-    try {
-      await sendMessage(resolvedThreadId, "", {
-        uri,
-        name: "voice-note.m4a",
-        type: "audio/m4a",
-        durationSeconds,
-      });
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "We couldn't send that voice note.");
-    }
-  };
-
-  const onMarkResolved = async () => {
-    if (!resolvedThreadId || thread?.supportStatus === "resolved") {
-      return;
-    }
-
-    setIsUpdatingStatus(true);
-    try {
-      await updateSupportThreadStatus(
-        resolvedThreadId,
-        "resolved",
-        accessToken,
-      );
-      await loadSupportThreads({ silent: true });
-      showToast("Support thread marked as resolved.");
-    } catch (error) {
-      showToast(
-        error instanceof Error
-          ? error.message
-          : "We couldn't update this support thread.",
-      );
-    } finally {
-      setIsUpdatingStatus(false);
-    }
-  };
-
-  const headerSubtitle = thread?.assignedAdminName
-    ? `${thread.assignedAdminName} is handling this thread`
-    : viewerRole === "vendor"
-      ? "Admin help for stores, payouts, approvals, and operations"
-      : "Admin help for orders, payments, account, and delivery";
-
-  const subject = thread?.subject || requestedSubject;
-
-  const authStyles = useMemo(
-    () =>
-      StyleSheet.create({
-        authWrap: {
-          flex: 1,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.screen,
-          paddingHorizontal: 32,
-          gap: 12,
-        },
-        authTitle: {
-          fontFamily: Fonts.titleBold,
-          fontSize: rMS(16),
-          color: colors.text,
-          textAlign: "center",
-        },
-        authText: {
-          fontFamily: Fonts.text,
-          fontSize: rMS(13),
-          lineHeight: rMS(20),
-          color: colors.textMuted,
-          textAlign: "center",
-        },
-      }),
-    [colors],
-  );
-
-  if (!user) {
+  if (!user && !isHydrating) {
     return (
-      <View style={authStyles.authWrap}>
-        <Ionicons
-          name="lock-closed-outline"
-          size={rMS(30)}
-          color={colors.textMuted}
-        />
-        <Text style={authStyles.authTitle}>Sign in to continue</Text>
-        <Text style={authStyles.authText}>
-          Support conversations stay attached to your account so the admin team
-          can follow up properly.
-        </Text>
-        <AccountActionButton
-          label="Back"
-          variant="primary"
-          onPress={() => goBackOr(router, { fallback })}
-        />
+      <View style={[styles.fill, { backgroundColor: colors.background }]}>
+        <ScreenHeader title="ODOS Support" onBack={back} />
+        <SignInState icon="headset" title="Log in to message the ODOS team" message="The conversation stays in your account, with everything you and the team have said." />
+        <Urgent />
       </View>
     );
   }
 
   return (
-    <ChatScreenShell>
-      <StatusBar barStyle="dark-content" />
-
-      <ChatScreenHeader
-        title="ODOS Support"
-        subtitle={headerSubtitle}
-        onBack={() => goBackOr(router, { fallback })}
-        connectionState={connectionState}
-        avatar={
-          <View style={chatStyles.headerAvatarSupport}>
-            <Ionicons name="headset-outline" size={rMS(20)} color={colors.onInverseSurface} />
+    <ConversationFrame>
+      <ConversationHeader
+        onBack={back}
+        face={{ name: "ODOS Support", detail: thread?.subject || undefined }}
+        leading={
+          <View style={[styles.face, { backgroundColor: colors.accentSoft }]}>
+            <Icon name="headset" size={18} color={colors.accentInk} />
           </View>
         }
-        badges={
-          thread ? (
-            <ChatStatusBadge
-              label={statusMeta.label}
-              icon={statusMeta.icon}
-              backgroundColor={statusMeta.backgroundColor}
-              color={statusMeta.color}
-            />
-          ) : null
-        }
       />
-
-      <ChatSupportContextPanel
-        subject={subject || "General support conversation"}
-        helper={statusMeta.helper}
-        assignedAdminName={thread?.assignedAdminName}
-        statusLabel={
-          isLoadingSupportThreads && !thread
-            ? "Checking your latest thread"
-            : thread?.resolvedAt
-              ? "Previously resolved — reply to reopen"
-              : statusMeta.label
-        }
-        canMarkResolved={Boolean(thread && thread.supportStatus !== "resolved")}
-        isUpdatingStatus={isUpdatingStatus}
-        onMarkResolved={() => {
-          void onMarkResolved();
-        }}
+      {thread && messages.length ? <Status thread={thread} /> : null}
+      <Conversation
+        conversation={conversation}
+        placeholder="Write a message"
+        empty={{ title: "How can we help?", message: "Say what happened, with the order number if there is one. The team answers here." }}
+        footnote={<Urgent />}
       />
-
-      {showBootstrapLoader ? (
-        <ChatLoadingCenter label="Opening support chat with the ODOS admin team..." />
-      ) : null}
-
-      {bootstrapError && !showBootstrapLoader ? (
-        <View style={chatStyles.errorBanner}>
-          <Text style={chatStyles.errorText}>{bootstrapError}</Text>
-        </View>
-      ) : null}
-
-      {resolvedThreadId ? (
-        <View style={{ flex: 1 }}>
-          <FlatList
-            ref={listRef}
-            style={chatStyles.messagesList}
-            data={messages}
-            keyExtractor={(message) => message.id}
-            contentContainerStyle={chatStyles.messagesContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            removeClippedSubviews={false}
-            onScroll={handleScroll}
-            scrollEventThrottle={16}
-            renderItem={({ item, index }) =>
-              renderChatMessageItem({
-                item,
-                index,
-                messages,
-                currentUserId: user.id,
-                onCopied: showCopyFeedback,
-              })
-            }
-            ListEmptyComponent={
-              isLoadingMessages ? (
-                <View style={chatStyles.loadingWrap}>
-                  <ChatTypingIndicator visible variant="incoming" />
-                  <Text style={chatStyles.loadingText}>Loading messages...</Text>
-                </View>
-              ) : (
-                <ChatMessagesEmpty
-                  title="You're connected to support"
-                  description="Share the issue clearly and we'll keep the conversation here so it's easy to pick up later."
-                  icon="headset-outline"
-                />
-              )
-            }
-          />
-          <ChatScrollToBottomButton
-            visible={!isAtBottom && messages.length > 0}
-            onPress={scrollToBottom}
-          />
-        </View>
-      ) : null}
-
-      <ChatComposer
-        hint={
-          thread?.supportStatus === "resolved"
-            ? "Reply to reopen this thread if you still need help."
-            : "Keep the message concise and include any detail the admin team may need next."
-        }
-        placeholder="Write to admin support..."
-        value={input}
-        onChangeText={setInput}
-        onSend={() => {
-          void onSend();
-        }}
-        disabled={!resolvedThreadId || showBootstrapLoader}
-        isSending={isSending}
-        attachmentSupported
-        onAttachPress={() => {
-          void handlePickPhoto();
-        }}
-        pendingImageUri={pendingImage?.uri}
-        onRemovePendingImage={() => setPendingImage(null)}
-        onSendVoiceNote={handleSendVoiceNote}
-        onVoiceNoteError={showToast}
-      />
-      <ChatCopyFeedback visible={copyFeedbackVisible} />
-    </ChatScreenShell>
+    </ConversationFrame>
   );
 }
+
+function statusOf(thread: ChatThread): { icon: IconName; words: string; tone: "accentInk" | "muted" } {
+  if (thread.supportStatus === "resolved") return { icon: "circle-check", words: "Marked resolved. Write again to reopen it", tone: "accentInk" };
+  if (thread.assignedAdminName) return { icon: "badge-check", words: `${thread.assignedAdminName} is on this`, tone: "accentInk" };
+  return { icon: "clock", words: "Waiting for the ODOS team", tone: "muted" };
+}
+
+/** Whether anyone is there, before anything else is read. */
+function Status({ thread }: { thread: ChatThread }) {
+  const { accessToken } = useAuth();
+  const { loadSupportThreads } = useChat();
+  const { showToast, showErrorToast } = useToast();
+  const { colors } = useTheme();
+  const [saving, setSaving] = useState(false);
+  const { icon, words, tone } = statusOf(thread);
+
+  const resolve = async () => {
+    setSaving(true);
+    try {
+      await updateSupportThreadStatus(thread.id, "resolved", accessToken);
+      await loadSupportThreads({ silent: true });
+      showToast("Marked resolved", "success");
+    } catch (error) {
+      showErrorToast(problemText(error, "That wasn’t saved. Try again."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <View style={[styles.status, { borderColor: colors.line }]} accessibilityLiveRegion="polite">
+      <Icon name={icon} size={16} color={colors[tone]} />
+      <Txt variant="small" weight="medium" color={tone} style={styles.words}>
+        {words}
+      </Txt>
+      {thread.supportStatus === "resolved" ? null : (
+        <Button label="Mark resolved" variant="ghost" size="sm" loading={saving} onPress={() => void resolve()} />
+      )}
+    </View>
+  );
+}
+
+/** A chat nobody has answered yet is little use to someone whose order is going wrong now. */
+function Urgent() {
+  const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
+  return (
+    <Txt variant="small" color="muted" align="center" style={styles.urgent}>
+      Urgent? Call{" "}
+      <Txt variant="small" weight="medium" accessibilityRole="link" style={styles.link} onPress={() => open(ODOS_PHONE_URL)}>
+        {ODOS_PHONE_DISPLAY}
+      </Txt>{" "}
+      or{" "}
+      <Txt variant="small" weight="medium" accessibilityRole="link" style={styles.link} onPress={() => open(ODOS_WHATSAPP_URL)}>
+        message it on WhatsApp
+      </Txt>
+      .
+    </Txt>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  face: { width: 36, height: 36, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
+  status: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, marginHorizontal: 16, paddingLeft: 12, paddingRight: 4, borderWidth: 1, borderRadius: radius.lg },
+  words: { flex: 1 },
+  urgent: { paddingHorizontal: 24, paddingVertical: 12 },
+  link: { textDecorationLine: "underline" },
+});

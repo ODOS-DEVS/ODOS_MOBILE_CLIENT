@@ -28,6 +28,14 @@ type RealtimeContextType = {
 
 const RealtimeContext = createContext<RealtimeContextType | undefined>(undefined);
 const MAX_RECONNECT_DELAY_MS = 10000;
+/**
+ * Sent to listeners here on the phone when the connection comes back after a break.
+ * The server does not repeat what was announced meanwhile, so whoever shows live
+ * data has to ask for it again.
+ */
+export const CONNECTION_RESUMED = "connection.resumed";
+/** The server ended this sign-in: logged out from another device, or blocked. */
+const SESSION_ENDED = 4401;
 
 function buildWebSocketUrl(token: string | null) {
   const base = API_BASE_URL.replace(/\/api\/?$/, "");
@@ -47,6 +55,9 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   const shouldReconnectRef = useRef(true);
   const latestTokenRef = useRef<string | null>(null);
   const latestAuthenticatedRef = useRef(false);
+  const refusedTokenRef = useRef<string | null>(null);
+  /** Set once the server has welcomed this sign-in, so the next welcome is a return. */
+  const welcomedRef = useRef(false);
   const userIdRef = useRef<string | null>(null);
   const listenersRef = useRef<Map<string, Set<(event: RealtimeEventEnvelope) => void>>>(
     new Map(),
@@ -111,6 +122,13 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           dispatchEvent(event);
         });
 
+        if (event.type === "connection.ready") {
+          if (welcomedRef.current) {
+            deferAfterInteractions(() => dispatchEvent({ type: CONNECTION_RESUMED }));
+          }
+          welcomedRef.current = true;
+        }
+
         const shouldRefreshAccount =
           latestAuthenticatedRef.current &&
           (
@@ -137,7 +155,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
 
   const connect = useCallback(
     (token: string | null) => {
-      if (!isActiveRef.current) {
+      if (!isActiveRef.current || (token && token === refusedTokenRef.current)) {
         return;
       }
 
@@ -165,17 +183,26 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         setConnectionState("disconnected");
       };
 
-      socket.onclose = () => {
-        if (socketRef.current === socket) {
-          socketRef.current = null;
+      socket.onclose = (event) => {
+        // One already replaced must not speak for the one that took its place.
+        if (socketRef.current && socketRef.current !== socket) {
+          return;
         }
+        socketRef.current = null;
         setConnectionState("disconnected");
+        if (event.code === SESSION_ENDED && token) {
+          // Trying again with the same key can't work. Asking who we are gets
+          // the refusal that logs this phone out.
+          refusedTokenRef.current = token;
+          if (latestTokenRef.current === token) void refreshCurrentUser();
+          return;
+        }
         if (shouldReconnectRef.current) {
           scheduleReconnect();
         }
       };
     },
-    [clearReconnectTimeout, handleSocketMessage, scheduleReconnect],
+    [clearReconnectTimeout, handleSocketMessage, refreshCurrentUser, scheduleReconnect],
   );
 
   useEffect(() => {
@@ -189,6 +216,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     const authenticatedToken = accessToken && userId ? accessToken : null;
     latestTokenRef.current = authenticatedToken;
     latestAuthenticatedRef.current = Boolean(authenticatedToken);
+    welcomedRef.current = false;
 
     if (!isActiveRef.current) {
       return;

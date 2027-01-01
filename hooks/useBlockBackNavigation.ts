@@ -1,11 +1,13 @@
 // Both come from expo-router: it vendors its own copy of react-navigation and
 // refuses to run alongside the standalone packages.
-import { useFocusEffect, useNavigation, usePreventRemove } from "expo-router";
-import { useCallback } from "react";
+import { useFocusEffect, useNavigation, useNavigationContainerRef, usePreventRemove } from "expo-router";
+import { useCallback, useEffect, useRef } from "react";
 import { BackHandler } from "react-native";
 
 export function useBlockBackNavigation(enabled = true) {
   const navigation = useNavigation();
+  const root = useNavigationContainerRef();
+  const unblock = useRef(() => {});
 
   /**
    * Blocks the screen from being popped.
@@ -20,15 +22,25 @@ export function useBlockBackNavigation(enabled = true) {
    * payment-return once verification settles — and those transitions are
    * `REPLACE`, which also removes this route. Blocking removal outright would
    * strand the user on the screen they just finished with, so anything that
-   * is not a back or pop is re-dispatched unchanged.
+   * is not a back or pop is re-dispatched unchanged. `POP_TO` is let through as
+   * well: only our own code sends it, to return to the page login was opened from.
+   *
+   * It is re-dispatched from the root and not with the hook's own `repeat()`,
+   * which marks this screen as the one to replace. When the action is aimed at
+   * a navigator further up, as leaving sign-in for the home tabs is, that
+   * navigator does not know this screen and silently drops the action.
    */
-  usePreventRemove(enabled, ({ data, repeat }) => {
+  const allowRemoval = usePreventRemove(enabled, ({ data }) => {
     const actionType = data.action.type;
-    if (actionType === "GO_BACK" || actionType.startsWith("POP")) {
+    if (actionType === "GO_BACK" || (actionType.startsWith("POP") && actionType !== "POP_TO")) {
       return;
     }
-    repeat();
+    unblock.current();
+    root.dispatch(data.action);
   });
+  useEffect(() => {
+    unblock.current = allowRemoval;
+  }, [allowRemoval]);
 
   useFocusEffect(
     useCallback(() => {

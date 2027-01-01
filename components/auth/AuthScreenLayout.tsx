@@ -1,127 +1,120 @@
-import AuthHeader from "@/components/AuthHeader";
-import AuthBackButton from "@/components/auth/AuthBackButton";
-import KeyboardAwareScrollView from "@/components/layout/KeyboardAwareScrollView";
-import Fonts from "@/constants/Fonts";
+import { Wordmark } from "@/components/brand/Wordmark";
+import { IconButton } from "@/components/ui/IconButton";
+import { Txt } from "@/components/ui/Txt";
 import { useTheme } from "@/context/ThemeContext";
-import { rMS, rS, rV } from "@/styles/responsive";
-import React, { type ReactNode } from "react";
-import {
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { StatusBar } from "expo-status-bar";
+import React, { useCallback, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-type HeroConfig = {
-  title: string;
-  header: string;
-  subtitle: string;
-};
-
-type PlainConfig = {
-  title: string;
-  subtitle?: string;
-  onBack: () => void;
-};
+import { KeepInView, keepFieldInView, useKeyboardOpen } from "./keyboard";
 
 type AuthScreenLayoutProps = {
-  mode?: "hero" | "plain";
-  hero?: HeroConfig;
-  plain?: PlainConfig;
-  children: ReactNode;
+  title: string;
+  subtitle?: ReactNode;
+  onBack?: () => void;
+  /** Across from the back arrow or the name. */
+  corner?: ReactNode;
+  children?: ReactNode;
+  /** The main button and anything that has to stay beside it. Never behind the keyboard. */
+  action?: ReactNode;
+  /** Quiet links under the button. They step aside while someone types. */
   footer?: ReactNode;
 };
 
-export default function AuthScreenLayout({
-  mode = "hero",
-  hero,
-  plain,
-  children,
-  footer,
-}: AuthScreenLayoutProps) {
-  const { colors } = useTheme();
+/**
+ * The frame of every sign-in screen: the ODOS name or a way back, a title,
+ * the form, and one button that stays put.
+ *
+ * KeyboardAvoidingView has to be the outermost view, or it measures itself too
+ * short and the keyboard covers the button.
+ */
+export default function AuthScreenLayout({ title, subtitle, onBack, corner, children, action, footer }: AuthScreenLayoutProps) {
+  const { colors, isDark } = useTheme();
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const typing = useKeyboardOpen();
+  const short = height < 700;
+  const gutter = width < 360 ? 16 : 20;
+  const sides = { paddingLeft: insets.left + gutter, paddingRight: insets.right + gutter };
+
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const visible = useRef(0);
+  const reveal = useCallback(() => {
+    // After the focus has moved, so it is the new field that gets measured.
+    requestAnimationFrame(() => keepFieldInView(scroll.current, visible.current));
+  }, []);
+
+  // A line above the button says there is more form beneath it.
+  const [room, setRoom] = useState(0);
+  const [length, setLength] = useState(0);
+
+  // On the smallest phones the form matters more than the line above it.
+  const line = short && corner ? null : subtitle;
+  const links = typing ? null : footer;
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.screen }]}>
-      {mode === "hero" && hero ? (
-        <AuthHeader title={hero.title} header={hero.header} subtitle={hero.subtitle} />
-      ) : null}
+    <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: colors.background }]}>
+      <StatusBar style={isDark ? "light" : "dark"} />
+      <View style={[sides, { paddingTop: insets.top + 4 }]}>
+        <View style={[styles.column, styles.head]}>
+          {onBack ? <IconButton icon="arrow-left" label="Back" onPress={onBack} style={styles.back} /> : <Wordmark size={26} />}
+          {corner}
+        </View>
+      </View>
 
-      {mode === "plain" && plain ? (
+      <ScrollView
+        ref={scroll}
+        onLayout={(e) => {
+          const now = e.nativeEvent.layout.height;
+          const shrank = now < visible.current;
+          visible.current = now;
+          setRoom(now);
+          if (shrank) keepFieldInView(scroll.current, now);
+        }}
+        onContentSizeChange={(_w, h) => setLength(h)}
+        style={styles.fill}
+        contentContainerStyle={[sides, { paddingTop: short ? 12 : 24, paddingBottom: 8 }]}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets={false}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
+        <View style={styles.column}>
+          <View style={[styles.told, short ? styles.toldShort : null]}>
+            <Txt variant="title">{title}</Txt>
+            {typeof line === "string" ? <Txt color="muted">{line}</Txt> : line}
+          </View>
+          <KeepInView.Provider value={reveal}>{children}</KeepInView.Provider>
+        </View>
+      </ScrollView>
+
+      {action || links ? (
         <View
           style={[
-            styles.plainTop,
+            sides,
             {
-              paddingTop: insets.top + rV(8),
-              backgroundColor: colors.screen,
+              paddingTop: 10,
+              borderTopWidth: 1,
+              borderTopColor: length > room + 1 ? colors.line : "transparent",
+              paddingBottom: typing ? 10 : Math.max(insets.bottom, 10),
             },
           ]}
         >
-          <AuthBackButton onPress={plain.onBack} />
-          <Text style={[styles.plainTitle, { color: colors.text }]}>{plain.title}</Text>
-          {plain.subtitle ? (
-            <Text style={[styles.plainSubtitle, { color: colors.textMuted }]}>
-              {plain.subtitle}
-            </Text>
-          ) : null}
+          <View style={styles.column}>
+            {action}
+            {links}
+          </View>
         </View>
       ) : null}
-
-      <KeyboardAwareScrollView
-        style={[styles.scroll, { backgroundColor: colors.screen }]}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: insets.bottom + rV(28) },
-        ]}
-        showsVerticalScrollIndicator={false}
-        bounces={false}
-        alwaysBounceVertical={false}
-        overScrollMode="never"
-      >
-        <View style={styles.body}>{children}</View>
-        {footer ? <View style={styles.footer}>{footer}</View> : null}
-      </KeyboardAwareScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  flex: {
-    flex: 1,
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-  },
-  plainTop: {
-    paddingHorizontal: rS(22),
-    paddingBottom: rV(12),
-  },
-  plainTitle: {
-    marginTop: rV(20),
-    fontFamily: Fonts.titleBold,
-    fontSize: rMS(24),
-    lineHeight: rMS(32),
-  },
-  plainSubtitle: {
-    marginTop: rV(8),
-    fontFamily: Fonts.text,
-    fontSize: rMS(14),
-    lineHeight: rMS(21),
-    maxWidth: rS(340),
-  },
-  body: {
-    paddingHorizontal: rS(22),
-    paddingTop: rV(8),
-  },
-  footer: {
-    paddingHorizontal: rS(22),
-    marginTop: rV(8),
-  },
+  fill: { flex: 1 },
+  column: { width: "100%", maxWidth: 440, alignSelf: "center" },
+  head: { minHeight: 48, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  back: { marginLeft: -12 },
+  told: { gap: 4, marginBottom: 22 },
+  toldShort: { marginBottom: 14 },
 });

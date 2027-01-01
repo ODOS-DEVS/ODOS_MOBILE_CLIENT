@@ -1,197 +1,94 @@
-import StoreCard from "@/components/cards/StoreCard";
-import {
-  CommerceFilterChips,
-  CommerceSeeAllEmptyState,
-  CommerceSeeAllListFooter,
-  CommerceSeeAllSearch,
-  CommerceSeeAllSectionHeader,
-  useCommerceSeeAllScreenStyles,
-} from "@/components/browse/CommerceSeeAllUi";
-import { StoreGridSkeleton } from "@/components/loaders/CommerceSkeletons";
-import ProfileHeader from "@/components/profile/ProfileHeader";
-import { useMarketLookup, useMarkets, useStores } from "@/hooks/useCommerce";
-import { usePagedList } from "@/hooks/usePagedList";
-import { productCardGapX, rV, useResponsive } from "@/styles/responsive";
-import { useLocalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { FlatList, View } from "react-native";
+import MarketCard, { QuietMarket } from "@/components/cards/MarketCard";
+import { EmptyState, ErrorState, ListRow, RowGroup, ScreenHeader, SectionHeader, Skeleton } from "@/components/ui";
+import { radius } from "@/constants/theme";
+import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
+import { useMarketsWithCounts } from "@/hooks/useMarketsWithCounts";
+import { useResponsive } from "@/styles/responsive";
+import { router } from "expo-router";
+import React, { useMemo, useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
-/**
- * Stores grouped by market, as one scrolling grid.
- *
- * Same shape as the stores screen: the FlatList owns the scroll so rows are
- * windowed instead of every store in a market mounting at once, and reaching
- * the bottom reveals the next page.
- */
+const GAP = 12;
 
-const PAGE_SIZE = 10;
+/** Every market: the ones people sell in by what is on sale there, then the ones still waiting for a shop. */
+export default function MarketsScreen() {
+  const { colors } = useTheme();
+  const { user } = useAuth();
+  const { width, horizontalPadding: pad, isTablet } = useResponsive();
+  const { markets, isLoading, problem, refresh } = useMarketsWithCounts();
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const room = width - pad * 2;
+  const across = (columns: number) => Math.floor((room - GAP * (columns - 1)) / columns);
+  // The busiest first.
+  const trading = useMemo(() => markets.filter(({ stores }) => stores.length).sort((a, b) => b.stores.length - a.stores.length), [markets]);
+  const quiet = useMemo(() => markets.filter(({ stores }) => !stores.length), [markets]);
 
-const MarketScreen = () => {
-  const screenStyles = useCommerceSeeAllScreenStyles();
-  const { activeMarket: initialMarketParam, activeMarketSlug: initialMarketSlugParam } =
-    useLocalSearchParams();
-  const { horizontalPadding, sectionSpacing, gridCardWidth } = useResponsive();
-  const initialMarket =
-    typeof initialMarketParam === "string" && initialMarketParam.length
-      ? initialMarketParam
-      : "All";
-  const [activeMarket, setActiveMarket] = useState<string>(initialMarket);
-  const [isSearching, setIsSearching] = useState(false);
-  const { markets: marketItems, isLoading: isLoadingMarkets } = useMarkets();
-  const marketLookup = useMarketLookup(marketItems);
-  const activeMarketSlug =
-    typeof initialMarketSlugParam === "string" && initialMarketSlugParam.trim()
-      ? initialMarketSlugParam
-      : activeMarket === "All"
-        ? undefined
-        : marketLookup.get(activeMarket.toLowerCase());
-  const { stores: fetchedStores, isLoading: isLoadingStores } = useStores({
-    marketSlug: activeMarketSlug,
-  });
-  const [searchResults, setSearchResults] = useState(fetchedStores);
-  const [searchSessionKey, setSearchSessionKey] = useState(0);
-
-  const marketNames = useMemo(
-    () => ["All", ...Array.from(new Set(marketItems.map((m) => m.title)))],
-    [marketItems],
-  );
-
-  const filteredStores = useMemo(
-    () => (isSearching ? searchResults : fetchedStores),
-    [fetchedStores, isSearching, searchResults],
-  );
-
-  const filterChips = useMemo(
-    () =>
-      marketNames.map((name) => ({
-        key: name,
-        label: name,
-        count: name === activeMarket ? filteredStores.length : undefined,
-      })),
-    [activeMarket, filteredStores.length, marketNames],
-  );
-
-  const handleMarketChange = useCallback((marketName: string) => {
-    setActiveMarket(marketName);
-    setIsSearching(false);
-    setSearchResults([]);
-    setSearchSessionKey((prev) => prev + 1);
-  }, []);
-
-  useEffect(() => {
-    if (
-      typeof initialMarketParam === "string" &&
-      initialMarketParam.length &&
-      initialMarketParam !== activeMarket
-    ) {
-      handleMarketChange(initialMarketParam);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialMarketParam]);
-
-  const paged = usePagedList(filteredStores, {
-    pageSize: PAGE_SIZE,
-    key: `${activeMarket}-${isSearching ? `s${searchSessionKey}` : "browse"}`,
-  });
-
-  const handleReset = () => {
-    handleMarketChange("All");
+  const pull = async () => {
+    setIsRefreshing(true);
+    await refresh();
+    setIsRefreshing(false);
   };
 
-  const showSkeleton = isLoadingMarkets || (isLoadingStores && fetchedStores.length === 0);
-
-  const sectionTitle =
-    activeMarket === "All" ? "All market stores" : `Stores in ${activeMarket}`;
-
-  const listHeader = (
-    <View style={{ gap: rV(4) }}>
-      <CommerceSeeAllSearch
-        key={`${activeMarket}-${searchSessionKey}`}
-        data={fetchedStores}
-        onStartSearch={() => setIsSearching(true)}
-        onResults={(results) => {
-          setIsSearching(true);
-          setSearchResults(results);
-        }}
-        placeholder="Search stores by name, category, or market"
-        searchKeys={["title", "category", "subtitle", "name", "store"]}
-      />
-
-      <CommerceFilterChips
-        chips={filterChips}
-        activeKey={activeMarket}
-        onChange={handleMarketChange}
-        trailingAction={{ label: "Reset", onPress: handleReset }}
-      />
-
-      {showSkeleton ? null : (
-        <CommerceSeeAllSectionHeader
-          title={isSearching ? "Search results" : sectionTitle}
-          subtitle={
-            isSearching
-              ? `${filteredStores.length} result${filteredStores.length === 1 ? "" : "s"}`
-              : "Tap a market above to narrow the list"
-          }
-          count={filteredStores.length}
-        />
-      )}
-
-      {showSkeleton ? <StoreGridSkeleton /> : null}
-    </View>
-  );
-
   return (
-    <View style={screenStyles.screen}>
-      <ProfileHeader title="Markets" />
-
-      <FlatList
-        data={showSkeleton ? [] : paged.items}
-        keyExtractor={(item) => item.id}
-        numColumns={2}
-        columnWrapperStyle={{ columnGap: productCardGapX() }}
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <ScreenHeader title="Markets" subtitle="Shop your favourite markets from home" />
+      <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          screenStyles.scrollContent,
-          { paddingHorizontal: horizontalPadding, paddingBottom: sectionSpacing },
-        ]}
-        ListHeaderComponent={listHeader}
-        ListEmptyComponent={
-          showSkeleton ? undefined : (
-            <CommerceSeeAllEmptyState
-              icon="location-outline"
-              title="No stores here yet"
-              subtitle="Try another market or reset to see all stores."
-            />
+        contentContainerStyle={[styles.page, { paddingHorizontal: pad }]}
+        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void pull()} tintColor={colors.muted} />}
+      >
+        {!markets.length || isLoading ? (
+          isLoading ? (
+            <View accessibilityLabel="Loading markets" style={styles.grid}>
+              {[0, 1, 2].map((index) => (
+                <Skeleton key={index} height={140} round={radius.lg} />
+              ))}
+            </View>
+          ) : problem ? (
+            <ErrorState error={problem} onRetry={() => void refresh()} />
+          ) : (
+            <EmptyState icon="store" title="No markets yet" message="They will appear here as shops join from them." />
           )
-        }
-        ListFooterComponent={
-          <CommerceSeeAllListFooter
-            hasMore={paged.hasMore}
-            shownCount={paged.items.length}
-            totalCount={paged.total}
-            noun="stores"
-          />
-        }
-        onEndReached={() => {
-          if (paged.hasMore) {
-            paged.showMore();
-          }
-        }}
-        onEndReachedThreshold={0.5}
-        initialNumToRender={PAGE_SIZE}
-        maxToRenderPerBatch={PAGE_SIZE}
-        windowSize={7}
-        renderItem={({ item }) => (
-          <StoreCard
-            {...item}
-            cardWidth={gridCardWidth(2, productCardGapX())}
-            horizontalSpacing={0}
-            category={(item as { market?: string }).market ?? item.category}
-          />
+        ) : (
+          <>
+            {trading.length ? (
+              <View style={[styles.grid, styles.trading]}>
+                {trading.map((market) => (
+                  <MarketCard key={market.id} market={market} width={across(isTablet ? 2 : 1)} />
+                ))}
+              </View>
+            ) : null}
+            {quiet.length ? (
+              <View>
+                <SectionHeader title={trading.length ? "More markets" : "Our markets"} description="Nothing on sale here yet." />
+                <View style={styles.grid}>
+                  {quiet.map((market) => (
+                    <QuietMarket key={market.id} market={market} width={across(isTablet ? 3 : 2)} />
+                  ))}
+                </View>
+              </View>
+            ) : null}
+            {user?.vendorStatus === "approved" ? null : (
+              <RowGroup>
+                <ListRow
+                  icon="store"
+                  title="Do you sell in a market?"
+                  description="Open your shop on ODOS"
+                  onPress={() => router.push(user?.vendorStatus ? "/vendor/application-status" : "/vendor/apply")}
+                />
+              </RowGroup>
+            )}
+          </>
         )}
-      />
+      </ScrollView>
     </View>
   );
-};
+}
 
-export default MarketScreen;
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  page: { gap: 26, paddingTop: 4, paddingBottom: 96 },
+  trading: { rowGap: 28 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: GAP },
+});

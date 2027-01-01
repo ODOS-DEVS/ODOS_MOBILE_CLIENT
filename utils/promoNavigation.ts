@@ -64,7 +64,7 @@ export function navigateToPromoDealBrowse(banner: PromoNavigationInput) {
 export function navigateToMerchandisingCampaign(slug: string, fallbackTitle?: string) {
   const cleaned = slug.trim();
   if (!cleaned) {
-    router.push("../screens/deals" as never);
+    router.push("/(root)/screens/deals" as never);
     return;
   }
 
@@ -114,26 +114,26 @@ export function navigateFromPromoBanner(
         navigateToPromoDealBrowse(banner);
         return;
       }
-      router.push("../screens/deals" as never);
+      router.push("/(root)/screens/deals" as never);
       return;
     case "flash_sales":
-      router.push("../screens/flash-sales" as never);
+      router.push("/(root)/screens/flash-sales" as never);
       return;
     case "popular":
-      router.push("../screens/popular" as never);
+      router.push("/(root)/screens/popular" as never);
       return;
     case "vouchers":
-      router.push("../screens/profileScreens/Account/Vouchers" as never);
+      router.push("/(root)/screens/profileScreens/Account/Vouchers" as never);
       return;
     case "search":
       router.push({
-        pathname: "../screens/search",
+        pathname: "/(root)/screens/search",
         params: target ? { q: target } : {},
       } as never);
       return;
     case "category":
       if (target) {
-        router.push(`../screens/categories/${target}` as never);
+        router.push(`/(root)/screens/categories/${target}` as never);
         return;
       }
       break;
@@ -148,7 +148,7 @@ export function navigateFromPromoBanner(
       break;
     case "store":
       if (target) {
-        router.push(`../screens/stores/${target}` as never);
+        router.push(`/(root)/screens/stores/${target}` as never);
         return;
       }
       break;
@@ -187,7 +187,7 @@ export function navigateFromPromoLink(
     return;
   }
 
-  router.push(`../screens/${trimmed}` as never);
+  router.push(`/(root)/screens/${trimmed}` as never);
 }
 
 export function navigateToCampaignDeals(campaignTag: string, label?: string) {
@@ -198,7 +198,7 @@ export function navigateToCampaignDeals(campaignTag: string, label?: string) {
   }
   navigateToPromoDealBrowse({
     title: label ?? "Campaign deals",
-    subtitle: "Vendor-priced offers opted into this campaign",
+    subtitle: "Offers from shops in this campaign",
     linkType: "campaign",
     campaignTag,
     ctaLink: null,

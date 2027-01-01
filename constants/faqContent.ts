@@ -1,80 +1,78 @@
-import type { FaqItem } from "@/components/help/FaqUi";
-
 /**
- * Short question-and-answer pairs rendered by the FAQ screen, and searched
- * alongside the step-by-step guides in `constants/resourceGuides.ts` so the
- * resource center can answer from both without the reader guessing which
- * screen holds their answer.
+ * Common questions. The facts are the website's (`libs/faq-content.ts` there);
+ * only where to press differs. If a fact changes, change both.
  */
+export type FaqItem = {
+  id: string;
+  category: FaqCategory;
+  question: string;
+  answer: string[];
+};
+
+export const FAQ_CATEGORIES = ["Get started", "Orders", "Delivery", "Payment", "Services", "Vouchers", "Returns", "Markets"] as const;
+export type FaqCategory = (typeof FAQ_CATEGORIES)[number];
+
 export const FAQ_ITEMS: FaqItem[] = [
   {
     id: "faq-account-1",
-    category: "Get Started",
-    title: "How do I update my profile details?",
-    description: [
-      "Open Profile, then Customer Profile.",
-      "Edit your name, phone, or address fields and tap Save Changes.",
-    ],
+    category: "Get started",
+    question: "How do I update my profile details?",
+    answer: ["Open Account, then your profile.", "Edit your name, phone or photo and save."],
   },
   {
     id: "faq-account-2",
-    category: "Get Started",
-    title: "Do I need an account to shop on ODOS?",
-    description: [
-      "You can browse stores and products as a guest.",
-      "Sign in to save addresses, track orders, use vouchers, and chat with stores.",
-    ],
+    category: "Get started",
+    question: "Do I need an account to shop on ODOS?",
+    answer: ["You can browse shops and products as a guest.", "Sign in to save addresses, track orders, use vouchers, and chat with shops."],
   },
   {
     id: "faq-orders-1",
     category: "Orders",
-    title: "How do I track my order?",
-    description: [
-      "Go to Profile > Orders and tap your order.",
-      "You'll see live status updates, receipt details, and store chat if you need help.",
+    question: "How do I track my order?",
+    answer: [
+      "Open Orders from your account and choose the order you want.",
+      "You'll see where it is now, the full breakdown, and shop chat if you need help. When an ODOS rider is bringing it, you can watch them on the map.",
     ],
   },
   {
     id: "faq-orders-2",
     category: "Orders",
-    title: "Can I cancel an order?",
-    description: [
-      "If the order has not been processed yet, open the order detail screen and tap Cancel.",
-      "Once a store starts preparing your order, contact the store through order chat.",
+    question: "Can I cancel an order?",
+    answer: [
+      "If the shop has not started preparing it yet, open the order and choose Cancel order.",
+      "Once a shop starts preparing your order, message the shop from the order page instead.",
     ],
   },
   {
     id: "faq-delivery-1",
     category: "Delivery",
-    title: "What delivery options does ODOS offer?",
-    description: [
-      "Standard delivery usually takes 3–5 business days.",
-      "Express is 1–2 days where available.",
-      "Same-day delivery may be offered in Greater Accra when your address qualifies.",
+    question: "What delivery options does ODOS offer?",
+    answer: [
+      "Day delivery comes on a rider's afternoon round, on the day shown at checkout.",
+      "Fast delivery sets off as soon as your order is packed, where it's available.",
+      "You can also collect an order from one shop yourself, for free, where the shop offers it.",
     ],
   },
   {
     id: "faq-delivery-2",
     category: "Delivery",
-    title: "How is my delivery fee calculated?",
-    description: [
-      "Delivery fees depend on your region, cart total, and the method you choose at checkout.",
-      "The exact fee is always shown before you pay — no surprises after checkout.",
+    question: "How is my delivery fee calculated?",
+    answer: [
+      "Delivery fees depend on how far you are from the shop and the delivery you choose at checkout.",
+      "The exact fee is always shown before you pay.",
     ],
   },
   {
     id: "faq-payment-1",
     category: "Payment",
-    title: "Are there extra fees for card payments?",
-    description: [
-      "No. ODOS does not add extra payment fees for debit or credit card transactions.",
-    ],
+    question: "Are there extra fees for card payments?",
+    answer: ["No. ODOS does not add extra payment fees for debit or credit card transactions."],
   },
   {
     id: "faq-payment-2",
     category: "Payment",
-    title: "Why can't I check out with my card?",
-    description: [
+    question: "Why can't I check out with my card?",
+    answer: [
       "Confirm your card number, expiry date, and CVV are correct.",
       "Check that you have enough funds and that online transactions are enabled with your bank.",
       "If it still fails, try another payment method or contact support.",
@@ -83,64 +81,85 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: "faq-payment-3",
     category: "Payment",
-    title: "Can I pay with my ODOS wallet?",
-    description: [
-      "If wallet balance is available at checkout, you'll see it as a payment option.",
-      "Top up your wallet from Profile before checkout if needed.",
+    question: "Can I pay with my ODOS wallet?",
+    answer: ["If your wallet balance covers the order, you'll see it as a payment option at checkout.", "Top up from Wallet in your account before you check out."],
+  },
+  {
+    id: "faq-services-1",
+    category: "Services",
+    question: "How do I book a service?",
+    answer: [
+      "Open Services, choose one, then pick a day and time.",
+      "Some services are booked at once. For others the provider accepts first, or sends you a price for the job.",
+      "Your bookings and quotes are in your account.",
+    ],
+  },
+  {
+    id: "faq-services-2",
+    category: "Services",
+    question: "When is the provider paid?",
+    answer: [
+      "You pay in the app and ODOS holds the money.",
+      "It is released when you confirm the work, or 48 hours after the provider marks it complete. If something is wrong, open the booking and choose Something’s wrong before then.",
+    ],
+  },
+  {
+    id: "faq-services-3",
+    category: "Services",
+    question: "Can I cancel or move a booking?",
+    answer: [
+      "Open the booking and choose Cancel booking. You see what you get back before you confirm, and it goes to your ODOS wallet.",
+      "To move it, choose Ask to move it and agree another time with the provider.",
     ],
   },
   {
     id: "faq-vouchers-1",
     category: "Vouchers",
-    title: "How do I apply a voucher at checkout?",
-    description: [
-      "Claim vouchers from Deals or your voucher wallet in Profile.",
-      "At checkout, tap Browse Wallet or enter your code before placing the order.",
+    question: "How do I apply a voucher at checkout?",
+    answer: [
+      "Claim vouchers from Deals, or from Vouchers in your account.",
+      "At checkout, pick one of your vouchers or type a code in before you place the order.",
     ],
   },
   {
     id: "faq-vouchers-2",
     category: "Vouchers",
-    title: "Why was my voucher rejected?",
-    description: [
+    question: "Why was my voucher rejected?",
+    answer: [
       "The voucher may have expired, already been used, or not meet the minimum order amount.",
-      "Check the voucher details in Profile > Vouchers for terms and expiry.",
+      "Check Vouchers in your account for its terms and expiry.",
     ],
   },
   {
     id: "faq-returns-1",
     category: "Returns",
-    title: "How do I start a return?",
-    description: [
-      "Open Profile > Returns and select the delivered order item.",
-      "Explain the issue and submit — the store or ODOS team will review your request.",
-    ],
+    question: "How do I start a return?",
+    answer: ["Open Returns in your account and pick the delivered item.", "Explain the issue and send it. The shop or the ODOS team will review your request."],
   },
   {
     id: "faq-returns-2",
     category: "Returns",
-    title: "How long do refunds take?",
-    description: [
-      "After your return is approved, refunds are processed back to your original payment method.",
-      "Timing depends on your bank or mobile money provider — usually a few business days.",
+    question: "How long do refunds take?",
+    answer: [
+      "After your return is approved, refunds go to your ODOS wallet or back to the way you paid.",
+      "A refund to your bank or mobile money usually takes a few business days.",
     ],
   },
   {
     id: "faq-markets-1",
     category: "Markets",
-    title: "How do I find stores in my city?",
-    description: [
-      "Browse Markets from the home tab or search by store name.",
-      "Use category filters to narrow down fashion, electronics, beauty, and more.",
-    ],
+    question: "How do I find shops in my city?",
+    answer: ["Open Market, or search for a shop by name.", "Use the category and market filters to narrow down fashion, electronics, beauty and more."],
   },
   {
     id: "faq-markets-2",
     category: "Markets",
-    title: "Can I chat with a store before buying?",
-    description: [
-      "Yes. Open a product or store page and tap Chat to message the vendor directly.",
-      "You can also ask the ODOS Assistant for help finding the right store.",
-    ],
+    question: "Can I chat with a shop before buying?",
+    answer: ["Yes. Open a product or shop page and choose Chat to message the shop directly.", "Your conversations stay under Chats in your account."],
   },
 ];
+
+export function matchFaq(item: FaqItem, query: string): boolean {
+  const text = [item.category, item.question, ...item.answer].join(" ").toLowerCase();
+  return query.toLowerCase().split(/\s+/).every((word) => text.includes(word));
+}

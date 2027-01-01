@@ -1,22 +1,14 @@
 import type { ProductCardProps } from "@/components/cards/ProductCard";
 import { API_BASE_URL } from "@/constants/auth";
-import { useRealtime } from "@/context/RealtimeContext";
-import { useLiveRefresh } from "@/hooks/useLiveRefresh";
-import { resolveApiMediaUrl, resolveImageSource } from "@/utils/media";
+import { useCachedQuery } from "@/hooks/useCachedQuery";
 import {
   buildCatalogProductsUrl,
   CACHE_STALE,
   CachedFetchError,
-  classifyFetchError,
-  fetchJsonCached,
-  hasCachedJson,
-  invalidateCachedUrl,
-  peekCachedJson,
   productsStaleTimeMs,
-  subscribeCacheUpdates,
-  type FetchErrorKind,
 } from "@/utils/fetchCache";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { resolveApiMediaUrl, resolveImageSource } from "@/utils/media";
+import { useMemo } from "react";
 
 export type CatalogCategoryItem = {
   id: string;
@@ -51,6 +43,8 @@ export type CatalogProductItem = ProductCardProps & {
   flashSaleEventTitle?: string;
   flashSaleStockLimit?: number;
   flashSaleUnitsRemaining?: number;
+  /** How many one shopper can buy at the flash price. */
+  flashSaleMaxPerUser?: number;
   /** The seller accepts offers. Their minimum is never sent to this app. */
   isNegotiable?: boolean;
   negotiationNote?: string;
@@ -100,12 +94,9 @@ export type ProductApiItem = {
   flash_sale_event_title?: string | null;
   flash_sale_stock_limit?: number | null;
   flash_sale_units_remaining?: number | null;
+  flash_sale_max_per_user?: number | null;
   created_at?: string;
   updated_at?: string;
-};
-
-type CatalogProductChangedEvent = {
-  product_id?: string;
 };
 
 function mapCategory(item: CategoryApiItem): CatalogCategoryItem {
@@ -156,36 +147,11 @@ export function mapProduct(item: ProductApiItem): CatalogProductItem {
     flashSaleEventTitle: item.flash_sale_event_title ?? undefined,
     flashSaleStockLimit: item.flash_sale_stock_limit ?? undefined,
     flashSaleUnitsRemaining: item.flash_sale_units_remaining ?? undefined,
+    flashSaleMaxPerUser: item.flash_sale_max_per_user ?? undefined,
     createdAt: item.created_at ?? undefined,
     updatedAt: item.updated_at ?? undefined,
     image: resolveImageSource(item.image_url, item.image_key),
   };
-}
-
-function isSameCategory(a: CatalogCategoryItem, b: CatalogCategoryItem) {
-  return (
-    a.id === b.id &&
-    a.slug === b.slug &&
-    a.title === b.title &&
-    a.subtitle === b.subtitle &&
-    a.imageKey === b.imageKey &&
-    a.imageUrl === b.imageUrl &&
-    areStringArraysEqual(a.subcategories, b.subcategories)
-  );
-}
-
-function areStringArraysEqual(a: string[] = [], b: string[] = []) {
-  return a.length === b.length && a.every((value, index) => value === b[index]);
-}
-
-function areCategoriesEqual(
-  current: CatalogCategoryItem[],
-  next: CatalogCategoryItem[],
-) {
-  return (
-    current.length === next.length &&
-    current.every((item, index) => isSameCategory(item, next[index]))
-  );
 }
 
 function buildFallbackProduct(product: Partial<CatalogProductItem> & { id: string }): CatalogProductItem {
@@ -221,148 +187,28 @@ function buildFallbackProduct(product: Partial<CatalogProductItem> & { id: strin
   };
 }
 
-function isSameProduct(a: CatalogProductItem, b: CatalogProductItem) {
-  return (
-    a.id === b.id &&
-    a.title === b.title &&
-    a.description === b.description &&
-    a.category === b.category &&
-    a.price === b.price &&
-    a.oldPrice === b.oldPrice &&
-    a.discount === b.discount &&
-    a.rating === b.rating &&
-    a.reviews === b.reviews &&
-    a.imageKey === b.imageKey &&
-    a.imageUrl === b.imageUrl &&
-    areStringArraysEqual(a.imageUrls, b.imageUrls) &&
-    a.audienceSlug === b.audienceSlug &&
-    a.section === b.section &&
-    areStringArraysEqual(a.placementTags, b.placementTags) &&
-    a.subcategory === b.subcategory &&
-    areStringArraysEqual(a.categorySlugs, b.categorySlugs) &&
-    areStringArraysEqual(a.subcategorySlugs, b.subcategorySlugs) &&
-    areStringArraysEqual(a.colorOptions, b.colorOptions) &&
-    areStringArraysEqual(a.sizeOptions, b.sizeOptions) &&
-    areStringArraysEqual(a.specifications, b.specifications) &&
-    a.storeId === b.storeId &&
-    a.stock === b.stock &&
-    a.status === b.status &&
-    a.createdAt === b.createdAt &&
-    a.updatedAt === b.updatedAt
-  );
-}
-
-function areProductsEqual(current: CatalogProductItem[], next: CatalogProductItem[]) {
-  return (
-    current.length === next.length &&
-    current.every((item, index) => isSameProduct(item, next[index]))
-  );
-}
+const NO_CATEGORIES: CatalogCategoryItem[] = [];
+const NO_PRODUCTS: CatalogProductItem[] = [];
 
 export function useCatalogCategories() {
-  const categoriesUrl = `${API_BASE_URL}/catalog/categories`;
-  const { subscribe } = useRealtime();
-  const [categories, setCategories] = useState<CatalogCategoryItem[]>(() => {
-    const cached = peekCachedJson<CategoryApiItem[]>(categoriesUrl);
-    return cached ? cached.map(mapCategory) : [];
-  });
-  const [isLoading, setIsLoading] = useState(() => !hasCachedJson(categoriesUrl));
-  const [error, setError] = useState<string | null>(null);
-  const [errorKind, setErrorKind] = useState<FetchErrorKind>("unknown");
-  const isMountedRef = useRef(false);
-  const isFetchingRef = useRef(false);
-
-  const loadCategories = useCallback(
-    async ({ background = false }: { background?: boolean } = {}) => {
-      if (isFetchingRef.current) {
-        return;
-      }
-
-      isFetchingRef.current = true;
-
-      if (!background && !hasCachedJson(categoriesUrl)) {
-        setIsLoading(true);
-        setError(null);
-      }
-
-      try {
-        const payload = await fetchJsonCached<CategoryApiItem[]>(categoriesUrl, {
-          staleTimeMs: CACHE_STALE.categories,
-          force: background,
-        });
-        if (!isMountedRef.current) {
-          return;
-        }
-
-        const nextCategories = payload.map(mapCategory);
-        setCategories((current) =>
-          areCategoriesEqual(current, nextCategories) ? current : nextCategories,
-        );
-        if (isMountedRef.current && !background) {
-          setError(null);
-        }
-      } catch (caughtError) {
-        if (isMountedRef.current && !background && !hasCachedJson(categoriesUrl)) {
-          setError("We couldn't load categories right now.");
-          setErrorKind(classifyFetchError(caughtError));
-        }
-      } finally {
-        if (isMountedRef.current && !background) {
-          setIsLoading(false);
-        }
-        isFetchingRef.current = false;
-      }
-    },
-    [categoriesUrl],
+  // Kept on the phone: Home and the search box both open on these.
+  const { data, isLoading, problem, errorKind, refresh } = useCachedQuery<CategoryApiItem[]>(
+    `${API_BASE_URL}/catalog/categories`,
+    { staleTimeMs: CACHE_STALE.categories, saveAs: "odos-categories", event: "catalog.category.changed" },
   );
+  const categories = useMemo(() => data?.map(mapCategory) ?? NO_CATEGORIES, [data]);
 
-  useEffect(() => {
-    isMountedRef.current = true;
-    void loadCategories();
-
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, [loadCategories]);
-
-  useLiveRefresh(() => loadCategories({ background: true }));
-
-  useEffect(() => {
-    return subscribeCacheUpdates((url, data) => {
-      if (url !== categoriesUrl) {
-        return;
-      }
-
-      const nextCategories = (data as CategoryApiItem[]).map(mapCategory);
-      setCategories((current) =>
-        areCategoriesEqual(current, nextCategories) ? current : nextCategories,
-      );
-      setIsLoading(false);
-      setError(null);
-    });
-  }, [categoriesUrl]);
-
-  useEffect(() => {
-    return subscribe("catalog.category.changed", () => {
-      invalidateCachedUrl(categoriesUrl);
-      void loadCategories({ background: true });
-    });
-  }, [categoriesUrl, loadCategories, subscribe]);
-
-  return { categories, isLoading, error, errorKind, refresh: loadCategories };
+  return {
+    categories,
+    isLoading,
+    error: problem ? "We couldn't load categories right now." : null,
+    problem,
+    errorKind,
+    refresh,
+  };
 }
 
-export function useCatalogProducts({
-  audience,
-  category,
-  section,
-  placement,
-  flashEvent,
-  subcategory,
-  storeId,
-  maxAgeDays,
-  limit,
-}: {
+export type CatalogProductsQuery = {
   audience?: string;
   category?: string;
   section?: string;
@@ -371,297 +217,57 @@ export function useCatalogProducts({
   subcategory?: string;
   storeId?: string;
   maxAgeDays?: number;
-  /**
-   * Cap the request. Home renders each rail as a short strip behind a
-   * "See all", so asking for the whole section downloads rows and image URLs
-   * for cards that will never be mounted.
-   */
+  /** Ask for only as many as will be drawn. */
   limit?: number;
-}) {
-  const productsUrl = useMemo(
-    () =>
-      buildCatalogProductsUrl({
-        audience,
-        category,
-        section,
-        placement,
-        flashEvent,
-        subcategory,
-        storeId,
-        maxAgeDays,
-        limit,
-      }),
-    [
-      audience,
-      category,
-      flashEvent,
-      limit,
-      maxAgeDays,
-      placement,
-      section,
-      storeId,
-      subcategory,
-    ],
+  /** Turn off to ask for nothing, such as for a section that is switched off. */
+  enabled?: boolean;
+};
+
+export function useCatalogProducts({ enabled = true, ...query }: CatalogProductsQuery) {
+  const { data, isLoading, problem, errorKind, refresh } = useCachedQuery<ProductApiItem[]>(
+    enabled ? buildCatalogProductsUrl(query) : null,
+    { staleTimeMs: productsStaleTimeMs(query), event: "catalog.product.changed" },
   );
-  const staleTimeMs = useMemo(
-    () => productsStaleTimeMs({ section, placement }),
-    [placement, section],
-  );
-  const [products, setProducts] = useState<CatalogProductItem[]>(() => {
-    const cached = peekCachedJson<ProductApiItem[]>(productsUrl);
-    return cached ? cached.map(mapProduct) : [];
-  });
-  const [isLoading, setIsLoading] = useState(() => !hasCachedJson(productsUrl));
-  const [error, setError] = useState<string | null>(null);
-  const [errorKind, setErrorKind] = useState<FetchErrorKind>("unknown");
-  const { subscribe } = useRealtime();
-  const isMountedRef = useRef(false);
-  const isFetchingRef = useRef(false);
-
-  useEffect(() => {
-    const cached = peekCachedJson<ProductApiItem[]>(productsUrl);
-    setProducts(cached ? cached.map(mapProduct) : []);
-    setIsLoading(!cached);
-    setError(null);
-  }, [productsUrl]);
-
-  const loadProducts = useCallback(
-    async ({ background = false }: { background?: boolean } = {}) => {
-      if (isFetchingRef.current) {
-        return;
-      }
-
-      isFetchingRef.current = true;
-
-      if (!background && !hasCachedJson(productsUrl)) {
-        setIsLoading(true);
-        setError(null);
-      }
-
-      try {
-        const payload = await fetchJsonCached<ProductApiItem[]>(productsUrl, {
-          staleTimeMs,
-          force: background,
-        });
-        if (!isMountedRef.current) {
-          return;
-        }
-
-        const nextProducts = payload.map(mapProduct);
-        setProducts((current) =>
-          areProductsEqual(current, nextProducts) ? current : nextProducts,
-        );
-        if (isMountedRef.current && !background) {
-          setError(null);
-        }
-      } catch (caughtError) {
-        if (isMountedRef.current && !background && !hasCachedJson(productsUrl)) {
-          setError("We couldn't load products right now.");
-          setErrorKind(classifyFetchError(caughtError));
-        }
-      } finally {
-        if (isMountedRef.current && !background) {
-          setIsLoading(false);
-        }
-        isFetchingRef.current = false;
-      }
-    },
-    [productsUrl, staleTimeMs],
-  );
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    void loadProducts();
-
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, [loadProducts]);
-
-  useEffect(() => {
-    return subscribeCacheUpdates((url, data) => {
-      if (url !== productsUrl) {
-        return;
-      }
-
-      const nextProducts = (data as ProductApiItem[]).map(mapProduct);
-      setProducts((current) =>
-        areProductsEqual(current, nextProducts) ? current : nextProducts,
-      );
-      setIsLoading(false);
-      setError(null);
-    });
-  }, [productsUrl]);
-
-  useEffect(() => {
-    return subscribe("catalog.product.changed", () => {
-      invalidateCachedUrl(productsUrl);
-      void loadProducts({ background: true });
-    });
-  }, [loadProducts, productsUrl, subscribe]);
-
-  const sortOptions = useMemo(() => {
-    const uniqueCategories = Array.from(
-      new Set(
-        products
-          .flatMap((item) =>
-            item.subcategorySlugs?.length
-              ? item.subcategorySlugs
-              : [item.subcategory],
-          )
-          .filter((value): value is string => Boolean(value?.trim())),
-      ),
-    );
-
-    return ["All", ...uniqueCategories];
-  }, [products]);
+  const products = useMemo(() => data?.map(mapProduct) ?? NO_PRODUCTS, [data]);
 
   return {
     products,
     isLoading,
-    error,
+    error: problem ? "We couldn't load products right now." : null,
+    problem,
     errorKind,
-    sortOptions,
-    refresh: loadProducts,
+    refresh,
   };
 }
 
-/** Loads products for a catalog category slug (matches slugs, titles, and department audiences). */
-export function useCategoryBrowseProducts(slug?: string) {
-  return useCatalogProducts({ category: slug });
-}
+/** How many can be bought at the price shown. A flash price covers a set number. */
+export const sellable = ({ stock, flashSaleUnitsRemaining }: Pick<CatalogProductItem, "stock" | "flashSaleUnitsRemaining">) =>
+  Math.min(stock ?? 0, flashSaleUnitsRemaining ?? Infinity);
 
 export function useCatalogProduct({
   productId,
   fallback,
 }: {
   productId?: string;
+  /** What the last screen already knew, shown until the answer arrives. */
   fallback: Partial<CatalogProductItem> & { id: string };
 }) {
-  const fallbackProduct = useMemo(() => buildFallbackProduct(fallback), [fallback]);
-  const productUrl = productId
-    ? `${API_BASE_URL}/catalog/products/${encodeURIComponent(productId)}`
-    : "";
-  const [product, setProduct] = useState<CatalogProductItem>(() => {
-    if (!productUrl) {
-      return fallbackProduct;
-    }
-
-    const cached = peekCachedJson<ProductApiItem>(productUrl);
-    return cached ? mapProduct(cached) : fallbackProduct;
-  });
-  const [isLoading, setIsLoading] = useState(
-    () => Boolean(productId) && !hasCachedJson(productUrl),
-  );
-  // Confirmed-gone (404) is distinct from a transient network/server error — only the
-  // former should stop the screen from letting someone buy a product that no longer exists.
-  const [isUnavailable, setIsUnavailable] = useState(false);
-  const { subscribe } = useRealtime();
-  const isMountedRef = useRef(false);
-  const isFetchingRef = useRef(false);
-
-  const loadProduct = useCallback(
-    async ({ background = false }: { background?: boolean } = {}) => {
-      if (!productId || !productUrl || isFetchingRef.current) {
-        return;
-      }
-
-      isFetchingRef.current = true;
-
-      if (!background && !hasCachedJson(productUrl)) {
-        setIsLoading(true);
-      }
-
-      try {
-        const payload = await fetchJsonCached<ProductApiItem>(productUrl, {
-          staleTimeMs: CACHE_STALE.detail,
-          force: background,
-        });
-        if (!isMountedRef.current) {
-          return;
-        }
-
-        const nextProduct = mapProduct(payload);
-        setProduct((current) =>
-          isSameProduct(current, nextProduct) ? current : nextProduct,
-        );
-        setIsUnavailable(false);
-      } catch (error) {
-        const isConfirmedGone =
-          error instanceof CachedFetchError && error.status === 404;
-
-        if (isMountedRef.current && isConfirmedGone) {
-          setIsUnavailable(true);
-        } else if (isMountedRef.current && !background && !hasCachedJson(productUrl)) {
-          // Transient failure (network/5xx) — fall back rather than claiming it's gone.
-          setProduct((current) =>
-            isSameProduct(current, fallbackProduct) ? current : fallbackProduct,
-          );
-        }
-      } finally {
-        if (isMountedRef.current && !background) {
-          setIsLoading(false);
-        }
-        isFetchingRef.current = false;
-      }
+  const { data, isLoading, failure, refresh } = useCachedQuery<ProductApiItem>(
+    productId ? `${API_BASE_URL}/catalog/products/${encodeURIComponent(productId)}` : null,
+    {
+      staleTimeMs: CACHE_STALE.detail,
+      event: "catalog.product.changed",
+      concerns: (payload) => (payload as { product_id?: string } | undefined)?.product_id === productId,
     },
-    [fallbackProduct, productId, productUrl],
   );
+  const product = useMemo(() => (data ? mapProduct(data) : buildFallbackProduct(fallback)), [data, fallback]);
 
-  useEffect(() => {
-    setProduct((previous) =>
-      isSameProduct(previous, fallbackProduct) ? previous : fallbackProduct,
-    );
-  }, [fallbackProduct]);
-
-  useEffect(() => {
-    return subscribeCacheUpdates((url, data) => {
-      if (!productUrl || url !== productUrl) {
-        return;
-      }
-
-      const nextProduct = mapProduct(data as ProductApiItem);
-      setProduct((current) =>
-        isSameProduct(current, nextProduct) ? current : nextProduct,
-      );
-      setIsLoading(false);
-    });
-  }, [productUrl]);
-
-  useEffect(() => {
-    setIsUnavailable(false);
-  }, [productId]);
-
-  useEffect(() => {
-    if (!productId) {
-      setIsLoading(false);
-      return;
-    }
-
-    isMountedRef.current = true;
-
-    void loadProduct();
-
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, [loadProduct, productId]);
-
-  useEffect(() => {
-    if (!productId) {
-      return;
-    }
-
-    return subscribe("catalog.product.changed", (event) => {
-      const payload = event.payload as CatalogProductChangedEvent | undefined;
-      if (!payload?.product_id || payload.product_id !== productId) {
-        return;
-      }
-
-      invalidateCachedUrl(productUrl);
-      void loadProduct({ background: true });
-    });
-  }, [loadProduct, productId, productUrl, subscribe]);
-
-  return { product, isLoading, isUnavailable };
+  return {
+    product,
+    isLoading,
+    failure,
+    refresh,
+    // Only a real "not found" means gone. A dropped connection must not stop a sale.
+    isUnavailable: failure instanceof CachedFetchError && failure.status === 404,
+  };
 }

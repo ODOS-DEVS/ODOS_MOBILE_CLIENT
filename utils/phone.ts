@@ -4,8 +4,9 @@ export function extractPhoneDigits(value: string) {
   return value.replace(/\D/g, "");
 }
 
+/** What a phone field keeps. A number pasted with the country code becomes the local one. */
 export function formatPhoneInput(value: string) {
-  return extractPhoneDigits(value).slice(0, 10);
+  return extractPhoneDigits(value).replace(/^(00)?233(?=\d)0?/, "0").slice(0, 10);
 }
 
 export function normalizeGhanaPhone(value: string): string | null {

@@ -1,228 +1,76 @@
-import { AccountEmptyState } from "@/components/account/AccountUi";
-import VendorOrderDetailView from "@/components/vendor/VendorOrderDetailView";
-import { VendorScreenShell, vendorStyles } from "@/components/vendor/VendorUi";
-import { useToast } from "@/context/ToastContext";
+import { EmptyState, ErrorState } from "@/components/ui";
+import { OrderDetail } from "@/components/vendor/orders/OrderDetail";
+import { SellerScreen, SellerSkeleton } from "@/components/vendor/SellerScreen";
+import { useScreenIsWatched } from "@/hooks/useDeliveryTracking";
 import { useRequireVendor } from "@/hooks/useRequireVendor";
-import { useStoreStore } from "@/stores/storeStore";
-import { VENDOR_ORDER_NEXT_STATUS } from "@/utils/vendorOrderFulfillment";
-import { rV, useResponsive } from "@/styles/responsive";
-import { Redirect, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-const getParam = (value: string | string[] | undefined) =>
-  Array.isArray(value) ? value[0] : value;
-
-type LoadState = "idle" | "loading" | "failed" | "ready";
+import { ApiError } from "@/services/apiClient";
+import { getOdosRidersEnabled } from "@/services/vendorOrdersService";
+import { useVendorOrdersStore } from "@/stores/vendorOrdersStore";
+import { orderPollMs } from "@/utils/deliveryStatus";
+import { vendorOrderIsOpen } from "@/utils/vendorOrderFulfillment";
+import { router, useLocalSearchParams } from "expo-router";
+import React, { useCallback, useEffect, useState } from "react";
 
 export default function VendorOrderDetailScreen() {
-  const insets = useSafeAreaInsets();
-  const { contentMaxWidth } = useResponsive();
-  const { showToast } = useToast();
-  const params = useLocalSearchParams<{ orderId?: string | string[] }>();
-  const orderId = getParam(params.orderId)?.trim() ?? null;
-  const { hasVendorAccess, isCheckingVendorAccess, session } = useRequireVendor();
-  const {
-    acknowledgeOrder,
-    fetchOrder,
-    isUpdatingOrder,
-    notifyOrderDeparture,
-    orders,
-    updateOrderStatus,
-    updatingOrderId,
-    uploadOrderDispatchPhoto,
-  } = useStoreStore();
-  const [loadState, setLoadState] = useState<LoadState>("idle");
-  const [isAttachingPhoto, setIsAttachingPhoto] = useState(false);
+  const params = useLocalSearchParams<{ orderId?: string }>();
+  const orderId = params.orderId?.trim() || null;
+  const { hasVendorAccess, session } = useRequireVendor();
+  const token = session.accessToken;
+  const order = useVendorOrdersStore((state) => (orderId ? state.byId[orderId] : undefined));
+  const refreshOne = useVendorOrdersStore((state) => state.refreshOne);
+  const [error, setError] = useState<unknown>(null);
+  const [ridersOn, setRidersOn] = useState(false);
+  const watched = useScreenIsWatched();
 
-  const order = useMemo(
-    () => (orderId ? orders.find((item) => item.id === orderId) ?? null : null),
-    [orderId, orders],
-  );
-
-  const loadOrder = useCallback(async () => {
-    if (!hasVendorAccess || !orderId) {
-      return;
-    }
-
-    setLoadState("loading");
+  const refresh = useCallback(async () => {
+    if (!orderId || !token) return;
     try {
-      await fetchOrder(session, orderId);
-      setLoadState("ready");
-    } catch (error) {
-      setLoadState("failed");
-      showToast(
-        error instanceof Error ? error.message : "We couldn't load that order.",
-      );
+      await refreshOne(token, orderId);
+      setError(null);
+    } catch (problem) {
+      setError(problem);
     }
-  }, [fetchOrder, hasVendorAccess, orderId, session, showToast]);
+  }, [orderId, refreshOne, token]);
 
   useEffect(() => {
-    void loadOrder();
-  }, [loadOrder]);
+    if (!token) return;
+    getOdosRidersEnabled(token)
+      .then(setRidersOn)
+      // Without an answer the shop can still send orders out itself.
+      .catch(() => undefined);
+  }, [token]);
 
-  const handleAdvance = async () => {
-    if (!order) {
-      return;
-    }
-    const nextStatus = VENDOR_ORDER_NEXT_STATUS[order.status];
-    if (!nextStatus) {
-      return;
-    }
+  useEffect(() => {
+    if (!watched || !hasVendorAccess) return;
+    const first = setTimeout(() => void refresh(), 0);
+    return () => clearTimeout(first);
+  }, [hasVendorAccess, refresh, watched]);
 
-    try {
-      await updateOrderStatus(session, order.id, nextStatus);
-      showToast(`Order moved to ${nextStatus.replace(/_/g, " ")}.`);
-    } catch (error) {
-      showToast(
-        error instanceof Error ? error.message : "We couldn't update that order.",
-      );
-    }
-  };
+  // Live updates arrive by socket; this covers a connection that dropped without saying so.
+  const every = order ? orderPollMs([order.delivery?.status], vendorOrderIsOpen(order.status)) : false;
+  useEffect(() => {
+    if (!every || !watched) return;
+    const timer = setInterval(() => void refresh(), every);
+    return () => clearInterval(timer);
+  }, [every, refresh, watched]);
 
-  const handleCancel = async () => {
-    if (!order) {
-      return;
-    }
+  if (hasVendorAccess && order) return <OrderDetail order={order} ridersOn={ridersOn} onRefresh={refresh} />;
 
-    try {
-      await updateOrderStatus(session, order.id, "cancelled");
-      showToast("Order cancelled.");
-    } catch (error) {
-      showToast(
-        error instanceof Error ? error.message : "We couldn't cancel that order.",
-      );
-    }
-  };
-
-  const handleAcknowledge = async () => {
-    if (!order) {
-      return;
-    }
-
-    try {
-      await acknowledgeOrder(session, order.id);
-      showToast("Order acknowledged. Reminders paused.");
-    } catch (error) {
-      showToast(
-        error instanceof Error ? error.message : "We couldn't acknowledge that order.",
-      );
-    }
-  };
-
-  const handleNotifyDeparture = async () => {
-    if (!order) {
-      return;
-    }
-
-    try {
-      await notifyOrderDeparture(session, order.id);
-      showToast("Customer notified you're on your way.");
-    } catch (error) {
-      showToast(
-        error instanceof Error ? error.message : "We couldn't send that heads-up.",
-      );
-    }
-  };
-
-  const handleAttachDispatchPhoto = async (photoUri: string) => {
-    if (!order) {
-      return;
-    }
-
-    setIsAttachingPhoto(true);
-    try {
-      await uploadOrderDispatchPhoto(session, order.id, photoUri);
-      showToast("Photo attached to this order.");
-    } catch (error) {
-      showToast(
-        error instanceof Error ? error.message : "We couldn't attach that photo.",
-      );
-    } finally {
-      setIsAttachingPhoto(false);
-    }
-  };
-
-  if (isCheckingVendorAccess) {
-    return <VendorScreenShell title="Order detail" loading loadingLabel="Loading order..." />;
-  }
-
-  if (!hasVendorAccess) {
-    return <Redirect href="/(root)/(tabs)/profile" />;
-  }
-
-  if (!orderId) {
-    return (
-      <VendorScreenShell title="Order detail">
-        <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth }]}>
-          <AccountEmptyState
-            icon="alert-circle-outline"
-            title="Order not found"
-            message="This order link is invalid or has expired."
-          />
-        </View>
-      </VendorScreenShell>
-    );
-  }
-
-  if (loadState === "loading" && !order) {
-    return <VendorScreenShell title="Order detail" loading loadingLabel="Loading order..." />;
-  }
-
-  if (loadState === "failed" && !order) {
-    return (
-      <VendorScreenShell title="Order detail">
-        <View
-          style={[
-            vendorStyles.contentWrap,
-            {
-              maxWidth: contentMaxWidth,
-              paddingBottom: insets.bottom + rV(24),
-            },
-          ]}
-        >
-          <AccountEmptyState
-            icon="cloud-offline-outline"
-            title="Couldn't load order"
-            message="Check your connection and try again."
-            actionLabel="Retry"
-            onAction={() => void loadOrder()}
-          />
-        </View>
-      </VendorScreenShell>
-    );
-  }
-
-  if (!order) {
-    return <VendorScreenShell title="Order detail" loading loadingLabel="Loading order..." />;
-  }
-
-  const isUpdating = isUpdatingOrder && updatingOrderId === order.id;
-
+  const missing = !orderId || (error instanceof ApiError && [404, 422].includes(error.status));
   return (
-    <VendorScreenShell title={order.orderNumber}>
-      <View
-        style={[
-          vendorStyles.contentWrap,
-          {
-            maxWidth: contentMaxWidth,
-            paddingBottom: insets.bottom + rV(24),
-            flex: 1,
-          },
-        ]}
-      >
-        <VendorOrderDetailView
-          order={order}
-          isUpdating={isUpdating}
-          isAttachingPhoto={isAttachingPhoto}
-          onAdvance={() => void handleAdvance()}
-          onCancel={() => void handleCancel()}
-          onAcknowledge={() => void handleAcknowledge()}
-          onNotifyDeparture={() => void handleNotifyDeparture()}
-          onAttachDispatchPhoto={(photoUri) => void handleAttachDispatchPhoto(photoUri)}
+    <SellerScreen title="Order">
+      {missing ? (
+        <EmptyState
+          icon="package-x"
+          title="Order not found"
+          message="This order isn’t in your shop. It may belong to another seller."
+          action={{ label: "See your orders", onPress: () => router.replace("/vendor/orders") }}
         />
-      </View>
-    </VendorScreenShell>
+      ) : error ? (
+        <ErrorState error={error} title="We couldn’t load this order" onRetry={() => void refresh()} />
+      ) : (
+        <SellerSkeleton />
+      )}
+    </SellerScreen>
   );
 }

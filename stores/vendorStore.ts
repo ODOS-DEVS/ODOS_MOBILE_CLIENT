@@ -1,17 +1,15 @@
 import { create } from "zustand";
 
 import {
-  fetchMyVendorApplication,
   fetchVendorDashboard,
   fetchVendorProfile,
   normalizeVendorDashboardStats,
-  submitVendorApplication,
 } from "@/services/vendorService";
+import { getMyApplication, sendApplication } from "@/services/sellerApplicationService";
 import {
   canAccessVendorDashboard,
   normalizeVendorStatus,
   type VendorApplication,
-  type VendorApplicationInput,
   type VendorDashboardStats,
   type VendorProfile,
   type VendorSessionContext,
@@ -39,7 +37,7 @@ type VendorStoreState = {
   setRealtimeVendorDashboard: (stats: VendorDashboardStats) => void;
   submitVendorApplication: (
     session: VendorSessionContext,
-    input: VendorApplicationInput,
+    form: FormData,
   ) => Promise<VendorApplication>;
   clearVendorState: () => void;
 };
@@ -111,7 +109,7 @@ export const useVendorStore = create<VendorStoreState>((set, get) => ({
 
     try {
       const [vendorApplication, vendorProfile] = await Promise.all([
-        fetchMyVendorApplication(session),
+        getMyApplication(session.accessToken),
         fetchVendorProfile(session),
       ]);
       const vendorStatus = resolveStatus(session, vendorApplication, vendorProfile);
@@ -157,7 +155,7 @@ export const useVendorStore = create<VendorStoreState>((set, get) => ({
       set({ error: null });
     }
     try {
-      const vendorApplication = await fetchMyVendorApplication(session);
+      const vendorApplication = await getMyApplication(session.accessToken);
       const vendorStatus = resolveStatus(
         session,
         vendorApplication,
@@ -244,10 +242,10 @@ export const useVendorStore = create<VendorStoreState>((set, get) => ({
     }));
   },
 
-  submitVendorApplication: async (session, input) => {
+  submitVendorApplication: async (session, form) => {
     set({ isSubmitting: true, error: null });
     try {
-      const vendorApplication = await submitVendorApplication(session, input);
+      const vendorApplication = await sendApplication(session.accessToken, form);
       set({
         vendorApplication,
         vendorProfile: null,

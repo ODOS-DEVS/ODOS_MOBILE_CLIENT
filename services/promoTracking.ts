@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '@/constants/auth';
 import { generateSessionId } from '@/utils/session';
 import { getAuthToken } from '@/utils/auth';
 
@@ -22,8 +23,6 @@ let eventQueue: PromoAnalyticsEvent[] = [];
 let flushTimeout: ReturnType<typeof setTimeout> | null = null;
 const sessionId = generateSessionId();
 let isEnabled = true;
-
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
 export async function configurePromoTracking(config: {
   enabled: boolean;

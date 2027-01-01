@@ -1,63 +1,25 @@
-import VendorProductsList from "@/components/vendor/VendorProductsList";
-import { VendorScreenShell } from "@/components/vendor/VendorUi";
-import Fonts from "@/constants/Fonts";
-import { useTheme } from "@/context/ThemeContext";
-import { useRequireVendor } from "@/hooks/useRequireVendor";
-import { rMS, rV } from "@/styles/responsive";
-import { router } from "expo-router";
-import React from "react";
-import { Text, TouchableOpacity } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { IconButton } from "@/components/ui";
+import { ProductsList } from "@/components/vendor/catalogue/ProductsList";
+import { SellerScreen } from "@/components/vendor/SellerScreen";
+import { router, useLocalSearchParams } from "expo-router";
+import React, { useEffect, useRef } from "react";
 
 export default function VendorProductsScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
-  const { hasVendorAccess, isCheckingVendorAccess } = useRequireVendor();
-
-  const addButton = (
-    <TouchableOpacity
-      onPress={() => router.push("/vendor/products/new" as any)}
-      activeOpacity={0.82}
-    >
-      <Text
-        style={{
-          color: colors.primary,
-          fontFamily: Fonts.titleBold,
-          fontSize: rMS(13),
-        }}
-      >
-        Add
-      </Text>
-    </TouchableOpacity>
-  );
-
-  if (isCheckingVendorAccess) {
-    return (
-      <VendorScreenShell
-        title="My Products"
-        rightNode={addButton}
-        loading
-        loadingLabel="Loading vendor products..."
-      />
-    );
-  }
-
-  if (!hasVendorAccess) {
-    return (
-      <VendorScreenShell
-        title="My Products"
-        rightNode={addButton}
-        loading
-        loadingLabel="Checking seller access..."
-      />
-    );
-  }
-
+  const { highlightId } = useLocalSearchParams<{ highlightId?: string }>();
+  const opened = useRef(false);
+  // A notice about one product opens it, with the list behind it for Back.
+  useEffect(() => {
+    if (!highlightId || opened.current) return;
+    opened.current = true;
+    router.push({ pathname: "/vendor/products/new", params: { productId: highlightId } } as never);
+  }, [highlightId]);
   return (
-    <VendorScreenShell title="My Products" rightNode={addButton}>
-      <VendorProductsList
-        contentPaddingBottom={insets.bottom + rV(28)}
-      />
-    </VendorScreenShell>
+    <SellerScreen
+      title="Products"
+      requires="products"
+      actions={<IconButton icon="plus" variant="accent" label="Add product" onPress={() => router.push("/vendor/products/new" as never)} />}
+    >
+      <ProductsList />
+    </SellerScreen>
   );
 }

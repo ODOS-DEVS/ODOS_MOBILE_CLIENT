@@ -1,223 +1,219 @@
-import {
-  FaqSearchBar,
-  FaqStillNeedHelp,
-  HelpCategoryChips,
-  filterFaqItems,
-} from "@/components/help/FaqUi";
-import {
-  GuideCard,
-  GuideEmptyState,
-  GuideFaqResult,
-  GuideProgressHero,
-  GuideSectionHeader,
-  GuideVideoFilterToggle,
-} from "@/components/help/GuideUi";
-import ProfileHeader from "@/components/profile/ProfileHeader";
-import { useAccountStyles } from "@/components/profile/ProfileHubUi";
-import { FAQ_ITEMS } from "@/constants/faqContent";
-import {
-  GUIDE_CATEGORIES,
-  RESOURCE_GUIDES,
-  STARTER_GUIDES,
-  buildGuideCounts,
-  filterGuides,
-  groupGuidesByCategory,
-  type GuideCategory,
-} from "@/constants/resourceGuides";
-import { rV } from "@/styles/responsive";
+import { GuideRow, openGuide } from "@/components/help/guides/GuideRow";
+import { topicIcon } from "@/components/help/resources/look";
+import { ResourceRow, ResourceRowsLoading } from "@/components/help/resources/ResourceRow";
+import { SuggestionForm } from "@/components/help/resources/SuggestionForm";
+import SearchField from "@/components/search/SearchField";
+import { Button, Chip, ChipRow, EmptyState, ListRow, Notice, RowGroup, ScreenHeader, SectionHeader, ShowMoreButton } from "@/components/ui";
+import { RESOURCE_GUIDES, STARTER_GUIDES } from "@/constants/resourceGuides";
+import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
 import { useGuideVideos } from "@/hooks/useGuideVideos";
+import { useResourceLibrary, type Library } from "@/hooks/useResources";
+import { useResponsive } from "@/styles/responsive";
+import type { ResourceKind } from "@/types/resources";
 import { useGuideProgress } from "@/utils/guideProgress";
-import { Ionicons } from "@expo/vector-icons";
+import { goBackOr } from "@/utils/navigation";
+import { INTERESTS, KIND_COPY, matchesInterest, publishedLabel, type InterestKey } from "@/utils/resources/format";
+import { buildTopicIndex, pickStartHere, pickWhatsNew } from "@/utils/resources/hub";
 import { router, type Href } from "expo-router";
 import React, { useMemo, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-/** FAQ hits are a supporting answer here, not the main event — keep them few. */
-const MAX_FAQ_MATCHES = 4;
+/** Rows of the full list before "Show more". */
+const FIRST = 8;
 
-const CATEGORY_ICONS = GUIDE_CATEGORIES.reduce(
-  (map, entry) => {
-    map[entry.key] = entry.icon;
-    return map;
-  },
-  {} as Record<string, keyof typeof Ionicons.glyphMap>,
-);
-
-function openGuide(slug: string) {
-  router.push(`/(root)/screens/resources/${slug}` as Href);
-}
+const browse = (query: string) => router.push(`/(root)/screens/resources/browse?${query}` as Href);
 
 export default function ResourcesScreen() {
-  const accountStyles = useAccountStyles();
-  const { isRead, readCount } = useGuideProgress();
-  const { slugsWithVideo } = useGuideVideos();
-  const [selectedCategory, setSelectedCategory] = useState<GuideCategory | "All">("All");
-  const [query, setQuery] = useState("");
-  const [videosOnly, setVideosOnly] = useState(false);
-
-  const trimmedQuery = query.trim();
-  const isSearching = trimmedQuery.length > 0;
-  const isBrowsingAll = selectedCategory === "All" && !isSearching && !videosOnly;
-
-  const counts = useMemo(() => buildGuideCounts(RESOURCE_GUIDES), []);
-
-  const filtered = useMemo(() => {
-    const matches = filterGuides(RESOURCE_GUIDES, selectedCategory, query);
-    return videosOnly ? matches.filter((guide) => slugsWithVideo.has(guide.slug)) : matches;
-  }, [query, selectedCategory, slugsWithVideo, videosOnly]);
-
-  const grouped = useMemo(
-    () => (isBrowsingAll ? groupGuidesByCategory(filtered) : null),
-    [filtered, isBrowsingAll],
-  );
-
-  // Searching the guides alone would strand anyone whose question has a
-  // one-line answer on the FAQ screen, so both are searched from this one box.
-  const faqMatches = useMemo(
-    () => (isSearching ? filterFaqItems(FAQ_ITEMS, "All", query).slice(0, MAX_FAQ_MATCHES) : []),
-    [isSearching, query],
-  );
-
-  // Point people at the next thing worth reading: finish the starter path
-  // first, then whatever else is still unread.
-  const resumeGuide = useMemo(() => {
-    const nextStarter = STARTER_GUIDES.find((guide) => !isRead(guide.slug));
-    return nextStarter ?? RESOURCE_GUIDES.find((guide) => !isRead(guide.slug)) ?? null;
-  }, [isRead]);
-
-  const clearSearch = () => {
-    setQuery("");
-    setSelectedCategory("All");
-    setVideosOnly(false);
-  };
-
-  const hasResults = filtered.length > 0 || faqMatches.length > 0;
+  const { colors } = useTheme();
+  const { user } = useAuth();
+  const { horizontalPadding } = useResponsive();
+  const insets = useSafeAreaInsets();
+  const { data, error, isLoading, reload } = useResourceLibrary();
+  const [interest, setInterest] = useState<InterestKey>("all");
+  const [pulled, setPulled] = useState(false);
+  const published = Boolean(data?.items.length);
 
   return (
-    <View style={accountStyles.screen}>
-      <ProfileHeader title="Resources" />
-
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={accountStyles.content}>
-        <GuideProgressHero
-          total={RESOURCE_GUIDES.length}
-          readCount={readCount}
-          onResume={resumeGuide ? () => openGuide(resumeGuide.slug) : undefined}
-          resumeLabel={
-            resumeGuide
-              ? readCount === 0
-                ? `Start with “${resumeGuide.title}”`
-                : `Continue: ${resumeGuide.title}`
-              : undefined
-          }
-        />
-
-        <View style={{ marginTop: rV(14), gap: rV(12) }}>
-          <FaqSearchBar
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search guides, e.g. refund, momo, tracking…"
+    <View style={[styles.page, { backgroundColor: colors.background }]}>
+      <ScreenHeader title="Guides" onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" as Href })} />
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={pulled}
+            tintColor={colors.muted}
+            onRefresh={() => {
+              setPulled(true);
+              void reload().finally(() => setPulled(false));
+            }}
           />
-          <HelpCategoryChips
-            categories={GUIDE_CATEGORIES}
-            activeKey={selectedCategory}
-            onChange={setSelectedCategory}
-            counts={counts}
-          />
-          {slugsWithVideo.size > 0 ? (
-            <GuideVideoFilterToggle
-              active={videosOnly}
-              count={slugsWithVideo.size}
-              onToggle={() => setVideosOnly((current) => !current)}
+        }
+      >
+        <View style={{ paddingHorizontal: horizontalPadding }}>
+          <SearchField embedded placeholder="Search guides and answers" onPress={() => browse("focus=1")} />
+        </View>
+        {published ? (
+          <ChipRow inset={horizontalPadding} style={styles.interests}>
+            {INTERESTS.map((entry) => (
+              <Chip key={entry.key} label={entry.label} selected={interest === entry.key} onPress={() => setInterest(entry.key)} />
+            ))}
+          </ChipRow>
+        ) : null}
+
+        <View style={[styles.sections, { paddingHorizontal: horizontalPadding }]}>
+          {user ? (
+            <RowGroup>
+              <ListRow icon="bookmark" title="Saved and history" onPress={() => router.push("/(root)/screens/resources/saved" as Href)} />
+            </RowGroup>
+          ) : null}
+          {error && !isLoading ? (
+            <Notice
+              tone="warning"
+              message={data ? "We couldn't refresh, so this may be out of date." : "We couldn't load the latest guides. The ones that come with the app are below."}
+              action={<Button size="sm" variant="outline" label="Try again" onPress={() => void reload()} style={styles.start} />}
             />
           ) : null}
+          {data && published ? (
+            <Published key={interest} library={data} interest={interest} />
+          ) : isLoading ? (
+            <ResourceRowsLoading rows={4} />
+          ) : null}
+          <OnThisPhone lead={!published && !isLoading} />
+          <SuggestionForm />
         </View>
-
-        {isBrowsingAll && STARTER_GUIDES.length > 0 ? (
-          <View>
-            <GuideSectionHeader title="New to ODOS? Read these first" icon="sparkles-outline" />
-            <View style={{ gap: rV(10) }}>
-              {STARTER_GUIDES.map((guide, index) => (
-                <GuideCard
-                  key={guide.slug}
-                  guide={guide}
-                  isRead={isRead(guide.slug)}
-                  hasVideo={slugsWithVideo.has(guide.slug)}
-                  stepIndex={index + 1}
-                  onPress={() => openGuide(guide.slug)}
-                />
-              ))}
-            </View>
-          </View>
-        ) : null}
-
-        {!hasResults ? (
-          <GuideEmptyState query={trimmedQuery} onClear={clearSearch} />
-        ) : grouped ? (
-          grouped.map((section) => (
-            <View key={section.category}>
-              <GuideSectionHeader
-                title={section.category}
-                icon={CATEGORY_ICONS[section.category] ?? "folder-outline"}
-              />
-              <View style={{ gap: rV(10) }}>
-                {section.items.map((guide) => (
-                  <GuideCard
-                    key={guide.slug}
-                    guide={guide}
-                    isRead={isRead(guide.slug)}
-                    hasVideo={slugsWithVideo.has(guide.slug)}
-                    onPress={() => openGuide(guide.slug)}
-                  />
-                ))}
-              </View>
-            </View>
-          ))
-        ) : (
-          <View>
-            {filtered.length > 0 ? (
-              <>
-                <GuideSectionHeader
-                  title={`${filtered.length} ${filtered.length === 1 ? "guide" : "guides"}`}
-                  icon="book-outline"
-                />
-                <View style={{ gap: rV(10) }}>
-                  {filtered.map((guide) => (
-                    <GuideCard
-                      key={guide.slug}
-                      guide={guide}
-                      isRead={isRead(guide.slug)}
-                      hasVideo={slugsWithVideo.has(guide.slug)}
-                      onPress={() => openGuide(guide.slug)}
-                    />
-                  ))}
-                </View>
-              </>
-            ) : null}
-          </View>
-        )}
-
-        {faqMatches.length > 0 ? (
-          <View>
-            <GuideSectionHeader title="Quick answers" icon="help-circle-outline" />
-            <View style={{ gap: rV(10) }}>
-              {faqMatches.map((item) => (
-                <GuideFaqResult
-                  key={item.id}
-                  item={item}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/(root)/screens/profileScreens/helpAndSupport/FAQ",
-                      params: { q: item.title },
-                    } as never)
-                  }
-                />
-              ))}
-            </View>
-          </View>
-        ) : null}
-
-        <FaqStillNeedHelp />
       </ScrollView>
     </View>
   );
 }
+
+/** What the ODOS team has published, for one kind of reader. */
+function Published({ library, interest }: { library: Library; interest: InterestKey }) {
+  const { home, items } = library;
+  const [kind, setKind] = useState<ResourceKind | null>(null);
+  const [showAll, setShowAll] = useState(false);
+
+  const start = useMemo(() => pickStartHere(home.sections, interest), [home, interest]);
+  const topics = useMemo(() => buildTopicIndex(home.categories, items, interest), [home, items, interest]);
+  const news = useMemo(
+    () =>
+      pickWhatsNew(
+        items,
+        home.sections,
+        interest,
+        start.map((resource) => resource.id),
+        3,
+      ),
+    [home, interest, items, start],
+  );
+  const all = useMemo(() => items.filter((resource) => matchesInterest(resource, interest)), [items, interest]);
+  const kinds = useMemo(() => home.kinds.filter((entry) => all.some((resource) => resource.kind === entry.kind)), [all, home.kinds]);
+  const chosen = kind ? all.filter((resource) => resource.kind === kind) : all;
+  const shown = showAll ? chosen : chosen.slice(0, FIRST);
+  const audience = interest === "all" ? "" : `&audience=${interest}`;
+
+  if (!all.length) {
+    return <EmptyState compact icon="book-open" title="Nothing here yet" message="There are no guides for this group yet. Try Everything." />;
+  }
+
+  return (
+    <>
+      {start.length ? (
+        <View>
+          <SectionHeader title="Start here" description="The guides most people read first." style={styles.header} />
+          {start.map((resource) => (
+            <ResourceRow key={resource.id} resource={resource} showSummary />
+          ))}
+        </View>
+      ) : null}
+
+      {topics.length ? (
+        <View>
+          <SectionHeader title="Browse by topic" />
+          <RowGroup>
+            {topics.map(({ category, total }, index) => (
+              <ListRow
+                key={category.id}
+                icon={topicIcon(category.icon)}
+                title={category.title}
+                description={category.description ?? undefined}
+                value={String(total)}
+                divider={index < topics.length - 1}
+                accessibilityLabel={`${category.title}, ${total} ${total === 1 ? "guide" : "guides"}`}
+                onPress={() => browse(`category=${encodeURIComponent(category.slug)}${audience}`)}
+              />
+            ))}
+          </RowGroup>
+        </View>
+      ) : null}
+
+      {news.length ? (
+        <View>
+          <SectionHeader title="What's new" onAction={() => browse(`sort=newest${audience}`)} style={styles.header} />
+          {news.map((resource) => (
+            <ResourceRow
+              key={resource.id}
+              resource={resource}
+              date={publishedLabel(resource.publishedAt ?? resource.updatedAt)}
+            />
+          ))}
+        </View>
+      ) : null}
+
+      <View>
+        <SectionHeader title="All guides" style={styles.header} />
+        {kinds.length > 1 ? (
+          <View style={styles.kinds}>
+            <Chip label="All formats" selected={!kind} onPress={() => setKind(null)} />
+            {kinds.map((entry) => (
+              <Chip key={entry.kind} label={KIND_COPY[entry.kind].plural} selected={kind === entry.kind} onPress={() => setKind(entry.kind)} />
+            ))}
+          </View>
+        ) : null}
+        {shown.map((resource) => (
+          <ResourceRow key={resource.id} resource={resource} />
+        ))}
+        {shown.length < chosen.length ? <ShowMoreButton remainingCount={chosen.length - shown.length} onPress={() => setShowAll(true)} /> : null}
+      </View>
+    </>
+  );
+}
+
+/** The walkthroughs that come with the app. They open without a connection. */
+function OnThisPhone({ lead }: { lead: boolean }) {
+  const { isRead } = useGuideProgress();
+  const { slugsWithVideo } = useGuideVideos();
+  const [open, setOpen] = useState(false);
+  const read = RESOURCE_GUIDES.filter((guide) => isRead(guide.slug)).length;
+  const next = STARTER_GUIDES.find((guide) => !isRead(guide.slug)) ?? RESOURCE_GUIDES.find((guide) => !isRead(guide.slug));
+  const ordered = [...STARTER_GUIDES, ...RESOURCE_GUIDES.filter((guide) => !STARTER_GUIDES.includes(guide))];
+  const shown = open || lead ? ordered : STARTER_GUIDES;
+  return (
+    <View>
+      <SectionHeader
+        title="Step by step in the app"
+        description={`Each step has a button that opens the right screen. ${read ? `You've read ${read} of ${RESOURCE_GUIDES.length}.` : "They work without internet too."}`}
+        style={styles.header}
+      />
+      {read > 0 && next ? (
+        <Button full variant="outline" label={`Continue: ${next.title}`} onPress={() => openGuide(next.slug)} style={styles.next} />
+      ) : null}
+      {shown.map((guide) => (
+        <GuideRow key={guide.slug} guide={guide} isRead={isRead(guide.slug)} hasVideo={slugsWithVideo.has(guide.slug)} />
+      ))}
+      {shown.length < ordered.length ? <ShowMoreButton remainingCount={ordered.length - shown.length} onPress={() => setOpen(true)} /> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1 },
+  interests: { marginTop: 10 },
+  sections: { gap: 26, paddingTop: 16 },
+  header: { marginBottom: 4 },
+  kinds: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingVertical: 10 },
+  start: { alignSelf: "flex-start" },
+  next: { marginTop: 6, marginBottom: 10 },
+});

@@ -1,0 +1,59 @@
+import { Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
+import { codeDigits, spokenCode } from "@/utils/deliveryStatus";
+import React from "react";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+
+/**
+ * A 4-digit handover code, large enough to read out across a counter or a doorstep.
+ *
+ * Each digit has its own tile so "4719" can't be misread as "47 19". Screen readers get the
+ * digits one at a time ("Drop-off code: 4, 7, 1, 9") instead of "four thousand seven hundred…".
+ */
+export function HandoverCode({
+  label,
+  code,
+  instruction,
+  now = false,
+  children,
+  style,
+}: {
+  /** "Your code", "Pickup code". */
+  label: string;
+  code: string | null | undefined;
+  /** The one line telling the holder when to give it. */
+  instruction: string;
+  /** This is the moment to use it, so it stands out from the page. */
+  now?: boolean;
+  /** More about the code, such as the tries left at it. */
+  children?: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { colors } = useTheme();
+  const digits = codeDigits(code);
+  if (!digits) return null;
+  return (
+    <View style={[styles.box, { backgroundColor: now ? colors.accentSoft : colors.surfaceMuted }, style]}>
+      <Txt variant="label">{label}</Txt>
+      <View style={styles.digits} accessible accessibilityRole="text" accessibilityLabel={spokenCode(label, code)}>
+        {digits.map((digit, index) => (
+          <View key={index} style={[styles.digit, { backgroundColor: colors.background }]}>
+            <Txt variant="display" tabular maxFontSizeMultiplier={1.2} style={styles.number}>
+              {digit}
+            </Txt>
+          </View>
+        ))}
+      </View>
+      <Txt variant="small">{instruction}</Txt>
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  box: { borderRadius: radius.md, borderCurve: "continuous", padding: 12, gap: 10 },
+  digits: { flexDirection: "row", gap: 8, maxWidth: 280 },
+  digit: { flex: 1, minHeight: 52, alignItems: "center", justifyContent: "center", borderRadius: radius.md, borderCurve: "continuous" },
+  number: { letterSpacing: 0 },
+});

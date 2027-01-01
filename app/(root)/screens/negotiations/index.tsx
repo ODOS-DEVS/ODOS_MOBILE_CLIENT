@@ -1,221 +1,170 @@
-import CommerceImage from "@/components/media/CommerceImage";
-import ProfileHeader from "@/components/profile/ProfileHeader";
+import { openNegotiation } from "@/components/negotiation/MakeOfferSheet";
+import { SignInState } from "@/components/orders/SignInState";
+import { Chip, ChipRow, EmptyState, ErrorState, formatMoney, formatPrice, Media, Press, RowSkeleton, ScreenHeader, Segmented, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
+import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
-import { listNegotiations, type Negotiation, type NegotiationActor } from "@/services/negotiationService";
-import { rV, useResponsive } from "@/styles/responsive";
-import { router } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  Text,
-  View,
-} from "react-native";
+import { countNegotiations, listNegotiations, type Negotiation, type NegotiationActor, type NegotiationFilter } from "@/services/negotiationService";
+import { useResponsive } from "@/styles/responsive";
+import { NEGOTIATION_FILTERS, negotiationSummary } from "@/utils/negotiationWords";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import React, { useCallback, useState } from "react";
+import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const money = (value?: number | null) =>
-  value == null ? "—" : `GH₵${value.toLocaleString()}`;
+type Counts = Record<NegotiationFilter, number>;
+/** Rows with what they were asked for, so a late answer never shows under the wrong heading. */
+type Page = { key: string; rows: Negotiation[]; error: unknown };
 
-const STATUS_LABEL: Record<Negotiation["status"], string> = {
-  open: "In progress",
-  agreed: "Price agreed",
-  completed: "Bought",
-  rejected: "Declined",
-  withdrawn: "Withdrawn",
-  expired: "Expired",
-};
-
-/**
- * Every negotiation this account is part of, as shopper and as seller.
- *
- * One screen rather than two: a vendor is usually also a shopper, and the role toggle is
- * cheaper than making them find a second list in a different part of the app. The API scopes
- * each side to the caller, so neither tab can show anyone else's haggling.
- */
+/** Every price being talked about, as a shopper and as a seller. */
 export default function NegotiationsScreen() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const { horizontalPadding } = useResponsive();
+  const { user, accessToken, isHydrating } = useAuth();
+  const params = useLocalSearchParams<{ role?: string }>();
+  const sells = user?.role === "vendor" || params.role === "vendor";
+  const [role, setRole] = useState<NegotiationActor>(params.role === "vendor" ? "vendor" : "customer");
+  const [filter, setFilter] = useState<NegotiationFilter>("all");
+  const [page, setPage] = useState<Page | null>(null);
+  const [counts, setCounts] = useState<Counts | null>(null);
+  const [isPulling, setIsPulling] = useState(false);
+  const signedIn = Boolean(user);
+  const key = `${role}:${filter}`;
 
-  const [role, setRole] = useState<NegotiationActor>("customer");
-  const [rows, setRows] = useState<Negotiation[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  // Nothing is set before the first await. The React compiler rejects a synchronous setState
-  // inside an effect body, and the spinners are owned by the handlers that start the work:
-  // `isLoading` begins true, the role switch sets it again, and pull-to-refresh sets its own.
-  const load = useCallback(async (nextRole: NegotiationActor) => {
-    try {
-      const next = await listNegotiations(nextRole);
-      setRows(next);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "We couldn't load your negotiations.");
-      setRows([]);
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load(role);
-  }, [role, load]);
-
-  const renderRow = ({ item }: { item: Negotiation }) => {
-    const latest = item.agreement?.agreedUnitPrice ?? item.latestOffer?.unitPrice ?? null;
-    const needsMe = item.awaiting === role;
-
-    return (
-      <Pressable
-        onPress={() =>
-          router.push({
-            pathname: "/(root)/screens/negotiations/[id]" as any,
-            params: { id: item.id },
-          })
-        }
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: rV(12),
-          padding: rV(12),
-          marginBottom: rV(10),
-          borderRadius: rV(16),
-          borderWidth: 1,
-          borderColor: needsMe ? colors.primary : colors.border,
-          backgroundColor: colors.card,
-        }}
-      >
-        <CommerceImage
-          source={item.productImageUrl ? { uri: item.productImageUrl } : undefined}
-          style={{ width: rV(54), height: rV(54), borderRadius: rV(12) }}
-          contentFit="cover"
-          placeholderColor={colors.imagePlaceholder}
-          trackingId={`negotiation-${item.id}`}
-        />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={{ color: colors.text, fontWeight: "600", fontSize: rV(14) }}>
-            {item.productTitle}
-          </Text>
-          <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: rV(11), marginTop: 2 }}>
-            {role === "vendor" ? (item.customerName ?? "Shopper") : (item.storeName ?? "Seller")} ·{" "}
-            {item.reference}
-          </Text>
-          <Text
-            numberOfLines={1}
-            style={{
-              color: needsMe ? colors.primary : colors.textMuted,
-              fontSize: rV(11),
-              marginTop: 4,
-              fontWeight: needsMe ? "600" : "400",
-            }}
-          >
-            {needsMe ? "Your reply is needed" : STATUS_LABEL[item.status]}
-          </Text>
-        </View>
-        <View style={{ alignItems: "flex-end" }}>
-          <Text style={{ color: colors.text, fontWeight: "700", fontSize: rV(14) }}>
-            {money(latest)}
-          </Text>
-          <Text
-            style={{
-              color: colors.textMuted,
-              fontSize: rV(11),
-              textDecorationLine: "line-through",
-            }}
-          >
-            {money(item.listedUnitPrice)}
-          </Text>
-        </View>
-      </Pressable>
+  const load = useCallback(async () => {
+    if (!signedIn) return;
+    const [rows, totals] = await Promise.allSettled([listNegotiations(role, accessToken, filter), countNegotiations(role, accessToken)]);
+    setPage((held) =>
+      rows.status === "fulfilled" ? { key, rows: rows.value, error: null } : { key, rows: held?.key === key ? held.rows : [], error: rows.reason },
     );
+    if (totals.status === "fulfilled") setCounts(totals.value);
+  }, [accessToken, filter, key, role, signedIn]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  const current = page?.key === key ? page : null;
+  const changeRole = (next: NegotiationActor) => {
+    setRole(next);
+    setFilter("all");
+    setCounts(null);
   };
 
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.screen }}>
-      <ProfileHeader title="Negotiations" fallbackHref="/(root)/(tabs)/profile" />
-
-      <View
-        style={{
-          flexDirection: "row",
-          gap: rV(8),
-          paddingHorizontal: horizontalPadding,
-          paddingVertical: rV(10),
-        }}
-      >
-        {(["customer", "vendor"] as const).map((option) => {
-          const active = role === option;
-          return (
-            <Pressable
-              key={option}
-              onPress={() => {
-                if (role === option) return;
-                setIsLoading(true);
-                setRole(option);
-              }}
-              style={{
-                paddingHorizontal: rV(16),
-                paddingVertical: rV(8),
-                borderRadius: 999,
-                borderWidth: 1,
-                borderColor: active ? colors.text : colors.border,
-                backgroundColor: active ? colors.text : "transparent",
-              }}
-            >
-              <Text
-                style={{
-                  color: active ? colors.screen : colors.textMuted,
-                  fontSize: rV(12),
-                  fontWeight: "600",
-                }}
-              >
-                {option === "customer" ? "My offers" : "Offers to me"}
-              </Text>
-            </Pressable>
-          );
-        })}
+  if (!isHydrating && !user) {
+    return (
+      <View style={[styles.screen, { backgroundColor: colors.background }]}>
+        <ScreenHeader title="Offers" />
+        <SignInState icon="handshake" title="Log in to see your offers" message="Offers you make and the sellers' answers are kept with your account." />
       </View>
+    );
+  }
 
-      {isLoading ? (
-        <ActivityIndicator style={{ marginTop: rV(40) }} color={colors.primary} />
-      ) : (
-        <FlatList
-          data={rows}
-          keyExtractor={(item) => item.id}
-          renderItem={renderRow}
-          contentContainerStyle={{
-            paddingHorizontal: horizontalPadding,
-            paddingBottom: rV(32),
-          }}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={() => {
-                setIsRefreshing(true);
-                void load(role);
-              }}
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <ScreenHeader title="Offers" />
+      {sells ? (
+        <View style={[styles.role, { paddingHorizontal: horizontalPadding }]}>
+          <Segmented
+            value={role}
+            onChange={changeRole}
+            options={[
+              { value: "customer", label: "Buying" },
+              { value: "vendor", label: "Selling" },
+            ]}
+          />
+        </View>
+      ) : null}
+      <ChipRow inset={horizontalPadding}>
+        {NEGOTIATION_FILTERS.map(({ id, label }) => (
+          <Chip key={id} label={label} selected={filter === id} count={counts?.[id] || undefined} onPress={() => setFilter(id)} />
+        ))}
+      </ChipRow>
+      <FlatList
+        data={current?.rows ?? []}
+        keyExtractor={(row) => row.id}
+        contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 90 }]}
+        refreshControl={
+          <RefreshControl
+            refreshing={isPulling}
+            onRefresh={() => {
+              setIsPulling(true);
+              void load().finally(() => setIsPulling(false));
+            }}
+            tintColor={colors.muted}
+          />
+        }
+        renderItem={({ item }) => <OfferRow row={item} viewer={role} />}
+        ListEmptyComponent={
+          !current ? (
+            <View accessibilityLabel="Loading offers" style={styles.loading}>
+              <RowSkeleton />
+              <RowSkeleton />
+              <RowSkeleton />
+            </View>
+          ) : current.error ? (
+            <ErrorState title="We couldn't load your offers" error={current.error} onRetry={() => void load()} />
+          ) : filter !== "all" ? (
+            <EmptyState compact icon="handshake" title="Nothing here" action={{ label: "Show all", onPress: () => setFilter("all") }} />
+          ) : (
+            <EmptyState
+              icon="handshake"
+              title="No offers yet"
+              message={
+                role === "customer"
+                  ? "Some sellers let you name your price. Look for “Make an offer” on a product."
+                  : "When a shopper names a price for one of your products, it lands here."
+              }
+              action={role === "customer" ? { label: "Browse products", onPress: () => router.push("/(root)/screens/products") } : undefined}
             />
-          }
-          ListEmptyComponent={
-            <Text
-              style={{
-                color: colors.textMuted,
-                textAlign: "center",
-                marginTop: rV(40),
-                fontSize: rV(13),
-                paddingHorizontal: rV(24),
-              }}
-            >
-              {error ??
-                (role === "customer"
-                  ? "No offers yet. Find a product marked “Price negotiable” and make the seller an offer."
-                  : "No one has made you an offer yet.")}
-            </Text>
-          }
-        />
-      )}
+          )
+        }
+      />
     </View>
   );
 }
+
+/** The product, the last price said about it, and whose turn it is. */
+function OfferRow({ row, viewer }: { row: Negotiation; viewer: NegotiationActor }) {
+  const price = row.agreement?.agreedUnitPrice ?? row.latestOffer?.unitPrice ?? null;
+  const myMove = row.status === "open" && row.awaiting === viewer;
+  const summary = negotiationSummary(row, viewer);
+  const who = viewer === "vendor" ? (row.customerName ?? "Shopper") : (row.storeName ?? "Seller");
+  const agreed = row.status === "agreed";
+  const quiet = !agreed && row.status !== "open";
+  return (
+    <Press sink={0.98} onPress={() => openNegotiation(row.id)} accessibilityLabel={`${row.productTitle}, ${who}, ${summary}${price ? `, ${formatMoney(price)}` : ""}`} style={styles.row}>
+      <Media source={row.productImageUrl} name={row.productTitle} width={64} style={[styles.photo, quiet ? styles.quiet : null]} />
+      <View style={styles.words}>
+        <Txt variant="label" numberOfLines={2}>
+          {row.productTitle}
+        </Txt>
+        <Txt variant="small" color="muted" numberOfLines={2}>
+          {who}
+        </Txt>
+        <Txt variant="caption" weight="medium" color={myMove || agreed ? "accentInk" : "muted"} numberOfLines={2}>
+          {summary}
+        </Txt>
+      </View>
+      {price ? (
+        <Txt variant="label" weight="bold" tabular color={quiet ? "muted" : "foreground"}>
+          {formatPrice(price)}
+        </Txt>
+      ) : null}
+    </Press>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  role: { paddingBottom: 12 },
+  content: { flexGrow: 1, paddingTop: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
+  loading: { gap: 14, paddingTop: 12 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 },
+  photo: { width: 64, height: 64, borderRadius: radius.md },
+  quiet: { opacity: 0.5 },
+  words: { flex: 1, minWidth: 0, gap: 1 },
+});

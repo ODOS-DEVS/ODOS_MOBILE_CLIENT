@@ -1,147 +1,79 @@
-import StoreOfferCard from "@/components/cards/StoreOfferCard";
-import Fonts from "@/constants/Fonts";
-import { useAuth } from "@/context/AuthContext";
+import { Shelf } from "@/components/home/HomeSection";
+import { Button, formatPrice, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
-import { useToast } from "@/context/ToastContext";
+import { useSaveOffer } from "@/hooks/useSaveOffer";
 import { useVouchers, type StoreVoucherOffer } from "@/hooks/useVouchers";
-import { rMS, rS, rV } from "@/styles/responsive";
-import { router } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import React, { useEffect, useState } from "react";
+import { StyleSheet, View } from "react-native";
 
-type StoreVouchersStripProps = {
-  storeId: string;
-  horizontalPadding: number;
+const termsOf = (offer: StoreVoucherOffer) => {
+  const terms = [
+    offer.minSubtotal > 0 ? `Spend ${formatPrice(offer.minSubtotal)} or more` : null,
+    offer.chosenProductsOnly ? "chosen products" : null,
+    offer.maxDiscount ? `up to ${formatPrice(offer.maxDiscount)} off` : null,
+  ].filter((term) => term !== null);
+  const line = terms.join(", ");
+  return line ? line.charAt(0).toUpperCase() + line.slice(1) : offer.title;
 };
 
-export default function StoreVouchersStrip({
-  storeId,
-  horizontalPadding,
-}: StoreVouchersStripProps) {
+/** The shop's own codes as slim tickets. A shop without any shows nothing here. */
+export default function StoreVouchersStrip({ storeId, inset }: { storeId: string; inset: number }) {
   const { colors } = useTheme();
-  const { user } = useAuth();
-  const { showToast } = useToast();
-  const { fetchStoreVouchers, claimVoucher } = useVouchers();
+  const { fetchStoreVouchers } = useVouchers();
+  const { busyId, isSaved, save, use } = useSaveOffer({ stay: true });
   const [offers, setOffers] = useState<StoreVoucherOffer[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [claimingId, setClaimingId] = useState<string | null>(null);
-
-  const loadOffers = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const items = await fetchStoreVouchers(storeId);
-      setOffers(items);
-    } catch {
-      setOffers([]);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [fetchStoreVouchers, storeId]);
-
   useEffect(() => {
-    void loadOffers();
-  }, [loadOffers]);
-
-  const handleClaim = useCallback(
-    async (offer: StoreVoucherOffer) => {
-      if (!user) {
-        showToast("Sign in to save store offers.");
-        return;
-      }
-      setClaimingId(offer.id);
-      try {
-        await claimVoucher(offer.id);
-        setOffers((current) =>
-          current.map((item) =>
-            item.id === offer.id ? { ...item, claimed: true } : item,
-          ),
-        );
-        showToast(`${offer.code} saved to your wallet.`);
-      } catch (error) {
-        showToast(
-          error instanceof Error ? error.message : "We couldn't save this offer.",
-        );
-      } finally {
-        setClaimingId(null);
-      }
-    },
-    [claimVoucher, showToast, user],
-  );
-
-  const handleUse = useCallback(
-    (offer: StoreVoucherOffer) => {
-      router.push({
-        pathname: "/(root)/screens/profileScreens/Account/Vouchers" as never,
-        params: { fromCheckout: "0", highlightCode: offer.code },
-      });
-    },
-    [],
-  );
-
-  if (isLoading) {
-    return (
-      <View style={[styles.wrap, { paddingHorizontal: horizontalPadding }]}>
-        <ActivityIndicator color={colors.textMuted} />
-      </View>
-    );
-  }
-
-  if (!offers.length) {
-    return null;
-  }
-
+    let live = true;
+    fetchStoreVouchers(storeId)
+      .then((items) => {
+        if (live) setOffers(items);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [fetchStoreVouchers, storeId]);
+  if (!offers.length) return null;
   return (
-    <View style={[styles.wrap, { paddingHorizontal: horizontalPadding }]}>
-      <View style={styles.header}>
-        <Text style={[styles.eyebrow, { color: colors.textMuted }]}>Deals</Text>
-        <Text style={[styles.title, { color: colors.text }]}>Store offers</Text>
-      </View>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {offers.map((offer) => (
-          <StoreOfferCard
-            key={offer.id}
-            offer={offer}
-            isBusy={claimingId === offer.id}
-            onClaim={handleClaim}
-            onUse={handleUse}
-          />
-        ))}
-      </ScrollView>
+    <View style={styles.strip}>
+      <Shelf inset={inset} gap={10}>
+        {offers.map((offer) => {
+          const saved = isSaved(offer);
+          const canSave = offer.availability === "claim" || offer.availability === "auto";
+          return (
+            <View key={offer.id} style={[styles.ticket, { backgroundColor: colors.accentSoft }]}>
+              <View style={styles.words}>
+                <Txt variant="label" weight="bold" color="accentInk" numberOfLines={1}>
+                  {offer.rewardText}
+                </Txt>
+                <Txt variant="caption" numberOfLines={3}>
+                  {termsOf(offer)}
+                </Txt>
+              </View>
+              {saved || canSave ? (
+                <View style={[styles.cut, { borderLeftColor: colors.accent }]}>
+                  <Button
+                    label={saved ? "Use" : "Save"}
+                    size="sm"
+                    variant="ghost"
+                    loading={busyId === offer.id}
+                    accessibilityLabel={`${saved ? "Use" : "Save"} ${offer.title}`}
+                    onPress={() => (saved ? use(offer) : void save(offer))}
+                  />
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
+      </Shelf>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    marginTop: rV(16),
-    gap: rV(10),
-  },
-  header: {
-    gap: rV(4),
-  },
-  eyebrow: {
-    fontFamily: Fonts.title,
-    fontSize: rMS(11),
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
-  },
-  title: {
-    fontFamily: Fonts.titleBold,
-    fontSize: rMS(18),
-    letterSpacing: -0.3,
-  },
-  scrollContent: {
-    paddingRight: rS(16),
-    paddingBottom: rV(4),
-  },
+  strip: { marginBottom: 20 },
+  ticket: { flexDirection: "row", alignItems: "center", borderRadius: radius.md, borderCurve: "continuous", minHeight: 56 },
+  words: { maxWidth: 190, paddingLeft: 14, paddingRight: 12, paddingVertical: 8, gap: 1 },
+  cut: { alignSelf: "stretch", justifyContent: "center", borderLeftWidth: 1, borderStyle: "dashed", paddingHorizontal: 2 },
 });

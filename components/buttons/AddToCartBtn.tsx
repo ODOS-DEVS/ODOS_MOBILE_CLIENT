@@ -1,18 +1,15 @@
-import Fonts from "@/constants/Fonts";
-import { useTheme } from "@/context/ThemeContext";
+import { useDotFlight } from "@/components/brand/DotFlight";
+import { Button } from "@/components/ui/Button";
+import { haptic } from "@/components/ui/haptics";
+import { IconButton } from "@/components/ui/IconButton";
+import { QuantityStepper } from "@/components/ui/QuantityStepper";
 import { useCart } from "@/context/CartContext";
 import { useToast } from "@/context/ToastContext";
-import { rMS, rS } from "@/styles/responsive";
-import { Ionicons } from "@expo/vector-icons";
-import React, { useCallback, useMemo } from "react";
-import {
-  StyleProp,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-  ViewStyle,
-} from "react-native";
+import { allInCart, MAX_LINE_QUANTITY } from "@/utils/cartLines";
+import { openProductDetail } from "@/utils/productNavigation";
+import { cleanOptions, initialOption, needsChoosing } from "@/utils/variantChoice";
+import React, { useRef } from "react";
+import { AccessibilityInfo, View, type ColorValue, type StyleProp, type ViewInstance, type ViewStyle } from "react-native";
 
 interface AddToCartBtnProps {
   item: {
@@ -22,311 +19,108 @@ interface AddToCartBtnProps {
     price: number;
     image?: any;
     imageKey?: string;
+    imageUrl?: string;
+    colorOptions?: string[];
+    sizeOptions?: string[];
+    storeId?: string | null;
+    stock?: number;
   };
-
   containerStyle?: StyleProp<ViewStyle>;
   iconSize?: number;
-  iconColor?: string;
+  /** The circle, for the icon variant. */
+  buttonSize?: number;
+  /** `icon` sits on a photo or in a row; `stepper` turns into a quantity once added. */
   variant?: "icon" | "stepper";
+  iconVariant?: "accent" | "overlay" | "outline";
   stepperLayout?: "fixed" | "fluid";
   stepperTone?: "solid" | "soft" | "accent" | "compact";
   stepperIdleLabel?: string;
-}
-
-const STEPPER_WIDTH = rS(118);
-const STEPPER_WIDTH_COMPACT = rS(96);
-const STEPPER_HEIGHT = rS(44);
-const STEPPER_HEIGHT_ACCENT = rS(50);
-const STEPPER_HEIGHT_COMPACT = rS(42);
-
-function formatCartToastMessage(previousQty: number, nextQty: number) {
-  if (previousQty <= 0) {
-    return "Added to cart successfully";
-  }
-
-  if (nextQty === 1) {
-    return "1 item in cart";
-  }
-
-  return `${nextQty} items in cart`;
+  /** Kept for older callers; the icon now takes its colour from the theme. */
+  iconColor?: ColorValue;
 }
 
 const AddToCartBtn = ({
   item,
   containerStyle,
-  iconSize = rS(14),
-  iconColor,
+  iconSize = 18,
+  buttonSize = 38,
   variant = "icon",
+  iconVariant = "accent",
   stepperLayout = "fixed",
   stepperTone = "solid",
-  stepperIdleLabel,
+  stepperIdleLabel = "Add to cart",
 }: AddToCartBtnProps) => {
-  const { colors } = useTheme();
-  const resolvedIconColor = iconColor ?? colors.text;
-  const isFluidStepper = stepperLayout === "fluid";
-  const isSoftStepper = stepperTone === "soft";
-  const isAccentStepper = stepperTone === "accent";
-  const isCompactStepper = stepperTone === "compact";
-  const stepperHeight = isCompactStepper
-    ? STEPPER_HEIGHT_COMPACT
-    : isAccentStepper
-      ? STEPPER_HEIGHT_ACCENT
-      : STEPPER_HEIGHT;
-  const stepperBackground = isCompactStepper
-    ? colors.card
-    : isAccentStepper
-      ? colors.surfaceMuted
-      : isSoftStepper
-        ? colors.surfaceMuted
-        : colors.inverseSurface;
-  const stepperBorderColor = isCompactStepper
-    ? colors.borderStrong
-    : isAccentStepper
-      ? colors.borderStrong
-      : isSoftStepper
-        ? colors.border
-        : "transparent";
-  const stepperIconColor = isCompactStepper
-    ? colors.text
-    : isAccentStepper
-      ? colors.text
-      : isSoftStepper
-        ? colors.text
-        : resolvedIconColor;
-  const stepperQtyColor = isCompactStepper
-    ? colors.text
-    : isAccentStepper
-      ? colors.onPrimary
-      : isSoftStepper
-        ? colors.text
-        : colors.onInverseSurface;
-  const styles = useMemo(
-    () =>
-      StyleSheet.create({
-        iconWrap: {
-          backgroundColor: colors.surfaceMuted,
-          padding: rS(10),
-          borderRadius: rS(50),
-          position: "relative",
-        },
-        quantityBadge: {
-          position: "absolute",
-          top: -rS(4),
-          right: -rS(4),
-          minWidth: rS(18),
-          height: rS(18),
-          borderRadius: rS(9),
-          backgroundColor: colors.primary,
-          alignItems: "center",
-          justifyContent: "center",
-          paddingHorizontal: rS(4),
-          borderWidth: 1.5,
-          borderColor: colors.card,
-        },
-        quantityBadgeText: {
-          color: colors.onPrimary,
-          fontSize: rMS(10),
-          fontFamily: Fonts.titleBold,
-        },
-        stepperShell: {
-          width: isFluidStepper ? "100%" : isCompactStepper ? STEPPER_WIDTH_COMPACT : STEPPER_WIDTH,
-          height: stepperHeight,
-          borderRadius: isCompactStepper ? rMS(12) : isAccentStepper ? rMS(22) : rMS(14),
-          backgroundColor: stepperBackground,
-          borderWidth: isSoftStepper || isAccentStepper || isCompactStepper ? StyleSheet.hairlineWidth : 0,
-          borderColor: stepperBorderColor,
-          overflow: "hidden",
-          ...(isAccentStepper
-            ? {
-                shadowColor: colors.shadow,
-                shadowOpacity: 0.08,
-                shadowOffset: { width: 0, height: 3 },
-                shadowRadius: 8,
-                elevation: 2,
-              }
-            : null),
-        },
-        stepperIdleButton: {
-          flex: 1,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: rS(isCompactStepper ? 4 : isAccentStepper ? 6 : 4),
-          paddingHorizontal: rS(isCompactStepper ? 8 : isAccentStepper ? 12 : 8),
-        },
-        stepperIdleLabel: {
-          fontFamily: Fonts.titleBold,
-          fontSize: rMS(isCompactStepper ? 12 : isAccentStepper ? 13.5 : 12.5),
-          color: stepperIconColor,
-          letterSpacing: isAccentStepper ? 0.1 : 0,
-        },
-        stepperActiveRow: {
-          flex: 1,
-          flexDirection: "row",
-          alignItems: "center",
-        },
-        stepperSideButton: {
-          width: isFluidStepper ? undefined : isCompactStepper ? rS(30) : rS(38),
-          flex: isFluidStepper ? 1 : undefined,
-          height: "100%",
-          alignItems: "center",
-          justifyContent: "center",
-        },
-        stepperSideButtonDisabled: {
-          opacity: 0.35,
-        },
-        stepperDivider: {
-          width: StyleSheet.hairlineWidth,
-          height: rS(isCompactStepper ? 18 : isAccentStepper ? 24 : 22),
-          backgroundColor: isCompactStepper
-            ? colors.border
-            : isAccentStepper
-              ? colors.border
-              : isSoftStepper
-                ? colors.border
-                : "rgba(255,255,255,0.18)",
-        },
-        stepperQtyWrap: {
-          flex: isFluidStepper ? 1.2 : 1,
-          alignItems: "center",
-          justifyContent: "center",
-          minWidth: isFluidStepper ? rS(28) : isCompactStepper ? rS(24) : rS(34),
-          ...(isAccentStepper
-            ? {
-                minWidth: rS(34),
-                height: rS(28),
-                borderRadius: rMS(14),
-                backgroundColor: colors.inverseSurface,
-              }
-            : null),
-        },
-        stepperQtyText: {
-          fontSize: rMS(isCompactStepper ? 12.5 : isAccentStepper ? 13.5 : 15),
-          fontFamily: Fonts.titleBold,
-          color: stepperQtyColor,
-        },
-      }),
-    [
-      colors,
-      isAccentStepper,
-      isCompactStepper,
-      isFluidStepper,
-      isSoftStepper,
-      stepperBackground,
-      stepperBorderColor,
-      stepperHeight,
-      stepperIconColor,
-      stepperQtyColor,
-    ],
-  );
-  const { addToCart, increaseQty, decreaseQty, getItemQuantity } = useCart();
-  const { showSuccessToast } = useToast();
+  const { cart, addToCart, setQuantity, removeItem, getItemQuantity } = useCart();
+  const { showErrorToast } = useToast();
+  const { throwToCart } = useDotFlight();
+  const at = useRef<ViewInstance>(null);
   const quantity = getItemQuantity(item.id);
+  const lines = cart.filter((line) => line.id === item.id);
+  const sizes = cleanOptions(item.sizeOptions);
+  const colors = cleanOptions(item.colorOptions);
+  const most = Math.max(1, Math.min(item.stock || MAX_LINE_QUANTITY, MAX_LINE_QUANTITY));
 
-  const handleAdd = useCallback(() => {
-    const previousQty = getItemQuantity(item.id);
-    void addToCart(item).then(() => {
-      const nextQty = Math.min(previousQty + 1, 99);
-      showSuccessToast(formatCartToastMessage(previousQty, nextQty));
-    });
-  }, [addToCart, getItemQuantity, item, showSuccessToast]);
-
-  const handleIncrease = useCallback(() => {
-    const previousQty = getItemQuantity(item.id);
-    if (previousQty <= 0) {
-      handleAdd();
+  const add = () => {
+    // A size or colour nobody chose is the wrong one to send, so the page asks.
+    if (needsChoosing({ sizes, colors })) {
+      openProductDetail({ id: item.id, title: item.title, price: item.price, category: item.category, imageKey: item.imageKey, imageUrl: item.imageUrl });
       return;
     }
-
-    void increaseQty(item.id).then(() => {
-      const nextQty = Math.min(previousQty + 1, 99);
-      showSuccessToast(formatCartToastMessage(previousQty, nextQty));
-    });
-  }, [getItemQuantity, handleAdd, increaseQty, item.id, showSuccessToast]);
-
-  const handleDecrease = useCallback(() => {
-    if (quantity <= 1) {
+    if (item.stock === 0) {
+      showErrorToast("That's sold out.");
       return;
     }
-
-    void decreaseQty(item.id).then(() => {
-      showSuccessToast(`${quantity - 1} items in cart`);
-    });
-  }, [decreaseQty, item.id, quantity, showSuccessToast]);
+    if (quantity >= most) {
+      haptic.warning();
+      showErrorToast(item.stock && item.stock <= most ? allInCart(most) : `You can buy ${most} of one item at a time.`);
+      return;
+    }
+    // The dot carries the news into the cart, so no message has to cover the page.
+    throwToCart(at.current);
+    void addToCart({ ...item, selectedSize: initialOption(sizes), selectedColor: initialOption(colors) });
+    AccessibilityInfo.announceForAccessibility(quantity === 0 ? "Added to cart" : `${quantity + 1} in your cart`);
+  };
 
   if (variant === "stepper") {
-    const canDecrease = quantity > 1;
-
+    const fluid = stepperLayout === "fluid";
     return (
-      <View style={[styles.stepperShell, containerStyle]}>
-        {quantity > 0 ? (
-          <View style={styles.stepperActiveRow}>
-            <TouchableOpacity
-              style={[
-                styles.stepperSideButton,
-                !canDecrease && styles.stepperSideButtonDisabled,
-              ]}
-              activeOpacity={0.85}
-              onPress={handleDecrease}
-              disabled={!canDecrease}
-              accessibilityLabel="Decrease quantity"
-            >
-              <Ionicons name="remove" size={iconSize} color={stepperIconColor} />
-            </TouchableOpacity>
-
-            <View style={styles.stepperDivider} />
-
-            <View style={styles.stepperQtyWrap}>
-              <Text style={styles.stepperQtyText}>{quantity}</Text>
-            </View>
-
-            <View style={styles.stepperDivider} />
-
-            <TouchableOpacity
-              style={styles.stepperSideButton}
-              activeOpacity={0.85}
-              onPress={handleIncrease}
-              accessibilityLabel="Increase quantity"
-            >
-              <Ionicons name="add" size={iconSize} color={stepperIconColor} />
-            </TouchableOpacity>
-          </View>
+      <View ref={at} collapsable={false} style={[fluid ? { alignSelf: "stretch" } : null, containerStyle]}>
+        {/* With two sizes in the cart there is no one quantity to change here. */}
+        {lines.length === 1 ? (
+          <QuantityStepper
+            value={quantity}
+            min={0}
+            max={most}
+            label={`Quantity of ${item.title}`}
+            onChange={(next) => (next > 0 ? setQuantity(lines[0].key, next) : void removeItem(lines[0].key))}
+            style={fluid ? { alignSelf: "stretch", justifyContent: "space-between" } : undefined}
+          />
         ) : (
-          <TouchableOpacity
-            style={styles.stepperIdleButton}
-            activeOpacity={0.85}
-            onPress={handleAdd}
-            accessibilityLabel="Add to cart"
-          >
-            <Ionicons
-              name={isAccentStepper || isCompactStepper ? "bag-handle-outline" : "cart-outline"}
-              size={iconSize}
-              color={stepperIconColor}
-            />
-            {stepperIdleLabel ? (
-              <Text style={styles.stepperIdleLabel}>{stepperIdleLabel}</Text>
-            ) : null}
-          </TouchableOpacity>
+          <Button
+            label={stepperIdleLabel}
+            accessibilityLabel={`Add ${item.title} to cart`}
+            icon="shopping-bag"
+            variant={stepperTone === "accent" ? "accent" : stepperTone === "solid" ? "primary" : "outline"}
+            full={fluid}
+            onPress={add}
+          />
         )}
       </View>
     );
   }
 
   return (
-    <View style={[styles.iconWrap, containerStyle]}>
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={handleAdd}
-        accessibilityLabel={quantity > 0 ? `Add another, ${quantity} in cart` : "Add to cart"}
-      >
-        <Ionicons name="add" size={iconSize} color={resolvedIconColor} />
-      </TouchableOpacity>
-
-      {quantity > 0 ? (
-        <View style={styles.quantityBadge}>
-          <Text style={styles.quantityBadgeText}>{quantity > 9 ? "9+" : quantity}</Text>
-        </View>
-      ) : null}
+    <View ref={at} collapsable={false}>
+    <IconButton
+      icon={quantity > 0 ? "shopping-bag" : "plus"}
+      variant={iconVariant}
+      size={buttonSize}
+      iconSize={iconSize}
+      count={quantity}
+      label={quantity > 0 ? `Add another ${item.title}, in cart` : `Add ${item.title} to cart`}
+      onPress={add}
+      style={containerStyle}
+    />
     </View>
   );
 };

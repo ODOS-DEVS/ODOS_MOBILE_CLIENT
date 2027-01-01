@@ -1,8 +1,27 @@
-import CommerceImage from "@/components/media/CommerceImage";
-import ProfileHeader from "@/components/profile/ProfileHeader";
+import { AgreementBar, AgreementCard } from "@/components/negotiation/AgreementCard";
+import { CounterSheet } from "@/components/negotiation/CounterSheet";
+import { OfferHistory } from "@/components/negotiation/OfferHistory";
+import { SignInState } from "@/components/orders/SignInState";
+import {
+  BottomBar,
+  Button,
+  confirm,
+  ErrorState,
+  formatMoney,
+  formatPrice,
+  haptic,
+  Icon,
+  IconButton,
+  Media,
+  Press,
+  ScreenHeader,
+  Skeleton,
+  Txt,
+} from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
-import { useCart } from "@/context/CartContext";
 import { useTheme } from "@/context/ThemeContext";
+import { useToast } from "@/context/ToastContext";
 import {
   acceptNegotiationOffer,
   counterNegotiationOffer,
@@ -11,450 +30,239 @@ import {
   withdrawNegotiationOffer,
   type Negotiation,
   type NegotiationActor,
-  type NegotiationOffer,
 } from "@/services/negotiationService";
-import { rV, useResponsive } from "@/styles/responsive";
-import { router, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { useResponsive } from "@/styles/responsive";
+import { problemText } from "@/utils/problemText";
+import { openProductDetail } from "@/utils/productNavigation";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import React, { useCallback, useRef, useState } from "react";
+import { AppState, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 
-const money = (value?: number | null) => (value == null ? "—" : `GH₵${value.toLocaleString()}`);
+/** The other side answers while this is open, and may do it from another phone. */
+const REFRESH_MS = 30_000;
 
-const digitsOnly = (value: string) => value.replace(/[^0-9]/g, "");
+type Doing = "accept" | "counter" | "reject" | "withdraw";
 
-function parseParam(value: string | string[] | undefined) {
-  return Array.isArray(value) ? (value[0]?.trim() ?? "") : (value?.trim() ?? "");
-}
-
-/** Server-issued seconds, so a wrong device clock cannot show a dead deal as live. */
-function expiryLabel(seconds: number) {
-  if (seconds <= 0) return "expired";
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  return hours > 0 ? `${hours}h ${minutes}m left` : `${minutes}m left`;
-}
-
-/**
- * One negotiation, from whichever side is looking.
- *
- * The viewer's role comes from comparing the signed-in user to the negotiation's two parties
- * rather than from a route param, so a link shared between accounts cannot make someone appear
- * to be the other party. The server decides the same way and rejects anything inconsistent.
- */
-export default function NegotiationDetailScreen() {
+export default function NegotiationScreen() {
   const { colors } = useTheme();
   const { horizontalPadding } = useResponsive();
-  const { user } = useAuth();
-  const { addItemsToCart } = useCart();
-  const params = useLocalSearchParams<{ id?: string }>();
-  const negotiationId = parseParam(params.id);
-
+  const { id = "" } = useLocalSearchParams<{ id: string }>();
+  const { user, accessToken, isHydrating } = useAuth();
+  const { showSuccessToast, showErrorToast } = useToast();
   const [negotiation, setNegotiation] = useState<Negotiation | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [countering, setCountering] = useState(false);
-  const [price, setPrice] = useState("");
-  const [note, setNote] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  const [doing, setDoing] = useState<Doing | null>(null);
+  const [isCountering, setIsCountering] = useState(false);
+  const signedIn = Boolean(user);
+  const userId = user?.id;
+  // A read that was asked before a change must not put the old state back.
+  const turn = useRef(0);
+  const scroll = useRef<ScrollViewInstance>(null);
 
-  const load = useCallback(
-    async (refreshing = false) => {
-      if (!negotiationId) return;
-      if (refreshing) setIsRefreshing(true);
-      else setIsLoading(true);
-      try {
-        setNegotiation(await getNegotiation(negotiationId));
-      } catch (err) {
-        Alert.alert("Negotiation", err instanceof Error ? err.message : "Couldn't load that.");
-      } finally {
-        setIsLoading(false);
-        setIsRefreshing(false);
-      }
-    },
-    [negotiationId],
+  const load = useCallback(async () => {
+    if (!signedIn || !id) return;
+    const mine = ++turn.current;
+    try {
+      const next = await getNegotiation(id, accessToken);
+      if (mine !== turn.current) return;
+      setNegotiation(next);
+      setError(null);
+      const last = next.latestOffer;
+      const sentByMe = last?.status === "pending" && last.actorRole === (next.customerUserId === userId ? "customer" : "vendor");
+      // The offer went through although its answer was lost, or the talk ended meanwhile.
+      if (sentByMe || next.status !== "open") setIsCountering(false);
+    } catch (problem) {
+      if (mine === turn.current) setError(problem);
+    }
+  }, [accessToken, id, signedIn, userId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+      const timer = setInterval(() => AppState.currentState === "active" && void load(), REFRESH_MS);
+      return () => clearInterval(timer);
+    }, [load]),
   );
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const run = async (action: () => Promise<Negotiation>, success: string) => {
-    setBusy(true);
+  const act = async (what: Doing, run: () => Promise<Negotiation>, done: string) => {
+    setDoing(what);
+    turn.current += 1;
     try {
-      setNegotiation(await action());
-      setCountering(false);
-      setPrice("");
-      setNote("");
-      Alert.alert("Negotiation", success);
-    } catch (err) {
-      Alert.alert("Negotiation", err instanceof Error ? err.message : "That didn't work.");
+      setNegotiation(await run());
+      haptic.success();
+      setIsCountering(false);
+      showSuccessToast(done);
+    } catch (problem) {
+      haptic.error();
+      showErrorToast(problemText(problem, "That didn't work. Check your connection and try again."));
+      void load();
     } finally {
-      setBusy(false);
+      setDoing(null);
     }
   };
 
-  /**
-   * Put the agreed quantity in the basket at the agreed price.
-   *
-   * The price travels with the line for display and for the totals the order
-   * endpoint checks; the server still resolves the agreement from the signed-in
-   * shopper, so this cannot buy anything cheaper than the seller agreed to.
-   */
-  const addAgreed = async (then: "stay" | "checkout") => {
-    const deal = negotiation?.agreement;
-    if (!negotiation || !deal) return;
-    setBusy(true);
-    try {
-      await addItemsToCart([
-        {
-          id: negotiation.productId,
-          title: negotiation.productTitle,
-          price: negotiation.listedUnitPrice,
-          imageUrl: negotiation.productImageUrl ?? undefined,
-          quantity: deal.quantity,
-          negotiatedUnitPrice: deal.agreedUnitPrice,
-          agreementReference: deal.reference,
-        },
-      ]);
-      if (then === "checkout") {
-        router.push({ pathname: "/screens/Checkout" as any, params: { mode: "cart" } });
-        return;
-      }
-      Alert.alert(
-        "Added to your basket",
-        `${deal.quantity} ${deal.quantity === 1 ? "unit" : "units"} at ${money(
-          deal.agreedUnitPrice,
-        )} each. Keep shopping — the agreed price stays with it.`,
-      );
-    } catch (err) {
-      Alert.alert(
-        "We couldn't add that",
-        err instanceof Error ? err.message : "Please try again.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
+  const page = (body: React.ReactNode) => (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <ScreenHeader title="Offer" />
+      {body}
+    </View>
+  );
 
-  if (isLoading || !negotiation) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.screen }}>
-        <ProfileHeader title="Negotiation" fallbackHref="/(root)/screens/negotiations" />
-        <ActivityIndicator style={{ marginTop: rV(40) }} color={colors.primary} />
-      </View>
+  if (!isHydrating && !user) {
+    return page(<SignInState icon="handshake" title="Log in to see this offer" message="Offers are kept with the account they were made from." />);
+  }
+  if (!negotiation) {
+    return page(
+      error ? (
+        <ErrorState title="We couldn't load this offer" error={error} onRetry={() => void load()} />
+      ) : (
+        <View accessibilityLabel="Loading the offer" style={styles.loading}>
+          <Skeleton height={76} />
+          <Skeleton width="50%" height={64} />
+          <Skeleton width="50%" height={64} style={styles.right} />
+        </View>
+      ),
     );
   }
 
-  const viewerRole: NegotiationActor =
-    user?.id && String(user.id) === negotiation.vendorUserId ? "vendor" : "customer";
-  const pending = negotiation.latestOffer?.status === "pending" ? negotiation.latestOffer : null;
-  const myMove = negotiation.awaiting === viewerRole;
-  const mineIsPending = Boolean(pending && pending.actorRole === viewerRole);
-  const agreement = negotiation.agreement;
-  const live = agreement?.status === "accepted" && agreement.secondsRemaining > 0;
+  const n = negotiation;
+  const viewer: NegotiationActor = n.customerUserId === user?.id ? "customer" : "vendor";
+  const other = viewer === "customer" ? "the seller" : "the buyer";
+  const otherName = viewer === "vendor" ? (n.customerName ?? "Shopper") : (n.storeName ?? "Seller");
+  const listed = n.currentListedPrice ?? n.listedUnitPrice;
+  const pending = n.latestOffer?.status === "pending" ? n.latestOffer : null;
+  const myMove = n.status === "open" && pending && n.awaiting === viewer;
+  const mine = n.status === "open" && pending && pending.actorRole === viewer;
+  const variant = [n.selectedColor, n.selectedSize].filter(Boolean).join(", ");
+  const terms = [variant, `${listed !== n.listedUnitPrice ? "Now" : "Listed at"} ${formatPrice(listed)}`].filter(Boolean).join(", ");
+  const openProduct = () => openProductDetail({ id: n.productId, title: n.productTitle, imageUrl: n.productImageUrl ?? undefined });
 
-  const renderOffer = (offer: NegotiationOffer) => {
-    const mine = offer.actorRole === viewerRole;
-    return (
-      <View
-        key={offer.id}
-        style={{
-          alignSelf: mine ? "flex-end" : "flex-start",
-          maxWidth: "88%",
-          padding: rV(12),
-          borderRadius: rV(14),
-          marginBottom: rV(8),
-          borderWidth: 1,
-          borderColor: offer.status === "accepted" ? colors.successBorder : colors.border,
-          backgroundColor: colors.card,
-        }}
-      >
-        <Text style={{ color: colors.textMuted, fontSize: rV(10), textTransform: "uppercase" }}>
-          {mine ? "You" : offer.actorRole === "vendor" ? "Seller" : "Buyer"} · {offer.status}
-        </Text>
-        <Text style={{ color: colors.text, fontWeight: "700", fontSize: rV(18), marginTop: 4 }}>
-          {money(offer.unitPrice)} <Text style={{ fontSize: rV(12), fontWeight: "400" }}>each</Text>
-        </Text>
-        <Text style={{ color: colors.textMuted, fontSize: rV(11), marginTop: 2 }}>
-          {offer.quantity} × · {money(offer.unitPrice * offer.quantity)} total
-        </Text>
-        {offer.message ? (
-          <Text style={{ color: colors.text, fontSize: rV(12), marginTop: 6 }}>
-            “{offer.message}”
-          </Text>
-        ) : null}
-      </View>
-    );
+  const message = () =>
+    router.push({
+      pathname: "/(root)/screens/productDetails/chat/[vendorId]",
+      params: {
+        vendorId: n.storeId,
+        vendorName: otherName,
+        ...(n.threadId ? { threadId: n.threadId } : {}),
+        ...(viewer === "vendor" ? { viewer: "vendor" } : {}),
+      },
+    });
+
+  const decline = async () => {
+    if (await confirm({ title: "Decline this offer?", message: `This ends the offer. ${viewer === "customer" ? "You can start another offer later." : "The buyer can make another offer."}`, confirmLabel: "Decline", destructive: true })) {
+      await act("reject", () => rejectNegotiationOffer(n.id, null, accessToken), "Offer declined");
+    }
   };
 
-  const actionButton = (
-    label: string,
-    onPress: () => void,
-    tone: "primary" | "ghost" = "primary",
-  ) => (
-    <Pressable
-      onPress={onPress}
-      disabled={busy}
-      style={{
-        flexGrow: 1,
-        paddingVertical: rV(12),
-        borderRadius: rV(12),
-        alignItems: "center",
-        opacity: busy ? 0.5 : 1,
-        borderWidth: 1,
-        borderColor: tone === "primary" ? colors.primary : colors.border,
-        backgroundColor: tone === "primary" ? colors.primary : "transparent",
-      }}
-    >
-      <Text
-        style={{
-          color: tone === "primary" ? colors.onPrimary : colors.text,
-          fontWeight: "600",
-          fontSize: rV(13),
-        }}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-
   return (
-    <View style={{ flex: 1, backgroundColor: colors.screen }}>
-      <ProfileHeader title="Negotiation" fallbackHref="/(root)/screens/negotiations" />
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <ScreenHeader
+        title={otherName}
+        subtitle={n.reference}
+        actions={
+          viewer === "customer" || n.threadId ? (
+            <IconButton icon="message-circle" label={viewer === "customer" ? "Message the seller" : "Message the buyer"} onPress={message} />
+          ) : null
+        }
+      />
       <ScrollView
-        contentContainerStyle={{ padding: horizontalPadding, paddingBottom: rV(40) }}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => load(true)} />}
+        ref={scroll}
+        // A talk is read from its last word.
+        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
+        contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding }]}
       >
-        <View
-          style={{
-            flexDirection: "row",
-            gap: rV(12),
-            padding: rV(12),
-            borderRadius: rV(16),
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.card,
-          }}
-        >
-          <CommerceImage
-            source={
-              negotiation.productImageUrl ? { uri: negotiation.productImageUrl } : undefined
-            }
-            style={{ width: rV(60), height: rV(60), borderRadius: rV(12) }}
-            contentFit="cover"
-            placeholderColor={colors.imagePlaceholder}
-            trackingId={`negotiation-detail-${negotiation.id}`}
-          />
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.textMuted, fontSize: rV(10) }}>
-              {negotiation.reference}
-            </Text>
-            <Text style={{ color: colors.text, fontWeight: "700", fontSize: rV(15), marginTop: 2 }}>
-              {negotiation.productTitle}
-            </Text>
-            <Text style={{ color: colors.textMuted, fontSize: rV(11), marginTop: 2 }}>
-              Listed at {money(negotiation.listedUnitPrice)}
-            </Text>
+        <Press sink={0.99} onPress={openProduct} accessibilityLabel={[n.productTitle, terms].join(", ")} accessibilityHint="Opens the product" style={[styles.product, { borderColor: colors.line }]}>
+          <Media source={n.productImageUrl} name={n.productTitle} width={52} style={styles.photo} />
+          <View style={styles.words}>
+            <Txt variant="label" numberOfLines={2}>
+              {n.productTitle}
+            </Txt>
+            <Txt variant="small" color="muted" tabular>
+              {terms}
+            </Txt>
           </View>
-        </View>
+          <Icon name="chevron-right" size={18} color={colors.muted} />
+        </Press>
 
-        {agreement ? (
-          <View
-            style={{
-              marginTop: rV(14),
-              padding: rV(14),
-              borderRadius: rV(16),
-              borderWidth: 1,
-              borderColor: live ? colors.successBorder : colors.border,
-              backgroundColor: colors.card,
-            }}
-          >
-            <Text style={{ color: colors.text, fontWeight: "700", fontSize: rV(13) }}>
-              {agreement.status === "used"
-                ? "Bought at the agreed price"
-                : live
-                  ? "Price agreed"
-                  : "This agreed price has expired"}
-            </Text>
-            <Text style={{ color: colors.text, fontWeight: "700", fontSize: rV(24), marginTop: 6 }}>
-              {money(agreement.agreedUnitPrice)}
-            </Text>
-            <Text style={{ color: colors.textMuted, fontSize: rV(12), marginTop: 2 }}>
-              {agreement.quantity} × · {money(agreement.agreedUnitPrice * agreement.quantity)} total
-              {" · "}
-              {agreement.reference}
-            </Text>
-            {live ? (
-              <Text style={{ color: colors.primary, fontSize: rV(12), marginTop: 6 }}>
-                {expiryLabel(agreement.secondsRemaining)}
-                {viewerRole === "customer" ? " — only you can use this price." : ""}
-              </Text>
-            ) : null}
-            {live && viewerRole === "customer" ? (
-              /* Both of these put the agreed quantity in the basket at the
-                 agreed price. This used to be a single button that only opened
-                 the product page, so a shopper who had just finished haggling
-                 had to find the item again, re-pick the quantity they had
-                 already agreed, and add it -- with the list price shown
-                 throughout. "Add to basket" leaves them shopping so a
-                 negotiated item can travel with the rest of an order. */
-              <View style={{ marginTop: rV(12), gap: rV(8) }}>
-                {actionButton(
-                  busy
-                    ? "Adding..."
-                    : `Buy now · ${money(agreement.agreedUnitPrice * agreement.quantity)}`,
-                  () => void addAgreed("checkout"),
-                )}
-                {actionButton("Add to basket", () => void addAgreed("stay"), "ghost")}
-                <Text style={{ color: colors.textMuted, fontSize: rV(10.5) }}>
-                  {agreement.quantity} {agreement.quantity === 1 ? "unit" : "units"} at{" "}
-                  {money(agreement.agreedUnitPrice)} each. Add other items to the same order if
-                  you like — only this product is discounted.
-                </Text>
-              </View>
-            ) : null}
-            {agreement.orderNumber ? (
-              <Text style={{ color: colors.textMuted, fontSize: rV(11), marginTop: 8 }}>
-                Order {agreement.orderNumber}
-              </Text>
-            ) : null}
-          </View>
+        <OfferHistory offers={n.offers} viewer={viewer} listed={n.listedUnitPrice} sellerName={n.storeName ?? "The seller"} />
+        {n.agreement ? <AgreementCard negotiation={n} viewer={viewer} /> : null}
+        {mine ? (
+          <Txt variant="small" color="muted" accessibilityLiveRegion="polite">
+            Waiting for {other} to answer. We&apos;ll tell you when they do.
+          </Txt>
         ) : null}
-
-        <Text
-          style={{
-            color: colors.textMuted,
-            fontSize: rV(11),
-            textTransform: "uppercase",
-            marginTop: rV(18),
-            marginBottom: rV(8),
-          }}
-        >
-          History
-        </Text>
-        {negotiation.offers.map(renderOffer)}
-
-        {negotiation.status === "open" ? (
-          <View
-            style={{
-              marginTop: rV(14),
-              padding: rV(14),
-              borderRadius: rV(16),
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.card,
-            }}
-          >
-            {myMove && pending ? (
-              countering ? (
-                <>
-                  <Text style={{ color: colors.text, fontWeight: "600", fontSize: rV(13) }}>
-                    Your price per unit
-                  </Text>
-                  <TextInput
-                    value={price}
-                    onChangeText={(value) => setPrice(digitsOnly(value))}
-                    keyboardType="number-pad"
-                    style={{
-                      marginTop: rV(8),
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      borderRadius: rV(12),
-                      padding: rV(12),
-                      color: colors.text,
-                    }}
-                  />
-                  <TextInput
-                    value={note}
-                    onChangeText={setNote}
-                    placeholder="Optional message"
-                    placeholderTextColor={colors.textMuted}
-                    multiline
-                    maxLength={500}
-                    style={{
-                      marginTop: rV(8),
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      borderRadius: rV(12),
-                      padding: rV(12),
-                      minHeight: rV(70),
-                      color: colors.text,
-                    }}
-                  />
-                  <View style={{ flexDirection: "row", gap: rV(8), marginTop: rV(12) }}>
-                    {actionButton("Send", () =>
-                      run(
-                        () =>
-                          counterNegotiationOffer(negotiation.id, {
-                            unitPrice: Number(price),
-                            message: note.trim() || null,
-                          }),
-                        "Counteroffer sent",
-                      ),
-                    )}
-                    {actionButton("Cancel", () => setCountering(false), "ghost")}
-                  </View>
-                </>
-              ) : (
-                <>
-                  <Text style={{ color: colors.text, fontWeight: "600", fontSize: rV(13) }}>
-                    {pending.actorRole === "vendor" ? "The seller" : "The buyer"} proposed{" "}
-                    {money(pending.unitPrice)} each for {pending.quantity}.
-                  </Text>
-                  <View style={{ flexDirection: "row", gap: rV(8), marginTop: rV(12) }}>
-                    {actionButton(`Accept ${money(pending.unitPrice)}`, () =>
-                      run(() => acceptNegotiationOffer(negotiation.id), "Price agreed"),
-                    )}
-                    {actionButton("Counter", () => setCountering(true), "ghost")}
-                  </View>
-                  <View style={{ marginTop: rV(8) }}>
-                    {actionButton(
-                      "Decline",
-                      () =>
-                        run(
-                          () => rejectNegotiationOffer(negotiation.id),
-                          "Offer declined",
-                        ),
-                      "ghost",
-                    )}
-                  </View>
-                </>
-              )
-            ) : mineIsPending ? (
-              <>
-                <Text style={{ color: colors.textMuted, fontSize: rV(13) }}>
-                  Waiting for {viewerRole === "customer" ? "the seller" : "the buyer"} to respond to
-                  your {money(pending!.unitPrice)} offer.
-                </Text>
-                <View style={{ marginTop: rV(12) }}>
-                  {actionButton(
-                    "Withdraw my offer",
-                    () =>
-                      run(
-                        () => withdrawNegotiationOffer(negotiation.id),
-                        "Offer withdrawn",
-                      ),
-                    "ghost",
-                  )}
-                </View>
-              </>
-            ) : (
-              <Text style={{ color: colors.textMuted, fontSize: rV(13) }}>
-                No offer is on the table right now.
-              </Text>
-            )}
-          </View>
+        {!n.agreement && n.status !== "open" ? (
+          <Txt variant="small" color="muted" align="center" accessibilityLiveRegion="polite">
+            {n.status === "withdrawn" ? "This offer was withdrawn." : n.status === "expired" ? "This offer has expired." : "This offer was declined."} The listed price still stands.
+          </Txt>
         ) : null}
       </ScrollView>
+
+      {myMove ? (
+        <BottomBar>
+          <View style={styles.actions}>
+            <Button
+              full
+              variant="accent"
+              label={`Accept ${formatPrice(pending.unitPrice)}`}
+              accessibilityHint={`Agrees ${formatMoney(pending.unitPrice)} each for ${pending.quantity}`}
+              loading={doing === "accept"}
+              disabled={Boolean(doing)}
+              onPress={() => void act("accept", () => acceptNegotiationOffer(n.id, accessToken), "Offer accepted")}
+            />
+            <View style={styles.pair}>
+              <Button label="Counter offer" variant="outline" disabled={Boolean(doing)} onPress={() => setIsCountering(true)} style={styles.half} />
+              <Button label="Decline" variant="outline" loading={doing === "reject"} disabled={Boolean(doing)} onPress={() => void decline()} style={styles.half} />
+            </View>
+          </View>
+        </BottomBar>
+      ) : mine ? (
+        <BottomBar>
+          <Button
+            label="Withdraw offer"
+            variant="outline"
+            loading={doing === "withdraw"}
+            onPress={() => void act("withdraw", () => withdrawNegotiationOffer(n.id, accessToken), "Offer withdrawn")}
+            style={styles.half}
+          />
+        </BottomBar>
+      ) : n.agreement && viewer === "customer" ? (
+        <AgreementBar negotiation={n} />
+      ) : n.status === "open" || viewer === "customer" ? (
+        <BottomBar>
+          <Button
+            label={n.status === "open" ? "Make an offer" : "Make another offer"}
+            onPress={n.status === "open" ? () => setIsCountering(true) : openProduct}
+            style={styles.half}
+          />
+        </BottomBar>
+      ) : null}
+
+      <CounterSheet
+        open={isCountering}
+        onClose={() => setIsCountering(false)}
+        title={n.productTitle}
+        listed={listed}
+        quantity={pending?.quantity ?? 1}
+        theirs={myMove ? pending.unitPrice : undefined}
+        mine={Math.max(0, ...n.offers.filter((offer) => offer.actorRole === viewer).map((offer) => offer.unitPrice))}
+        buying={viewer === "customer"}
+        isSending={doing === "counter"}
+        onSend={(offer) => void act("counter", () => counterNegotiationOffer(n.id, offer, accessToken), "Offer sent")}
+      />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  loading: { padding: 20, gap: 14 },
+  content: { gap: 16, paddingTop: 4, paddingBottom: 24, width: "100%", maxWidth: 720, alignSelf: "center" },
+  product: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 12 },
+  photo: { width: 52, height: 52, borderRadius: radius.md },
+  words: { flex: 1, minWidth: 0, gap: 2 },
+  right: { alignSelf: "flex-end" },
+  actions: { flex: 1, gap: 8 },
+  pair: { flexDirection: "row", gap: 8 },
+  half: { flex: 1 },
+});

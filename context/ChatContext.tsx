@@ -1,5 +1,5 @@
 import { useAuth } from "@/context/AuthContext";
-import { useRealtime } from "@/context/RealtimeContext";
+import { CONNECTION_RESUMED, useRealtime } from "@/context/RealtimeContext";
 import {
   createChatMessage,
   deleteChatMessage,
@@ -7,8 +7,13 @@ import {
   ensureSupportChatThread,
   fetchChatMessages,
   fetchChatThreads,
+  mapMessage,
+  mapThread,
   type ChatAttachmentUpload,
+  type ChatMessageApi,
+  type ChatThreadApi,
 } from "@/services/chatService";
+import { mergeMessages } from "@/utils/chatMessages";
 import { classifyFetchError, type FetchErrorKind } from "@/utils/fetchCache";
 import type {
   ChatMessage,
@@ -17,13 +22,13 @@ import type {
   EnsureChatThreadInput,
   EnsureSupportChatThreadInput,
 } from "@/types/chat";
-import { resolveApiMediaUrl } from "@/utils/media";
 import React, {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -60,53 +65,6 @@ type ChatContextType = {
 type RealtimeChatMessageDeletedPayload = {
   thread_id: string;
   message_id: string;
-};
-
-type RealtimeChatThreadPayload = {
-  id: string;
-  customer_user_id: string;
-  vendor_user_id: string;
-  thread_type: "store" | "support";
-  store: {
-    id: string;
-    title: string;
-    image_key?: string | null;
-    image_url?: string | null;
-  };
-  counterpart: {
-    user_id: string;
-    name: string;
-    avatar_url?: string | null;
-    role: "customer" | "vendor" | "admin";
-  };
-  subject?: string | null;
-  product?: {
-    id?: string | null;
-    title?: string | null;
-    image_url?: string | null;
-  } | null;
-  support_status?: "waiting_on_admin" | "waiting_on_customer" | "resolved" | null;
-  assigned_admin_user_id?: string | null;
-  assigned_admin_name?: string | null;
-  assigned_admin_at?: string | null;
-  resolved_at?: string | null;
-  last_message_text?: string | null;
-  last_message_at?: string | null;
-  unread_count?: number;
-  created_at: string;
-  updated_at: string;
-};
-
-type RealtimeChatMessagePayload = {
-  id: string;
-  thread_id: string;
-  sender_user_id: string;
-  recipient_user_id: string;
-  sender_role: "customer" | "vendor" | "admin";
-  body: string;
-  is_read: boolean;
-  read_at?: string | null;
-  created_at: string;
 };
 
 type RealtimeChatMessagesReadPayload = {
@@ -165,68 +123,6 @@ function upsertMessage(messages: ChatMessage[], nextMessage: ChatMessage) {
   );
 }
 
-function mapRealtimeThread(payload: RealtimeChatThreadPayload): ChatThread {
-  return {
-    id: payload.id,
-    customerUserId: payload.customer_user_id,
-    vendorUserId: payload.vendor_user_id,
-    threadType: payload.thread_type,
-    store: {
-      id: payload.store.id,
-      title: payload.store.title,
-      imageKey: payload.store.image_key ?? undefined,
-      imageUrl:
-        resolveApiMediaUrl(payload.store.image_url) ??
-        payload.store.image_url ??
-        undefined,
-    },
-    counterpart: {
-      userId: payload.counterpart.user_id,
-      name: payload.counterpart.name,
-      avatarUrl:
-        resolveApiMediaUrl(payload.counterpart.avatar_url) ??
-        payload.counterpart.avatar_url ??
-        undefined,
-      role: payload.counterpart.role,
-    },
-    subject: payload.subject ?? undefined,
-    product: payload.product
-      ? {
-          id: payload.product.id ?? undefined,
-          title: payload.product.title ?? undefined,
-          imageUrl:
-            resolveApiMediaUrl(payload.product.image_url) ??
-            payload.product.image_url ??
-            undefined,
-        }
-      : undefined,
-    supportStatus: payload.support_status ?? undefined,
-    assignedAdminUserId: payload.assigned_admin_user_id ?? undefined,
-    assignedAdminName: payload.assigned_admin_name ?? undefined,
-    assignedAdminAt: payload.assigned_admin_at ?? undefined,
-    resolvedAt: payload.resolved_at ?? undefined,
-    lastMessageText: payload.last_message_text ?? undefined,
-    lastMessageAt: payload.last_message_at ?? undefined,
-    unreadCount: payload.unread_count ?? 0,
-    createdAt: payload.created_at,
-    updatedAt: payload.updated_at,
-  };
-}
-
-function mapRealtimeMessage(payload: RealtimeChatMessagePayload): ChatMessage {
-  return {
-    id: payload.id,
-    threadId: payload.thread_id,
-    senderUserId: payload.sender_user_id,
-    recipientUserId: payload.recipient_user_id,
-    senderRole: payload.sender_role,
-    text: payload.body,
-    isRead: payload.is_read,
-    readAt: payload.read_at ?? undefined,
-    time: payload.created_at,
-  };
-}
-
 export function ChatProvider({ children }: { children: React.ReactNode }) {
   const { accessToken, user } = useAuth();
   const { subscribe } = useRealtime();
@@ -234,6 +130,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const [vendorThreads, setVendorThreads] = useState<ChatThread[]>([]);
   const [supportThreads, setSupportThreads] = useState<ChatThread[]>([]);
   const [messagesByThread, setMessagesByThread] = useState<Record<string, ChatMessage[]>>({});
+  const messagesRef = useRef(messagesByThread);
+  useEffect(() => {
+    messagesRef.current = messagesByThread;
+  }, [messagesByThread]);
   const [isLoadingCustomerThreads, setIsLoadingCustomerThreads] = useState(false);
   const [isLoadingVendorThreads, setIsLoadingVendorThreads] = useState(false);
   const [isLoadingSupportThreads, setIsLoadingSupportThreads] = useState(false);
@@ -265,11 +165,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     }
 
     const unsubscribeThread = subscribe("chat.thread.updated", (event) => {
-      const rawThread = event.payload as RealtimeChatThreadPayload | undefined;
+      const rawThread = event.payload as ChatThreadApi | undefined;
       if (!rawThread?.id) {
         return;
       }
-      const nextThread = mapRealtimeThread(rawThread);
+      const nextThread = mapThread(rawThread);
 
       if (nextThread.threadType === "support") {
         if (nextThread.customerUserId === user.id || nextThread.vendorUserId === user.id) {
@@ -287,15 +187,22 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     });
 
     const unsubscribeMessage = subscribe("chat.message.created", (event) => {
-      const rawMessage = event.payload as RealtimeChatMessagePayload | undefined;
+      const rawMessage = event.payload as ChatMessageApi | undefined;
       if (!rawMessage?.id || !rawMessage.thread_id) {
         return;
       }
-      const nextMessage = mapRealtimeMessage(rawMessage);
+      const nextMessage = mapMessage(rawMessage);
 
       setMessagesByThread((current) => ({
         ...current,
-        [nextMessage.threadId]: upsertMessage(current[nextMessage.threadId] ?? [], nextMessage),
+        [nextMessage.threadId]: upsertMessage(
+          // Our own message can come back this way before its request has finished.
+          (current[nextMessage.threadId] ?? []).filter(
+            (message) =>
+              !(message.isSending && message.senderUserId === nextMessage.senderUserId && message.text === nextMessage.text),
+          ),
+          nextMessage,
+        ),
       }));
     });
 
@@ -419,6 +326,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     await loadThreadsForScope("support", options);
   }, [loadThreadsForScope]);
 
+  useEffect(() => {
+    if (!user) return;
+    return subscribe(CONNECTION_RESUMED, () => {
+      void loadCustomerThreads({ silent: true });
+      if (user.roles.includes("vendor")) void loadVendorThreads({ silent: true });
+      void loadSupportThreads({ silent: true });
+    });
+  }, [loadCustomerThreads, loadSupportThreads, loadVendorThreads, subscribe, user]);
+
   const ensureThread = useCallback(
     async (input: EnsureChatThreadInput) => {
       const thread = await ensureStoreChatThread(input, accessToken);
@@ -456,10 +372,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
+        const before = messagesRef.current[threadId] ?? [];
         const messages = await fetchChatMessages(threadId, accessToken);
         setMessagesByThread((current) => ({
           ...current,
-          [threadId]: messages,
+          [threadId]: mergeMessages(before, current[threadId] ?? [], messages),
         }));
         setCustomerThreads((current) => resetUnreadCount(current, threadId));
         setVendorThreads((current) => resetUnreadCount(current, threadId));
@@ -509,7 +426,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         attachmentDurationSeconds: attachment?.durationSeconds ?? null,
         isRead: false,
         time: new Date().toISOString(),
-        status: "sending",
+        isSending: true,
       };
 
       setSendingThreadId(threadId);
@@ -532,11 +449,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           lastMessageText:
             message.text ||
             (message.attachmentType === "image"
-              ? "📷 Photo"
+              ? "Photo"
               : message.attachmentType === "audio"
-                ? "🎤 Voice message"
+                ? "Voice message"
                 : message.attachmentType === "file"
-                  ? `📎 ${message.attachmentName ?? "File"}`
+                  ? (message.attachmentName ?? "File")
                   : ""),
           lastMessageAt: message.time,
         });
@@ -545,11 +462,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         setSupportThreads((current) => updateThreadPreview(current, threadId, previewUpdate));
         return message;
       } catch (error) {
+        // The writer gets it back in the message box, so nothing is left behind here.
         setMessagesByThread((current) => ({
           ...current,
-          [threadId]: (current[threadId] ?? []).map((m) =>
-            m.id === tempId ? { ...m, status: "failed" as const } : m,
-          ),
+          [threadId]: (current[threadId] ?? []).filter((m) => m.id !== tempId),
         }));
         throw error;
       } finally {
@@ -561,31 +477,21 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
   const deleteMessage = useCallback(
     async (threadId: string, messageId: string) => {
-      const isLocalOnly = messageId.startsWith("temp-");
-      let removedMessage: ChatMessage | undefined;
-
-      setMessagesByThread((current) => {
-        const existing = current[threadId] ?? [];
-        removedMessage = existing.find((m) => m.id === messageId);
-        return {
-          ...current,
-          [threadId]: existing.filter((m) => m.id !== messageId),
-        };
-      });
-
-      // A message that never made it past the optimistic "sending"/"failed" state was
-      // never persisted server-side, so there's nothing to delete remotely.
-      if (isLocalOnly || !removedMessage) {
+      const removed = messagesRef.current[threadId]?.find((m) => m.id === messageId);
+      if (!removed || removed.isSending) {
         return;
       }
+      setMessagesByThread((current) => ({
+        ...current,
+        [threadId]: (current[threadId] ?? []).filter((m) => m.id !== messageId),
+      }));
 
       try {
         await deleteChatMessage(messageId, accessToken);
       } catch (error) {
-        const messageToRestore = removedMessage;
         setMessagesByThread((current) => ({
           ...current,
-          [threadId]: upsertMessage(current[threadId] ?? [], messageToRestore),
+          [threadId]: upsertMessage(current[threadId] ?? [], removed),
         }));
         throw error;
       }

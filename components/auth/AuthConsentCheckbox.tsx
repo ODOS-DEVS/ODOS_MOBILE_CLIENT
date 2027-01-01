@@ -1,10 +1,12 @@
-import Fonts from "@/constants/Fonts";
+import { Icon } from "@/components/ui/Icon";
+import { Press } from "@/components/ui/Press";
+import { Txt } from "@/components/ui/Txt";
+import { haptic } from "@/components/ui/haptics";
+import { radius, TOUCH } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
-import { rMS, rS, rV } from "@/styles/responsive";
-import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 type AuthConsentCheckboxProps = {
   checked: boolean;
@@ -12,100 +14,58 @@ type AuthConsentCheckboxProps = {
   error?: string;
 };
 
-const LEGAL_HREF =
-  "/(root)/screens/profileScreens/helpAndSupport/LegalPolicy" as const;
+const LEGAL = "/(root)/screens/profileScreens/helpAndSupport/LegalPolicy";
 
-export default function AuthConsentCheckbox({
-  checked,
-  onToggle,
-  error,
-}: AuthConsentCheckboxProps) {
+export default function AuthConsentCheckbox({ checked, onToggle, error }: AuthConsentCheckboxProps) {
   const { colors } = useTheme();
+  const link = (label: string, doc: "terms" | "privacy") => (
+    <Txt variant="label" weight="semibold" accessibilityRole="link" onPress={() => router.push(`${LEGAL}?doc=${doc}` as Href)} style={styles.link}>
+      {label}
+    </Txt>
+  );
 
   return (
-    <View style={styles.wrap}>
+    <View>
       <View style={styles.row}>
-        <TouchableOpacity
-          onPress={() => onToggle(!checked)}
-          activeOpacity={0.85}
+        <Press
+          onPress={() => {
+            haptic.tap();
+            onToggle(!checked);
+          }}
+          sink={0.9}
           accessibilityRole="checkbox"
+          accessibilityLabel="I agree to the Terms of Service and Privacy Policy"
           accessibilityState={{ checked }}
-          hitSlop={8}
+          accessibilityHint={error}
+          style={styles.target}
         >
           <View
             style={[
               styles.box,
               {
-                borderColor: error
-                  ? colors.dangerText
-                  : checked
-                    ? colors.primary
-                    : colors.inputBorder,
-                backgroundColor: checked ? colors.primary : colors.inputBg,
+                borderColor: error ? colors.danger : checked ? colors.foreground : colors.muted,
+                backgroundColor: checked ? colors.foreground : colors.surface,
               },
             ]}
           >
-            {checked ? (
-              <Ionicons name="checkmark" size={rMS(16)} color={colors.onPrimary} />
-            ) : null}
+            {checked ? <Icon name="check" size={16} strokeWidth={3} color={colors.background} /> : null}
           </View>
-        </TouchableOpacity>
-        <Text style={[styles.label, { color: colors.textBody }]}>
-          I agree to the{" "}
-          <Text
-            style={[styles.link, { color: colors.primary }]}
-            onPress={() => router.push(LEGAL_HREF as any)}
-          >
-            Terms of Use
-          </Text>{" "}
-          and{" "}
-          <Text
-            style={[styles.link, { color: colors.primary }]}
-            onPress={() => router.push(LEGAL_HREF as any)}
-          >
-            Privacy Policy
-          </Text>
-          .
-        </Text>
+        </Press>
+        <Txt variant="label" weight="regular" onPress={() => onToggle(!checked)} style={styles.words}>
+          I agree to the {link("Terms of Service", "terms")} and {link("Privacy Policy", "privacy")}.
+        </Txt>
       </View>
       {error ? (
-        <Text style={[styles.error, { color: colors.dangerText }]}>{error}</Text>
+        <Txt variant="small" color="danger" accessibilityLiveRegion="polite">{error}</Txt>
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    marginBottom: rV(16),
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: rS(12),
-  },
-  box: {
-    width: rMS(22),
-    height: rMS(22),
-    borderRadius: rMS(6),
-    borderWidth: 1.5,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: rV(2),
-  },
-  label: {
-    flex: 1,
-    fontFamily: Fonts.text,
-    fontSize: rMS(13),
-    lineHeight: rMS(20),
-  },
-  link: {
-    fontFamily: Fonts.titleBold,
-  },
-  error: {
-    marginTop: rV(8),
-    marginLeft: rS(34),
-    fontFamily: Fonts.text,
-    fontSize: rMS(12),
-  },
+  row: { flexDirection: "row", alignItems: "center", marginLeft: -12 },
+  target: { width: TOUCH, height: TOUCH, alignItems: "center", justifyContent: "center" },
+  box: { width: 24, height: 24, borderRadius: radius.sm, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  words: { flex: 1 },
+  link: { textDecorationLine: "underline" },
 });

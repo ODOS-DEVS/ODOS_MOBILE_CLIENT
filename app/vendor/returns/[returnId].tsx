@@ -1,423 +1,189 @@
-import ScreenLoader from "@/components/loaders/ScreenLoader";
-import { AccountBadge, AccountEmptyState, AccountListCard } from "@/components/account/AccountUi";
-import { formatVendorCurrency, VendorScreenShell } from "@/components/vendor/VendorUi";
-import Fonts from "@/constants/Fonts";
+import { Badge, Button, confirm, EmptyState, ErrorState, formatMoney, haptic, ListRow, Media, Notice, Press, RowGroup, TextField, Txt } from "@/components/ui";
+import { Line, Panel } from "@/components/vendor/orders/Panel";
+import { PhotoViewer } from "@/components/vendor/returns/PhotoViewer";
+import { SellerScreen, SellerScroll, SellerSkeleton } from "@/components/vendor/SellerScreen";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
-import { useRequireVendor } from "@/hooks/useRequireVendor";
-import { fetchVendorReturn, updateVendorReturn } from "@/services/storeService";
-import type { VendorReturnRequest } from "@/types/store";
-import {
-  formatVendorReturnStatus,
-  formatVendorReturnType,
-} from "@/utils/vendorReturns";
+import { useToast } from "@/context/ToastContext";
+import { messageOf } from "@/hooks/useVendorOrderActions";
+import { useSellerQuery } from "@/hooks/useSellerQuery";
+import { useVendorSession } from "@/hooks/useVendorSession";
+import { ApiError } from "@/services/apiClient";
+import { getVendorReturn, updateVendorReturn } from "@/services/vendorMoneyService";
 import { resolveApiMediaUrl } from "@/utils/media";
-import CommerceImage from "@/components/media/CommerceImage";
-import { rMS, rS, rV, useResponsive } from "@/styles/responsive";
-import { useLocalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { shortDay } from "@/utils/shortDate";
+import { vendorReturnActions, vendorReturnIsOpen, vendorReturnLook, vendorReturnNext, type ReturnAction } from "@/utils/vendorReturns";
+import { router, useLocalSearchParams } from "expo-router";
+import React, { useState } from "react";
+import { StyleSheet, View } from "react-native";
 
-const getParam = (value: string | string[] | undefined) =>
-  Array.isArray(value) ? value[0] : value;
+const messageOdos = () =>
+  router.push({ pathname: "/screens/support/chat", params: { subject: "Closing an exchange", fallback: "/vendor/returns" } } as never);
 
-export default function VendorReturnDetailScreen() {
-  const insets = useSafeAreaInsets();
-  const { contentMaxWidth } = useResponsive();
+export default function VendorReturnScreen() {
+  const { returnId } = useLocalSearchParams<{ returnId?: string }>();
+  return (
+    <SellerScreen title="Return request">
+      <Return id={returnId?.trim() ?? ""} />
+    </SellerScreen>
+  );
+}
+
+function Return({ id }: { id: string }) {
+  const { accessToken } = useVendorSession();
   const { colors } = useTheme();
-  const params = useLocalSearchParams<{ returnId?: string | string[] }>();
-  const returnId = getParam(params.returnId);
-  const { hasVendorAccess, isCheckingVendorAccess, session } = useRequireVendor();
-  const [item, setItem] = useState<VendorReturnRequest | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isUpdating, setIsUpdating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { showToast } = useToast();
+  const query = useSellerQuery(id ? `return:${id}` : null, (token) => getVendorReturn(token, id));
+  const [note, setNote] = useState("");
+  const [noReason, setNoReason] = useState(false);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<number | null>(null);
+  const item = query.data;
 
-  const loadReturn = useCallback(async () => {
-    if (!hasVendorAccess || !returnId) {
+  if (!item) {
+    if (!id || (query.error instanceof ApiError && [404, 422].includes(query.error.status))) {
+      return (
+        <EmptyState
+          icon="undo-2"
+          title="Return not found"
+          message="This return isn’t in your shop. It may belong to another seller."
+          action={{ label: "See your returns", onPress: () => router.replace("/vendor/returns") }}
+        />
+      );
+    }
+    return query.error ? (
+      <ErrorState error={query.error} title="We couldn’t load this return" onRetry={() => void query.refresh()} />
+    ) : (
+      <SellerSkeleton />
+    );
+  }
+
+  const look = vendorReturnLook(item.status);
+  const actions = vendorReturnActions(item);
+  const photos = item.photos.map((url) => resolveApiMediaUrl(url)).filter((url): url is string => Boolean(url));
+
+  const apply = async (action: ReturnAction) => {
+    if (action.status === "rejected" && !note.trim()) {
+      haptic.error();
+      setNoReason(true);
       return;
     }
-
-    setError(null);
-    try {
-      const next = await fetchVendorReturn(session, returnId);
-      setItem(next);
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "We couldn't load this return request.",
-      );
-      setItem(null);
-    } finally {
-      setIsLoading(false);
+    if (action.confirm) {
+      const agreed = await confirm({ ...action.confirm, confirmLabel: action.label, destructive: action.destructive });
+      if (!agreed) return;
     }
-  }, [hasVendorAccess, returnId, session]);
+    setNoReason(false);
+    setSaving(action.status);
+    try {
+      const next = await updateVendorReturn(accessToken, item.id, action.status, note);
+      query.setData(() => next);
+      setNote("");
+      haptic.success();
+      showToast(`Return marked ${vendorReturnLook(next.status).label.toLowerCase()}`, "success");
+    } catch (error) {
+      showToast(messageOf(error, "We couldn’t update this return. Try again."), "error");
+      // It may have gone through with the answer lost, so show where it stands.
+      void query.refresh();
+    } finally {
+      setSaving(null);
+    }
+  };
 
-  useEffect(() => {
-    setIsLoading(true);
-    void loadReturn();
-  }, [loadReturn]);
-
-  const handleStatusUpdate = useCallback(
-    async (status: string) => {
-      if (!returnId) {
-        return;
-      }
-      setIsUpdating(true);
-      try {
-        const next = await updateVendorReturn(session, returnId, { status });
-        setItem(next);
-      } catch (updateError) {
-        setError(
-          updateError instanceof Error
-            ? updateError.message
-            : "We couldn't update this return request.",
-        );
-      } finally {
-        setIsUpdating(false);
-      }
-    },
-    [returnId, session],
-  );
-
-  const confirmStatusUpdate = useCallback(
-    (status: string, options: { title: string; message: string; confirmLabel: string }) => {
-      Alert.alert(options.title, options.message, [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: options.confirmLabel,
-          style: status === "rejected" ? "destructive" : "default",
-          onPress: () => void handleStatusUpdate(status),
-        },
-      ]);
-    },
-    [handleStatusUpdate],
-  );
-
-  if (isCheckingVendorAccess) {
-    return (
-      <VendorScreenShell title="Return detail" loading loadingLabel="Loading return..." />
-    );
-  }
-
-  if (!hasVendorAccess) {
-    return null;
-  }
-
-  if (isLoading) {
-    return (
-      <VendorScreenShell title="Return detail">
-        <View style={styles.loaderWrap}>
-          <ScreenLoader label="Loading return request" />
+  return (
+    <SellerScroll gap={0} isRefreshing={query.isRefreshing} onRefresh={() => void query.refresh()}>
+      <View style={[styles.head, { borderColor: colors.line }]}>
+        <Media source={resolveApiMediaUrl(item.productImageUrl)} name={item.productTitle} width={72} style={styles.photo} />
+        <View style={styles.words}>
+          <Txt variant="subheading">{item.productTitle}</Txt>
+          <Txt variant="small" color="muted" tabular>
+            Quantity {item.quantity}
+          </Txt>
+          <Badge label={look.label} tone={look.tone} />
         </View>
-      </VendorScreenShell>
-    );
-  }
+      </View>
 
-  if (error || !item) {
-    return (
-      <VendorScreenShell title="Return detail">
-        <AccountEmptyState
-          icon="alert-circle-outline"
-          title="Return not found"
-          message={error ?? "This return request could not be loaded."}
-          actionLabel="Try again"
-          onAction={() => {
-            setIsLoading(true);
-            void loadReturn();
-          }}
-        />
-      </VendorScreenShell>
-    );
-  }
-
-  const imageUri = resolveApiMediaUrl(item.productImageUrl) ?? item.productImageUrl;
-
-  return (
-    <VendorScreenShell title="Return detail">
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingBottom: insets.bottom + rV(28),
-            maxWidth: contentMaxWidth,
-            alignSelf: "center",
-            width: "100%",
-          },
-        ]}
-      >
-        <AccountListCard style={styles.heroCard}>
-          <View style={styles.heroTop}>
-            <View style={styles.heroCopy}>
-              <Text style={[styles.eyebrow, { color: colors.textMuted }]}>
-                {formatVendorReturnType(item.requestType)}
-              </Text>
-              <Text style={[styles.title, { color: colors.text }]}>{item.productTitle}</Text>
-              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-                {item.orderNumber} · Qty {item.quantity}
-              </Text>
-            </View>
-            <AccountBadge label={formatVendorReturnStatus(item.status)} tone="warning" />
+      <Panel title={item.requestType === "exchange" ? "Exchange request" : "Refund request"}>
+        <View style={styles.reason}>
+          <Txt variant="subheading">{item.reason}</Txt>
+          {item.details ? <Txt variant="label" weight="regular">{item.details}</Txt> : null}
+        </View>
+        {photos.length > 0 ? (
+          <View style={styles.photos}>
+            {photos.map((url, index) => (
+              <Press key={url} onPress={() => setPhoto(index)} accessibilityLabel={`Open photo ${index + 1} of ${photos.length}`}>
+                <Media source={url} name="Photo" alt="" width={84} style={styles.evidence} />
+              </Press>
+            ))}
           </View>
-          {imageUri ? (
-            <CommerceImage
-              source={{ uri: imageUri }}
-              style={styles.image}
-              trackingId={`vendor-return-${item.id}`}
-              recyclingKey={imageUri}
-              placeholderColor={colors.imagePlaceholder}
-            />
-          ) : null}
-        </AccountListCard>
-
-        <AccountListCard>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Request details</Text>
-          <DetailRow label="Customer" value={item.customerName || "ODOS Customer"} colors={colors} />
-          <DetailRow label="Reason" value={item.reason} colors={colors} />
-          {item.details ? (
-            <DetailRow label="Details" value={item.details} colors={colors} />
-          ) : null}
-          {item.refundAmount != null ? (
-            <DetailRow
-              label="Refund amount"
-              value={formatVendorCurrency(item.refundAmount)}
-              colors={colors}
-            />
-          ) : null}
-          {item.adminNote ? (
-            <DetailRow label="Admin note" value={item.adminNote} colors={colors} />
-          ) : null}
-        </AccountListCard>
-
-        {item.evidenceImageUrls && item.evidenceImageUrls.length > 0 ? (
-          <AccountListCard>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Evidence photos</Text>
-            <View style={styles.evidenceGrid}>
-              {item.evidenceImageUrls.map((uri) => {
-                const resolved = resolveApiMediaUrl(uri) ?? uri;
-                return (
-                  <CommerceImage
-                    key={resolved}
-                    source={{ uri: resolved }}
-                    style={styles.evidenceImage}
-                    recyclingKey={resolved}
-                    placeholderColor={colors.imagePlaceholder}
-                  />
-                );
-              })}
-            </View>
-          </AccountListCard>
         ) : null}
+        <Line label="Customer" value={item.customerName ?? "Customer"} />
+        <Line label="Asked on" value={shortDay(item.createdAt) ?? ""} />
+        {item.refundAmount !== null ? <Line label="Refund amount" value={formatMoney(item.refundAmount)} /> : null}
+        {item.note ? <Line label="Note on file" value={item.note} /> : null}
+        <RowGroup>
+          <ListRow
+            icon="receipt-text"
+            title={`Order ${item.orderNumber}`}
+            onPress={() => router.push({ pathname: "/vendor/orders/[orderId]", params: { orderId: item.orderId } })}
+          />
+        </RowGroup>
+      </Panel>
 
-        {item.status === "requested" || item.status === "under_review" ? (
-          <AccountListCard>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Take action</Text>
-            <View style={styles.actionRow}>
-              <ActionButton
-                label="Reviewing"
-                colors={colors}
-                disabled={isUpdating}
-                onPress={() => void handleStatusUpdate("under_review")}
+      {actions.length > 0 ? (
+        <Panel title="Your decision">
+          <Txt variant="label" weight="regular" color="muted">
+            {vendorReturnNext(item)}
+          </Txt>
+          <TextField
+            label="Note to the customer"
+            hint="Optional"
+            value={note}
+            onChangeText={(text) => {
+              setNote(text);
+              setNoReason(false);
+            }}
+            multiline
+            maxLength={1000}
+            helperText="They read it with your answer. Declining needs a reason."
+            errorMessage={noReason ? "Tell the customer why you’re declining." : undefined}
+            containerStyle={styles.flush}
+          />
+          {/* The step forward on its own line, the other answers under it. */}
+          <View style={styles.answers}>
+            {actions.map((action, index) => (
+              <Button
+                key={action.status}
+                size={index === 0 ? "lg" : "md"}
+                label={action.label}
+                variant={index === 0 ? "accent" : action.destructive ? "danger" : "outline"}
+                loading={saving === action.status}
+                disabled={saving !== null}
+                onPress={() => void apply(action)}
+                style={index === 0 ? styles.first : styles.other}
               />
-              <ActionButton
-                label="Approve"
-                colors={colors}
-                primary
-                disabled={isUpdating}
-                onPress={() =>
-                  confirmStatusUpdate("approved", {
-                    title: "Approve this return?",
-                    message: `This clears ${item.productTitle} for refund and lets the shopper know it's approved.`,
-                    confirmLabel: "Approve",
-                  })
-                }
-              />
-              <ActionButton
-                label="Decline"
-                colors={colors}
-                disabled={isUpdating}
-                onPress={() =>
-                  confirmStatusUpdate("rejected", {
-                    title: "Decline this return?",
-                    message: "The shopper will be notified that this return was declined.",
-                    confirmLabel: "Decline",
-                  })
-                }
-              />
-            </View>
-          </AccountListCard>
-        ) : null}
-
-        {item.status === "approved" ? (
-          <AccountListCard>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Refund customer</Text>
-            <Text style={[styles.footerNote, { color: colors.textMuted, marginBottom: rV(10) }]}>
-              Mark refunded after the customer receives their money or wallet credit.
-            </Text>
-            <ActionButton
-              label={isUpdating ? "Updating…" : "Mark refunded"}
-              colors={colors}
-              primary
-              disabled={isUpdating}
-              onPress={() =>
-                confirmStatusUpdate("refunded", {
-                  title: "Mark this return as refunded?",
-                  message:
-                    "Only confirm once the customer has actually received their money or wallet credit — this can't be undone from here.",
-                  confirmLabel: "Mark refunded",
-                })
-              }
-            />
-          </AccountListCard>
-        ) : null}
-
-        <Text style={[styles.footerNote, { color: colors.textMuted }]}>
-          Customers are notified automatically when you update a return request.
-        </Text>
-      </ScrollView>
-    </VendorScreenShell>
-  );
-}
-
-function ActionButton({
-  label,
-  colors,
-  primary = false,
-  disabled = false,
-  onPress,
-}: {
-  label: string;
-  colors: { text: string; onPrimary: string; card: string; border: string };
-  primary?: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <TouchableOpacity
-      style={[
-        styles.actionButton,
-        {
-          backgroundColor: primary ? colors.text : colors.card,
-          borderColor: colors.border,
-          opacity: disabled ? 0.6 : 1,
-        },
-      ]}
-      disabled={disabled}
-      activeOpacity={0.88}
-      onPress={onPress}
-    >
-      <Text style={{ color: primary ? colors.onPrimary : colors.text, fontFamily: Fonts.textBold }}>
-        {label}
-      </Text>
-    </TouchableOpacity>
-  );
-}
-
-function DetailRow({
-  label,
-  value,
-  colors,
-}: {
-  label: string;
-  value: string;
-  colors: { text: string; textMuted: string };
-}) {
-  return (
-    <View style={styles.detailRow}>
-      <Text style={[styles.detailLabel, { color: colors.textMuted }]}>{label}</Text>
-      <Text style={[styles.detailValue, { color: colors.text }]}>{value}</Text>
-    </View>
+            ))}
+          </View>
+        </Panel>
+      ) : null}
+      {actions.length === 0 && vendorReturnIsOpen(item.status) ? <Notice message={vendorReturnNext(item)} style={styles.waiting} /> : null}
+      {item.status === "received" && item.requestType === "exchange" ? (
+        <Button full variant="outline" icon="headphones" label="Message ODOS" onPress={messageOdos} style={styles.waiting} />
+      ) : null}
+      <PhotoViewer photos={photos} start={photo} onClose={() => setPhoto(null)} />
+    </SellerScroll>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingHorizontal: rS(16),
-    gap: rV(14),
-  },
-  loaderWrap: {
-    flex: 1,
-    justifyContent: "center",
-    minHeight: rV(220),
-  },
-  heroCard: {
-    gap: rV(12),
-  },
-  heroTop: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: rS(12),
-  },
-  heroCopy: {
-    flex: 1,
-    gap: rV(4),
-  },
-  eyebrow: {
-    fontFamily: Fonts.titleBold,
-    fontSize: rMS(10.5),
-    letterSpacing: 0.4,
-    textTransform: "uppercase",
-  },
-  title: {
-    fontFamily: Fonts.titleBold,
-    fontSize: rMS(18),
-    lineHeight: rMS(24),
-  },
-  subtitle: {
-    fontFamily: Fonts.text,
-    fontSize: rMS(13),
-  },
-  image: {
-    width: "100%",
-    height: rV(180),
-    borderRadius: rMS(14),
-  },
-  sectionTitle: {
-    fontFamily: Fonts.titleBold,
-    fontSize: rMS(15),
-    marginBottom: rV(12),
-  },
-  detailRow: {
-    gap: rV(4),
-    marginBottom: rV(12),
-  },
-  detailLabel: {
-    fontFamily: Fonts.text,
-    fontSize: rMS(12),
-  },
-  detailValue: {
-    fontFamily: Fonts.title,
-    fontSize: rMS(14),
-    lineHeight: rMS(20),
-  },
-  evidenceGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: rS(10),
-  },
-  evidenceImage: {
-    width: rMS(96),
-    height: rMS(96),
-    borderRadius: rMS(12),
-  },
-  footerNote: {
-    fontFamily: Fonts.text,
-    fontSize: rMS(12.5),
-    lineHeight: rMS(18),
-    paddingHorizontal: rS(4),
-  },
-  actionRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: rS(8),
-  },
-  actionButton: {
-    paddingHorizontal: rS(14),
-    paddingVertical: rV(10),
-    borderRadius: rMS(12),
-    borderWidth: StyleSheet.hairlineWidth,
-  },
+  head: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", padding: 12 },
+  photo: { width: 72, height: 72, borderRadius: radius.md },
+  words: { flex: 1, minWidth: 0, gap: 4, alignItems: "flex-start" },
+  reason: { gap: 4 },
+  photos: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  evidence: { width: 84, height: 84, borderRadius: radius.md },
+  answers: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  first: { width: "100%" },
+  other: { flexGrow: 1, flexBasis: "40%" },
+  flush: { marginBottom: 0 },
+  waiting: { marginTop: 16 },
 });

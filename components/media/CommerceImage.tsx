@@ -1,4 +1,3 @@
-import { useOptionalImageReadyGate } from "@/context/ImageReadyGateContext";
 import { Image, type ImageContentFit, type ImageProps } from "expo-image";
 import { cloudinaryImageUrl, type ImageQuality } from "@/utils/cloudinaryImage";
 import React, { useEffect, useId, useMemo, useState } from "react";
@@ -26,14 +25,10 @@ type CommerceImageProps = {
   source: ImageProps["source"] | ImageSourcePropType;
   style?: StyleProp<ViewStyle>;
   contentFit?: ImageContentFit;
-  /** Stable id for readiness tracking. Defaults to an auto id. */
-  trackingId?: string;
-  /** When false, skips gate registration (e.g. decorative/off-screen). */
-  participateInReadyGate?: boolean;
   recyclingKey?: string;
   transition?: number;
   placeholderColor?: string;
-  /** Optional extra error callback, called in addition to ready-gate settling. */
+  /** Told when the photo fails to load. */
   onError?: () => void;
   /**
    * Layout width in points, when the caller already knows it. Saves the
@@ -48,15 +43,12 @@ type CommerceImageProps = {
 };
 
 /**
- * Product/commerce image with expo-image caching and optional screen-ready gating.
- * Load and error both count as settled so failed images never block interaction forever.
+ * A remote photo, cached and asked for at the size it is shown.
  */
 export default function CommerceImage({
   source,
   style,
   contentFit = "cover",
-  trackingId,
-  participateInReadyGate = true,
   recyclingKey,
   transition = 160,
   placeholderColor,
@@ -64,9 +56,7 @@ export default function CommerceImage({
   displayWidth,
   imageQuality = "auto",
 }: CommerceImageProps) {
-  const autoId = useId();
-  const id = trackingId || autoId;
-  const gate = useOptionalImageReadyGate();
+  const id = useId();
   const hasSource = Boolean(source);
 
   // Remote images used to be fetched at their stored original size whatever the
@@ -103,22 +93,6 @@ export default function CommerceImage({
     return optimized === uri ? source : { ...(source as object), uri: optimized };
   }, [source, effectiveWidth, imageQuality]);
 
-  useEffect(() => {
-    if (!participateInReadyGate || !gate) {
-      return;
-    }
-
-    if (!hasSource) {
-      gate.settle(id);
-      return;
-    }
-
-    gate.track(id);
-    return () => {
-      gate.untrack(id);
-    };
-  }, [gate, hasSource, id, participateInReadyGate]);
-
   const onLayout = (event: LayoutChangeEvent) => {
     const next = Math.round(event.nativeEvent.layout.width);
     // Only ever grow: a transient narrow measurement during layout must not
@@ -152,17 +126,7 @@ export default function CommerceImage({
       transition={transition}
       recyclingKey={recyclingKey || id}
       cachePolicy="memory-disk"
-      onLoad={() => {
-        if (participateInReadyGate) {
-          gate?.settle(id);
-        }
-      }}
-      onError={() => {
-        if (participateInReadyGate) {
-          gate?.settle(id);
-        }
-        onError?.();
-      }}
+      onError={onError}
     />
   );
 }

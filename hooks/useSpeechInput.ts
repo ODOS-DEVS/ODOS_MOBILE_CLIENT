@@ -1,5 +1,5 @@
 import Constants from "expo-constants";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { NativeModules, Platform } from "react-native";
 
 type SpeechModule = {
@@ -53,31 +53,19 @@ function getSpeechModule(): SpeechModule | null {
   return speechModule;
 }
 
+/** Whether this phone and this build can turn speech into words. */
+function canListen(): boolean {
+  try {
+    const module = getSpeechModule();
+    return Boolean(module && (module.isRecognitionAvailable?.() ?? Platform.OS !== "web"));
+  } catch {
+    return false;
+  }
+}
+
 export function useSpeechInput() {
   const [isListening, setIsListening] = useState(false);
-  const [isSupported, setIsSupported] = useState(false);
-
-  useEffect(() => {
-    if (isExpoGo() || !hasNativeSpeechModule()) {
-      setIsSupported(false);
-      return;
-    }
-
-    try {
-      const module = getSpeechModule();
-      if (!module) {
-        setIsSupported(false);
-        return;
-      }
-      const available =
-        typeof module.isRecognitionAvailable === "function"
-          ? module.isRecognitionAvailable()
-          : Platform.OS !== "web";
-      setIsSupported(Boolean(available));
-    } catch {
-      setIsSupported(false);
-    }
-  }, []);
+  const [isSupported] = useState(canListen);
 
   const startListening = useCallback(
     async (onResult: (text: string) => void) => {

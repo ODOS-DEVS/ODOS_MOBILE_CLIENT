@@ -1,3 +1,4 @@
+import { lightTheme } from "@/constants/theme";
 import { ACCESS_TOKEN_STORAGE_KEY, API_BASE_URL } from "@/constants/auth";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -5,7 +6,7 @@ import {
   notificationIdFromPushData,
 } from "@/utils/activityNavigation";
 import { syncAppBadgeCount } from "@/utils/appBadge";
-import { registerPushToken, unregisterPushToken } from "@/utils/pushTokenApi";
+import { registerPushToken } from "@/utils/pushTokenApi";
 import {
   emitVendorOrderAlert,
   vendorOrderAlertFromPushData,
@@ -33,7 +34,7 @@ export function PushNotificationsProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const { user, accessToken } = useAuth();
+  const { user, accessToken, isHydrating } = useAuth();
   const isExpoGo = Constants.appOwnership === "expo";
   const registeredTokenRef = useRef<string | null>(null);
   const expoGoWarningShownRef = useRef(false);
@@ -73,7 +74,7 @@ export function PushNotificationsProvider({
         void markPushNotificationRead(notificationId);
       }
 
-      await navigateFromPushData(data);
+      navigateFromPushData(data);
     },
     [markPushNotificationRead],
   );
@@ -115,24 +116,24 @@ export function PushNotificationsProvider({
           importance: Notifications.AndroidImportance.DEFAULT,
         });
         await Notifications.setNotificationChannelAsync("vendor-orders", {
-          name: "Vendor orders",
+          name: "Shop orders",
           description: "High-priority alerts when a shopper places a new order.",
           importance: Notifications.AndroidImportance.MAX,
           vibrationPattern: [0, 400, 180, 400, 180, 600],
-          lightColor: "#F59E0B",
+          lightColor: lightTheme.accent,
           sound: "vendor_order.wav",
           enableVibrate: true,
           bypassDnd: false,
         });
         await Notifications.setNotificationChannelAsync("vendor-chats", {
           name: "Shopper messages",
-          description: "Alerts when a customer sends your store a chat message.",
+          description: "Alerts when a customer sends your shop a chat message.",
           importance: Notifications.AndroidImportance.HIGH,
           enableVibrate: true,
         });
         await Notifications.setNotificationChannelAsync("customer-chats", {
-          name: "Store replies",
-          description: "Alerts when a store replies to your chat message.",
+          name: "Shop replies",
+          description: "Alerts when a shop replies to your chat message.",
           importance: Notifications.AndroidImportance.HIGH,
           enableVibrate: true,
         });
@@ -178,7 +179,8 @@ export function PushNotificationsProvider({
 
       if (!handledColdStartRef.current) {
         handledColdStartRef.current = true;
-        const lastResponse = await Notifications.getLastNotificationResponseAsync();
+        // Browsers have no such call, and a preview should not stop on it.
+        const lastResponse = Platform.OS === "web" ? null : await Notifications.getLastNotificationResponseAsync();
         if (lastResponse) {
           const data = lastResponse.notification.request.content.data;
           queuePushNavigation(
@@ -212,7 +214,8 @@ export function PushNotificationsProvider({
         return;
       }
 
-      if (!user || !user.allow_notifications || !Device.isDevice) {
+      // A browser has no push address to register.
+      if (Platform.OS === "web" || !user || !user.allow_notifications || !Device.isDevice) {
         return;
       }
 
@@ -278,23 +281,24 @@ export function PushNotificationsProvider({
     };
   }, [accessToken, isExpoGo, user]);
 
+  // Logged out. The server forgets this phone's push address when it ends the
+  // key, so all that is left here is what the phone itself would still show.
   useEffect(() => {
-    const cleanup = async () => {
-      if (user) {
-        return;
-      }
+    if (accessToken || isHydrating) {
+      return;
+    }
 
-      registeredTokenRef.current = null;
-      await syncAppBadgeCount(0);
-
-      const token = await getAccessToken(accessToken);
-      if (token) {
-        await unregisterPushToken(token);
-      }
-    };
-
-    void cleanup();
-  }, [accessToken, user]);
+    registeredTokenRef.current = null;
+    pendingPushDataRef.current = null;
+    void syncAppBadgeCount(0);
+    if (isExpoGo || Platform.OS === "web") {
+      return;
+    }
+    // Reminders to pack an order are planned on the phone.
+    void import("expo-notifications")
+      .then((Notifications) => Notifications.cancelAllScheduledNotificationsAsync())
+      .catch(() => undefined);
+  }, [accessToken, isExpoGo, isHydrating]);
 
   return <>{children}</>;
 }

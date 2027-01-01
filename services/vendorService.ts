@@ -1,57 +1,13 @@
 import { API_BASE_URL } from "@/constants/auth";
-import { parseApiErrorMessage } from "@/services/apiClient";
-import { appendImageToFormData } from "@/utils/media";
+import { apiJson, parseApiErrorMessage } from "@/services/apiClient";
+import { resolveApiMediaUrl } from "@/utils/media";
 import type {
-  VendorApplication,
-  VendorApplicationInput,
-  VendorAnalytics,
   VendorCustomer,
   VendorDashboardStats,
-  VendorPayoutInstitution,
-  VendorPayoutDetailsInput,
   VendorProfile,
   VendorReview,
   VendorSessionContext,
-  VendorWallet,
-  VendorWalletTransaction,
-  VendorWithdrawalInput,
-  VendorWithdrawalRequest,
-  StoreSection,
 } from "@/types/vendor";
-
-type VendorApplicationApi = {
-  id: string;
-  user_id?: string;
-  status?: string;
-  submitted_at?: string;
-  reviewed_at?: string | null;
-  has_business_certificate?: boolean | null;
-  rejection_reason?: string | null;
-  business_name?: string;
-  business_category?: string;
-  business_description?: string;
-  phone_number?: string;
-  whatsapp_number?: string | null;
-  region?: string;
-  city?: string;
-  market_id?: string | null;
-  store_location?: string | null;
-  store_latitude?: number | null;
-  store_longitude?: number | null;
-  store_instagram_url?: string | null;
-  store_facebook_url?: string | null;
-  store_tiktok_url?: string | null;
-  store_twitter_url?: string | null;
-  store_whatsapp_url?: string | null;
-  store_website_url?: string | null;
-  store_name?: string;
-  store_description?: string | null;
-  ghana_card_number?: string | null;
-  business_registration_number?: string | null;
-  logo_image_url?: string | null;
-  banner_image_url?: string | null;
-  shop_image_url?: string | null;
-};
 
 type VendorProfileApi = {
   id: string;
@@ -118,89 +74,6 @@ type VendorCustomerApi = {
   currency?: string;
 };
 
-type VendorAnalyticsApi = {
-  currency?: string;
-  today_sales?: number;
-  week_sales?: number;
-  today_orders?: number;
-  week_orders?: number;
-  open_returns?: number;
-  period?: string;
-  period_sales?: number;
-  period_orders?: number;
-  daily_points?: Array<{
-    date?: string;
-    sales?: number;
-    orders?: number;
-  }>;
-  top_products?: Array<{
-    product_id?: string;
-    product_title?: string;
-    product_image_url?: string | null;
-    units_sold?: number;
-    gross_sales?: number;
-  }>;
-};
-
-type VendorWalletTransactionApi = {
-  id: string;
-  kind?: string;
-  title?: string;
-  amount?: number;
-  gross_amount?: number | null;
-  commission_amount?: number | null;
-  balance_after?: number;
-  order_id?: string | null;
-  return_request_id?: string | null;
-  withdrawal_request_id?: string | null;
-  created_at?: string;
-};
-
-type VendorWithdrawalRequestApi = {
-  id: string;
-  status?: string;
-  amount?: number;
-  note?: string | null;
-  admin_note?: string | null;
-  payout_method_type?: string;
-  payout_account_name?: string;
-  payout_account_number_masked?: string;
-  payout_provider?: string | null;
-  transfer_failure_reason?: string | null;
-  reviewed_by_user_id?: string | null;
-  reviewed_by_name?: string | null;
-  reviewed_at?: string | null;
-  paid_at?: string | null;
-  transfer_initiated_at?: string | null;
-  created_at?: string;
-  updated_at?: string;
-};
-
-type VendorPayoutInstitutionApi = {
-  code: string;
-  name: string;
-  payout_method_type?: string;
-  currency?: string;
-};
-
-type VendorWalletApi = {
-  id: string;
-  vendor_user_id?: string;
-  currency?: string;
-  available_balance?: number;
-  pending_withdrawal_balance?: number;
-  lifetime_earnings?: number;
-  total_withdrawn?: number;
-  total_commission?: number;
-  commission_rate?: number;
-  payout_method_type?: string | null;
-  payout_account_name?: string | null;
-  payout_account_number_masked?: string | null;
-  payout_provider?: string | null;
-  recent_transactions?: VendorWalletTransactionApi[];
-  withdrawal_requests?: VendorWithdrawalRequestApi[];
-};
-
 async function parseResponse<T>(response: Response) {
   let payload: T | null = null;
   try {
@@ -229,45 +102,6 @@ function buildHeaders(accessToken?: string | null): Record<string, string> {
   return headers;
 }
 
-function mapApplication(
-  payload: VendorApplicationApi,
-  session: VendorSessionContext,
-): VendorApplication {
-  return {
-    id: payload.id,
-    userId: payload.user_id ?? session.userId ?? "",
-    status: (payload.status as VendorApplication["status"]) ?? "pending",
-    submittedAt: payload.submitted_at ?? new Date().toISOString(),
-    reviewedAt: payload.reviewed_at ?? undefined,
-    rejectionReason: payload.rejection_reason ?? undefined,
-    businessName: payload.business_name ?? "",
-    businessCategory: payload.business_category ?? "",
-    businessDescription: payload.business_description ?? "",
-    phoneNumber: payload.phone_number ?? "",
-    whatsappNumber: payload.whatsapp_number ?? undefined,
-    region: payload.region ?? "",
-    city: payload.city ?? "",
-    marketId: payload.market_id ?? undefined,
-    storeLocation: payload.store_location ?? undefined,
-    storeLatitude: payload.store_latitude ?? undefined,
-    storeLongitude: payload.store_longitude ?? undefined,
-    storeInstagramUrl: payload.store_instagram_url ?? undefined,
-    storeFacebookUrl: payload.store_facebook_url ?? undefined,
-    storeTiktokUrl: payload.store_tiktok_url ?? undefined,
-    storeTwitterUrl: payload.store_twitter_url ?? undefined,
-    storeWhatsappUrl: payload.store_whatsapp_url ?? undefined,
-    storeWebsiteUrl: payload.store_website_url ?? undefined,
-    storeName: payload.store_name ?? "",
-    storeDescription: payload.store_description ?? undefined,
-    ghanaCardNumber: payload.ghana_card_number ?? undefined,
-    businessRegistrationNumber:
-      payload.business_registration_number ?? undefined,
-    hasBusinessCertificate: Boolean(payload.has_business_certificate),
-    logoImage: payload.logo_image_url ?? undefined,
-    bannerImage: payload.banner_image_url ?? undefined,
-    shopImage: payload.shop_image_url ?? undefined,
-  };
-}
 
 function mapProfile(
   payload: VendorProfileApi,
@@ -367,122 +201,6 @@ export function normalizeVendorDashboardStats(
   return fallback ? { ...fallback, ...mapped } : mapped;
 }
 
-function mapAnalytics(payload: VendorAnalyticsApi): VendorAnalytics {
-  const period =
-    payload.period === "7d" || payload.period === "30d" || payload.period === "90d"
-      ? payload.period
-      : undefined;
-
-  return {
-    currency: payload.currency ?? "GHS",
-    todaySales: payload.today_sales ?? 0,
-    weekSales: payload.week_sales ?? 0,
-    todayOrders: payload.today_orders ?? 0,
-    weekOrders: payload.week_orders ?? 0,
-    openReturns: payload.open_returns ?? 0,
-    period,
-    periodSales: payload.period_sales ?? undefined,
-    periodOrders: payload.period_orders ?? undefined,
-    dailyPoints:
-      payload.daily_points?.map((point) => ({
-        date: point.date ?? "",
-        sales: point.sales ?? 0,
-        orders: point.orders ?? 0,
-      })) ?? [],
-    topProducts:
-      payload.top_products?.map((item) => ({
-        productId: item.product_id ?? "",
-        productTitle: item.product_title ?? "Product",
-        productImageUrl: item.product_image_url ?? undefined,
-        unitsSold: item.units_sold ?? 0,
-        grossSales: item.gross_sales ?? 0,
-      })) ?? [],
-  };
-}
-
-function mapWalletTransaction(
-  payload: VendorWalletTransactionApi,
-): VendorWalletTransaction {
-  return {
-    id: payload.id,
-    kind: payload.kind ?? "wallet_update",
-    title: payload.title ?? "Wallet activity",
-    amount: payload.amount ?? 0,
-    grossAmount: payload.gross_amount ?? null,
-    commissionAmount: payload.commission_amount ?? null,
-    balanceAfter: payload.balance_after ?? 0,
-    orderId: payload.order_id ?? null,
-    returnRequestId: payload.return_request_id ?? null,
-    withdrawalRequestId: payload.withdrawal_request_id ?? null,
-    createdAt: payload.created_at ?? new Date().toISOString(),
-  };
-}
-
-function mapWithdrawalRequest(
-  payload: VendorWithdrawalRequestApi,
-): VendorWithdrawalRequest {
-  return {
-    id: payload.id,
-    status: (payload.status as VendorWithdrawalRequest["status"]) ?? "pending",
-    amount: payload.amount ?? 0,
-    note: payload.note ?? null,
-    adminNote: payload.admin_note ?? null,
-    payoutMethodType: payload.payout_method_type ?? "mobile_money",
-    payoutAccountName: payload.payout_account_name ?? "",
-    payoutAccountNumberMasked: payload.payout_account_number_masked ?? "",
-    payoutProvider: payload.payout_provider ?? null,
-    transferFailureReason: payload.transfer_failure_reason ?? null,
-    reviewedByUserId: payload.reviewed_by_user_id ?? null,
-    reviewedByName: payload.reviewed_by_name ?? null,
-    reviewedAt: payload.reviewed_at ?? null,
-    paidAt: payload.paid_at ?? null,
-    transferInitiatedAt: payload.transfer_initiated_at ?? null,
-    createdAt: payload.created_at ?? new Date().toISOString(),
-    updatedAt: payload.updated_at ?? new Date().toISOString(),
-  };
-}
-
-function mapPayoutInstitution(
-  payload: VendorPayoutInstitutionApi,
-): VendorPayoutInstitution {
-  return {
-    code: payload.code,
-    name: payload.name,
-    payoutMethodType:
-      payload.payout_method_type === "bank_transfer"
-        ? "bank_transfer"
-        : "mobile_money",
-    currency: payload.currency ?? "GHS",
-  };
-}
-
-function mapWallet(
-  payload: VendorWalletApi,
-  session: VendorSessionContext,
-): VendorWallet {
-  return {
-    id: payload.id,
-    vendorUserId: payload.vendor_user_id ?? session.userId ?? "",
-    currency: payload.currency ?? "GHS",
-    availableBalance: payload.available_balance ?? 0,
-    pendingWithdrawalBalance: payload.pending_withdrawal_balance ?? 0,
-    lifetimeEarnings: payload.lifetime_earnings ?? 0,
-    totalWithdrawn: payload.total_withdrawn ?? 0,
-    totalCommission: payload.total_commission ?? 0,
-    commissionRate: payload.commission_rate ?? 0,
-    payoutMethodType: payload.payout_method_type ?? null,
-    payoutAccountName: payload.payout_account_name ?? null,
-    payoutAccountNumberMasked: payload.payout_account_number_masked ?? null,
-    payoutProvider: payload.payout_provider ?? null,
-    recentTransactions: (payload.recent_transactions ?? []).map(
-      mapWalletTransaction,
-    ),
-    withdrawalRequests: (payload.withdrawal_requests ?? []).map(
-      mapWithdrawalRequest,
-    ),
-  };
-}
-
 function requireUserId(session: VendorSessionContext) {
   if (!session.userId) {
     throw new Error("Please sign in to continue.");
@@ -497,11 +215,6 @@ function requireAccessToken(session: VendorSessionContext) {
   return session.accessToken;
 }
 
-export type BusinessCategoryOption = {
-  slug: string;
-  title: string;
-  subtitle: string;
-};
 
 /**
  * The categories the application form may offer.
@@ -513,124 +226,8 @@ export type BusinessCategoryOption = {
  * taxonomy itself, including the categories an admin has switched off, because a
  * dormant one is exactly the aisle a new shop might reopen.
  */
-export async function fetchBusinessCategories(session: VendorSessionContext) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(`${API_BASE_URL}/vendor/applications/categories`, {
-    headers: buildHeaders(accessToken),
-  });
 
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
 
-  const payload = await parseResponse<
-    { slug: string; title: string; subtitle: string }[]
-  >(response);
-  return (payload ?? []).map((row) => ({
-    slug: row.slug,
-    title: row.title,
-    subtitle: row.subtitle,
-  })) satisfies BusinessCategoryOption[];
-}
-
-export async function fetchMyVendorApplication(session: VendorSessionContext) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(`${API_BASE_URL}/vendor/applications/me`, {
-    headers: buildHeaders(accessToken),
-  });
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-
-  const payload = await parseResponse<VendorApplicationApi>(response);
-  return payload ? mapApplication(payload, session) : null;
-}
-
-export async function submitVendorApplication(
-  session: VendorSessionContext,
-  input: VendorApplicationInput,
-) {
-  const accessToken = requireAccessToken(session);
-  const formData = new FormData();
-  formData.append("business_name", input.businessName);
-  formData.append("business_category", input.businessCategory);
-  formData.append("business_description", input.businessDescription);
-  formData.append("phone_number", input.phoneNumber);
-  formData.append("region", input.region);
-  formData.append("city", input.city);
-  formData.append("store_name", input.storeName);
-  if (input.whatsappNumber?.trim()) {
-    formData.append("whatsapp_number", input.whatsappNumber.trim());
-  }
-  if (input.marketId?.trim()) {
-    formData.append("market_id", input.marketId.trim());
-  }
-  if (input.storeLocation?.trim()) {
-    formData.append("store_location", input.storeLocation.trim());
-  }
-  if (typeof input.storeLatitude === "number" && Number.isFinite(input.storeLatitude)) {
-    formData.append("store_latitude", String(input.storeLatitude));
-  }
-  if (typeof input.storeLongitude === "number" && Number.isFinite(input.storeLongitude)) {
-    formData.append("store_longitude", String(input.storeLongitude));
-  }
-  if (input.storeInstagramUrl?.trim()) {
-    formData.append("store_instagram_url", input.storeInstagramUrl.trim());
-  }
-  if (input.storeFacebookUrl?.trim()) {
-    formData.append("store_facebook_url", input.storeFacebookUrl.trim());
-  }
-  if (input.storeTiktokUrl?.trim()) {
-    formData.append("store_tiktok_url", input.storeTiktokUrl.trim());
-  }
-  if (input.storeTwitterUrl?.trim()) {
-    formData.append("store_twitter_url", input.storeTwitterUrl.trim());
-  }
-  if (input.storeWhatsappUrl?.trim()) {
-    formData.append("store_whatsapp_url", input.storeWhatsappUrl.trim());
-  }
-  if (input.storeWebsiteUrl?.trim()) {
-    formData.append("store_website_url", input.storeWebsiteUrl.trim());
-  }
-  if (input.storeDescription?.trim()) {
-    formData.append("store_description", input.storeDescription.trim());
-  }
-  if (input.ghanaCardNumber?.trim()) {
-    formData.append("ghana_card_number", input.ghanaCardNumber.trim());
-  }
-  if (input.businessRegistrationNumber?.trim()) {
-    formData.append(
-      "business_registration_number",
-      input.businessRegistrationNumber.trim(),
-    );
-  }
-  appendImageToFormData(
-    formData,
-    "business_certificate",
-    input.businessCertificate,
-    "business-certificate",
-  );
-  appendImageToFormData(formData, "logo_image", input.logoImage, "vendor-logo");
-  appendImageToFormData(formData, "banner_image", input.bannerImage, "vendor-banner");
-  appendImageToFormData(formData, "shop_image", input.shopImage, "vendor-shop");
-
-  const response = await fetch(`${API_BASE_URL}/vendor/applications`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${accessToken}` },
-    body: formData,
-  });
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-
-  const payload = await parseResponse<VendorApplicationApi>(response);
-  if (!payload) {
-    throw new Error("The vendor application response was empty.");
-  }
-  return mapApplication(payload, session);
-}
 
 export async function fetchVendorProfile(session: VendorSessionContext) {
   const accessToken = requireAccessToken(session);
@@ -660,90 +257,39 @@ export async function fetchVendorDashboard(session: VendorSessionContext) {
   return payload ? mapDashboard(payload) : null;
 }
 
-export async function fetchVendorReviews(session: VendorSessionContext) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(`${API_BASE_URL}/vendor/reviews`, {
-    headers: buildHeaders(accessToken),
-  });
+const toReview = (item: VendorReviewApi): VendorReview => ({
+  id: String(item.id),
+  productId: item.product_id ?? "",
+  productTitle: item.product_title ?? "Product",
+  productImageUrl: resolveApiMediaUrl(item.product_image_url) ?? null,
+  rating: Number(item.rating ?? 0),
+  comment: item.comment ?? "",
+  customerName: item.customer_name ?? null,
+  isHidden: Boolean(item.is_hidden),
+  createdAt: item.created_at ?? "",
+  vendorReply: item.vendor_reply?.trim() || null,
+  vendorRepliedAt: item.vendor_replied_at ?? null,
+});
 
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
+type SellerPage = { q?: string; limit: number; offset: number };
+const pageQuery = ({ q, limit, offset }: SellerPage) =>
+  new URLSearchParams({ limit: String(limit), offset: String(offset), ...(q?.trim() ? { q: q.trim() } : {}) }).toString();
 
-  const payload = await parseResponse<VendorReviewApi[]>(response);
-  return (payload ?? []).map(
-    (item): VendorReview => ({
-      id: String(item.id),
-      productId: item.product_id ?? "",
-      productTitle: item.product_title ?? "Product",
-      productImageUrl: item.product_image_url ?? null,
-      rating: Number(item.rating ?? 0),
-      comment: item.comment ?? "",
-      customerName: item.customer_name ?? null,
-      isHidden: Boolean(item.is_hidden),
-      createdAt: item.created_at ?? new Date().toISOString(),
-      vendorReply: item.vendor_reply ?? null,
-      vendorRepliedAt: item.vendor_replied_at ?? null,
-    }),
+export async function fetchVendorReviews(accessToken: string, page: SellerPage) {
+  return (await apiJson<VendorReviewApi[]>(`/vendor/reviews?${pageQuery(page)}`, { accessToken })).map(toReview);
+}
+
+export async function replyToVendorReview(accessToken: string | null | undefined, reviewId: string, reply: string) {
+  return toReview(
+    await apiJson<VendorReviewApi>(`/vendor/reviews/${encodeURIComponent(reviewId)}/reply`, { method: "PATCH", accessToken, json: { reply } }),
   );
 }
 
-export async function replyToVendorReview(
-  session: VendorSessionContext,
-  reviewId: string,
-  reply: string,
-) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(
-    `${API_BASE_URL}/vendor/reviews/${encodeURIComponent(reviewId)}/reply`,
-    {
-      method: "PATCH",
-      headers: {
-        ...buildHeaders(accessToken),
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ reply }),
-    },
-  );
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-
-  const item = await parseResponse<VendorReviewApi>(response);
-  if (!item) {
-    throw new Error("Empty review reply response.");
-  }
-
-  return {
-    id: String(item.id),
-    productId: item.product_id ?? "",
-    productTitle: item.product_title ?? "Product",
-    productImageUrl: item.product_image_url ?? null,
-    rating: Number(item.rating ?? 0),
-    comment: item.comment ?? "",
-    customerName: item.customer_name ?? null,
-    isHidden: Boolean(item.is_hidden),
-    createdAt: item.created_at ?? new Date().toISOString(),
-    vendorReply: item.vendor_reply ?? null,
-    vendorRepliedAt: item.vendor_replied_at ?? null,
-  } satisfies VendorReview;
-}
-
-export async function fetchVendorCustomers(session: VendorSessionContext) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(`${API_BASE_URL}/vendor/customers`, {
-    headers: buildHeaders(accessToken),
-  });
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-
-  const payload = await parseResponse<VendorCustomerApi[]>(response);
-  return (payload ?? []).map(
+export async function fetchVendorCustomers(accessToken: string, page: SellerPage) {
+  const rows = await apiJson<VendorCustomerApi[]>(`/vendor/customers?${pageQuery(page)}`, { accessToken });
+  return rows.map(
     (item): VendorCustomer => ({
-      customerKey: item.customer_key ?? item.customer_name ?? "customer",
+      customerKey: item.customer_key ?? `${item.customer_name}:${item.customer_phone}`,
       customerName: item.customer_name ?? "Customer",
       customerPhone: item.customer_phone ?? null,
       orderCount: item.order_count ?? 0,
@@ -754,125 +300,9 @@ export async function fetchVendorCustomers(session: VendorSessionContext) {
   );
 }
 
-export async function fetchVendorAnalytics(
-  session: VendorSessionContext,
-  period: "7d" | "30d" | "90d" = "30d",
-) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(
-    `${API_BASE_URL}/vendor/analytics?period=${encodeURIComponent(period)}`,
-    {
-      headers: buildHeaders(accessToken),
-    },
-  );
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-
-  const payload = await parseResponse<VendorAnalyticsApi>(response);
-  if (!payload) {
-    throw new Error("The vendor analytics response was empty.");
-  }
-  return mapAnalytics(payload);
-}
-
-export async function fetchVendorWallet(session: VendorSessionContext) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(`${API_BASE_URL}/vendor/wallet`, {
-    headers: buildHeaders(accessToken),
-  });
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-
-  const payload = await parseResponse<VendorWalletApi>(response);
-  if (!payload) {
-    throw new Error("The vendor wallet response was empty.");
-  }
-  return mapWallet(payload, session);
-}
-
-export async function fetchVendorPayoutInstitutions(
-  session: VendorSessionContext,
-  payoutMethodType: VendorPayoutDetailsInput["payoutMethodType"],
-) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(
-    `${API_BASE_URL}/vendor/wallet/payout-institutions?payout_method_type=${encodeURIComponent(
-      payoutMethodType,
-    )}`,
-    {
-      headers: buildHeaders(accessToken),
-    },
-  );
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-
-  const payload = await parseResponse<VendorPayoutInstitutionApi[]>(response);
-  return (payload ?? []).map(mapPayoutInstitution);
-}
-
-export async function updateVendorPayoutDetails(
-  session: VendorSessionContext,
-  input: VendorPayoutDetailsInput,
-) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(`${API_BASE_URL}/vendor/wallet/payout-details`, {
-    method: "PATCH",
-    headers: buildHeaders(accessToken),
-    body: JSON.stringify({
-      payout_method_type: input.payoutMethodType,
-      payout_account_name: input.payoutAccountName,
-      payout_account_number: input.payoutAccountNumber,
-      payout_provider: input.payoutProvider.trim(),
-    }),
-  });
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-
-  const payload = await parseResponse<VendorWalletApi>(response);
-  if (!payload) {
-    throw new Error("The updated wallet response was empty.");
-  }
-  return mapWallet(payload, session);
-}
-
-export async function createVendorWithdrawal(
-  session: VendorSessionContext,
-  input: VendorWithdrawalInput,
-) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(`${API_BASE_URL}/vendor/wallet/withdrawals`, {
-    method: "POST",
-    headers: buildHeaders(accessToken),
-    body: JSON.stringify({
-      amount: input.amount,
-      note: input.note?.trim() || null,
-    }),
-  });
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-
-  const payload = await parseResponse<VendorWithdrawalRequestApi>(response);
-  if (!payload) {
-    throw new Error("The withdrawal response was empty.");
-  }
-  return mapWithdrawalRequest(payload);
-}
-
 // --- Promo performance -------------------------------------------------------
 // Backed by the same aggregation the admin promo dashboard uses, scoped
 // server-side to this vendor's store.
-
-export type VendorPromoEntityType = "campaign" | "voucher";
 
 export type VendorPromoChannel = {
   entityType: string;
@@ -909,7 +339,7 @@ type VendorPromoOverviewApi = {
   days: number;
   generated_at: string;
   scope: string;
-  channels: Array<{
+  channels: {
     entity_type: string;
     tracked_entities: number;
     impressions: number;
@@ -917,10 +347,10 @@ type VendorPromoOverviewApi = {
     conversions: number;
     click_through_rate: number;
     conversion_rate: number;
-  }>;
+  }[];
   total_discount_given: number;
   total_redemptions: number;
-  top_performers: Array<{
+  top_performers: {
     entity_id: string;
     entity_label: string;
     impressions: number;
@@ -931,7 +361,7 @@ type VendorPromoOverviewApi = {
     redemption_count: number;
     unique_user_count: number;
     total_discount_amount: number;
-  }>;
+  }[];
 };
 
 /**
@@ -992,194 +422,6 @@ export async function fetchVendorPromoOverview(
   };
 }
 
-type StoreSectionApi = {
-  id: string;
-  title: string;
-  slug: string;
-  sort_order: number;
-  is_active: boolean;
-  product_count: number;
-};
-
-function mapStoreSection(item: StoreSectionApi): StoreSection {
-  return {
-    id: item.id,
-    title: item.title,
-    slug: item.slug,
-    sortOrder: item.sort_order ?? 0,
-    isActive: item.is_active ?? true,
-    productCount: item.product_count ?? 0,
-  };
-}
-
-export async function fetchStoreSections(session: VendorSessionContext) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(`${API_BASE_URL}/vendor/store/sections`, {
-    headers: buildHeaders(accessToken),
-  });
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-  const payload = await parseResponse<StoreSectionApi[]>(response);
-  return (payload ?? []).map(mapStoreSection);
-}
-
-/** Shelves to offer a vendor whose sections screen is empty. */
-export async function fetchStoreSectionSuggestions(session: VendorSessionContext) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(
-    `${API_BASE_URL}/vendor/store/sections/starter-suggestions`,
-    { headers: buildHeaders(accessToken) },
-  );
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-  const payload = await parseResponse<{ titles: string[] }>(response);
-  return payload?.titles ?? [];
-}
-
-export async function createStoreSection(
-  session: VendorSessionContext,
-  title: string,
-) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(`${API_BASE_URL}/vendor/store/sections`, {
-    method: "POST",
-    headers: { ...buildHeaders(accessToken), "Content-Type": "application/json" },
-    body: JSON.stringify({ title }),
-  });
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-  const payload = await parseResponse<StoreSectionApi>(response);
-  if (!payload) {
-    throw new Error("The section could not be created.");
-  }
-  return mapStoreSection(payload);
-}
-
-export async function renameStoreSection(
-  session: VendorSessionContext,
-  sectionId: string,
-  title: string,
-) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(
-    `${API_BASE_URL}/vendor/store/sections/${encodeURIComponent(sectionId)}`,
-    {
-      method: "PATCH",
-      headers: { ...buildHeaders(accessToken), "Content-Type": "application/json" },
-      body: JSON.stringify({ title }),
-    },
-  );
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-  const payload = await parseResponse<StoreSectionApi>(response);
-  if (!payload) {
-    throw new Error("The section could not be renamed.");
-  }
-  return mapStoreSection(payload);
-}
-
-export async function deleteStoreSection(
-  session: VendorSessionContext,
-  sectionId: string,
-) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(
-    `${API_BASE_URL}/vendor/store/sections/${encodeURIComponent(sectionId)}`,
-    { method: "DELETE", headers: buildHeaders(accessToken) },
-  );
-  // 204 has no body, so parseResponse is not used here.
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-}
-
-export async function reorderStoreSections(
-  session: VendorSessionContext,
-  sectionIds: string[],
-) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(`${API_BASE_URL}/vendor/store/sections/reorder`, {
-    method: "POST",
-    headers: { ...buildHeaders(accessToken), "Content-Type": "application/json" },
-    body: JSON.stringify({ section_ids: sectionIds }),
-  });
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-  const payload = await parseResponse<StoreSectionApi[]>(response);
-  return (payload ?? []).map(mapStoreSection);
-}
-
-/**
- * Put products on a shelf.
- *
- * Re-sending one that is already there is a no-op server-side, so the picker
- * can submit its whole selection without first working out the difference.
- */
-export async function addProductsToSection(
-  session: VendorSessionContext,
-  sectionId: string,
-  productIds: string[],
-) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(
-    `${API_BASE_URL}/vendor/store/sections/${encodeURIComponent(sectionId)}/products`,
-    {
-      method: "POST",
-      headers: { ...buildHeaders(accessToken), "Content-Type": "application/json" },
-      body: JSON.stringify({ product_ids: productIds }),
-    },
-  );
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-  const payload = await parseResponse<StoreSectionApi>(response);
-  if (!payload) {
-    throw new Error("The section could not be updated.");
-  }
-  return mapStoreSection(payload);
-}
-
-export async function removeProductFromSection(
-  session: VendorSessionContext,
-  sectionId: string,
-  productId: string,
-) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(
-    `${API_BASE_URL}/vendor/store/sections/${encodeURIComponent(sectionId)}/products/${encodeURIComponent(productId)}`,
-    { method: "DELETE", headers: buildHeaders(accessToken) },
-  );
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-  const payload = await parseResponse<StoreSectionApi>(response);
-  if (!payload) {
-    throw new Error("The section could not be updated.");
-  }
-  return mapStoreSection(payload);
-}
-
-/** Product ids already on a shelf, so the picker can show them ticked. */
-export async function fetchSectionProductIds(
-  session: VendorSessionContext,
-  sectionId: string,
-) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(
-    `${API_BASE_URL}/vendor/store/sections/${encodeURIComponent(sectionId)}/products`,
-    { headers: buildHeaders(accessToken) },
-  );
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-  const payload = await parseResponse<string[]>(response);
-  return payload ?? [];
-}
 
 // --- Delivery pricing ------------------------------------------------------
 //
@@ -1187,113 +429,3 @@ export async function fetchSectionProductIds(
 // on any field means "not set — use the ODOS default", which is how every
 // store starts and how every store that never opens this screen stays.
 
-export type VendorDeliverySettings = {
-  economyFee: number | null;
-  expressFee: number | null;
-  sameDayFee: number | null;
-  freeDeliveryThreshold: number | null;
-  expressEnabled: boolean;
-  sameDayEnabled: boolean;
-  /** Platform fallbacks, shown as placeholders in the empty fields. */
-  defaultEconomyFee: number;
-  defaultExpressFee: number;
-  defaultSameDayFee: number;
-  defaultFreeDeliveryThreshold: number;
-  /** What shoppers currently see on this store's card. */
-  badge: string | null;
-  maxFee: number;
-  maxFreeDeliveryThreshold: number;
-  isCustom: boolean;
-};
-
-type VendorDeliverySettingsApi = {
-  economy_fee: number | null;
-  express_fee: number | null;
-  same_day_fee: number | null;
-  free_delivery_threshold: number | null;
-  express_enabled: boolean;
-  same_day_enabled: boolean;
-  default_economy_fee: number;
-  default_express_fee: number;
-  default_same_day_fee: number;
-  default_free_delivery_threshold: number;
-  badge: string | null;
-  max_fee: number;
-  max_free_delivery_threshold: number;
-  is_custom: boolean;
-};
-
-function mapDeliverySettings(
-  payload: VendorDeliverySettingsApi,
-): VendorDeliverySettings {
-  return {
-    economyFee: payload.economy_fee,
-    expressFee: payload.express_fee,
-    sameDayFee: payload.same_day_fee,
-    freeDeliveryThreshold: payload.free_delivery_threshold,
-    expressEnabled: payload.express_enabled,
-    sameDayEnabled: payload.same_day_enabled,
-    defaultEconomyFee: payload.default_economy_fee,
-    defaultExpressFee: payload.default_express_fee,
-    defaultSameDayFee: payload.default_same_day_fee,
-    defaultFreeDeliveryThreshold: payload.default_free_delivery_threshold,
-    badge: payload.badge,
-    maxFee: payload.max_fee,
-    maxFreeDeliveryThreshold: payload.max_free_delivery_threshold,
-    isCustom: payload.is_custom,
-  };
-}
-
-export async function fetchVendorDeliverySettings(session: VendorSessionContext) {
-  const accessToken = requireAccessToken(session);
-  const response = await fetch(`${API_BASE_URL}/vendor/delivery-settings`, {
-    headers: buildHeaders(accessToken),
-  });
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-
-  const payload = await parseResponse<VendorDeliverySettingsApi>(response);
-  return payload ? mapDeliverySettings(payload) : null;
-}
-
-export async function updateVendorDeliverySettings(
-  session: VendorSessionContext,
-  input: {
-    economyFee?: number | null;
-    expressFee?: number | null;
-    sameDayFee?: number | null;
-    freeDeliveryThreshold?: number | null;
-    expressEnabled?: boolean;
-    sameDayEnabled?: boolean;
-  },
-) {
-  const accessToken = requireAccessToken(session);
-
-  // Only keys the caller actually set are sent. The server treats a present
-  // null as "clear this override" and an absent key as "leave it alone", so
-  // sending the whole object would wipe fields the form never rendered.
-  const body: Record<string, unknown> = {};
-  if ("economyFee" in input) body.economy_fee = input.economyFee;
-  if ("expressFee" in input) body.express_fee = input.expressFee;
-  if ("sameDayFee" in input) body.same_day_fee = input.sameDayFee;
-  if ("freeDeliveryThreshold" in input) {
-    body.free_delivery_threshold = input.freeDeliveryThreshold;
-  }
-  if ("expressEnabled" in input) body.express_enabled = input.expressEnabled;
-  if ("sameDayEnabled" in input) body.same_day_enabled = input.sameDayEnabled;
-
-  const response = await fetch(`${API_BASE_URL}/vendor/delivery-settings`, {
-    method: "PATCH",
-    headers: buildHeaders(accessToken),
-    body: JSON.stringify(body),
-  });
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
-  }
-
-  const payload = await parseResponse<VendorDeliverySettingsApi>(response);
-  return payload ? mapDeliverySettings(payload) : null;
-}

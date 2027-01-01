@@ -1,300 +1,192 @@
-import ScreenLoader from "@/components/loaders/ScreenLoader";
-import {
-  AccountActionButton,
-  AccountEmptyState,
-  AccountIconShell,
-  AccountListCard,
-  AccountSectionCard,
-  useAccountStyles,
-  formatOrderDateTime,
-  formatOrderMoney,
-  OrderSummaryRow,
-  OrderScreenFooter,
-} from "@/components/orders/OrderUi";
-import ProfileHeader from "@/components/profile/ProfileHeader";
-import type { ThemeColors } from "@/constants/theme";
-import Fonts from "@/constants/Fonts";
+import { Figures } from "@/components/orders/Figures";
+import { SignInState } from "@/components/orders/SignInState";
+import { Wordmark } from "@/components/brand/Wordmark";
+import { BottomBar, Button, Card, EmptyState, ErrorState, formatMoney, Rule, ScreenHeader, Skeleton, Txt } from "@/components/ui";
+import { SUPPORT_EMAIL } from "@/constants/legal";
+import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useOrder } from "@/hooks/useOrders";
-import { rMS, rS, rV } from "@/styles/responsive";
+import { useResponsive } from "@/styles/responsive";
+import type { Order } from "@/types/order";
 import { goBackOr } from "@/utils/navigation";
-import { Ionicons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
-import React, { useMemo } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-
-const getParam = (value: string | string[] | undefined) =>
-  Array.isArray(value) ? value[0] : value;
+import { onDayAt } from "@/utils/orderDates";
+import { orderIsPaid } from "@/utils/orderState";
+import { deliveryMethodLabel } from "@/utils/orderArrival";
+import { isCollect, orderView, packageTotal, refundedTotal } from "@/utils/orderView";
+import { receiptText } from "@/utils/receiptText";
+import { router, useLocalSearchParams, type Href } from "expo-router";
+import React from "react";
+import { ScrollView, Share, StyleSheet, View } from "react-native";
 
 export default function OrderReceiptScreen() {
-  const accountStyles = useAccountStyles();
+  const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  const params = useLocalSearchParams();
-  const orderId = getParam(params.orderId) ?? "";
-  const { order, isLoadingOrder } = useOrder(orderId);
+  const { horizontalPadding } = useResponsive();
+  const { user, isHydrating } = useAuth();
+  const { order, isLoadingOrder, isRefreshing, orderError, orderErrorKind, refreshOrder } = useOrder(orderId);
+  const back = () =>
+    goBackOr(router, {
+      fallback: { pathname: "/(root)/screens/profileScreens/orders/[orderId]", params: { orderId } } as Href,
+    });
 
-  if (isLoadingOrder) {
-    return (
-      <View style={accountStyles.screen}>
-        <ProfileHeader title="Receipt" />
-        <ScreenLoader label="Loading receipt..." />
-      </View>
+  let body: React.ReactNode;
+  if (order && !orderIsPaid(order) && !order.paid_at) {
+    body = (
+      <EmptyState
+        icon="receipt-text"
+        title="No receipt for this order yet"
+        message={
+          order.payment_status === "failed"
+            ? "This order's payment didn't go through, so nothing was charged."
+            : "You get a receipt once your payment is confirmed. It will be here as soon as it is."
+        }
+        action={{ label: "Back to order", onPress: back }}
+      />
     );
-  }
-
-  if (!order) {
-    return (
-      <View style={accountStyles.screen}>
-        <ProfileHeader title="Receipt" />
-        <View style={styles.emptyWrap}>
-          <AccountEmptyState
-            icon="receipt-outline"
-            title="Receipt not available"
-            message="We couldn't load this receipt right now. Head back to the order details and try again."
-            actionLabel="Back"
-            onAction={() =>
-              goBackOr(router, {
-                fallback: "/(root)/screens/profileScreens/orders" as any,
-              })
-            }
+  } else if (order) {
+    body = (
+      <>
+        <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding }]}>
+          <Receipt order={order} />
+        </ScrollView>
+        <BottomBar>
+          <Button
+            size="lg"
+            icon="share"
+            label="Share receipt"
+            style={styles.share}
+            onPress={() => void Share.share({ title: `ODOS receipt ${order.order_number}`, message: receiptText(order) }).catch(() => undefined)}
           />
-        </View>
+        </BottomBar>
+      </>
+    );
+  } else if (!user && !isHydrating) {
+    body = <SignInState icon="receipt-text" title="Log in to see this receipt" message="Your receipts are kept with your orders." />;
+  } else if (orderErrorKind && !isLoadingOrder) {
+    body =
+      orderErrorKind === "not_found" ? (
+        <EmptyState icon="receipt-text" title="We couldn't find that order" message="Go back to your orders and open it from there." action={{ label: "Your orders", onPress: () => router.replace("/(root)/screens/profileScreens/orders") }} />
+      ) : (
+        <ErrorState title="We couldn't load this receipt" error={orderError} onRetry={() => void refreshOrder()} retrying={isRefreshing} />
+      );
+  } else {
+    body = (
+      <View style={[styles.content, { paddingHorizontal: horizontalPadding }]} accessible accessibilityLabel="Loading your receipt">
+        <Skeleton height={420} />
       </View>
     );
   }
-
-  const totalItems = order.items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <View style={accountStyles.screen}>
-      <ProfileHeader title="Receipt" />
-
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={accountStyles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        <AccountListCard>
-          <View style={styles.heroRow}>
-            <AccountIconShell icon="receipt-outline" />
-            <View style={styles.heroCopy}>
-              <Text style={styles.heroTitle}>Order receipt</Text>
-              <Text style={styles.heroText}>
-                Saved for your records and support conversations.
-              </Text>
-            </View>
-          </View>
-        </AccountListCard>
-
-        <AccountSectionCard title="Receipt summary">
-          <OrderSummaryRow label="Order number" value={`#${order.order_number}`} />
-          <OrderSummaryRow label="Date" value={formatOrderDateTime(order.placed_at)} />
-          <OrderSummaryRow
-            label="Status"
-            value={order.status.replace("_", " ")}
-            last
-          />
-        </AccountSectionCard>
-
-        <AccountSectionCard title="Items">
-          {order.items.map((item, index) => (
-            <View
-              key={item.id}
-              style={[styles.itemRow, index !== order.items.length - 1 && styles.itemRowBorder]}
-            >
-              <View style={styles.itemTextWrap}>
-                <Text style={styles.itemTitle}>{item.title}</Text>
-                <Text style={styles.itemMeta}>
-                  Qty {item.quantity}
-                  {item.category ? ` · ${item.category}` : ""}
-                </Text>
-              </View>
-              <Text style={styles.itemAmount}>{formatOrderMoney(item.line_total)}</Text>
-            </View>
-          ))}
-        </AccountSectionCard>
-
-        <AccountSectionCard title="Billing">
-          <OrderSummaryRow
-            label="Items"
-            value={`${totalItems} item${totalItems === 1 ? "" : "s"}`}
-          />
-          <OrderSummaryRow label="Subtotal" value={formatOrderMoney(order.subtotal_amount)} />
-          <OrderSummaryRow
-            label="Shipping"
-            value={
-              order.shipping_amount === 0 ? "FREE" : formatOrderMoney(order.shipping_amount)
-            }
-          />
-          {order.discount_amount > 0 ? (
-            <OrderSummaryRow
-              label={`Voucher${order.voucher_code ? ` (${order.voucher_code})` : ""}`}
-              value={`-${formatOrderMoney(order.discount_amount).slice(1)}`}
-              accent="discount"
-            />
-          ) : null}
-          <OrderSummaryRow
-            label="Total paid"
-            value={formatOrderMoney(order.total_amount)}
-            last
-          />
-        </AccountSectionCard>
-
-        <View style={styles.dualRow}>
-          <View style={styles.miniCard}>
-            <AccountSectionCard title="Delivery">
-              <Text style={styles.detailPrimary}>{order.address_full_name}</Text>
-              <Text style={styles.detailText}>
-                {order.address_street}, {order.address_city}, {order.address_region}
-              </Text>
-              <Text style={styles.detailText}>{order.address_phone}</Text>
-            </AccountSectionCard>
-          </View>
-
-          <View style={styles.miniCard}>
-            <AccountSectionCard title="Payment">
-              <Text style={styles.detailPrimary}>{order.payment_label}</Text>
-              <Text style={styles.detailText}>
-                {order.payment_type === "card"
-                  ? `Card ending ${order.payment_last4 || "••••"}`
-                  : order.payment_network || "Mobile Money"}
-              </Text>
-              {order.payment_phone ? (
-                <Text style={styles.detailText}>{order.payment_phone}</Text>
-              ) : null}
-              {order.voucher_code ? (
-                <Text style={styles.detailText}>
-                  Voucher: {order.voucher_code}
-                  {order.voucher_title ? ` · ${order.voucher_title}` : ""}
-                </Text>
-              ) : null}
-            </AccountSectionCard>
-          </View>
-        </View>
-
-        <View style={styles.noteCard}>
-          <Ionicons name="information-circle-outline" size={rMS(18)} color={colors.primary} />
-          <Text style={styles.noteText}>
-            Keep this receipt handy if you ever need help with delivery, refunds, or order support.
-          </Text>
-        </View>
-      </ScrollView>
-
-      {/* Same shared footer as the order-success and order-detail screens, so
-          all three sit at one height with one safe-area rule. */}
-      <OrderScreenFooter>
-        <AccountActionButton
-          label="Back to Order Details"
-          variant="primary"
-          onPress={() =>
-            router.replace({
-              pathname: "/(root)/screens/profileScreens/orders/[orderId]" as any,
-              params: { orderId: order.id },
-            })
-          }
-        />
-      </OrderScreenFooter>
+    <View style={[styles.page, { backgroundColor: colors.background }]}>
+      <ScreenHeader title="Receipt" onBack={back} />
+      {body}
     </View>
   );
 }
 
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    // Bounds the ScrollView so the sticky footer cannot be pushed off-screen.
-    scroll: {
-      flex: 1,
-    },
-    emptyWrap: {
-      flex: 1,
-      justifyContent: "center",
-      paddingHorizontal: rS(16),
-    },
-    heroRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: rS(12),
-    },
-    heroCopy: {
-      flex: 1,
-    },
-    heroTitle: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(16),
-      color: colors.text,
-    },
-    heroText: {
-      marginTop: rV(4),
-      fontFamily: Fonts.text,
-      fontSize: rMS(12),
-      lineHeight: rMS(18),
-      color: colors.textMuted,
-    },
-    itemRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: rS(12),
-      paddingBottom: rV(12),
-    },
-    itemRowBorder: {
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.borderStrong,
-      marginBottom: rV(12),
-    },
-    itemTextWrap: {
-      flex: 1,
-    },
-    itemTitle: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(13),
-      color: colors.text,
-    },
-    itemMeta: {
-      marginTop: rV(4),
-      fontFamily: Fonts.text,
-      fontSize: rMS(11),
-      color: colors.textMuted,
-    },
-    itemAmount: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(13),
-      color: colors.text,
-    },
-    dualRow: {
-      flexDirection: "row",
-      gap: rS(10),
-    },
-    miniCard: {
-      flex: 1,
-    },
-    detailPrimary: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(13),
-      color: colors.text,
-      marginBottom: rV(4),
-    },
-    detailText: {
-      fontFamily: Fonts.text,
-      fontSize: rMS(12),
-      color: colors.textMuted,
-      lineHeight: rMS(18),
-      marginBottom: rV(2),
-    },
-    noteCard: {
-      backgroundColor: colors.pill,
-      borderRadius: rMS(18),
-      paddingHorizontal: rS(14),
-      paddingVertical: rV(14),
-      flexDirection: "row",
-      alignItems: "flex-start",
-      gap: rS(10),
-    },
-    noteText: {
-      flex: 1,
-      fontFamily: Fonts.text,
-      fontSize: rMS(12),
-      lineHeight: rMS(18),
-      color: colors.text,
-    },
-  });
+function Pair({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.pair}>
+      <Txt variant="small" color="muted" style={styles.pairLabel}>
+        {label}
+      </Txt>
+      <Txt variant="small" weight="medium" tabular selectable style={styles.pairValue}>
+        {value}
+      </Txt>
+    </View>
+  );
 }
+
+function Receipt({ order }: { order: Order }) {
+  const { packages } = orderView(order);
+  const collecting = isCollect(order);
+  const refunded = refundedTotal(order);
+  return (
+    <Card outline style={styles.paper}>
+      <Wordmark size={24} />
+      <View>
+        <Txt variant="label" color="muted">
+          You paid
+        </Txt>
+        <Txt variant="display" accessibilityRole="text" tabular>
+          {formatMoney(order.total_amount)}
+        </Txt>
+      </View>
+      <View style={styles.pairs}>
+        <Pair label="Order" value={order.order_number} />
+        <Pair label="Paid" value={onDayAt(order.paid_at ?? order.placed_at)} />
+        <Pair label="With" value={order.payment_label} />
+      </View>
+      <Rule />
+      <View style={styles.items}>
+        {order.items.map((item) => {
+          const variant = [item.selected_color, item.selected_size && `size ${item.selected_size}`].filter(Boolean).join(", ");
+          return (
+            <View key={item.id} style={styles.pair}>
+              <View style={styles.grow}>
+                <Txt variant="label">{item.title}</Txt>
+                <Txt variant="small" color="muted" tabular>
+                  {item.quantity} × {formatMoney(item.unit_price)}
+                  {variant ? `, ${variant}` : ""}
+                </Txt>
+              </View>
+              <Txt variant="label" tabular>
+                {formatMoney(item.line_total)}
+              </Txt>
+            </View>
+          );
+        })}
+      </View>
+      <Rule />
+      <Figures
+        rows={[
+          { label: "Items", value: formatMoney(order.subtotal_amount) },
+          order.discount_amount > 0 && { label: "Discount", value: `−${formatMoney(order.discount_amount)}`, tone: "success" },
+          { label: deliveryMethodLabel(order), value: order.shipping_amount ? formatMoney(order.shipping_amount) : "Free" },
+          { label: "Total paid", value: formatMoney(order.total_amount), total: true },
+          refunded > 0 && { label: "Refunded to you", value: `−${formatMoney(refunded)}` },
+        ]}
+      />
+      {packages.length > 1 ? (
+        <>
+          <Rule />
+          <View style={styles.pairs}>
+            <Txt variant="label">Paid for each shop</Txt>
+            <Figures rows={packages.map((pkg) => ({ label: pkg.storeName, value: formatMoney(packageTotal(pkg)) }))} />
+          </View>
+        </>
+      ) : null}
+      <Rule />
+      <View>
+        <Txt variant="label">{collecting ? "Collected by" : "Delivered to"}</Txt>
+        <Txt variant="small" color="muted" selectable>
+          {[
+            order.address_full_name,
+            collecting ? null : order.address_line || order.address_street,
+            collecting ? null : [order.address_city, order.address_region].filter(Boolean).join(", "),
+            order.address_phone,
+          ]
+            .filter(Boolean)
+            .join("\n")}
+        </Txt>
+      </View>
+      <Txt variant="small" color="muted">
+        Questions? Message the shop from the order page, or write to {SUPPORT_EMAIL}.
+      </Txt>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1 },
+  content: { paddingTop: 8, paddingBottom: 24, width: "100%", maxWidth: 720, alignSelf: "center" },
+  paper: { gap: 16, padding: 16 },
+  grow: { flex: 1, minWidth: 0 },
+  pairs: { gap: 6 },
+  pair: { flexDirection: "row", justifyContent: "space-between", gap: 16 },
+  pairLabel: { flexShrink: 0 },
+  pairValue: { flexShrink: 1, textAlign: "right" },
+  items: { gap: 12 },
+  share: { flex: 1 },
+});

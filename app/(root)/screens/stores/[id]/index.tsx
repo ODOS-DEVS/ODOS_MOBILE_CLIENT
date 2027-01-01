@@ -1,609 +1,323 @@
-import VerifiedSeal from "@/components/badges/VerifiedSeal";
-import CommerceImage from "@/components/media/CommerceImage";
-import { StoreProfileSkeleton } from "@/components/loaders/CommerceSkeletons";
-import StoreDealsShowcase from "@/components/store/StoreDealsShowcase";
-import StoreCategoriesShowcase from "@/components/store/StoreCategoriesShowcase";
-import StoreSectionsShowcase from "@/components/store/StoreSectionsShowcase";
-import StoreExploreBar from "@/components/store/StoreExploreBar";
-import StoreInfoPanel from "@/components/store/StoreInfoPanel";
-import StoreVouchersStrip from "@/components/store/StoreVouchersStrip";
 import AssistantEntryButton from "@/components/assistant/AssistantEntryButton";
-import {
-  STOREFRONT_COVER_HEIGHT,
-  StorefrontHero,
-} from "@/components/store/StorefrontExperience";
-import { useAuth } from "@/context/AuthContext";
+import ServiceCard from "@/components/cards/ServiceCard";
+import { PageSection } from "@/components/catalog/PageSection";
+import { PAGE_TABS, PageTabs, PhotoHeader, type PageTab } from "@/components/catalog/PhotoHeader";
+import { ProductList } from "@/components/catalog/ProductList";
+import { ProductShelf } from "@/components/home/ProductForms";
+import { ProductPromises } from "@/components/product/ProductSeller";
+import { ReportLink } from "@/components/safety";
+import { StoreAbout } from "@/components/store/StoreAbout";
+import { reviewedProducts, StoreReviews } from "@/components/store/StoreReviews";
+import { StoreShelves, type StoreShelf } from "@/components/store/StoreShelves";
+import { coverHeight } from "@/components/store/PlaceCard";
+import { PlaceWaiting } from "@/components/store/PlaceWaiting";
+import { StoreTop, type StoreSide } from "@/components/store/StorefrontExperience";
+import StoreVouchersStrip from "@/components/store/StoreVouchersStrip";
+import { Button, discountPercent, EmptyState, ErrorState, IconButton, ScreenHeader, SectionHeader } from "@/components/ui";
+import { useProfile } from "@/context/ProfileContext";
 import { useTheme } from "@/context/ThemeContext";
-import { useToast } from "@/context/ToastContext";
-import { useStoreSections } from "@/hooks/useStoreSections";
-import { useStore } from "@/hooks/useCommerce";
+import type { CatalogProductItem } from "@/hooks/useCatalog";
+import { useStore, type StoreItem } from "@/hooks/useCommerce";
+import { useDeliveryPriceFrom } from "@/hooks/useDeliveryQuote";
 import { useInfiniteCatalogProducts } from "@/hooks/useInfiniteCatalogProducts";
-import { rS, rV, useResponsive } from "@/styles/responsive";
-import { hasStoreCoordinates } from "@/utils/location";
+import { usePinnedTabs } from "@/hooks/usePinnedTabs";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { useStoreSections } from "@/hooks/useStoreSections";
+import { useStoreServices } from "@/hooks/useStoreServices";
+import { PRODUCT_CARD_GAP_X, useResponsive } from "@/styles/responsive";
+import { pinOf } from "@/utils/delivery";
 import { resolveApiMediaUrl } from "@/utils/media";
 import { goBackOr } from "@/utils/navigation";
 import { shareStore } from "@/utils/shareStore";
-import { formatStoreProductBadge, formatStoreProductCount } from "@/utils/storeProductBrowse";
-import { Ionicons } from "@expo/vector-icons";
+import { storefrontLayout } from "@/utils/storefrontLayout";
 import { router, useLocalSearchParams } from "expo-router";
-import { StatusBar } from "expo-status-bar";
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import {
-  Animated,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-  type ViewInstance,
-} from "react-native";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const STICKY_BAR_HEIGHT = rV(48);
-const EXPLORE_BAR_SPACE = rV(96);
-const AnimatedScrollView = Animated.createAnimatedComponent(ScrollView);
+const back = () => goBackOr(router, { fallback: "/(root)/screens/stores/stores" });
 
-const StoreLandingScreen = () => {
+const isReduced = (product: { price?: number; oldPrice?: number }) => Boolean(discountPercent(product.price ?? 0, product.oldPrice));
+
+function browse(store: StoreItem, more: { sectionId?: string } = {}) {
+  router.push({ pathname: "/(root)/screens/stores/[id]/products", params: { id: store.id, title: store.title, ...more } });
+}
+
+/** The two shelves every shop can have, next to the ones it arranged itself. */
+const ALL = "all";
+const SALE = "sale";
+
+/** A shop's own page: its cover and name, then its products, its services or what it says about itself. */
+export default function StoreScreen() {
+  const params = useLocalSearchParams<{ id: string; title?: string; image?: string; imageBanner?: string }>();
   const { colors } = useTheme();
-  const [stickyThreshold, setStickyThreshold] = useState(
-    STOREFRONT_COVER_HEIGHT + 120,
-  );
-  const [stickyActive, setStickyActive] = useState(false);
-  const scrollY = useRef(new Animated.Value(0)).current;
-  const contentRef = useRef<ViewInstance>(null);
-  const nameAnchorRef = useRef<ViewInstance>(null);
-  const params = useLocalSearchParams();
-  const { user } = useAuth();
-  const { showToast } = useToast();
-  const storeId =
-    typeof params.id === "string"
-      ? params.id
-      : Array.isArray(params.id)
-        ? params.id[0]
-        : "";
-  const paramTitle =
-    typeof params.title === "string"
-      ? params.title
-      : Array.isArray(params.title)
-        ? params.title[0]
-        : "Store";
-  const paramImage =
-    typeof params.image === "string"
-      ? params.image
-      : Array.isArray(params.image)
-        ? params.image[0]
-        : undefined;
-  const paramImageBanner =
-    typeof params.imageBanner === "string"
-      ? params.imageBanner
-      : Array.isArray(params.imageBanner)
-        ? params.imageBanner[0]
-        : paramImage;
+  const { width, horizontalPadding: pad, responsiveColumns: columns } = useResponsive();
+  const { requireAuth } = useRequireAuth();
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [picked, setPicked] = useState<StoreSide>("shop");
+  const [shelf, setShelf] = useState(ALL);
+  const { height } = useWindowDimensions();
+  const { top } = useSafeAreaInsets();
+  const { scrollY, listRef, covered, pinned, onTabsLayout, toTabs } = usePinnedTabs<CatalogProductItem>();
 
-  const fallbackStore = useMemo(
-    () => ({
-      id: storeId,
-      slug: paramTitle.toLowerCase().replace(/\s+/g, "-"),
-      title: paramTitle,
-      status: "active",
-      image: resolveApiMediaUrl(paramImage)
-        ? { uri: resolveApiMediaUrl(paramImage)! }
-        : null,
-      imageBanner: resolveApiMediaUrl(paramImageBanner)
-        ? { uri: resolveApiMediaUrl(paramImageBanner)! }
-        : null,
-    }),
-    [paramImage, paramImageBanner, paramTitle, storeId],
-  );
+  // What the card already knew, so the cover and name are there while the rest loads.
+  const known = useMemo<StoreItem | null>(() => {
+    if (!params.title) return null;
+    const image = resolveApiMediaUrl(params.image);
+    const banner = resolveApiMediaUrl(params.imageBanner);
+    return {
+      id: params.id,
+      slug: params.id,
+      title: params.title,
+      image: image ? { uri: image } : null,
+      imageBanner: banner ? { uri: banner } : null,
+    };
+  }, [params.id, params.image, params.imageBanner, params.title]);
 
-  const {
-    store,
-    isLoading,
-    error: storeError,
-    refresh,
-  } = useStore({
-    storeId,
-    fallback: fallbackStore,
-  });
+  const { store, isLoading, problem, refresh } = useStore({ storeId: params.id, fallback: known });
+  // A link can name the shop by its address; its products only answer to its id.
+  const loaded = Boolean(store && !isLoading);
+  const storeId = loaded ? store!.id : undefined;
+  const pages = useInfiniteCatalogProducts({ storeId, enabled: Boolean(storeId) });
+  const { sections, refresh: refreshSections } = useStoreSections(storeId, pages.products);
+  const services = useStoreServices(store?.offersServices ? storeId : undefined);
 
-  const {
-    products: storeProducts,
-    hasMore: hasMoreStoreProducts,
-    isLoading: productsLoading,
-  } = useInfiniteCatalogProducts({
-      storeId,
-      enabled: Boolean(storeId),
-    });
+  const { selectedAddress } = useProfile();
+  const deliveryToYou = useDeliveryPriceFrom(storeId, pinOf(selectedAddress));
 
-  // The shop's own shelves. Returns an empty list for a store that has never
-  // created one, so this is invisible on existing stores.
-  const { sections: storeSections } = useStoreSections(storeId);
-
-  const insets = useSafeAreaInsets();
-  const { horizontalPadding, width } = useResponsive();
-  const shellWidth = width;
-
+  // What is reduced can be on any page, so that shelf asks for the rest.
+  const { hasMore, isLoadingMore, loadMore, moreProblem } = pages;
   useEffect(() => {
-    scrollY.setValue(0);
-    setStickyActive(false);
-    setStickyThreshold(STOREFRONT_COVER_HEIGHT + 120);
-  }, [storeId, scrollY]);
+    if (shelf === SALE && hasMore && !isLoadingMore && !moreProblem) void loadMore();
+  }, [hasMore, isLoadingMore, loadMore, moreProblem, shelf]);
 
-  useEffect(() => {
-    const listenerId = scrollY.addListener(({ value }) => {
-      setStickyActive(value >= stickyThreshold - 6);
-    });
-    return () => scrollY.removeListener(listenerId);
-  }, [scrollY, stickyThreshold]);
+  const pull = useCallback(async () => {
+    setIsRefreshing(true);
+    await Promise.all([refresh(), refreshSections(), pages.refresh()]);
+    setIsRefreshing(false);
+  }, [pages, refresh, refreshSections]);
 
-  const measureStickyThreshold = useCallback(() => {
-    if (!contentRef.current || !nameAnchorRef.current) return;
-    nameAnchorRef.current.measureLayout(
-      contentRef.current,
-      (_x, y) =>
-        setStickyThreshold(Math.max(0, y - (insets.top + STICKY_BAR_HEIGHT))),
-      () => undefined,
-    );
-  }, [insets.top]);
-
-  const handleShareStore = useCallback(async () => {
-    if (!store) return;
-    try {
-      await shareStore({
-        id: store.id,
-        name: store.title,
-        slug: store.slug,
-        category: store.category,
-        city: store.city,
-        region: store.region,
-      });
-    } catch {
-      showToast("We couldn't share this store right now.");
-    }
-  }, [showToast, store]);
-
-  const openStoreLocation = useCallback(() => {
-    if (!store) return;
-    router.push({
-      pathname: "/(root)/screens/stores/map" as any,
-      params: { storeId: store.id, title: String(store.title ?? "Store") },
-    });
-  }, [store]);
-
-  const openStoreChat = useCallback(() => {
-    if (!store) return;
-    if (!user) {
-      showToast("Sign in to chat with this store.");
-      return;
-    }
-    router.push({
-      pathname: "/screens/productDetails/chat/[vendorId]",
-      params: {
-        vendorId: store.id,
-        vendorName: String(store.title ?? "Store"),
-      },
-    } as any);
-  }, [showToast, store, user]);
-
-  const openStoreProducts = useCallback(() => {
-    if (!store) return;
-    router.push({
-      pathname: "/(root)/screens/stores/[id]/products" as any,
-      params: {
-        id: store.id,
-        title: String(store.title ?? "Store"),
-        image: paramImage ?? "",
-        imageBanner: paramImageBanner ?? "",
-      },
-    });
-  }, [paramImage, paramImageBanner, store]);
-
-  if (isLoading && !store) {
-    return <StoreProfileSkeleton />;
-  }
-
-  if (!store) {
+  if (problem) {
     return (
-      <View style={[styles.screen, { backgroundColor: colors.screen }]}>
-        <StatusBar style="dark" />
-        <View style={[styles.emptyState, { paddingTop: insets.top + rV(24) }]}>
-          <View style={[styles.emptyIcon, { backgroundColor: colors.pill }]}>
-            <Ionicons name="storefront-outline" size={rS(28)} color={colors.textMuted} />
-          </View>
-          <Text style={[styles.emptyStateTitle, { color: colors.text }]}>
-            {storeError ?? "We couldn't load this store"}
-          </Text>
-          <Text
-            style={[styles.emptyStateSubtitle, { color: colors.textMuted }]}
-          >
-            Check your connection and try again, or go back to browse other stores.
-          </Text>
-          <View style={styles.emptyActions}>
-            <TouchableOpacity
-              style={[styles.emptyPrimary, { backgroundColor: colors.inverseSurface }]}
-              activeOpacity={0.9}
-              onPress={() => void refresh()}
-            >
-              <Text style={[styles.emptyPrimaryText, { color: colors.onInverseSurface }]}>
-                Try again
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.emptySecondary, { borderColor: colors.borderStrong }]}
-              activeOpacity={0.86}
-              onPress={() =>
-                goBackOr(router, {
-                  fallback: "/(root)/screens/stores/stores" as any,
-                })
-              }
-            >
-              <Text style={[styles.emptySecondaryText, { color: colors.text }]}>
-                Back to stores
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+      <View style={[styles.screen, { backgroundColor: colors.background }]}>
+        <ScreenHeader title={params.title} onBack={back} />
+        <ErrorState title="We couldn’t load this shop" error={problem} onRetry={() => void refresh()} />
       </View>
     );
   }
+  if (!store) return <PlaceWaiting label="Loading the shop" inset={pad} width={width} onBack={back} />;
 
-  const isVerified = store.status === "active";
-  const coverHeight = STOREFRONT_COVER_HEIGHT + insets.top;
-  const headerButtonTop = insets.top + rS(10);
-  const stickyBarTotalHeight = insets.top + STICKY_BAR_HEIGHT;
-  const hasMap =
-    hasStoreCoordinates(store.latitude, store.longitude) ||
-    Boolean(store.address || store.city || store.distanceKm);
-
-  const stickyHeaderOpacity = scrollY.interpolate({
-    inputRange: [
-      Math.max(0, stickyThreshold - 24),
-      Math.max(1, stickyThreshold),
-    ],
-    outputRange: [0, 1],
-    extrapolate: "clamp",
+  const waiting = !loaded || pages.isLoading;
+  const layout = storefrontLayout({
+    offerings: store.offerings ?? ["products"],
+    productCount: pages.products.length,
+    serviceCount: services.total,
+    productsPending: waiting,
   });
+  const reduced = pages.products.filter(isReduced);
 
-  const inlineNameOpacity = scrollY.interpolate({
-    inputRange: [
-      Math.max(0, stickyThreshold - 24),
-      Math.max(1, stickyThreshold),
-    ],
-    outputRange: [1, 0],
-    extrapolate: "clamp",
-  });
+  const chat = () => {
+    if (!requireAuth({ title: "Log in to chat", message: `Messages with ${store.title} are kept in your account.` })) return;
+    router.push({
+      pathname: "/(root)/screens/productDetails/chat/[vendorId]",
+      params: { vendorId: store.id, vendorName: store.title },
+    });
+  };
 
-  const stickyHeaderTranslateY = scrollY.interpolate({
-    inputRange: [
-      Math.max(0, stickyThreshold - 24),
-      Math.max(1, stickyThreshold),
-    ],
-    outputRange: [-rS(8), 0],
-    extrapolate: "clamp",
-  });
+  const reviewed = reviewedProducts(pages.products);
+  const sides: PageTab<StoreSide>[] = [
+    ...(layout.showProducts ? [{ key: "shop" as const, label: "Products" }] : []),
+    ...(services.items.length || layout.servicesOnly ? [{ key: "services" as const, label: "Services" }] : []),
+    ...(reviewed.length ? [{ key: "reviews" as const, label: "Reviews" }] : []),
+    { key: "about" as const, label: "About" },
+  ];
+  const side = sides.some(({ key }) => key === picked) ? picked : sides[0].key;
+  const shopping = side === "shop";
+  const tile = Math.floor((width - pad * 2 - PRODUCT_CARD_GAP_X * (columns - 1)) / columns);
 
-  const exploreLabel = formatStoreProductCount(
-    storeProducts.length,
-    hasMoreStoreProducts,
-  );
-  const productBadge = formatStoreProductBadge(
-    storeProducts.length,
-    hasMoreStoreProducts,
-  );
-  const hasProducts = storeProducts.length > 0;
+  /** Opens a part of the page and brings its start under the tabs, when they have been passed. */
+  const go = (next: StoreSide, bring = pinned) => {
+    setPicked(next);
+    if (bring) toTabs(!pinned);
+  };
+
+  const section = sections.find(({ id }) => id === shelf);
+  const shown = shelf === SALE ? reduced : (section?.products ?? pages.products);
+  // Each shelf shows a photo no other one does, as far as there are enough.
+  const taken = new Set(sections.map(({ coverUrl }) => coverUrl));
+  const photoOf = (products: CatalogProductItem[]) => {
+    const pick = products.find(({ imageUrl }) => !taken.has(imageUrl)) ?? products[0];
+    taken.add(pick?.imageUrl);
+    return pick?.image;
+  };
+  const shelves: StoreShelf[] = [
+    { key: ALL, label: "All", photo: photoOf(pages.products) },
+    ...(reduced.length > 1 && reduced.length < pages.products.length ? [{ key: SALE, label: "On sale", photo: photoOf(reduced) }] : []),
+    ...sections.map(({ id, title, coverUrl, products }) => ({ key: id, label: title, photo: coverUrl ? { uri: coverUrl } : photoOf(products) })),
+  ];
+  const whole = !section && shelf !== SALE;
+  const loved = reviewed.filter(({ rating }) => (rating ?? 0) >= 4);
+  const count = `${shown.length}${!section && hasMore ? "+" : ""}`;
+  const offer =
+    layout.servicesOnly
+      ? { count: String(services.total), label: services.total === 1 ? "Service" : "Services", side: "services" as const }
+      : waiting
+        ? null
+        : { count: `${pages.products.length}${hasMore ? "+" : ""}`, label: pages.products.length === 1 ? "Product" : "Products", side: "shop" as const };
+  // Enough height for the tabs to stay where they are when a part is short.
+  const part = { minHeight: height - covered - PAGE_TABS, paddingHorizontal: pad };
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.screen }]}>
-      <StatusBar style="light" />
-      <AnimatedScrollView
-        contentContainerStyle={{
-          paddingBottom: insets.bottom + EXPLORE_BAR_SPACE,
-        }}
-        showsVerticalScrollIndicator={false}
-        scrollEventThrottle={16}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          {
-            useNativeDriver: true,
-          },
-        )}
-      >
-        <View
-          ref={contentRef}
-          collapsable={false}
-          style={{ width: shellWidth, alignSelf: "center" }}
-          onLayout={measureStickyThreshold}
-        >
-          <StorefrontHero
-            store={store}
-            coverHeight={coverHeight}
-            headerButtonTop={headerButtonTop}
-            scrollY={scrollY}
-            inlineNameOpacity={inlineNameOpacity}
-            nameAnchorRef={nameAnchorRef}
-            onMeasureName={measureStickyThreshold}
-            onBack={() =>
-              goBackOr(router, {
-                fallback: "/(root)/screens/stores/stores" as any,
-              })
-            }
-            onShare={() => void handleShareStore()}
-            onChat={openStoreChat}
-            onMap={hasMap ? openStoreLocation : undefined}
-            productBadge={productBadge}
-          />
-
-          <StoreInfoPanel
-            store={store}
-            horizontalPadding={horizontalPadding}
-            onMap={hasMap ? openStoreLocation : undefined}
-          />
-
-          <StoreVouchersStrip storeId={storeId} horizontalPadding={horizontalPadding} />
-
-          <StoreDealsShowcase
-            products={storeProducts}
-            storeId={storeId}
-            horizontalPadding={horizontalPadding}
-            onBrowseAll={openStoreProducts}
-          />
-
-          <View style={{ paddingHorizontal: horizontalPadding, marginTop: rV(8) }}>
-            <AssistantEntryButton
-              screen="store"
-              label="Ask about this store"
-              compact
-              context={{
-                type: "store",
-                store_id: store.id,
-                store_name: String(store.title ?? "Store"),
-                category: store.category ? String(store.category) : null,
-              }}
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <PhotoHeader
+        title={store.title}
+        scrollY={scrollY}
+        solidAt={coverHeight(width, top) - covered}
+        onBack={back}
+        actions={
+          <>
+            {layout.showProducts && loaded ? (
+              <IconButton icon="search" variant="overlay" size={38} iconSize={18} label={`Search ${store.title}`} onPress={() => browse(store)} />
+            ) : null}
+            <IconButton
+              icon="share"
+              variant="overlay"
+              size={38}
+              iconSize={18}
+              label="Share this shop"
+              onPress={() => void shareStore({ id: store.id, slug: store.slug, name: store.title, category: store.category, city: store.city }).catch(() => undefined)}
             />
-          </View>
-
-          {/*
-            Two ways into the same catalogue, in the order a shopper thinks.
-
-            Categories first, because "do you sell fridges?" comes before "what
-            has this shop put on its front shelf?" — the vendor's own
-            arrangement is interesting once you already know the shop stocks
-            your kind of thing.
-
-            Both shelves hide themselves when empty, so a single-line shop with
-            no sections sees neither and the page stays as short as it should.
-          */}
-          <StoreCategoriesShowcase
-            products={storeProducts}
-            storeId={storeId}
-            storeTitle={store.title}
-            horizontalPadding={horizontalPadding}
-          />
-
-          <StoreSectionsShowcase
-            sections={storeSections}
-            storeId={storeId}
-            storeTitle={store.title}
-            horizontalPadding={horizontalPadding}
-          />
-
-          {/*
-            The featured rail is gone.
-
-            With categories and shelves above it, it was a third rail of the
-            same products chosen by a different rule the shopper cannot see —
-            and unlike those two it led nowhere in particular. The explore bar
-            below already owns "show me everything", so featured sat between
-            two better answers without being either.
-          */}
-        </View>
-      </AnimatedScrollView>
-
-      <StoreExploreBar
-        label={exploreLabel}
-        sublabel={
-          hasProducts
-            ? "Search, filter, and shop the full catalog"
-            : productsLoading
-              ? "Loading this store's catalog…"
-              : "Open the catalog to check for new arrivals"
+          </>
         }
-        loading={productsLoading && storeProducts.length === 0}
-        onPress={openStoreProducts}
-      />
-
-      <Animated.View
-        pointerEvents={stickyActive ? "box-none" : "none"}
-        style={[
-          styles.stickyHeader,
-          {
-            height: stickyBarTotalHeight,
-            opacity: stickyHeaderOpacity,
-            transform: [{ translateY: stickyHeaderTranslateY }],
-            backgroundColor: colors.card,
-            borderBottomColor: colors.headerBorder,
-            shadowColor: colors.shadow,
-          },
-        ]}
       >
-        <View
-          style={[
-            styles.stickyHeaderInner,
-            { paddingTop: insets.top, height: stickyBarTotalHeight },
-          ]}
-        >
-          <TouchableOpacity
-            onPress={() =>
-              goBackOr(router, {
-                fallback: "/(root)/screens/stores/stores" as any,
-              })
-            }
-            style={[styles.stickyIconButton, { backgroundColor: colors.pill }]}
-            activeOpacity={0.82}
-          >
-            <Ionicons name="arrow-back" size={22} color={colors.text} />
-          </TouchableOpacity>
-
-          <View style={styles.stickyTitleWrap}>
-            {store.image ? (
-              <CommerceImage
-                source={store.image}
-                style={styles.stickyLogo}
-                contentFit="cover"
-                trackingId={`store-sticky-logo-${store.id}`}
-                recyclingKey={store.id}
-                placeholderColor={colors.pill}
-              />
-            ) : (
+        {pinned && loaded && sides.length > 1 ? <PageTabs tabs={sides} at={side} onPick={go} /> : null}
+      </PhotoHeader>
+      <ProductList
+        listRef={listRef}
+        scrollY={scrollY}
+        products={shopping ? shown : []}
+        isLoading={waiting && shopping}
+        problem={shopping ? pages.problem : null}
+        onRetry={pages.retry}
+        isLoadingMore={pages.isLoadingMore}
+        moreProblem={pages.moreProblem}
+        onMore={shopping && whole ? () => void pages.loadMore() : undefined}
+        isRefreshing={isRefreshing}
+        onRefresh={() => void pull()}
+        sourceScreen="store"
+        hideSeller
+        viewOnly={store.isOnVacation}
+        empty={
+          !shopping
+            ? null
+            : store.isOnVacation
+              ? {
+                  icon: "package",
+                  title: "Nothing to buy right now",
+                  message: "This shop’s products come back when it is taking orders again.",
+                  action: { label: "Browse other shops", onPress: () => router.push("/(root)/screens/stores/stores") },
+                  compact: true,
+                }
+              : { icon: "package", title: "No products yet", message: "Save this shop and look again soon.", compact: true }
+        }
+        header={
+          <View style={styles.header}>
+            <StoreTop
+              store={store}
+              loaded={loaded}
+              offer={offer}
+              hasReviews={reviewed.length > 0}
+              deliveryToYou={deliveryToYou}
+              inset={pad}
+              width={width}
+              onChat={chat}
+              onGo={(next) => go(next, true)}
+            />
+            {loaded && sides.length > 1 ? (
               <View
-                style={[
-                  styles.stickyLogoPlaceholder,
-                  { backgroundColor: colors.pill },
-                ]}
+                style={styles.tabs}
+                onLayout={onTabsLayout}
               >
-                <Ionicons
-                  name="storefront-outline"
-                  size={rS(14)}
-                  color={colors.iconMuted}
-                />
+                <PageTabs tabs={sides} at={side} onPick={go} />
               </View>
-            )}
-            <Text
-              style={[styles.stickyTitle, { color: colors.text }]}
-              numberOfLines={1}
-            >
-              {store.title}
-            </Text>
-            {isVerified ? <VerifiedSeal size={rS(15)} /> : null}
+            ) : null}
+            {loaded ? (
+              <View style={styles.block}>
+                {shopping ? (
+                  <>
+                    <StoreVouchersStrip storeId={store.id} inset={pad} />
+                    {shelves.length > 2 ? <StoreShelves shelves={shelves} at={whole ? ALL : shelf} onPick={setShelf} inset={pad} /> : null}
+                    {whole && loved.length > 2 && pages.products.length > 8 ? (
+                      <PageSection title="Top rated" inset={pad}>
+                        <ProductShelf products={loved.slice(0, 10)} inset={pad} sourceScreen="store_top_rated" hideSeller viewOnly={store.isOnVacation} />
+                      </PageSection>
+                    ) : null}
+                    {shown.length ? (
+                      <View style={{ paddingHorizontal: pad }}>
+                        <SectionHeader
+                          title={section?.title ?? (whole ? "All products" : "On sale")}
+                          description={[section?.description, `${count} ${count === "1" ? "product" : "products"}`].filter(Boolean).join(". ")}
+                          actionLabel={shown.length > 4 ? "Filter" : undefined}
+                          onAction={shown.length > 4 ? () => browse(store, { sectionId: section?.id }) : undefined}
+                        />
+                      </View>
+                    ) : null}
+                  </>
+                ) : side === "services" ? (
+                  <View style={[styles.services, part]}>
+                    {services.items.map((service) => (
+                      <ServiceCard key={service.id} service={{ ...service, providerName: null }} width={tile} />
+                    ))}
+                    {services.items.length ? (
+                      <Button
+                        label="More about their work"
+                        variant="outline"
+                        style={styles.more}
+                        onPress={() => router.push({ pathname: "/(root)/screens/services/provider/[storeId]" as never, params: { storeId: store.id } } as never)}
+                      />
+                    ) : (
+                      <EmptyState icon="briefcase" title="Nothing to book yet" message="This business hasn’t listed any services." compact style={styles.empty} />
+                    )}
+                  </View>
+                ) : side === "reviews" ? (
+                  <View style={part}>
+                    <StoreReviews products={reviewed} />
+                  </View>
+                ) : (
+                  <View style={[styles.about, part]}>
+                    <StoreAbout
+                      store={store}
+                      delivery={
+                        layout.servicesOnly ? null : (
+                          <ProductPromises amount={deliveryToYou} badge={store.deliveryBadge} place={selectedAddress?.city} paused={Boolean(store.isOnVacation)} />
+                        )
+                      }
+                    />
+                    <AssistantEntryButton
+                      screen="store"
+                      label="Ask about this shop"
+                      compact
+                      context={{ type: "store", store_id: store.id, store_name: store.title, category: store.category ?? null }}
+                    />
+                    <ReportLink target="store" targetId={store.id} />
+                  </View>
+                )}
+              </View>
+            ) : null}
           </View>
-
-          <TouchableOpacity
-            onPress={() => void handleShareStore()}
-            style={[styles.stickyIconButton, { backgroundColor: colors.pill }]}
-            activeOpacity={0.82}
-          >
-            <Ionicons name="share-outline" size={20} color={colors.text} />
-          </TouchableOpacity>
-        </View>
-      </Animated.View>
+        }
+      />
     </View>
   );
-};
-
-export default StoreLandingScreen;
+}
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  emptyState: {
-    flex: 1,
-    paddingHorizontal: rS(24),
-    alignItems: "center",
-    justifyContent: "center",
-    gap: rV(10),
-  },
-  emptyIcon: {
-    width: rS(64),
-    height: rS(64),
-    borderRadius: rS(22),
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: rV(4),
-  },
-  emptyStateTitle: {
-    fontFamily: "Montserrat-ExtraBold",
-    fontSize: rS(18),
-    textAlign: "center",
-  },
-  emptyStateSubtitle: {
-    fontFamily: "Montserrat-Regular",
-    fontSize: rS(12.5),
-    lineHeight: rS(19),
-    textAlign: "center",
-    maxWidth: rS(280),
-  },
-  emptyActions: {
-    marginTop: rV(12),
-    width: "100%",
-    gap: rV(10),
-  },
-  emptyPrimary: {
-    minHeight: rV(48),
-    borderRadius: rS(14),
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  emptyPrimaryText: {
-    fontFamily: "Montserrat-Bold",
-    fontSize: rS(14),
-  },
-  emptySecondary: {
-    minHeight: rV(48),
-    borderRadius: rS(14),
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  emptySecondaryText: {
-    fontFamily: "Montserrat-SemiBold",
-    fontSize: rS(14),
-  },
-  stickyHeader: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 20,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
-  },
-  stickyHeaderInner: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: rS(12),
-    gap: rS(8),
-  },
-  stickyIconButton: {
-    width: rS(40),
-    height: rS(40),
-    borderRadius: rS(20),
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stickyTitleWrap: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: rS(8),
-    paddingHorizontal: rS(4),
-  },
-  stickyLogo: {
-    width: rS(28),
-    height: rS(28),
-    borderRadius: rS(9),
-  },
-  stickyLogoPlaceholder: {
-    width: rS(28),
-    height: rS(28),
-    borderRadius: rS(9),
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stickyTitle: {
-    flexShrink: 1,
-    maxWidth: "62%",
-    fontFamily: "Montserrat-ExtraBold",
-    fontSize: rS(14.5),
-  },
+  screen: { flex: 1 },
+  header: { paddingBottom: 4 },
+  tabs: { marginTop: 10 },
+  block: { marginTop: 18 },
+  services: { flexDirection: "row", flexWrap: "wrap", columnGap: PRODUCT_CARD_GAP_X, rowGap: 20, alignContent: "flex-start" },
+  more: { width: "100%" },
+  empty: { flex: 1 },
+  about: { gap: 20 },
 });

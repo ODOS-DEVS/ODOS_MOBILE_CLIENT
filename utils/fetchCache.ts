@@ -30,6 +30,8 @@ export const CACHE_STALE = {
 const memoryCache = new Map<string, CacheEntry<unknown>>();
 const inflightRequests = new Map<string, Promise<unknown>>();
 const backgroundRefreshes = new Set<string>();
+/** Goes up when the cache is emptied, so an answer meant for the last person is not kept for the next. */
+let generation = 0;
 const cacheListeners = new Set<(url: string, data: unknown) => void>();
 
 function notifyCacheListeners(url: string, data: unknown) {
@@ -59,13 +61,16 @@ export type CachedFetchOptions = {
 // of requiring a manual tap.
 const FETCH_RETRY_DELAYS_MS = [0, 2000, 5000, 10000];
 const FETCH_TIMEOUT_MS = 20_000;
+// A server that is waking up is worth waiting for. A phone with no connection
+// is not: the shopper should soon be told, instead of watching grey blocks.
+const OFFLINE_RETRY_WINDOW_MS = 4_000;
 
 function delay(ms: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
 
 const NETWORK_ERROR_PATTERN =
-  /network request failed|failed to fetch|timed out|timeout|aborted/i;
+  /couldn’t reach ODOS|network request failed|failed to fetch|timed out|timeout|taking longer than expected|aborted/i;
 
 function isRetryableFetchError(error: unknown): boolean {
   if (error instanceof CachedFetchError) {
@@ -89,13 +94,17 @@ export type FetchErrorKind = "network" | "server" | "unknown";
  * "server" — we reached ODOS and it had a problem.
  */
 export function classifyFetchError(error: unknown): FetchErrorKind {
-  if (error instanceof CachedFetchError) {
-    return error.status >= 500 ? "server" : "unknown";
+  if (error instanceof Error && "status" in error) {
+    return Number(error.status) >= 500 ? "server" : "unknown";
   }
-  if (error instanceof Error && NETWORK_ERROR_PATTERN.test(error.message)) {
-    return "network";
-  }
-  return "unknown";
+  // Some hooks keep the words of a failure and not the failure itself.
+  const words = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  return NETWORK_ERROR_PATTERN.test(words) ? "network" : "unknown";
+}
+
+/** ODOS answered that there is no such thing, so asking again cannot help. */
+export function isGone(error: unknown): boolean {
+  return error instanceof Error && "status" in error && [400, 404, 410, 422].includes(Number(error.status));
 }
 
 async function fetchOnce<T>(url: string, init?: RequestInit): Promise<T> {
@@ -113,6 +122,8 @@ async function fetchOnce<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 async function fetchFresh<T>(url: string, init?: RequestInit): Promise<T> {
+  const asked = generation;
+  const startedAt = Date.now();
   let lastError: unknown;
   for (let attempt = 0; attempt < FETCH_RETRY_DELAYS_MS.length; attempt += 1) {
     if (attempt > 0) {
@@ -120,12 +131,16 @@ async function fetchFresh<T>(url: string, init?: RequestInit): Promise<T> {
     }
     try {
       const data = await fetchOnce<T>(url, init);
-      memoryCache.set(url, { data, fetchedAt: Date.now() });
-      notifyCacheListeners(url, data);
+      if (asked === generation) {
+        memoryCache.set(url, { data, fetchedAt: Date.now() });
+        notifyCacheListeners(url, data);
+      }
       return data;
     } catch (error) {
       lastError = error;
-      if (!isRetryableFetchError(error)) {
+      const waitNext = FETCH_RETRY_DELAYS_MS[attempt + 1] ?? 0;
+      const unreachable = classifyFetchError(error) === "network";
+      if (!isRetryableFetchError(error) || (unreachable && Date.now() - startedAt + waitNext > OFFLINE_RETRY_WINDOW_MS)) {
         throw error;
       }
     }
@@ -167,6 +182,7 @@ export function invalidateCachedUrl(url: string) {
  * lands. Public catalog data is harmless either way; anything per-user is not.
  */
 export function clearFetchCache() {
+  generation += 1;
   memoryCache.clear();
   inflightRequests.clear();
   backgroundRefreshes.clear();
@@ -186,7 +202,8 @@ export async function fetchJsonCached<T>(
       return inflight as Promise<T>;
     }
 
-    const promise = fetchFresh<T>(url, init);
+    // The phone keeps answers too, for as long as the server says. Asked for on purpose, it must be today's.
+    const promise = fetchFresh<T>(url, { ...init, cache: "no-store" });
     inflightRequests.set(url, promise);
     try {
       return await promise;

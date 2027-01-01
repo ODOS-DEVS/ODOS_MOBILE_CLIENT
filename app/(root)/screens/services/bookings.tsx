@@ -1,244 +1,118 @@
-import ProfileHeader from "@/components/profile/ProfileHeader";
-import Fonts from "@/constants/Fonts";
-import type { ThemeColors } from "@/constants/theme";
+import { SignInState } from "@/components/orders/SignInState";
+import { BookingRow, NextBooking } from "@/components/services/BookingRow";
+import { loadQuotes, QUOTES_KEY } from "@/components/services/QuoteScreen";
+import { EmptyState, ErrorState, ListRow, RowGroup, RowSkeleton, ScreenHeader, Segmented, Skeleton } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
+import { useSellerQuery } from "@/hooks/useSellerQuery";
 import { fetchMyBookings } from "@/services/serviceMarketplaceService";
-import { rMS, rS, rV } from "@/styles/responsive";
-import type { Booking, BookingStatus } from "@/types/service";
-import { Ionicons } from "@expo/vector-icons";
-import { router, useFocusEffect } from "expo-router";
-import React, { useCallback, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useResponsive } from "@/styles/responsive";
+import type { Booking } from "@/types/service";
+import { isBookingOpen, isQuotationOpen } from "@/utils/serviceBookings";
+import { router } from "expo-router";
+import React, { useMemo, useState } from "react";
+import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-/**
- * The customer's bookings.
- *
- * Status is shown as what the customer should *do*, not as the backend's
- * enum. "Awaiting payment" and "Confirm the work" are instructions;
- * "pending_payment" and "completed" are implementation details that happen
- * to be visible.
- */
-
-const STATUS_COPY: Record<BookingStatus, { label: string; tone: "info" | "good" | "warn" | "bad" }> = {
-  pending_provider: { label: "Waiting on provider", tone: "info" },
-  pending_payment: { label: "Awaiting payment", tone: "warn" },
-  confirmed: { label: "Confirmed", tone: "good" },
-  in_progress: { label: "In progress", tone: "info" },
-  // The provider says it is done; the customer still has to release the money.
-  completed: { label: "Confirm the work", tone: "warn" },
-  cancelled: { label: "Cancelled", tone: "bad" },
-  declined: { label: "Declined", tone: "bad" },
-  expired: { label: "Expired", tone: "bad" },
-  disputed: { label: "Under review", tone: "bad" },
-};
-
-function formatWhen(iso?: string | null): string | null {
-  if (!iso) {
-    return null;
-  }
-  return new Date(iso).toLocaleString(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
+const startOf = (booking: Booking) => Date.parse(booking.scheduledStartAt ?? booking.preferredDate ?? booking.createdAt) || 0;
+/** Waiting on the shopper first, then the soonest. */
+const urgency = (booking: Booking) => (booking.status === "pending_payment" ? 0 : 1);
 
 export default function MyBookingsScreen() {
   const { colors } = useTheme();
-  const { accessToken } = useAuth();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { horizontalPadding } = useResponsive();
+  const { bottom } = useSafeAreaInsets();
+  const { user, isHydrating } = useAuth();
+  const { data, error, isLoading, isRefreshing, refresh } = useSellerQuery("my-bookings", fetchMyBookings);
+  const [chosen, setChosen] = useState<"open" | "past" | null>(null);
 
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const load = useCallback(async () => {
-    if (!accessToken) {
-      setIsLoading(false);
-      return;
-    }
-    try {
-      setBookings(await fetchMyBookings(accessToken));
-    } catch {
-      // The empty state covers a failed load; a toast on a list the reader
-      // may have only glanced at is noise.
-    } finally {
-      setIsLoading(false);
-    }
-  }, [accessToken]);
-
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-      return undefined;
-    }, [load]),
+  const { open, past } = useMemo(() => {
+    const rows = data ?? [];
+    return {
+      open: rows.filter((row) => isBookingOpen(row.status)).sort((a, b) => urgency(a) - urgency(b) || startOf(a) - startOf(b)),
+      past: rows.filter((row) => !isBookingOpen(row.status)).sort((a, b) => startOf(b) - startOf(a)),
+    };
+  }, [data]);
+  const tab = chosen ?? (open.length || !past.length ? "open" : "past");
+  // The first one upcoming has the card, so the rows start after it.
+  const rows = tab === "open" ? open.slice(1) : past;
+  const quotes = useSellerQuery(QUOTES_KEY.customer, loadQuotes("customer"));
+  const toAnswer = (quotes.data ?? []).filter((quote) => isQuotationOpen(quote.status) && quote.canAccept).length;
+  const quotesRow = (
+    <RowGroup>
+      <ListRow
+        icon="message-square"
+        title="Quotes"
+        badge={toAnswer ? { label: `${toAnswer} to answer`, tone: "accent" } : undefined}
+        onPress={() => router.push("/(root)/screens/services/quotes" as never)}
+      />
+    </RowGroup>
   );
-
-  const toneStyle = useCallback(
-    (tone: "info" | "good" | "warn" | "bad") =>
-      tone === "good"
-        ? styles.pillGood
-        : tone === "warn"
-          ? styles.pillWarn
-          : tone === "bad"
-            ? styles.pillBad
-            : styles.pillInfo,
-    [styles],
-  );
+  const browse = () => router.push("/(root)/screens/services");
 
   return (
-    <View style={styles.screen}>
-      <ProfileHeader title="My bookings" />
-
-      <FlatList
-        data={bookings}
-        keyExtractor={(item) => item.id}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: rV(32), flexGrow: 1 }}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={() => {
-              setIsRefreshing(true);
-              void load().finally(() => setIsRefreshing(false));
-            }}
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <ScreenHeader title="Bookings" />
+      {!user && !isHydrating ? (
+        <SignInState icon="calendar-check" title="Log in to see your bookings" message="Every service you book on ODOS is kept in your account." />
+      ) : error && !data ? (
+        <ErrorState error={error} title="We couldn’t load your bookings" retrying={isRefreshing} onRetry={() => void refresh()} />
+      ) : isLoading || !data ? (
+        <View accessibilityLabel="Loading bookings" style={styles.loading}>
+          <Skeleton height={44} round={radius.md} />
+          <Skeleton height={130} round={radius.lg} />
+          <RowSkeleton />
+          <RowSkeleton />
+        </View>
+      ) : !data.length ? (
+        <>
+          <EmptyState
+            icon="wrench"
+            title="No service bookings yet"
+            message="When you book a professional on ODOS, it shows up here with its payment status."
+            action={{ label: "Browse services", onPress: browse }}
           />
-        }
-        renderItem={({ item }) => {
-          const copy = STATUS_COPY[item.status];
-          const when = formatWhen(item.scheduledStartAt);
-          return (
-            <TouchableOpacity
-              activeOpacity={0.75}
-              onPress={() =>
-                router.push({
-                  pathname: "/(root)/screens/services/booking/[bookingId]" as never,
-                  params: { bookingId: item.id },
-                })
-              }
-            >
-              <View style={styles.row}>
-                <View style={styles.rowCopy}>
-                  <View style={styles.rowTop}>
-                    <Text style={styles.number} numberOfLines={1}>
-                      {item.bookingNumber}
-                    </Text>
-                    <View style={[styles.pill, toneStyle(copy.tone)]}>
-                      <Text style={[styles.pillText, toneStyle(copy.tone)]}>
-                        {copy.label}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text style={styles.meta} numberOfLines={1}>
-                    {when ? `${when} · ` : ""}₵{item.totalAmount.toFixed(2)}
-                  </Text>
-                </View>
-                <Ionicons
-                  name="chevron-forward"
-                  size={rMS(16)}
-                  color={colors.iconMuted}
-                />
-              </View>
-            </TouchableOpacity>
-          );
-        }}
-        ListEmptyComponent={
-          isLoading ? (
-            <View style={styles.centre}>
-              <ActivityIndicator color={colors.primary} />
+          <View style={{ paddingHorizontal: horizontalPadding }}>{quotesRow}</View>
+        </>
+      ) : (
+        <FlatList
+          data={rows}
+          keyExtractor={(row) => row.id}
+          refreshControl={<RefreshControl refreshing={isRefreshing} tintColor={colors.muted} onRefresh={() => void refresh()} />}
+          contentContainerStyle={[styles.list, { paddingHorizontal: horizontalPadding, paddingBottom: bottom + 40 }]}
+          ListHeaderComponent={
+            <View style={styles.head}>
+              <Segmented
+                options={[
+                  { value: "open", label: "Upcoming", count: open.length || undefined },
+                  { value: "past", label: "Past" },
+                ]}
+                value={tab}
+                onChange={setChosen}
+              />
+              {tab === "open" && open.length ? <NextBooking booking={open[0]} /> : null}
             </View>
-          ) : (
-            <View style={styles.centre}>
-              <Text style={styles.emptyTitle}>No bookings yet</Text>
-              <Text style={styles.emptyBody}>
-                Services you book will appear here.
-              </Text>
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => router.push("/(root)/screens/services" as never)}
-              >
-                <Text style={styles.emptyLink}>Browse services</Text>
-              </TouchableOpacity>
-            </View>
-          )
-        }
-      />
+          }
+          renderItem={({ item }) => <BookingRow booking={item} />}
+          ListFooterComponent={<View style={styles.foot}>{quotesRow}</View>}
+          ListEmptyComponent={
+            tab === "open" && open.length ? undefined : tab === "open" ? (
+              <EmptyState compact icon="calendar" title="Nothing coming up" message="Your finished bookings are under Past." action={{ label: "Browse services", variant: "outline", onPress: browse }} />
+            ) : (
+              <EmptyState compact icon="calendar" title="No past bookings" message="Finished and cancelled bookings are kept here." />
+            )
+          }
+        />
+      )}
     </View>
   );
 }
 
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: colors.screen },
-    row: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: rS(12),
-      paddingHorizontal: rS(16),
-      paddingVertical: rV(14),
-      backgroundColor: colors.card,
-    },
-    rowCopy: { flex: 1, minWidth: 0, gap: rV(5) },
-    rowTop: { flexDirection: "row", alignItems: "center", gap: rS(8) },
-    number: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(14),
-      color: colors.text,
-    },
-    meta: { fontFamily: Fonts.text, fontSize: rMS(12.5), color: colors.textMuted },
-
-    pill: {
-      paddingHorizontal: rS(9),
-      paddingVertical: rV(4),
-      borderRadius: rMS(7),
-    },
-    pillText: { fontFamily: Fonts.titleBold, fontSize: rMS(10.5) },
-    pillInfo: { backgroundColor: colors.infoSoft, color: colors.infoText },
-    pillGood: { backgroundColor: colors.successSoft, color: colors.successText },
-    pillWarn: { backgroundColor: colors.warningSoft, color: colors.warningText },
-    pillBad: { backgroundColor: colors.dangerSoft, color: colors.dangerText },
-
-    separator: {
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: colors.border,
-      marginLeft: rS(16),
-    },
-    centre: {
-      flexGrow: 1,
-      alignItems: "center",
-      justifyContent: "center",
-      gap: rV(6),
-      paddingHorizontal: rS(32),
-    },
-    emptyTitle: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(15),
-      color: colors.text,
-    },
-    emptyBody: {
-      fontFamily: Fonts.text,
-      fontSize: rMS(13),
-      lineHeight: rMS(19),
-      color: colors.textMuted,
-      textAlign: "center",
-    },
-    emptyLink: {
-      marginTop: rV(10),
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(13.5),
-      color: colors.primary,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  loading: { padding: 20, gap: 14 },
+  list: { width: "100%", maxWidth: 720, alignSelf: "center" },
+  head: { gap: 14, paddingBottom: 8 },
+  foot: { paddingTop: 20 },
+});

@@ -1,135 +1,94 @@
-import { fetchDeliveryQuote, type DeliveryQuoteItem } from "@/services/deliveryApi";
-import {
-  buildDeliveryOptions,
-  FREE_SHIPPING_THRESHOLD,
-  resolveActiveDeliveryMethod,
-  resolveDeliveryAmount,
-  type DeliveryMethodId,
-  type DeliveryOption,
-  type DeliveryPackageQuote,
-} from "@/utils/delivery";
-import { useEffect, useMemo, useState } from "react";
+import { fetchDeliveryPriceFrom, fetchDeliveryQuote, type DeliveryQuoteResponse } from "@/services/deliveryApi";
+import { cartLineUnitPrice, cartSubtotal, type CartLine } from "@/utils/cartLines";
+import type { DeliveryMethodId, DeliveryPin } from "@/utils/delivery";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-type UseDeliveryQuoteResult = {
-  options: DeliveryOption[];
-  selectedMethod: DeliveryMethodId;
-  shippingAmount: number;
-  freeShippingThreshold: number;
-  sameDayCutoffPassed: boolean;
-  /**
-   * One entry per shop in the cart. Empty until the server quote lands, and
-   * empty for a single-shop cart where there is nothing to break down.
-   */
-  packages: DeliveryPackageQuote[];
+type Held = { key: string; quote: DeliveryQuoteResponse };
+
+export type DeliveryQuoteState = {
+  /** The last price ODOS gave. Null until there is one: a price is never guessed here. */
+  quote: DeliveryQuoteResponse | null;
+  /** True once `quote` is for exactly what was asked, which is what paying needs. */
+  isCurrent: boolean;
   isLoading: boolean;
-  error: string | null;
+  failed: boolean;
+  retry: () => void;
 };
 
-export function useDeliveryQuote(input: {
-  subtotal: number;
+/**
+ * What delivery costs for these lines, from ODOS. The previous price stays on
+ * screen while a new one loads, marked by `isCurrent`.
+ */
+export function useDeliveryQuote({
+  lines,
+  region,
+  city,
+  method = "economy",
+  pin = null,
+  enabled = true,
+}: {
+  lines: CartLine[];
   region?: string | null;
   city?: string | null;
-  selectedMethod: DeliveryMethodId;
-  /**
-   * The cart lines. Delivery is priced per shop, so without these the quote
-   * can only guess with a single platform-default package — which is what the
-   * local fallback below does while the server quote is in flight.
-   */
-  items?: DeliveryQuoteItem[];
-}): UseDeliveryQuoteResult {
-  const [options, setOptions] = useState<DeliveryOption[]>(() =>
-    buildDeliveryOptions({
-      subtotal: input.subtotal,
-      region: input.region,
-      city: input.city,
-    }),
-  );
-  const [freeShippingThreshold, setFreeShippingThreshold] = useState(FREE_SHIPPING_THRESHOLD);
-  const [packages, setPackages] = useState<DeliveryPackageQuote[]>([]);
-  const [sameDayCutoffPassed, setSameDayCutoffPassed] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  method?: DeliveryMethodId;
+  pin?: DeliveryPin | null;
+  enabled?: boolean;
+}): DeliveryQuoteState {
+  const items = lines.map((line) => ({ product_id: line.id, quantity: line.quantity, unit_price: cartLineUnitPrice(line) }));
+  const active = enabled && lines.length > 0;
+  const ask = { subtotal: cartSubtotal(lines), region, city, selectedMethod: method, pin, items };
+  const key = JSON.stringify(ask);
+  const asked = useRef(ask);
+  useEffect(() => {
+    asked.current = ask;
+  });
 
-  // The cart lines only matter to the quote by product/quantity/price, so the
-  // effect keys off that rather than the array identity — which changes on
-  // every render of the screen above and would otherwise refetch endlessly.
-  const itemsKey = useMemo(
-    () =>
-      (input.items ?? [])
-        .map((item) => `${item.product_id}:${item.quantity}:${item.unit_price}`)
-        .join("|"),
-    [input.items],
-  );
+  const [held, setHeld] = useState<Held | null>(null);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    let cancelled = false;
-    const fallback = buildDeliveryOptions({
-      subtotal: input.subtotal,
-      region: input.region,
-      city: input.city,
-    });
-
-    setOptions(fallback);
-    setIsLoading(true);
-    setError(null);
-
-    void fetchDeliveryQuote({
-      subtotal: input.subtotal,
-      region: input.region,
-      city: input.city,
-      selectedMethod: input.selectedMethod,
-      items: input.items,
-    })
-      .then((quote) => {
-        if (cancelled) {
-          return;
-        }
-        setOptions(quote.options);
-        setFreeShippingThreshold(quote.freeShippingThreshold);
-        setSameDayCutoffPassed(quote.sameDayCutoffPassed);
-        setPackages(quote.packages);
-        setError(null);
-      })
-      .catch(() => {
-        if (cancelled) {
-          return;
-        }
-        setOptions(fallback);
-        // Cleared rather than left stale: a breakdown that no longer matches
-        // the estimate above it is worse than no breakdown.
-        setPackages([]);
-        setError("Using estimated rates until the server quote loads.");
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-      });
-
+    if (!active) return;
+    let live = true;
+    // Holding down the plus button is one question, not ten.
+    const timer = setTimeout(() => {
+      fetchDeliveryQuote(asked.current)
+        .then((quote) => {
+          if (!live) return;
+          setHeld({ key, quote });
+          setFailedKey(null);
+        })
+        .catch(() => live && setFailedKey(key));
+    }, 200);
     return () => {
-      cancelled = true;
+      live = false;
+      clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [input.city, input.region, input.selectedMethod, input.subtotal, itemsKey]);
+  }, [active, attempt, key]);
 
-  const selectedMethod = useMemo(
-    () => resolveActiveDeliveryMethod(options, input.selectedMethod),
-    [input.selectedMethod, options],
-  );
+  const retry = useCallback(() => {
+    setFailedKey(null);
+    setAttempt((count) => count + 1);
+  }, []);
 
-  const shippingAmount = useMemo(
-    () => resolveDeliveryAmount(options, selectedMethod),
-    [options, selectedMethod],
-  );
+  const isCurrent = active && held?.key === key;
+  const failed = active && failedKey === key;
+  return { quote: active ? (held?.quote ?? null) : null, isCurrent, isLoading: active && !isCurrent && !failed, failed, retry };
+}
 
-  return {
-    options,
-    selectedMethod,
-    shippingAmount,
-    freeShippingThreshold,
-    sameDayCutoffPassed,
-    packages,
-    isLoading,
-    error,
-  };
+/** What delivery from this shop starts at for a saved place. Null while unknown, and when ODOS would rather say nothing. */
+export function useDeliveryPriceFrom(storeId: string | undefined, pin: DeliveryPin | null): number | null {
+  const { latitude, longitude } = pin ?? {};
+  const key = storeId && latitude != null && longitude != null ? `${storeId} ${latitude} ${longitude}` : null;
+  const [held, setHeld] = useState<{ key: string; amount: number | null } | null>(null);
+  useEffect(() => {
+    if (!key || !storeId || latitude == null || longitude == null) return;
+    const asked = new AbortController();
+    fetchDeliveryPriceFrom(storeId, { latitude, longitude }, asked.signal)
+      .then((amount) => setHeld({ key, amount }))
+      // The page is whole without it.
+      .catch(() => undefined);
+    return () => asked.abort();
+  }, [key, latitude, longitude, storeId]);
+  return key && held?.key === key ? held.amount : null;
 }
