@@ -45,7 +45,7 @@ const OPENING = [
   ask("gift", "A gift under GH₵200"),
   ask("percent", "Show me today’s deals"),
   ask("package", "Where is my order?"),
-  ask("wrench", "I need a tailor"),
+  ask("sparkles", "What’s new?"),
   ask("truck", "How does delivery work?"),
 ];
 
