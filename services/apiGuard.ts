@@ -23,8 +23,9 @@ export function onSessionRefused(handler: ((why: Refusal) => void) | null) {
   onRefused = handler;
 }
 
-/** Still a TypeError, which is how screens tell a lost connection from a refusal. */
+/** Both are still a TypeError, which is how screens tell a request with no answer from a refusal. */
 const NO_CONNECTION = "We couldn’t reach ODOS. Check your connection and try again.";
+const TOO_SLOW = "That’s taking longer than expected. Check your connection and try again.";
 
 const SHOP_CHECK_EVERY_MS = 30_000;
 let onShopRefused: (() => void) | null = null;
@@ -72,7 +73,8 @@ export function guard(send: typeof fetch): typeof fetch {
       response = await send(input, limit ? { ...init, signal: limit.signal } : init);
     } catch (error) {
       if (limit?.signal.aborted) {
-        throw new Error("That’s taking longer than expected. Check your connection and try again.");
+        // It may have arrived and been acted on, so nobody can say it failed.
+        throw new TypeError(TOO_SLOW, { cause: error });
       }
       // The phone's own words for this are for developers, and some screens show them as they are.
       if (path !== null && error instanceof Error && error.name !== "AbortError" && !init?.signal?.aborted) {

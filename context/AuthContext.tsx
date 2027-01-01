@@ -109,7 +109,7 @@ const loggedOut = (message: string): AuthResult => ({ success: false, fieldError
 const same = (a: AuthUser | null, b: AuthUser) => JSON.stringify(a) === JSON.stringify(b);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const { showErrorToast } = useToast();
+  const { showErrorToast, showSuccessToast } = useToast();
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isHydrating, setIsHydrating] = useState(true);
@@ -118,6 +118,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const launching = useRef(true);
   /** Set while the person is ending every session themselves, which needs no explaining to them. */
   const leaving = useRef(false);
+  /** Set after a try at deleting the account got no answer. It may still have gone through. */
+  const deletionUnanswered = useRef(false);
 
   /** Runs one step of an account form. It never throws: what went wrong is in the answer. */
   const attempt = useCallback(
@@ -153,9 +155,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await Promise.allSettled([SecureStore.deleteItemAsync(ACCESS_TOKEN_STORAGE_KEY), rememberUser(null)]);
   }, []);
 
+  const leave = useCallback(async (forGood = false) => {
+    handPhoneTo(null, { keepCart: !forGood });
+    // The next person starts in the shop, whoever sold on this phone before.
+    void useWorkspaceModeStore.getState().setMode("shop_and_sell");
+    await clear();
+  }, [clear]);
+
   const accept = useCallback(
     async (session: Session) => {
       const before = currentKey();
+      deletionUnanswered.current = false;
       holdKey(session.token);
       if (before && before !== session.token) void endSession(before);
       clearFetchCache();
@@ -183,6 +193,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     onSessionRefused((why) => {
+      // The server turns a deleted account away as a blocked one.
+      if (why === "blocked" && deletionUnanswered.current) {
+        void leave(true);
+        if (!leaving.current) showSuccessToast("Your account has been deleted");
+        return;
+      }
       void clear();
       if (leaving.current) return;
       if (why === "blocked") {
@@ -193,7 +209,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!launching.current) openSignInFromApp(router);
     });
     return () => onSessionRefused(null);
-  }, [clear, showErrorToast]);
+  }, [clear, leave, showErrorToast, showSuccessToast]);
 
   useEffect(() => {
     const open = async () => {
@@ -279,13 +295,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [attempt],
   );
 
-  const leave = useCallback(async (forGood = false) => {
-    handPhoneTo(null, { keepCart: !forGood });
-    // The next person starts in the shop, whoever sold on this phone before.
-    void useWorkspaceModeStore.getState().setMode("shop_and_sell");
-    await clear();
-  }, [clear]);
-
   const signOut = useCallback(async () => {
     const token = currentKey() ?? accessToken;
     // The key is retired as this is called, so nothing the screens do on their way out can use it.
@@ -315,7 +324,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOutEverywhere = useCallback(() => endAll(authApi.endEverySession), [endAll]);
   const deleteAccount = useCallback(
-    (password: string | null) => endAll((token) => authApi.deleteAccount(token, password), true),
+    async (password: string | null) => {
+      const result = await endAll((token) => authApi.deleteAccount(token, password), true);
+      // Refused as blocked after a try that got no answer: that try had deleted it.
+      if (result.code === "ACCOUNT_BLOCKED" && deletionUnanswered.current) return { success: true };
+      deletionUnanswered.current = result.code === "no_answer";
+      return result;
+    },
     [endAll],
   );
 

@@ -35,7 +35,7 @@ export type AuthStep = "logIn" | "signUp" | "social" | "profile" | "other";
 
 /** `offline` is what to say when the request never got an answer. */
 export function authProblem(error: unknown, step: AuthStep, offline: string): AuthResult {
-  if (!(error instanceof ApiError)) return no({ general: offline });
+  if (!(error instanceof ApiError)) return no({ general: offline }, "no_answer");
   const { status, detail, code, issues } = error;
   const message = formatApiDetail(detail, error.message);
 
