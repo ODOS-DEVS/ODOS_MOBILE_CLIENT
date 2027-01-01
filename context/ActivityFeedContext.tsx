@@ -1,8 +1,10 @@
+import { rewriteMoneyText } from "@/utils/moneyText";
 import { ACCESS_TOKEN_STORAGE_KEY, API_BASE_URL } from "@/constants/auth";
 import { useAuth } from "@/context/AuthContext";
-import { useRealtime } from "@/context/RealtimeContext";
-import { resolveActivityImageSource } from "@/utils/activityImages";
+import { CONNECTION_RESUMED, useRealtime } from "@/context/RealtimeContext";
 import { syncAppBadgeCount } from "@/utils/appBadge";
+import { resolveApiMediaUrl } from "@/utils/media";
+import { isShopNotice, noticeHref } from "@/utils/notificationRoutes";
 import * as SecureStore from "expo-secure-store";
 import { AppState } from "react-native";
 import {
@@ -16,32 +18,6 @@ import {
   type ReactNode,
 } from "react";
 
-export type ActivityRoute =
-  | { type: "order"; orderId: string }
-  | { type: "vendor_order"; orderId?: string }
-  | {
-      type: "vendor_chat";
-      threadId: string;
-      storeId: string;
-      storeName?: string;
-    }
-  | {
-      type: "customer_chat";
-      threadId: string;
-      storeId: string;
-      storeName?: string;
-    }
-  | { type: "vendor_flash_sale" }
-  | { type: "vendor_campaign" }
-  | { type: "negotiation"; negotiationId?: string }
-  | { type: "vendor_product"; productId?: string }
-  | { type: "profile" }
-  | { type: "orders" }
-  | { type: "vendor_wallet" }
-  | { type: "customer_wallet" }
-  | { type: "customer_vouchers" }
-  | { type: "vendor_vouchers" };
-
 export type ActivityItem = {
   id: string;
   kind: string;
@@ -49,21 +25,14 @@ export type ActivityItem = {
   body: string;
   occurredAt: string;
   relativeTime: string;
-  icon:
-    | "bag-handle-outline"
-    | "checkmark-done-outline"
-    | "close-circle-outline"
-    | "person-outline"
-    | "mail-outline"
-    | "wallet-outline"
-    | "cash-outline"
-    | "refresh-circle-outline"
-    | "receipt-outline";
-  accent: "neutral" | "success" | "warning";
-  isRead?: boolean;
-  productImage?: any;
+  isRead: boolean;
+  /** A photo of what it is about, when the server sent one. */
+  imageUrl?: string;
   actionLabel?: string;
-  route?: ActivityRoute;
+  /** Where it goes when tapped. Null when there is nowhere. */
+  href: string | null;
+  /** About the person's shop, not their own shopping. */
+  forShop: boolean;
 };
 
 export type ActivitySection = {
@@ -76,8 +45,6 @@ type NotificationEventPayload = {
   kind: string;
   title: string;
   body: string;
-  icon: ActivityItem["icon"];
-  accent: ActivityItem["accent"];
   action_label: string | null;
   route_type: string | null;
   route_target_id: string | null;
@@ -112,6 +79,8 @@ type ActivityFeedContextValue = {
   loadMoreActivity: () => Promise<void>;
   pullToRefresh: () => void;
   hasLoadedOnce: boolean;
+  /** The last try didn't get through. What was loaded before is still in `items`. */
+  failed: boolean;
   isInitialLoading: boolean;
   isPullRefreshing: boolean;
   isLoadingMore: boolean;
@@ -121,30 +90,17 @@ type ActivityFeedContextValue = {
 const ActivityFeedContext = createContext<ActivityFeedContextValue | null>(null);
 
 function formatRelativeTime(value: string) {
-  const now = Date.now();
-  const then = new Date(value).getTime();
-  const diffMs = Math.max(0, now - then);
-  const diffMinutes = Math.floor(diffMs / 60000);
-  const diffHours = Math.floor(diffMinutes / 60);
-  const diffDays = Math.floor(diffHours / 24);
-
-  if (diffMinutes < 1) {
-    return "Just now";
-  }
-  if (diffMinutes < 60) {
-    return `${diffMinutes} minute${diffMinutes === 1 ? "" : "s"} ago`;
-  }
-  if (diffHours < 24) {
-    return `${diffHours} hour${diffHours === 1 ? "" : "s"} ago`;
-  }
-  if (diffDays < 7) {
-    return `${diffDays} day${diffDays === 1 ? "" : "s"} ago`;
-  }
-
-  return new Date(value).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
+  const then = new Date(value);
+  const minutes = Math.floor(Math.max(0, Date.now() - then.getTime()) / 60_000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hr ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
+  const sameYear = then.getFullYear() === new Date().getFullYear();
+  return then.toLocaleDateString(undefined, { day: "numeric", month: "short", year: sameYear ? undefined : "numeric" });
 }
 
 function buildSections(items: ActivityItem[]): ActivitySection[] {
@@ -179,158 +135,6 @@ function buildSections(items: ActivityItem[]): ActivitySection[] {
     { title: "This week", data: thisWeek },
     { title: "Earlier", data: earlier },
   ].filter((section) => section.data.length > 0);
-}
-
-function parseChatRouteTarget(
-  routeTargetId: string | null,
-): { storeId: string; threadId: string } | null {
-  if (!routeTargetId?.trim()) {
-    return null;
-  }
-
-  const separatorIndex = routeTargetId.indexOf(":");
-  if (separatorIndex > 0 && separatorIndex < routeTargetId.length - 1) {
-    return {
-      storeId: routeTargetId.slice(0, separatorIndex),
-      threadId: routeTargetId.slice(separatorIndex + 1),
-    };
-  }
-
-  return {
-    storeId: "",
-    threadId: routeTargetId,
-  };
-}
-
-function mapRoute(
-  routeType: string | null,
-  routeTargetId: string | null,
-): ActivityRoute | undefined {
-  if (routeType === "order" && routeTargetId) {
-    return { type: "order", orderId: routeTargetId };
-  }
-  if (routeType === "profile") {
-    return { type: "profile" };
-  }
-  if (routeType === "orders") {
-    return { type: "orders" };
-  }
-  if (routeType === "vendor_wallet") {
-    return { type: "vendor_wallet" };
-  }
-  if (routeType === "customer_wallet") {
-    return { type: "customer_wallet" };
-  }
-  if (routeType === "vendor_order") {
-    return { type: "vendor_order", orderId: routeTargetId ?? undefined };
-  }
-  if (routeType === "vendor_chat") {
-    const chatRoute = parseChatRouteTarget(routeTargetId);
-    if (chatRoute) {
-      return {
-        type: "vendor_chat",
-        threadId: chatRoute.threadId,
-        storeId: chatRoute.storeId,
-      };
-    }
-  }
-  if (routeType === "customer_chat") {
-    const chatRoute = parseChatRouteTarget(routeTargetId);
-    if (chatRoute) {
-      return {
-        type: "customer_chat",
-        threadId: chatRoute.threadId,
-        storeId: chatRoute.storeId,
-      };
-    }
-  }
-  return undefined;
-}
-
-type OrderPreviewPayload = {
-  id: string;
-  items?: {
-    image_url?: string | null;
-    image_key?: string | null;
-  }[];
-};
-
-async function enrichNotificationsWithOrderImages(
-  notifications: NotificationEventPayload[] | null | undefined,
-  token: string,
-): Promise<NotificationEventPayload[]> {
-  const safeNotifications = Array.isArray(notifications) ? notifications : [];
-  const orderIds = Array.from(
-    new Set(
-      safeNotifications
-        .filter(
-          (item) =>
-            item.route_type === "order" &&
-            item.route_target_id &&
-            !item.image_url?.trim(),
-        )
-        .map((item) => item.route_target_id as string),
-    ),
-  );
-
-  if (orderIds.length === 0) {
-    return safeNotifications;
-  }
-
-  const previewByOrderId = new Map<
-    string,
-    { image_url?: string | null; image_key?: string | null }
-  >();
-
-  await Promise.all(
-    orderIds.map(async (orderId) => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/orders/${orderId}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        if (!response.ok) {
-          return;
-        }
-
-        const order = (await response.json()) as OrderPreviewPayload;
-        const firstItem = order.items?.[0];
-        if (!firstItem) {
-          return;
-        }
-
-        previewByOrderId.set(orderId, {
-          image_url: firstItem.image_url ?? null,
-          image_key: firstItem.image_key ?? null,
-        });
-      } catch {
-        // Best-effort preview enrichment.
-      }
-    }),
-  );
-
-  if (previewByOrderId.size === 0) {
-    return safeNotifications;
-  }
-
-  return safeNotifications.map((item) => {
-    if (item.route_type !== "order" || !item.route_target_id || item.image_url?.trim()) {
-      return item;
-    }
-
-    const preview = previewByOrderId.get(item.route_target_id);
-    if (!preview) {
-      return item;
-    }
-
-    return {
-      ...item,
-      image_url: preview.image_url ?? item.image_url,
-      image_key: preview.image_key ?? item.image_key,
-    };
-  });
 }
 
 function normalizeNotificationId(value: unknown) {
@@ -420,15 +224,14 @@ function mapNotification(
     id: notificationId,
     kind: item.kind,
     title: item.title,
-    body: item.body,
+    body: rewriteMoneyText(item.body),
     occurredAt: item.created_at,
     relativeTime: formatRelativeTime(item.created_at),
-    icon: item.icon,
-    accent: item.accent,
     isRead: readKeySet.has(notificationId),
-    productImage: resolveActivityImageSource(item),
+    imageUrl: resolveApiMediaUrl(item.image_url) ?? undefined,
     actionLabel: item.action_label || undefined,
-    route: mapRoute(item.route_type, item.route_target_id),
+    href: noticeHref({ kind: item.kind, routeType: item.route_type, targetId: item.route_target_id }),
+    forShop: isShopNotice({ kind: item.kind, routeType: item.route_type }),
   };
 }
 
@@ -444,9 +247,14 @@ export function ActivityFeedProvider({ children }: { children: ReactNode }) {
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const [failed, setFailed] = useState(false);
   const hasLoadedOnceRef = useRef(false);
   const refreshInFlightRef = useRef(false);
   const loadMoreInFlightRef = useRef(false);
+  const knownIdsRef = useRef(new Set<string>());
+  useEffect(() => {
+    knownIdsRef.current = new Set(notifications.map((item) => item.id));
+  }, [notifications]);
 
   const getToken = useCallback(async () => {
     return accessToken || (await SecureStore.getItemAsync(ACCESS_TOKEN_STORAGE_KEY));
@@ -500,8 +308,8 @@ export function ActivityFeedProvider({ children }: { children: ReactNode }) {
           throw new Error("Failed to load activity.");
         }
 
-        const enrichedNotifications = await enrichNotificationsWithOrderImages(page.items, token);
-        setNotifications(enrichedNotifications);
+        setNotifications(page.items);
+        setFailed(false);
         setHasMoreActivity(page.has_more);
         setTotalCount(page.total_count);
         setServerUnreadCount(page.unread_count);
@@ -521,9 +329,10 @@ export function ActivityFeedProvider({ children }: { children: ReactNode }) {
 
           applyReadStatePayload(readStatePayload, setReadKeys, setServerUnreadCount);
         } catch {
-          setReadKeys([]);
+          // What was read before stays read.
         }
       } catch {
+        setFailed(true);
         if (!hasLoadedOnceRef.current) {
           setNotifications([]);
           setReadKeys([]);
@@ -560,15 +369,16 @@ export function ActivityFeedProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const enrichedItems = await enrichNotificationsWithOrderImages(page.items, token);
       setNotifications((current) => {
         const seen = new Set(current.map((item) => item.id));
-        const nextItems = enrichedItems.filter((item) => !seen.has(item.id));
+        const nextItems = page.items.filter((item) => !seen.has(item.id));
         return nextItems.length > 0 ? [...current, ...nextItems] : current;
       });
       setHasMoreActivity(page.has_more);
       setTotalCount(page.total_count);
       setServerUnreadCount(page.unread_count);
+    } catch {
+      // Scrolling again asks again.
     } finally {
       setIsLoadingMore(false);
       loadMoreInFlightRef.current = false;
@@ -576,6 +386,7 @@ export function ActivityFeedProvider({ children }: { children: ReactNode }) {
   }, [getToken, hasMoreActivity, notifications.length, user]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- marks the list as loading before asking
     void refreshActivity();
   }, [refreshActivity]);
 
@@ -602,16 +413,19 @@ export function ActivityFeedProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      setNotifications((current) => {
-        if (current.some((item) => item.id === payload.id)) {
-          return current;
-        }
-        return [payload, ...current];
-      });
+      // Already read from the server, and counted there.
+      if (knownIdsRef.current.has(payload.id)) return;
+      knownIdsRef.current.add(payload.id);
+      setNotifications((current) => [payload, ...current]);
       setTotalCount((current) => current + 1);
       setServerUnreadCount((current) => current + 1);
     });
   }, [subscribe, user]);
+
+  useEffect(() => {
+    if (!user) return;
+    return subscribe(CONNECTION_RESUMED, () => void refreshActivity({ silent: true }));
+  }, [refreshActivity, subscribe, user]);
 
   const items = useMemo(() => {
     const readKeySet = new Set(readKeys.map((key) => normalizeNotificationId(key)));
@@ -739,6 +553,7 @@ export function ActivityFeedProvider({ children }: { children: ReactNode }) {
       loadMoreActivity,
       pullToRefresh,
       hasLoadedOnce,
+      failed,
       isInitialLoading,
       isPullRefreshing,
       isLoadingMore,
@@ -756,6 +571,7 @@ export function ActivityFeedProvider({ children }: { children: ReactNode }) {
       loadMoreActivity,
       pullToRefresh,
       hasLoadedOnce,
+      failed,
       isInitialLoading,
       isPullRefreshing,
       isLoadingMore,

@@ -1,6 +1,6 @@
 import { useTabBarContentInsetFromContext } from "@/components/navigation/TabBarMetricsContext";
-import VendorOrdersList from "@/components/vendor/VendorOrdersList";
-import { VendorScreenShell } from "@/components/vendor/VendorUi";
+import { OrdersList } from "@/components/vendor/orders/OrdersList";
+import { SellerScreen, SellerSkeleton } from "@/components/vendor/SellerScreen";
 import { useRequireVendor } from "@/hooks/useRequireVendor";
 import { useWorkspaceModeStore } from "@/stores/workspaceModeStore";
 import { Redirect, useLocalSearchParams } from "expo-router";
@@ -10,48 +10,17 @@ export default function SellerOrdersTab() {
   const tabBarInset = useTabBarContentInsetFromContext();
   const mode = useWorkspaceModeStore((state) => state.mode);
   const hydrated = useWorkspaceModeStore((state) => state.hydrated);
-  const params = useLocalSearchParams<{ tab?: string | string[] }>();
-  const tabParam = Array.isArray(params.tab) ? params.tab[0] : params.tab;
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
   const { hasVendorAccess, isCheckingVendorAccess } = useRequireVendor();
 
-  if (!hydrated) {
+  if (!hydrated || (isCheckingVendorAccess && !hasVendorAccess)) {
     return (
-      <VendorScreenShell
-        title="Orders"
-        showBackButton={false}
-        showSettings={false}
-        loading
-        loadingLabel="Loading orders..."
-      />
+      <SellerScreen title="Orders" tab>
+        <SellerSkeleton />
+      </SellerScreen>
     );
   }
-
-  if (isCheckingVendorAccess && !hasVendorAccess) {
-    return (
-      <VendorScreenShell
-        title="Orders"
-        showBackButton={false}
-        showSettings={false}
-        loading
-        loadingLabel="Loading orders..."
-      />
-    );
-  }
-
-  if (mode !== "sell_only") {
-    return <Redirect href="/(root)/(tabs)/vendor" />;
-  }
-
-  if (!hasVendorAccess) {
-    return <Redirect href="/(root)/(tabs)/profile" />;
-  }
-
-  return (
-    <VendorScreenShell title="Orders" showBackButton={false} showSettings={false}>
-      <VendorOrdersList
-        contentPaddingBottom={tabBarInset}
-        tabParam={tabParam}
-      />
-    </VendorScreenShell>
-  );
+  if (mode !== "sell_only") return <Redirect href="/(root)/(tabs)/vendor" />;
+  if (!hasVendorAccess) return <Redirect href="/(root)/(tabs)/profile" />;
+  return <OrdersList back={false} bottomInset={tabBarInset} tabParam={tab} />;
 }

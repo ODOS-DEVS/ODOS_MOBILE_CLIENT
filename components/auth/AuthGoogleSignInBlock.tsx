@@ -1,6 +1,6 @@
 import SocialSignInRow from "@/components/auth/SocialSignInRow";
-import AuthErrorBanner from "@/components/auth/AuthErrorBanner";
 import AuthGoogleSignInBlockOAuth from "@/components/auth/AuthGoogleSignInBlockOAuth";
+import { Notice } from "@/components/ui/Notice";
 import { canUseGoogleAuthRequest } from "@/constants/googleAuth";
 import {
   useGoogleSignInFallback,
@@ -62,18 +62,12 @@ type ContentProps = AuthGoogleSignInBlockProps & {
 };
 
 export function AuthGoogleSignInBlockContent({
-  variant,
   google,
   disabled = false,
   beforeSignIn,
 }: ContentProps) {
   const { signIn, error, clearError, isLoading } = google;
   const apple = useAppleSignIn();
-
-  const caption =
-    variant === "signin"
-      ? "Or continue with"
-      : "Or sign up with";
 
   const guard = () => {
     if (beforeSignIn && !beforeSignIn()) {
@@ -86,10 +80,9 @@ export function AuthGoogleSignInBlockContent({
     <View>
       {/* Either provider can fail, and only one can be mid-flight at a time,
           so a single banner shows whichever spoke last. */}
-      <AuthErrorBanner message={error || apple.error} />
+      <Notice tone="danger" message={error || apple.error} style={{ marginBottom: 12 }} />
 
       <SocialSignInRow
-        caption={caption}
         disabled={disabled}
         showApple={apple.isAvailable}
         googleLoading={isLoading}

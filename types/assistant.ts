@@ -19,8 +19,11 @@ export type AssistantMessage = {
   escalatedToSupport?: boolean;
   feedbackRating?: number | null;
   createdAt: number;
-  /** Client-only: set when this message failed to send/receive a reply. */
+  /** Still being answered. */
+  pending?: boolean;
+  /** This question got no answer, and why when the server said. */
   failed?: boolean;
+  problem?: string | null;
 };
 
 export type AssistantAction = {
@@ -63,11 +66,4 @@ export type AssistantStatus = {
   enabled: boolean;
   provider: string;
   model?: string | null;
-};
-
-export type AssistantSession = {
-  conversation_id?: string | null;
-  messages: AssistantMessage[];
-  nudge?: AssistantNudge | null;
-  context?: AssistantReferenceContext | null;
 };

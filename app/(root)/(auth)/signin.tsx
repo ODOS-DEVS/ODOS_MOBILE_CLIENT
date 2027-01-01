@@ -1,36 +1,26 @@
 import AuthDivider from "@/components/auth/AuthDivider";
-import AuthErrorBanner from "@/components/auth/AuthErrorBanner";
-import AuthFormCard from "@/components/auth/AuthFormCard";
+import AuthField, { emailField, emailProblem } from "@/components/auth/AuthField";
 import AuthGoogleSignInBlock from "@/components/auth/AuthGoogleSignInBlock";
-import AuthLegalFooter from "@/components/auth/AuthLegalFooter";
+import { AskLink } from "@/components/auth/AuthLinks";
 import AuthScreenLayout from "@/components/auth/AuthScreenLayout";
-import PrimaryButton from "@/components/buttons/PrimaryButton";
-import TextInputField from "@/components/TextInputField";
-import Fonts from "@/constants/Fonts";
+import { Button } from "@/components/ui/Button";
+import { Notice } from "@/components/ui/Notice";
+import { haptic } from "@/components/ui/haptics";
 import { useAuth } from "@/context/AuthContext";
-import { useTheme } from "@/context/ThemeContext";
 import { useAuthScreenRedirect } from "@/hooks/useAuthScreenRedirect";
 import { useBlockBackNavigation } from "@/hooks/useBlockBackNavigation";
-import { rMS, rV } from "@/styles/responsive";
-import {
-  exitAuthToHome,
-  goToEmailVerification,
-  goToSignUp,
-  openForgotPassword,
-} from "@/utils/authNavigation";
+import { exitAuthToHome, goToEmailVerification, goToSignUp, openForgotPassword, openedFromApp } from "@/utils/authNavigation";
 import { useRouter } from "expo-router";
 import React, { useRef, useState } from "react";
-import { StyleSheet, Text, TextInput, TouchableOpacity, View, type TextInputInstance } from "react-native";
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { StyleSheet, View, type TextInputInstance } from "react-native";
 
 export default function SignInScreen() {
-  const { colors } = useTheme();
   const router = useRouter();
   const { isSigningIn, signIn } = useAuth();
   useAuthScreenRedirect();
-  useBlockBackNavigation(true);
+  useBlockBackNavigation(!openedFromApp());
 
+  const emailRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
 
   const [email, setEmail] = useState("");
@@ -40,189 +30,104 @@ export default function SignInScreen() {
   const [generalError, setGeneralError] = useState("");
 
   const handleSignIn = async () => {
-    let hasError = false;
-    const trimmedEmail = email.trim();
-
-    setEmailError("");
-    setPasswordError("");
+    if (isSigningIn) return;
+    const badEmail = emailProblem(email);
+    const badPassword = password ? "" : "Enter your password.";
+    setEmailError(badEmail);
+    setPasswordError(badPassword);
     setGeneralError("");
-
-    if (!trimmedEmail) {
-      setEmailError("Enter your email address.");
-      hasError = true;
-    } else if (!EMAIL_REGEX.test(trimmedEmail)) {
-      setEmailError("Enter a valid email address.");
-      hasError = true;
-    }
-
-    if (!password) {
-      setPasswordError("Enter your password.");
-      hasError = true;
-    }
-
-    if (hasError) {
+    if (badEmail || badPassword) {
+      (badEmail ? emailRef : passwordRef).current?.focus();
       return;
     }
 
+    const address = email.trim().toLowerCase();
     const result = await signIn({ email, password });
-
     if (result.success) {
-      if (result.requiresVerification) {
-        goToEmailVerification(router, email.trim().toLowerCase());
-      }
+      if (result.requiresVerification) goToEmailVerification(router, address);
       return;
     }
 
+    const general = result.fieldErrors?.general || result.message || "";
+    if (result.code === "email_unverified") {
+      // The password was right. The server has just emailed a fresh code.
+      goToEmailVerification(router, address);
+      return;
+    }
+    haptic.error();
     setEmailError(result.fieldErrors?.email || "");
     setPasswordError(result.fieldErrors?.password || "");
-    setGeneralError(result.fieldErrors?.general || result.message || "");
+    setGeneralError(general);
   };
 
   return (
     <AuthScreenLayout
-      hero={{
-        title: "Sign in",
-        header: "Welcome back",
-        subtitle:
-          "Shop local stores, track orders, and use your wallet — all in one place.",
-      }}
-      footer={<AuthLegalFooter action="signin" />}
+      title="Welcome back"
+      subtitle="Log in to track orders and check out faster."
+      corner={
+        <Button
+          variant="outline"
+          size="sm"
+          label="Not now"
+          accessibilityLabel="Not now, browse without logging in"
+          onPress={() => exitAuthToHome(router)}
+        />
+      }
+      action={
+        <>
+          <Notice tone="danger" message={generalError} style={styles.notice} />
+          <Button variant="accent" size="lg" full label="Log in" onPress={() => void handleSignIn()} loading={isSigningIn} />
+        </>
+      }
+      footer={<AskLink ask="New to ODOS?" label="Create an account" onPress={() => goToSignUp(router)} />}
     >
-      <AuthFormCard>
-        <TextInputField
-          label="Email"
-          icon="mail-outline"
-          placeholder="you@example.com"
-          keyboardType="email-address"
-          value={email}
-          onChangeText={(text) => {
-            setEmail(text);
-            if (emailError) setEmailError("");
-            if (generalError) setGeneralError("");
-          }}
-          errorMessage={emailError}
-          autoCapitalize="none"
-          autoCorrect={false}
-          textContentType="username"
-          autoComplete="email"
-          returnKeyType="next"
-          // Keeps the keyboard up through the handoff; without it the keyboard
-          // dismisses and springs back, which reads as a flicker.
-          blurOnSubmit={false}
-          onSubmitEditing={() => passwordRef.current?.focus()}
-        />
-        <TextInputField
-          ref={passwordRef}
-          label="Password"
-          icon="lock-closed-outline"
-          placeholder="Enter your password"
-          secureTextEntry
-          value={password}
-          onChangeText={(text) => {
-            setPassword(text);
-            if (passwordError) setPasswordError("");
-            if (generalError) setGeneralError("");
-          }}
-          errorMessage={passwordError}
-          autoCapitalize="none"
-          autoCorrect={false}
-          textContentType="password"
-          autoComplete="current-password"
-          returnKeyType="go"
-          onSubmitEditing={() => void handleSignIn()}
-        />
-
-        <AuthErrorBanner message={generalError} />
-
-        <View style={styles.row}>
-          <TouchableOpacity
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Reset your password"
-            onPress={() => openForgotPassword(router, email.trim() || undefined)}
-          >
-            <Text style={[styles.rowLinkBold, { color: colors.primary }]}>
-              Forgot password?
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <PrimaryButton
-          title="Sign in"
-          onPress={handleSignIn}
-          isLoading={isSigningIn}
-          disabled={isSigningIn || !email.trim() || !password}
-          className="mt-2"
-        />
-      </AuthFormCard>
-
-      <View style={styles.switchRow}>
-        <Text style={[styles.switchMuted, { color: colors.textMuted }]}>
-          {"Don't have an account? "}
-        </Text>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Create an ODOS account"
-          onPress={() => goToSignUp(router)}
-        >
-          <Text style={[styles.switchAction, { color: colors.primary }]}>Sign up</Text>
-        </TouchableOpacity>
-      </View>
-
+      <AuthGoogleSignInBlock variant="signin" disabled={isSigningIn} />
       <AuthDivider />
-      <AuthGoogleSignInBlock variant="signin" />
-
-      <TouchableOpacity
-        onPress={() => exitAuthToHome(router)}
-        style={styles.browseLink}
-        accessibilityRole="button"
-        accessibilityLabel="Browse ODOS without signing in"
-      >
-        <Text style={[styles.browseText, { color: colors.primary }]}>
-          Browse without signing in
-        </Text>
-      </TouchableOpacity>
+      <AuthField
+        {...emailField}
+        ref={emailRef}
+        value={email}
+        onChangeText={(text) => {
+          setEmail(text);
+          setEmailError("");
+          setGeneralError("");
+        }}
+        errorMessage={emailError}
+        returnKeyType="next"
+        // Keeps the keyboard up while the focus moves on. Otherwise it drops and springs back.
+        submitBehavior="submit"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+        containerStyle={styles.field}
+      />
+      <AuthField
+        ref={passwordRef}
+        label="Password"
+        secureTextEntry
+        value={password}
+        onChangeText={(text) => {
+          setPassword(text);
+          setPasswordError("");
+          setGeneralError("");
+        }}
+        errorMessage={passwordError}
+        autoCapitalize="none"
+        autoCorrect={false}
+        textContentType="password"
+        autoComplete="current-password"
+        returnKeyType="go"
+        onSubmitEditing={() => void handleSignIn()}
+        containerStyle={styles.last}
+      />
+      <View style={styles.forgot}>
+        <AskLink label="Forgot password?" onPress={() => openForgotPassword(router, email.trim() || undefined)} />
+      </View>
     </AuthScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    marginBottom: rV(4),
-    paddingHorizontal: rMS(2),
-  },
-  rowLink: {
-    fontFamily: Fonts.text,
-    fontSize: rMS(13),
-  },
-  rowLinkBold: {
-    fontFamily: Fonts.title,
-    fontSize: rMS(13),
-  },
-  switchRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    marginTop: rV(20),
-  },
-  switchMuted: {
-    fontFamily: Fonts.text,
-    fontSize: rMS(14),
-  },
-  switchAction: {
-    fontFamily: Fonts.titleBold,
-    fontSize: rMS(14),
-  },
-  browseLink: {
-    alignItems: "center",
-    marginTop: rV(18),
-    paddingVertical: rV(6),
-  },
-  browseText: {
-    fontFamily: Fonts.title,
-    fontSize: rMS(14),
-  },
+  notice: { marginBottom: 10 },
+  field: { marginBottom: 14 },
+  last: { marginBottom: 0 },
+  forgot: { alignSelf: "flex-start", marginLeft: -8 },
 });

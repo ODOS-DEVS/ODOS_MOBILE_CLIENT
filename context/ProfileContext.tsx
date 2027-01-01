@@ -1,58 +1,17 @@
-import { ACCESS_TOKEN_STORAGE_KEY, API_BASE_URL } from "@/constants/auth";
 import { useAuth } from "@/context/AuthContext";
 import { fetchCustomerWalletRequest, type CustomerWallet } from "@/hooks/useOrders";
 import {
-  buildWalletPaymentMethod,
-  WALLET_CHECKOUT_PAYMENT_ID,
-} from "@/utils/checkoutPayment";
-import * as SecureStore from "expo-secure-store";
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+  savedAddresses,
+  savedPayments,
+  type Address,
+  type AddPaymentInput,
+  type PaymentMethod,
+} from "@/services/savedDetails";
+import { currentKey } from "@/services/sessionKeys";
+import { buildWalletPaymentMethod, WALLET_CHECKOUT_PAYMENT_ID } from "@/utils/checkoutPayment";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-export interface Address {
-  id: string;
-  label?: string;
-  fullName: string;
-  phone: string;
-  street: string;
-  gpsCode?: string;
-  city: string;
-  region: string;
-  isDefault?: boolean;
-}
-
-export type PaymentType = "card" | "momo" | "wallet";
-export type MomoNetwork = "MTN" | "Telecel" | "AT";
-
-export interface PaymentMethod {
-  id: string;
-  type: PaymentType;
-  label: string;
-  isDefault?: boolean;
-  cardName?: string;
-  cardLast4?: string;
-  expiry?: string;
-  network?: MomoNetwork;
-  phone?: string;
-}
-
-type AddPaymentInput = {
-  type: PaymentType;
-  label?: string;
-  isDefault?: boolean;
-  cardName?: string;
-  /** Last 4 digits only — the full card number never leaves the device. */
-  cardLast4?: string;
-  expiry?: string;
-  network?: MomoNetwork;
-  phone?: string;
-};
+export type { Address, MomoNetwork, PaymentMethod, PaymentType } from "@/services/savedDetails";
 
 type ProfileContextType = {
   addresses: Address[];
@@ -63,6 +22,8 @@ type ProfileContextType = {
   customerWallet: CustomerWallet | null;
   isSyncingProfileData: boolean;
   isLoadingProfileData: boolean;
+  /** What went wrong the last time. What was read before that is still here. */
+  profileDataError: unknown;
   defaultAddress: Address | null;
   defaultPayment: PaymentMethod | null;
   selectedAddress: Address | null;
@@ -81,66 +42,20 @@ type ProfileContextType = {
   refreshProfileData: () => Promise<void>;
 };
 
-type AddressApiItem = {
-  id: string;
-  label: string | null;
-  full_name: string;
-  phone: string;
-  street: string;
-  gps_code?: string | null;
-  city: string;
-  region: string;
-  is_default: boolean;
-};
-
-type PaymentMethodApiItem = {
-  id: string;
-  type: PaymentType;
-  label: string;
-  is_default: boolean;
-  card_name: string | null;
-  card_last4: string | null;
-  expiry: string | null;
-  network: string | null;
-  phone: string | null;
-};
-
 const ProfileContext = createContext<ProfileContextType | undefined>(undefined);
 
-function mapAddress(item: AddressApiItem): Address {
-  return {
-    id: item.id,
-    label: item.label ?? undefined,
-    fullName: item.full_name,
-    phone: item.phone,
-    street: item.street,
-    gpsCode: item.gps_code ?? undefined,
-    city: item.city,
-    region: item.region,
-    isDefault: item.is_default,
-  };
-}
-
-function mapPaymentMethod(item: PaymentMethodApiItem): PaymentMethod {
-  return {
-    id: item.id,
-    type: item.type,
-    label: item.label,
-    isDefault: item.is_default,
-    cardName: item.card_name ?? undefined,
-    cardLast4: item.card_last4 ?? undefined,
-    expiry: item.expiry ?? undefined,
-    network: (item.network as MomoNetwork | null) ?? undefined,
-    phone: item.phone ?? undefined,
-  };
-}
-
-async function getStoredAccessToken() {
-  return SecureStore.getItemAsync(ACCESS_TOKEN_STORAGE_KEY);
+/** Puts a saved thing in the list. The default comes first, and there is only one. */
+function place<T extends { id: string; isDefault?: boolean }>(list: T[], saved: T): T[] {
+  const known = list.some((item) => item.id === saved.id);
+  const next = known ? list.map((item) => (item.id === saved.id ? saved : item)) : [...list, saved];
+  return next
+    .map((item) => (saved.isDefault && item.id !== saved.id ? { ...item, isDefault: false } : item))
+    .sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
 }
 
 export function ProfileProvider({ children }: { children: React.ReactNode }) {
   const { user, accessToken } = useAuth();
+  const userId = user?.id ?? null;
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [checkoutAddressId, setCheckoutAddressId] = useState<string | null>(null);
@@ -148,363 +63,135 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
   const [checkoutVoucherCode, setCheckoutVoucherCode] = useState<string | null>(null);
   const [customerWallet, setCustomerWallet] = useState<CustomerWallet | null>(null);
   const [isSyncingProfileData, setIsSyncingProfileData] = useState(false);
-  const [hasLoadedProfileData, setHasLoadedProfileData] = useState(false);
-  const isLoadingProfileData = Boolean(user) && !hasLoadedProfileData;
+  const [profileDataError, setProfileDataError] = useState<unknown>(null);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const isLoadingProfileData = userId !== null && loadedFor !== userId;
 
   const defaultAddress = useMemo(
     () => addresses.find((address) => address.isDefault) ?? addresses[0] ?? null,
     [addresses],
   );
+  const walletPayment = useMemo(() => buildWalletPaymentMethod(customerWallet), [customerWallet]);
   const defaultPayment = useMemo(
-    () => {
-      const walletPayment = buildWalletPaymentMethod(customerWallet);
-      const savedDefault =
-        paymentMethods.find((payment) => payment.isDefault) ?? paymentMethods[0] ?? null;
-      return savedDefault ?? walletPayment;
-    },
-    [customerWallet, paymentMethods],
+    () => paymentMethods.find((payment) => payment.isDefault) ?? paymentMethods[0] ?? walletPayment,
+    [paymentMethods, walletPayment],
   );
-
-  const selectedAddress = useMemo(() => {
-    if (checkoutAddressId) {
-      return addresses.find((address) => address.id === checkoutAddressId) ?? defaultAddress;
-    }
-    return defaultAddress;
-  }, [addresses, checkoutAddressId, defaultAddress]);
-
+  const selectedAddress = useMemo(
+    () => addresses.find((address) => address.id === checkoutAddressId) ?? defaultAddress,
+    [addresses, checkoutAddressId, defaultAddress],
+  );
   const selectedPayment = useMemo(() => {
-    const walletPayment = buildWalletPaymentMethod(customerWallet);
-
-    if (checkoutPaymentId === WALLET_CHECKOUT_PAYMENT_ID) {
-      return walletPayment;
-    }
-
-    if (checkoutPaymentId) {
-      return paymentMethods.find((payment) => payment.id === checkoutPaymentId) ?? defaultPayment;
-    }
-    return defaultPayment;
-  }, [paymentMethods, checkoutPaymentId, customerWallet, defaultPayment]);
-
-  const getToken = useCallback(async () => {
-    return accessToken || (await getStoredAccessToken());
-  }, [accessToken]);
-
-  const refreshProfileData = useCallback(async () => {
-    if (!user) {
-      setAddresses([]);
-      setPaymentMethods([]);
-      setCheckoutAddressId(null);
-      setCheckoutPaymentId(null);
-      setCheckoutVoucherCode(null);
-      setCustomerWallet(null);
-      setHasLoadedProfileData(false);
-      setIsSyncingProfileData(false);
-      return;
-    }
-
-    const token = await getToken();
-    if (!token) {
-      setHasLoadedProfileData(true);
-      return;
-    }
-
-    setIsSyncingProfileData(true);
-    try {
-      const [addressesResponse, paymentMethodsResponse, walletPayload] = await Promise.all([
-        fetch(`${API_BASE_URL}/account/addresses`, {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-        fetch(`${API_BASE_URL}/account/payment-methods`, {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-        fetchCustomerWalletRequest(token).catch(() => null),
-      ]);
-
-      if (!addressesResponse.ok || !paymentMethodsResponse.ok) {
-        throw new Error("Failed to load saved account details.");
-      }
-
-      const addressesPayload = (await addressesResponse.json()) as AddressApiItem[];
-      const paymentMethodsPayload = (await paymentMethodsResponse.json()) as PaymentMethodApiItem[];
-      setAddresses(addressesPayload.map(mapAddress));
-      setPaymentMethods(paymentMethodsPayload.map(mapPaymentMethod));
-      setCustomerWallet(walletPayload);
-    } catch {
-      setAddresses([]);
-      setPaymentMethods([]);
-      setCustomerWallet(null);
-    } finally {
-      setIsSyncingProfileData(false);
-      setHasLoadedProfileData(true);
-    }
-  }, [getToken, user]);
-
-  useEffect(() => {
-    if (!user) {
-      setAddresses([]);
-      setPaymentMethods([]);
-      setCheckoutAddressId(null);
-      setCheckoutPaymentId(null);
-      setCheckoutVoucherCode(null);
-      setCustomerWallet(null);
-      setHasLoadedProfileData(false);
-      return;
-    }
-
-    setHasLoadedProfileData(false);
-    void refreshProfileData();
-  }, [refreshProfileData, user?.id]);
-
-  const addAddress = useCallback(
-    async (address: Omit<Address, "id">) => {
-      const token = await getToken();
-      if (!token) {
-        return null;
-      }
-
-      const response = await fetch(`${API_BASE_URL}/account/addresses`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          label: address.label ?? null,
-          full_name: address.fullName,
-          phone: address.phone,
-          street: address.street,
-          gps_code: address.gpsCode ?? null,
-          city: address.city,
-          region: address.region,
-          is_default: address.isDefault ?? false,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("We couldn't save this address.");
-      }
-
-      const payload = (await response.json()) as AddressApiItem;
-      const savedAddress = mapAddress(payload);
-      setAddresses((current) => {
-        const filtered = current.filter((item) => item.id !== savedAddress.id);
-        const next = [...filtered, savedAddress];
-        return next
-          .map((item) =>
-            savedAddress.isDefault ? { ...item, isDefault: item.id === savedAddress.id } : item,
-          )
-          .sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
-      });
-      return savedAddress.id;
-    },
-    [getToken],
-  );
-
-  const updateAddress = useCallback(
-    async (id: string, address: Partial<Address>) => {
-      const token = await getToken();
-      if (!token) {
-        return;
-      }
-
-      const response = await fetch(`${API_BASE_URL}/account/addresses/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          label: address.label,
-          full_name: address.fullName,
-          phone: address.phone,
-          street: address.street,
-          gps_code: address.gpsCode ?? null,
-          city: address.city,
-          region: address.region,
-          is_default: address.isDefault,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("We couldn't update this address.");
-      }
-
-      const payload = (await response.json()) as AddressApiItem;
-      const savedAddress = mapAddress(payload);
-      setAddresses((current) =>
-        current
-          .map((item) =>
-            item.id === savedAddress.id
-              ? savedAddress
-              : savedAddress.isDefault
-                ? { ...item, isDefault: false }
-                : item,
-          )
-          .sort((a, b) => Number(b.isDefault) - Number(a.isDefault)),
-      );
-    },
-    [getToken],
-  );
-
-  const removeAddress = useCallback(
-    async (id: string) => {
-      const token = await getToken();
-      if (!token) {
-        return;
-      }
-
-      const response = await fetch(`${API_BASE_URL}/account/addresses/${encodeURIComponent(id)}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      if (!response.ok) {
-        throw new Error("We couldn't remove this address.");
-      }
-
-      setAddresses((current) => current.filter((item) => item.id !== id));
-      setCheckoutAddressId((current) => (current === id ? null : current));
-      await refreshProfileData();
-    },
-    [getToken, refreshProfileData],
-  );
-
-  const setDefaultAddress = useCallback(
-    async (id: string) => {
-      const token = await getToken();
-      if (!token) {
-        return;
-      }
-
-      const response = await fetch(
-        `${API_BASE_URL}/account/addresses/${encodeURIComponent(id)}/default`,
-        {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      );
-
-      if (!response.ok) {
-        throw new Error("We couldn't update your default address.");
-      }
-
-      const payload = (await response.json()) as AddressApiItem;
-      const savedAddress = mapAddress(payload);
-      setAddresses((current) =>
-        current
-          .map((item) => ({ ...item, isDefault: item.id === savedAddress.id }))
-          .sort((a, b) => Number(b.isDefault) - Number(a.isDefault)),
-      );
-    },
-    [getToken],
-  );
-
-  const addPayment = useCallback(
-    async (payment: AddPaymentInput) => {
-      const token = await getToken();
-      if (!token) {
-        return null;
-      }
-
-      const response = await fetch(`${API_BASE_URL}/account/payment-methods`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          type: payment.type,
-          label: payment.label,
-          is_default: payment.isDefault ?? false,
-          card_name: payment.cardName,
-          card_last4: payment.cardLast4,
-          expiry: payment.expiry,
-          network: payment.network,
-          phone: payment.phone,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("We couldn't save this payment method.");
-      }
-
-      const payload = (await response.json()) as PaymentMethodApiItem;
-      const savedPayment = mapPaymentMethod(payload);
-      setPaymentMethods((current) => {
-        const filtered = current.filter((item) => item.id !== savedPayment.id);
-        const next = [...filtered, savedPayment];
-        return next
-          .map((item) =>
-            savedPayment.isDefault ? { ...item, isDefault: item.id === savedPayment.id } : item,
-          )
-          .sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
-      });
-      return savedPayment.id;
-    },
-    [getToken],
-  );
-
-  const removePayment = useCallback(
-    async (id: string) => {
-      const token = await getToken();
-      if (!token) {
-        return;
-      }
-
-      const response = await fetch(
-        `${API_BASE_URL}/account/payment-methods/${encodeURIComponent(id)}`,
-        {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      );
-
-      if (!response.ok) {
-        throw new Error("We couldn't remove this payment method.");
-      }
-
-      setPaymentMethods((current) => current.filter((item) => item.id !== id));
-      setCheckoutPaymentId((current) => (current === id ? null : current));
-      await refreshProfileData();
-    },
-    [getToken, refreshProfileData],
-  );
-
-  const setDefaultPayment = useCallback(
-    async (id: string) => {
-      const token = await getToken();
-      if (!token) {
-        return;
-      }
-
-      const response = await fetch(
-        `${API_BASE_URL}/account/payment-methods/${encodeURIComponent(id)}/default`,
-        {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      );
-
-      if (!response.ok) {
-        throw new Error("We couldn't update your default payment method.");
-      }
-
-      const payload = (await response.json()) as PaymentMethodApiItem;
-      const savedPayment = mapPaymentMethod(payload);
-      setPaymentMethods((current) =>
-        current
-          .map((item) => ({ ...item, isDefault: item.id === savedPayment.id }))
-          .sort((a, b) => Number(b.isDefault) - Number(a.isDefault)),
-      );
-    },
-    [getToken],
-  );
+    if (checkoutPaymentId === WALLET_CHECKOUT_PAYMENT_ID) return walletPayment;
+    return paymentMethods.find((payment) => payment.id === checkoutPaymentId) ?? defaultPayment;
+  }, [checkoutPaymentId, defaultPayment, paymentMethods, walletPayment]);
 
   const clearCheckoutSelection = useCallback(() => {
     setCheckoutAddressId(null);
     setCheckoutPaymentId(null);
     setCheckoutVoucherCode(null);
   }, []);
+
+  const refreshProfileData = useCallback(async () => {
+    if (!userId || !accessToken) return;
+    setIsSyncingProfileData(true);
+    const [people, payments, wallet] = await Promise.allSettled([
+      savedAddresses.list(accessToken),
+      savedPayments.list(accessToken),
+      fetchCustomerWalletRequest(accessToken),
+    ]);
+    // Someone else may have logged in while this was on its way.
+    if (currentKey() !== accessToken) return;
+    if (people.status === "fulfilled") setAddresses(people.value);
+    if (payments.status === "fulfilled") setPaymentMethods(payments.value);
+    if (wallet.status === "fulfilled") setCustomerWallet(wallet.value);
+    const failed = [people, payments, wallet].find((answer) => answer.status === "rejected");
+    setProfileDataError(failed?.status === "rejected" ? (failed.reason ?? new Error("failed")) : null);
+    setIsSyncingProfileData(false);
+    setLoadedFor(userId);
+  }, [accessToken, userId]);
+
+  useEffect(() => {
+    // Nothing of the last person's may be seen by the next.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- runs once, when someone else is logged in
+    setAddresses([]);
+    setPaymentMethods([]);
+    setCustomerWallet(null);
+    setProfileDataError(null);
+    setIsSyncingProfileData(false);
+    setLoadedFor(null);
+    clearCheckoutSelection();
+    void refreshProfileData();
+  }, [clearCheckoutSelection, refreshProfileData]);
+
+  const addAddress = useCallback(
+    async (address: Omit<Address, "id">) => {
+      if (!accessToken) return null;
+      const saved = await savedAddresses.add(accessToken, address);
+      setAddresses((current) => place(current, saved));
+      return saved.id;
+    },
+    [accessToken],
+  );
+
+  const updateAddress = useCallback(
+    async (id: string, address: Partial<Address>) => {
+      if (!accessToken) return;
+      const saved = await savedAddresses.change(accessToken, id, address);
+      setAddresses((current) => place(current, saved));
+    },
+    [accessToken],
+  );
+
+  const removeAddress = useCallback(
+    async (id: string) => {
+      if (!accessToken) return;
+      await savedAddresses.remove(accessToken, id);
+      setAddresses((current) => current.filter((item) => item.id !== id));
+      setCheckoutAddressId((current) => (current === id ? null : current));
+      // The server picks the next default.
+      await refreshProfileData();
+    },
+    [accessToken, refreshProfileData],
+  );
+
+  const setDefaultAddress = useCallback(
+    async (id: string) => {
+      if (!accessToken) return;
+      const saved = await savedAddresses.makeDefault(accessToken, id);
+      setAddresses((current) => place(current, saved));
+    },
+    [accessToken],
+  );
+
+  const addPayment = useCallback(
+    async (payment: AddPaymentInput) => {
+      if (!accessToken) return null;
+      const saved = await savedPayments.add(accessToken, payment);
+      setPaymentMethods((current) => place(current, saved));
+      return saved.id;
+    },
+    [accessToken],
+  );
+
+  const removePayment = useCallback(
+    async (id: string) => {
+      if (!accessToken) return;
+      await savedPayments.remove(accessToken, id);
+      setPaymentMethods((current) => current.filter((item) => item.id !== id));
+      setCheckoutPaymentId((current) => (current === id ? null : current));
+      await refreshProfileData();
+    },
+    [accessToken, refreshProfileData],
+  );
+
+  const setDefaultPayment = useCallback(
+    async (id: string) => {
+      if (!accessToken) return;
+      const saved = await savedPayments.makeDefault(accessToken, id);
+      setPaymentMethods((current) => place(current, saved));
+    },
+    [accessToken],
+  );
 
   const value = useMemo<ProfileContextType>(
     () => ({
@@ -516,6 +203,7 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
       customerWallet,
       isSyncingProfileData,
       isLoadingProfileData,
+      profileDataError,
       defaultAddress,
       defaultPayment,
       selectedAddress,
@@ -542,6 +230,7 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
       customerWallet,
       isSyncingProfileData,
       isLoadingProfileData,
+      profileDataError,
       defaultAddress,
       defaultPayment,
       selectedAddress,
@@ -553,7 +242,6 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
       addPayment,
       removePayment,
       setDefaultPayment,
-      setCheckoutVoucherCode,
       clearCheckoutSelection,
       refreshProfileData,
     ],
@@ -564,8 +252,6 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
 
 export function useProfile() {
   const ctx = useContext(ProfileContext);
-  if (!ctx) {
-    throw new Error("useProfile must be used within ProfileProvider");
-  }
+  if (!ctx) throw new Error("useProfile must be used within ProfileProvider");
   return ctx;
 }

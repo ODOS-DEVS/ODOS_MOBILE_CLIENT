@@ -34,7 +34,9 @@ export type ChatThread = {
   store: ChatStoreSummary;
   counterpart: ChatCounterpart;
   subject?: string | null;
+  /** What the conversation started from: a product or a service, never both. */
   product?: ChatProductSummary | null;
+  service?: ChatProductSummary | null;
   supportStatus?: SupportChatStatus | null;
   assignedAdminUserId?: string | null;
   assignedAdminName?: string | null;
@@ -43,6 +45,10 @@ export type ChatThread = {
   lastMessageText?: string | null;
   lastMessageAt?: string | null;
   unreadCount: number;
+  /** False once either side has blocked the other. */
+  canMessage: boolean;
+  /** The reader's own block, for lifting it. */
+  myBlockId?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -63,8 +69,8 @@ export type ChatMessage = {
   isRead: boolean;
   readAt?: string | null;
   time: string;
-  /** Present only on the client's optimistic copy of a just-sent message; absent for anything the server returned. */
-  status?: "sending" | "failed";
+  /** On its way: the phone's own copy, until the server has it. */
+  isSending?: boolean;
 };
 
 export type EnsureChatThreadInput = {
@@ -72,6 +78,8 @@ export type EnsureChatThreadInput = {
   productId?: string | null;
   productTitle?: string | null;
   productImageUrl?: string | null;
+  /** Asking about a service. The server reads its name and picture itself. */
+  serviceId?: string | null;
 };
 
 export type EnsureSupportChatThreadInput = {

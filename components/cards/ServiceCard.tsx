@@ -1,0 +1,131 @@
+import { Icon } from "@/components/ui/Icon";
+import { formatPrice } from "@/components/ui/formatMoney";
+import { Media } from "@/components/ui/Media";
+import { Press } from "@/components/ui/Press";
+import { Rating } from "@/components/ui/Rating";
+import { CardSkeleton } from "@/components/ui/Skeleton";
+import { Txt } from "@/components/ui/Txt";
+import { radius } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
+import type { ServiceBookingType, ServiceLocationMode, ServiceSummary } from "@/types/service";
+import { router } from "expo-router";
+import React from "react";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+
+type CardService = Omit<ServiceSummary, "slug" | "storeId" | "currency"> & {
+  /** The cheapest package on sale, where the provider has built a menu. */
+  fromPrice?: number | null;
+  providerName?: string | null;
+  providerVerification?: string | null;
+};
+
+/** What a service costs, said the way the provider sells it. */
+export function servicePriceParts(service: Pick<CardService, "pricingModel" | "basePrice" | "fromPrice">): {
+  before?: string;
+  amount: string;
+  after?: string;
+} {
+  const from = service.fromPrice ?? null;
+  switch (service.pricingModel) {
+    case "quote":
+      return { amount: "Price on request" };
+    case "consultation":
+      return { amount: "Free first visit" };
+    case "hourly":
+      return { amount: formatPrice(service.basePrice), after: "an hour" };
+    case "starting_at":
+      return { before: "From", amount: formatPrice(from ?? service.basePrice) };
+    case "package":
+      return from === null ? { amount: "See packages" } : { before: "From", amount: formatPrice(from) };
+    default:
+      return { amount: formatPrice(from ?? service.basePrice) };
+  }
+}
+
+function coverage(modes?: ServiceLocationMode[] | null) {
+  if (!modes?.length) return null;
+  if (modes.includes("customer")) return "Comes to you";
+  if (modes.includes("remote")) return "Online";
+  if (modes.includes("provider")) return "At their place";
+  return "Arranged with you";
+}
+
+const BOOKING: Record<ServiceBookingType, string> = {
+  instant: "Instant",
+  request: "By request",
+  consultation: "Talk first",
+  quote: "Get a quote",
+};
+
+/** One service in any list: the work, who does it, how it is rated, what it costs, then how it is booked. */
+export default function ServiceCard({
+  service,
+  width,
+  showBooking = true,
+  onPress,
+  style,
+}: {
+  service: CardService;
+  width?: number;
+  /** Off in a section whose heading already says how these are booked. */
+  showBooking?: boolean;
+  onPress?: () => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { colors } = useTheme();
+  const price = servicePriceParts(service);
+  const where = coverage(service.locationModes);
+  const instant = service.bookingType === "instant";
+  const open = () =>
+    router.push({ pathname: "/(root)/screens/services/[serviceId]" as any, params: { serviceId: service.id } });
+
+  return (
+    <Press
+      sink={0.985}
+      onPress={onPress ?? open}
+      accessibilityLabel={[service.title, service.providerName, price.before, price.amount, price.after].filter(Boolean).join(", ")}
+      accessibilityHint="Opens the service"
+      style={[width ? { width } : null, style]}
+    >
+      <Media source={service.imageUrl} name={service.title} width={width} style={styles.photo} />
+      <Txt variant="small" weight="medium" numberOfLines={2} style={styles.title}>
+        {service.title}
+      </Txt>
+      {service.providerName ? (
+        <View style={[styles.line, styles.meta]}>
+          <Txt variant="caption" color="muted" numberOfLines={1} style={styles.shrink}>
+            {service.providerName}
+          </Txt>
+          {service.providerVerification === "verified" ? <Icon name="badge-check" size={14} color={colors.muted} /> : null}
+        </View>
+      ) : null}
+      {service.rating != null && service.reviewCount > 0 ? <Rating value={service.rating} count={service.reviewCount} style={styles.meta} /> : null}
+      <Txt weight="bold" tabular style={styles.price}>
+        {price.before ? <Txt variant="caption" color="muted">{`${price.before} `}</Txt> : null}
+        {price.amount}
+        {price.after ? <Txt variant="caption" color="muted">{` ${price.after}`}</Txt> : null}
+      </Txt>
+      {where || showBooking ? (
+        <View style={[styles.line, styles.meta]}>
+          {showBooking && instant ? <Icon name="zap" size={12} color={colors.accentInk} filled /> : null}
+          <Txt variant="caption" color="muted" style={styles.shrink}>
+            {showBooking ? BOOKING[service.bookingType] + (where ? `, ${where.toLowerCase()}` : "") : where}
+          </Txt>
+        </View>
+      ) : null}
+    </Press>
+  );
+}
+
+export function ServiceCardSkeleton({ width }: { width?: number }) {
+  return <CardSkeleton width={width} ratio={4 / 3} />;
+}
+
+const styles = StyleSheet.create({
+  photo: { aspectRatio: 4 / 3, borderRadius: radius.lg, borderCurve: "continuous" },
+  title: { marginTop: 8 },
+  line: { flexDirection: "row", alignItems: "center", gap: 4 },
+  meta: { marginTop: 3 },
+  shrink: { flexShrink: 1 },
+  price: { marginTop: 4 },
+});

@@ -1,298 +1,155 @@
-import { ACCESS_TOKEN_STORAGE_KEY, API_BASE_URL } from "@/constants/auth";
-import { formatApiDetail } from "@/services/apiClient";
 import { useAuth } from "@/context/AuthContext";
-import { enrichStoredReview, enrichStoredReviews } from "@/utils/reviewImages";
+import { apiJson } from "@/services/apiClient";
 import { resolveApiMediaUrl } from "@/utils/media";
-import * as SecureStore from "expo-secure-store";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type ProductReview = {
   id: string;
-  productId: string;
   rating: number;
   comment: string;
-  userDisplayName: string;
+  author: string;
   createdAt: string;
-  updatedAt: string;
   vendorReply: string | null;
-  vendorRepliedAt: string | null;
+  isMine: boolean;
 };
 
-export type StoredReview = {
+export type MyReview = {
   id: string;
   orderId: string;
   orderNumber: string;
   productId: string;
   title: string;
-  category?: string | null;
-  imageKey?: string | null;
-  imageUrl?: string | null;
+  imageUrl: string | null;
   rating: number;
   comment: string;
-  createdAt: string;
   updatedAt: string;
 };
 
-export type ReviewDraft = {
-  orderId: string;
-  orderNumber?: string;
-  productId: string;
-  title?: string;
-  category?: string | null;
-  imageKey?: string | null;
-  imageUrl?: string | null;
-  rating: number;
-  comment: string;
-};
+export type ReviewDraft = { orderId: string; productId: string; rating: number; comment: string };
 
-type ProductReviewApiItem = {
+export const REVIEW_COMMENT = { min: 8, max: 500 } as const;
+
+type ProductReviewApi = {
   id: string;
-  product_id: string;
   rating: number;
   comment: string;
   user_display_name: string;
   created_at: string;
-  updated_at: string;
   vendor_reply?: string | null;
-  vendor_replied_at?: string | null;
 };
 
-type UserReviewApiItem = {
+type MyReviewApi = {
   id: string;
   order_id: string;
   order_number: string;
   product_id: string;
   title: string;
-  category?: string | null;
-  image_key?: string | null;
   image_url?: string | null;
   rating: number;
   comment: string;
-  created_at: string;
   updated_at: string;
 };
 
-function normalizeErrorMessage(detail: unknown) {
-  return formatApiDetail(detail, "We couldn't complete that request right now.");
-}
+const mapProductReview = (row: ProductReviewApi): Omit<ProductReview, "isMine"> => ({
+  id: row.id,
+  rating: row.rating,
+  comment: row.comment,
+  author: row.user_display_name,
+  createdAt: row.created_at,
+  vendorReply: row.vendor_reply?.trim() || null,
+});
 
-async function parseErrorMessage(response: Response) {
-  try {
-    const payload = await response.json();
-    return normalizeErrorMessage(payload?.detail);
-  } catch {
-    return normalizeErrorMessage(response.statusText);
-  }
-}
+const mapMyReview = (row: MyReviewApi): MyReview => ({
+  id: row.id,
+  orderId: row.order_id,
+  orderNumber: row.order_number,
+  productId: row.product_id,
+  title: row.title,
+  imageUrl: resolveApiMediaUrl(row.image_url) ?? null,
+  rating: row.rating,
+  comment: row.comment,
+  updatedAt: row.updated_at,
+});
 
-async function getStoredAccessToken() {
-  return SecureStore.getItemAsync(ACCESS_TOKEN_STORAGE_KEY);
-}
+/** Loads a list and keeps what it had when a later read fails. */
+function useList<T>(read: (() => Promise<T[]>) | null) {
+  const [items, setItems] = useState<T[]>([]);
+  const [isLoading, setIsLoading] = useState(Boolean(read));
+  const [error, setError] = useState<unknown>(null);
+  const turn = useRef(0);
 
-function mapUserReview(item: UserReviewApiItem): StoredReview {
-  return {
-    id: item.id,
-    orderId: item.order_id,
-    orderNumber: item.order_number,
-    productId: item.product_id,
-    title: item.title,
-    category: item.category ?? undefined,
-    imageKey: item.image_key ?? undefined,
-    imageUrl: resolveApiMediaUrl(item.image_url) ?? item.image_url ?? undefined,
-    rating: item.rating,
-    comment: item.comment,
-    createdAt: item.created_at,
-    updatedAt: item.updated_at,
-  };
-}
-
-function mapProductReview(item: ProductReviewApiItem): ProductReview {
-  return {
-    id: item.id,
-    productId: item.product_id,
-    rating: item.rating,
-    comment: item.comment,
-    userDisplayName: item.user_display_name,
-    createdAt: item.created_at,
-    updatedAt: item.updated_at,
-    vendorReply: item.vendor_reply ?? null,
-    vendorRepliedAt: item.vendor_replied_at ?? null,
-  };
-}
-
-async function getAccessToken(currentToken: string | null) {
-  return currentToken || (await getStoredAccessToken());
-}
-
-export function useReviews() {
-  const { user, accessToken } = useAuth();
-  const [reviews, setReviews] = useState<StoredReview[]>([]);
-  const [isLoadingReviews, setIsLoadingReviews] = useState(true);
-
-  const refreshReviews = useCallback(async () => {
-    if (!user) {
-      setReviews([]);
-      setIsLoadingReviews(false);
+  const refresh = useCallback(async () => {
+    const mine = ++turn.current;
+    if (!read) {
+      setItems([]);
+      setIsLoading(false);
       return;
     }
-
-    const token = await getAccessToken(accessToken);
-    if (!token) {
-      setReviews([]);
-      setIsLoadingReviews(false);
-      return;
-    }
-
-    setIsLoadingReviews(true);
+    setIsLoading(true);
     try {
-      const response = await fetch(`${API_BASE_URL}/reviews/me`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(await parseErrorMessage(response));
-      }
-
-      const payload = (await response.json()) as UserReviewApiItem[];
-      const mapped = payload.map(mapUserReview);
-      setReviews(await enrichStoredReviews(mapped));
-    } catch {
-      setReviews([]);
+      const next = await read();
+      if (mine !== turn.current) return;
+      setItems(next);
+      setError(null);
+    } catch (problem) {
+      if (mine === turn.current) setError(problem);
     } finally {
-      setIsLoadingReviews(false);
+      if (mine === turn.current) setIsLoading(false);
     }
-  }, [accessToken, user]);
+  }, [read]);
 
   useEffect(() => {
-    void refreshReviews();
-  }, [refreshReviews]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- marks the list as loading before asking
+    void refresh();
+    return () => {
+      turn.current += 1;
+    };
+  }, [refresh]);
+
+  return { items, setItems, isLoading, error, refresh };
+}
+
+/** The reviews this shopper wrote. */
+export function useReviews() {
+  const { user, accessToken } = useAuth();
+  const userId = user?.id;
+  const read = useCallback(
+    async () => (await apiJson<MyReviewApi[]>("/reviews/me", { accessToken: accessToken ?? undefined })).map(mapMyReview),
+    [accessToken],
+  );
+  const { items: reviews, setItems, isLoading, error, refresh } = useList(userId && accessToken ? read : null);
 
   const submitReview = useCallback(
     async (draft: ReviewDraft) => {
-      const token = await getAccessToken(accessToken);
-      if (!token) {
-        throw new Error("Sign in to submit a review.");
-      }
-
-      const response = await fetch(`${API_BASE_URL}/reviews`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          order_id: draft.orderId,
-          product_id: draft.productId,
-          rating: draft.rating,
-          comment: draft.comment.trim(),
+      const saved = mapMyReview(
+        await apiJson<MyReviewApi>("/reviews", {
+          method: "POST",
+          accessToken: accessToken ?? undefined,
+          json: { order_id: draft.orderId, product_id: draft.productId, rating: draft.rating, comment: draft.comment.trim() },
         }),
-      });
-
-      if (!response.ok) {
-        throw new Error(await parseErrorMessage(response));
-      }
-
-      const payload = mapUserReview((await response.json()) as UserReviewApiItem);
-      const enriched = await enrichStoredReview(payload, {
-        imageUrl: draft.imageUrl,
-        imageKey: draft.imageKey,
-      });
-
-      setReviews((current) => {
-        const existingIndex = current.findIndex((item) => item.id === enriched.id);
-        if (existingIndex >= 0) {
-          const next = [...current];
-          next[existingIndex] = enriched;
-          return next.sort(
-            (left, right) =>
-              new Date(right.updatedAt).getTime() -
-              new Date(left.updatedAt).getTime(),
-          );
-        }
-
-        return [enriched, ...current].sort(
-          (left, right) =>
-            new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime(),
-        );
-      });
-
-      return enriched;
+      );
+      setItems((current) => [saved, ...current.filter((review) => review.id !== saved.id)]);
+      return saved;
     },
-    [accessToken],
+    [accessToken, setItems],
   );
 
-  const getReviewForOrderItem = useCallback(
-    (orderId: string, productId: string) =>
-      reviews.find(
-        (item) => item.orderId === orderId && item.productId === productId,
-      ),
-    [reviews],
-  );
-
-  const reviewStats = useMemo(() => {
-    const count = reviews.length;
-    const averageRating =
-      count > 0
-        ? reviews.reduce((total, item) => total + item.rating, 0) / count
-        : 0;
-
-    return {
-      count,
-      averageRating,
-    };
-  }, [reviews]);
-
-  return {
-    reviews,
-    isLoadingReviews,
-    reviewStats,
-    refreshReviews,
-    submitReview,
-    getReviewForOrderItem,
-  };
+  return { reviews, isLoadingReviews: isLoading, reviewsError: error, refreshReviews: refresh, submitReview };
 }
 
-export function useProductReviews(productId?: string, limit?: number) {
-  const [reviews, setReviews] = useState<ProductReview[]>([]);
-  const [isLoadingProductReviews, setIsLoadingProductReviews] = useState(
-    Boolean(productId),
-  );
-
-  const refreshProductReviews = useCallback(async () => {
-    if (!productId) {
-      setReviews([]);
-      setIsLoadingProductReviews(false);
-      return;
-    }
-
-    setIsLoadingProductReviews(true);
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/reviews/products/${encodeURIComponent(productId)}` +
-          (limit ? `?limit=${limit}` : ""),
-      );
-      if (!response.ok) {
-        throw new Error(await parseErrorMessage(response));
-      }
-
-      const payload = (await response.json()) as ProductReviewApiItem[];
-      setReviews(payload.map(mapProductReview));
-    } catch {
-      setReviews([]);
-    } finally {
-      setIsLoadingProductReviews(false);
-    }
-  }, [limit, productId]);
-
-  useEffect(() => {
-    void refreshProductReviews();
-  }, [refreshProductReviews]);
-
-  return {
-    reviews,
-    isLoadingProductReviews,
-    refreshProductReviews,
-  };
+/** What everyone said about a product. Signed in, people this shopper blocked are left out. */
+export function useProductReviews(productId?: string, limit = 20) {
+  const { accessToken } = useAuth();
+  const read = useCallback(async () => {
+    const auth = { accessToken: accessToken ?? undefined };
+    const [rows, own] = await Promise.all([
+      apiJson<ProductReviewApi[]>(`/reviews/products/${encodeURIComponent(productId ?? "")}?limit=${limit}`, auth),
+      // The public list doesn't say whose a review is, and nobody should be asked to report their own.
+      accessToken ? apiJson<MyReviewApi[]>("/reviews/me", auth).catch(() => []) : [],
+    ]);
+    const mine = new Set(own.map((row) => row.id));
+    return rows.map((row) => ({ ...mapProductReview(row), isMine: mine.has(row.id) }));
+  }, [accessToken, limit, productId]);
+  const { items: reviews, isLoading, error, refresh } = useList(productId ? read : null);
+  return { reviews, isLoadingProductReviews: isLoading, productReviewsError: error, refreshProductReviews: refresh };
 }

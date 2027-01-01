@@ -52,7 +52,7 @@ export function formatCountdownLabel(
     if (hours > 0) {
       return `${hours}h ${minutes}m`;
     }
-    return `${minutes}m ${seconds}s`;
+    return minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
   }
 
   if (days > 0) {

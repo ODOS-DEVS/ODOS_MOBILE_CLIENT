@@ -1,321 +1,200 @@
-import AuthErrorBanner from "@/components/auth/AuthErrorBanner";
-import AuthFormCard from "@/components/auth/AuthFormCard";
-import EmailVerificationSuccess from "@/components/auth/EmailVerificationSuccess";
+import { AskLink, ResendCode } from "@/components/auth/AuthLinks";
 import AuthScreenLayout from "@/components/auth/AuthScreenLayout";
 import OtpCodeInput, { OTP_LENGTH } from "@/components/auth/OtpCodeInput";
-import PrimaryButton from "@/components/buttons/PrimaryButton";
+import { useCooldown } from "@/components/auth/useCooldown";
+import { Button } from "@/components/ui/Button";
+import { Notice } from "@/components/ui/Notice";
+import { Txt } from "@/components/ui/Txt";
+import { haptic } from "@/components/ui/haptics";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
-import { useTheme } from "@/context/ThemeContext";
 import { useBlockBackNavigation } from "@/hooks/useBlockBackNavigation";
-import Fonts from "@/constants/Fonts";
-import { rMS, rS, rV } from "@/styles/responsive";
-import {
-  exitAuthToHome,
-  goToCreatePassword,
-  goToSignIn,
-  openForgotPassword,
-} from "@/utils/authNavigation";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { exitAuthToHome, goToCreatePassword, goToSignIn, goToSignUp, openForgotPassword } from "@/utils/authNavigation";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
-// Mirrors the backend's OTP_RESEND_COOLDOWN_SECONDS (auth_controller.py) so the button
-// doesn't invite a tap that the server will just reject with a 429.
-const RESEND_COOLDOWN_SECONDS = 45;
+// The server refuses another code sooner than this (OTP_RESEND_COOLDOWN_SECONDS).
+const RESEND_SECONDS = 45;
+
+const emptyCode = () => Array.from({ length: OTP_LENGTH }, () => "");
+const only = (value?: string | string[]) => (Array.isArray(value) ? value[0] : value);
 
 export default function VerificationScreen() {
-  const { colors } = useTheme();
-  const [otp, setOtp] = useState(Array.from({ length: OTP_LENGTH }, () => ""));
-  const [generalError, setGeneralError] = useState("");
-  const [phase, setPhase] = useState<"input" | "success">("input");
-  const [resendCooldown, setResendCooldown] = useState(RESEND_COOLDOWN_SECONDS);
-  const cooldownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const router = useRouter();
-  const params = useLocalSearchParams<{
-    email?: string | string[];
-    mode?: string | string[];
-  }>();
-  const { showToast } = useToast();
+  const params = useLocalSearchParams<{ email?: string | string[]; mode?: string | string[] }>();
+  const { showSuccessToast } = useToast();
   const {
     user,
+    confirmEmail,
+    resendEmailCode,
     signOut,
-    isVerifyingEmail,
-    isResendingVerificationCode,
-    isVerifyingResetCode,
-    isRequestingPasswordReset,
     verifyEmail,
     resendVerificationCode,
     requestPasswordResetCode,
     verifyPasswordResetCode,
   } = useAuth();
-  const routeEmail = Array.isArray(params.email) ? params.email[0] : params.email;
-  const routeMode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
-  const isPasswordResetMode = routeMode === "password-reset";
   useBlockBackNavigation(true);
-  const displayEmail = routeEmail || user?.email || "your email";
-  const joinedCode = otp.join("");
+
+  const resetting = only(params.mode) === "password-reset";
+  const signingUp = only(params.mode) === "sign-up";
+  const email = only(params.email) || user?.email || "";
+
+  const [code, setCode] = useState(emptyCode);
+  const [error, setError] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [done, setDone] = useState(false);
+  // Set before the account turns verified, so the redirect below lets the good news show.
+  const finishing = useRef(false);
+  const { left, restart } = useCooldown(RESEND_SECONDS);
 
   useEffect(() => {
-    if (!isPasswordResetMode && user?.is_verified) {
-      exitAuthToHome(router, user);
-    }
-  }, [isPasswordResetMode, router, user]);
+    if (!resetting && user?.is_verified && !finishing.current) exitAuthToHome(router, user);
+  }, [resetting, router, user]);
 
   useEffect(() => {
-    if (isPasswordResetMode && !routeEmail) {
-      openForgotPassword(router, undefined, { replace: true });
-    }
-  }, [isPasswordResetMode, routeEmail, router]);
+    if (email) return;
+    if (resetting) openForgotPassword(router, undefined, { replace: true });
+    else goToSignIn(router);
+  }, [email, resetting, router]);
 
-  const startResendCooldown = () => {
-    if (cooldownIntervalRef.current) {
-      clearInterval(cooldownIntervalRef.current);
-    }
-    setResendCooldown(RESEND_COOLDOWN_SECONDS);
-    cooldownIntervalRef.current = setInterval(() => {
-      setResendCooldown((current) => {
-        if (current <= 1) {
-          if (cooldownIntervalRef.current) {
-            clearInterval(cooldownIntervalRef.current);
-            cooldownIntervalRef.current = null;
-          }
-          return 0;
-        }
-        return current - 1;
-      });
-    }, 1000);
+  const refuse = (message: string) => {
+    haptic.error();
+    setCode(emptyCode());
+    setError(message);
   };
 
-  // A code was already sent right before this screen opened (signup or forgot-password),
-  // so start the cooldown immediately rather than leaving the button tappable right away.
-  useEffect(() => {
-    startResendCooldown();
-    return () => {
-      if (cooldownIntervalRef.current) {
-        clearInterval(cooldownIntervalRef.current);
-      }
-    };
-  }, []);
-
-  const handleContinue = async () => {
-    if (joinedCode.length !== OTP_LENGTH) {
-      setGeneralError("Enter the full 6-digit code.");
+  const checkResetCode = async (digits: string) => {
+    const result = await verifyPasswordResetCode(email, digits);
+    if (result.success && result.resetToken) {
+      goToCreatePassword(router, email, result.resetToken);
       return;
     }
+    refuse(result.fieldErrors?.general || "That code didn’t work. Check it, or send a new one.");
+  };
 
-    if (isPasswordResetMode) {
-      if (!routeEmail) {
-        setGeneralError("We couldn't tell which account you're resetting.");
-        return;
-      }
-
-      const result = await verifyPasswordResetCode(routeEmail, joinedCode);
-      if (result.success && result.resetToken) {
-        showToast("Reset code confirmed.");
-        goToCreatePassword(router, routeEmail, result.resetToken);
-        return;
-      }
-
-      setGeneralError(
-        result.fieldErrors?.general || "That reset code could not be verified.",
-      );
-      return;
-    }
-
-    const result = await verifyEmail(joinedCode);
+  const checkEmailCode = async (digits: string) => {
+    finishing.current = true;
+    // Before there is a session the code itself logs them in.
+    const result = await (user ? verifyEmail(digits) : confirmEmail(email, digits));
     if (result.success) {
-      setPhase("success");
+      setDone(true);
       return;
     }
-
-    setGeneralError(result.fieldErrors?.general || "That code could not be verified.");
+    finishing.current = false;
+    refuse(result.fieldErrors?.general || "That code didn’t work. Check it, or send a new one.");
   };
 
-  const handleResend = async () => {
-    if (resendCooldown > 0) {
+  const check = async (digits: string) => {
+    if (checking) return;
+    if (digits.length !== OTP_LENGTH) {
+      setError("Enter all six digits.");
       return;
     }
-
-    setGeneralError("");
-
-    if (isPasswordResetMode) {
-      if (!routeEmail) {
-        setGeneralError("We couldn't tell which account you're resetting.");
-        return;
-      }
-
-      const result = await requestPasswordResetCode(routeEmail);
-      if (result.success) {
-        showToast(result.message || "A new reset code is on the way.");
-        setOtp(Array.from({ length: OTP_LENGTH }, () => ""));
-        startResendCooldown();
-        return;
-      }
-
-      setGeneralError(
-        result.fieldErrors?.general || "We couldn't send a new reset code right now.",
-      );
-      return;
+    setError("");
+    setChecking(true);
+    try {
+      await (resetting ? checkResetCode(digits) : checkEmailCode(digits));
+    } finally {
+      setChecking(false);
     }
-
-    const result = await resendVerificationCode();
-    if (result.success) {
-      showToast(result.message || "A new code is on the way.");
-      setOtp(Array.from({ length: OTP_LENGTH }, () => ""));
-      startResendCooldown();
-      return;
-    }
-
-    setGeneralError(
-      result.fieldErrors?.general || "We couldn't send a new code right now.",
-    );
   };
 
-  if (!isPasswordResetMode && phase === "success") {
+  const resend = async () => {
+    if (left > 0 || sending) return;
+    setError("");
+    setSending(true);
+    let problem = "";
+    const result = resetting
+      ? await requestPasswordResetCode(email)
+      : await (user ? resendVerificationCode() : resendEmailCode(email));
+    if (!result.success) problem = result.fieldErrors?.general || "We couldn’t send a new code. Try again shortly.";
+    setSending(false);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setCode(emptyCode());
+    restart();
+    showSuccessToast("A new code is on its way");
+  };
+
+  const changeEmail = () => {
+    if (resetting) {
+      openForgotPassword(router, email, { replace: true });
+      return;
+    }
+    void (async () => {
+      if (user) await signOut();
+      if (signingUp) goToSignUp(router);
+      else goToSignIn(router);
+    })();
+  };
+
+  if (done) {
     return (
-      <EmailVerificationSuccess
-        email={displayEmail}
-        onContinue={() => exitAuthToHome(router, user)}
-      />
+      <AuthScreenLayout
+        key="done"
+        title="Your account is ready"
+        subtitle="Your email is confirmed and you’re logged in."
+        action={<Button variant="accent" size="lg" full label="Start shopping" onPress={() => exitAuthToHome(router, user)} />}
+        footer={
+          <AskLink label="Verify your phone number" onPress={() => router.replace("/(root)/(auth)/verifyphone" as Href)} />
+        }
+      >
+        <Txt color="muted">
+          Verifying your phone number is optional. It lets shops and riders reach you about a delivery.
+        </Txt>
+      </AuthScreenLayout>
     );
   }
 
   return (
     <AuthScreenLayout
-      mode="plain"
-      plain={{
-        title: isPasswordResetMode ? "Check your email" : "Verify your email",
-        subtitle: isPasswordResetMode
-          ? `Enter the 6-digit reset code we sent to ${displayEmail}.`
-          : `Enter the 6-digit code we sent to ${displayEmail} to activate your account.`,
-        onBack: () => {
-          if (isPasswordResetMode) {
-            openForgotPassword(router, routeEmail, { replace: true });
-            return;
-          }
-          goToSignIn(router);
-        },
-      }}
+      title="Check your email"
+      subtitle={
+        <Txt color="muted">
+          {resetting ? "If " : "Enter the six-digit code we sent to "}
+          <Txt weight="semibold">{email}</Txt>
+          {resetting ? " has an ODOS account, we’ve sent it a six-digit code." : "."}
+        </Txt>
+      }
+      onBack={changeEmail}
+      action={
+        <Button
+          variant="accent"
+          size="lg"
+          full
+          label={resetting ? "Continue" : "Verify and continue"}
+          onPress={() => void check(code.join(""))}
+          loading={checking}
+        />
+      }
+      footer={<AskLink ask="Wrong email?" label={signingUp ? "Start again" : "Go back"} onPress={changeEmail} />}
     >
-      <AuthFormCard>
-        <Text style={[styles.hint, { color: colors.textMuted }]}>
-          Codes expire after a few minutes. Keep this screen open until you{"'"}re done.
-        </Text>
-
-        <OtpCodeInput
-          value={otp}
-          autoFocus
-          onChange={(next) => {
-            setOtp(next);
-            if (generalError) setGeneralError("");
-          }}
-        />
-
-        <AuthErrorBanner message={generalError} />
-
-        <PrimaryButton
-          title={isPasswordResetMode ? "Continue" : "Verify email"}
-          onPress={handleContinue}
-          isLoading={isPasswordResetMode ? isVerifyingResetCode : isVerifyingEmail}
-          disabled={
-            isVerifyingEmail ||
-            isVerifyingResetCode ||
-            joinedCode.length !== OTP_LENGTH
-          }
-          className="mt-0"
-        />
-      </AuthFormCard>
-
-      <View style={styles.resendBlock}>
-        <Text style={[styles.resendLabel, { color: colors.textMuted }]}>
-          Didn{"'"}t receive the code?
-        </Text>
-        <TouchableOpacity
-          onPress={handleResend}
-          disabled={
-            resendCooldown > 0 ||
-            (isPasswordResetMode ? isRequestingPasswordReset : isResendingVerificationCode)
-          }
-        >
-          <Text
-            style={[
-              styles.resendAction,
-              {
-                color: colors.primary,
-                opacity:
-                  resendCooldown > 0 ||
-                  (isPasswordResetMode ? isRequestingPasswordReset : isResendingVerificationCode)
-                    ? 0.5
-                    : 1,
-              },
-            ]}
-          >
-            {isPasswordResetMode
-              ? isRequestingPasswordReset
-                ? "Sending…"
-                : resendCooldown > 0
-                  ? `Resend code (${resendCooldown}s)`
-                  : "Resend code"
-              : isResendingVerificationCode
-                ? "Sending…"
-                : resendCooldown > 0
-                  ? `Resend code (${resendCooldown}s)`
-                  : "Resend code"}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      <TouchableOpacity
-        onPress={() => {
-          if (isPasswordResetMode) {
-            openForgotPassword(router, routeEmail, { replace: true });
-            return;
-          }
-          void (async () => {
-            await signOut();
-            goToSignIn(router);
-          })();
+      <OtpCodeInput
+        value={code}
+        autoFocus
+        source="email"
+        editable={!checking}
+        invalid={Boolean(error)}
+        onChange={(next) => {
+          setCode(next);
+          setError("");
         }}
-        style={styles.altAction}
-      >
-        <Text style={[styles.altActionText, { color: colors.primary }]}>
-          {isPasswordResetMode ? "Use another email" : "Use a different account"}
-        </Text>
-      </TouchableOpacity>
+        onComplete={(digits) => void check(digits)}
+      />
+      <Notice tone="danger" message={error} style={styles.notice} />
+      <View style={styles.resend}>
+        <ResendCode left={left} busy={sending} onPress={() => void resend()} />
+        <Txt variant="small" color="muted">It can take a minute. Look in your spam folder too.</Txt>
+      </View>
     </AuthScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  hint: {
-    fontFamily: Fonts.text,
-    fontSize: rMS(13),
-    lineHeight: rMS(20),
-    marginBottom: rV(18),
-    textAlign: "center",
-    paddingHorizontal: rS(4),
-  },
-  resendBlock: {
-    alignItems: "center",
-    marginTop: rV(22),
-    gap: rV(8),
-  },
-  resendLabel: {
-    fontFamily: Fonts.text,
-    fontSize: rMS(14),
-  },
-  resendAction: {
-    fontFamily: Fonts.titleBold,
-    fontSize: rMS(14),
-  },
-  altAction: {
-    alignItems: "center",
-    marginTop: rV(14),
-    paddingVertical: rV(8),
-  },
-  altActionText: {
-    fontFamily: Fonts.titleBold,
-    fontSize: rMS(13.5),
-  },
+  notice: { marginTop: 12 },
+  resend: { marginTop: 6 },
 });

@@ -1,25 +1,12 @@
 import { useAppChromeStore } from "@/stores/appChromeStore";
-import React, { createContext, useContext, useEffect, type ReactNode } from "react";
+import React, { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 
-import { useTabBarMetrics, type TabBarMetrics } from "@/components/navigation/tabBarMetrics";
+import { computeTabBarMetrics, type TabBarMetrics } from "@/components/navigation/tabBarMetrics";
 
 const TabBarMetricsContext = createContext<TabBarMetrics | null>(null);
 
-type TabBarMetricsProviderProps = {
-  tabCount: number;
-  bottomInset?: number;
-  /** See `computeTabBarMetrics` — drives the bar's top padding. */
-  pillIcons?: boolean;
-  children: ReactNode;
-};
-
-export function TabBarMetricsProvider({
-  tabCount,
-  bottomInset = 0,
-  pillIcons = false,
-  children,
-}: TabBarMetricsProviderProps) {
-  const metrics = useTabBarMetrics(tabCount, bottomInset, pillIcons);
+export function TabBarMetricsProvider({ bottomInset = 0, children }: { bottomInset?: number; children: ReactNode }) {
+  const metrics = useMemo(() => computeTabBarMetrics(bottomInset), [bottomInset]);
 
   // Publish for overlays mounted above the root Stack, which cannot read this
   // context. Reset on unmount so a pushed screen is not told a bar is there.

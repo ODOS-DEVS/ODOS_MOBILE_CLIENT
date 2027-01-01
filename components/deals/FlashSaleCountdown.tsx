@@ -1,92 +1,66 @@
-import { formatFlashEndsInLabel, getSecondsRemaining } from "@/utils/countdown";
+import { Icon, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
-import { rS, rV } from "@/styles/responsive";
-import React, { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { useCountdown } from "@/hooks/useCountdown";
+import { formatCountdownLabel, splitCountdown } from "@/utils/countdown";
+import React from "react";
+import { StyleSheet, View } from "react-native";
 
-type FlashSaleCountdownProps = {
-  endsAt?: string | null;
-  serverSecondsRemaining?: number | null;
-  tone?: "dark" | "gold";
-  labelPrefix?: string;
-};
+const words = (seconds: number) => (seconds > 0 ? `Ends in ${formatCountdownLabel(seconds, { compact: true })}` : "Sale ended");
 
-export function FlashSaleCountdown({
-  endsAt,
-  serverSecondsRemaining,
-  tone = "dark",
-  labelPrefix = "Ends in",
-}: FlashSaleCountdownProps) {
+/** The time left on a flash price, in a tag. */
+export function FlashSaleCountdown({ endsAt }: { endsAt?: string | null }) {
   const { colors } = useTheme();
-  const [secondsRemaining, setSecondsRemaining] = useState(() => {
-    if (typeof serverSecondsRemaining === "number") {
-      return Math.max(serverSecondsRemaining, 0);
-    }
-    return getSecondsRemaining(endsAt);
-  });
-
-  useEffect(() => {
-    if (typeof serverSecondsRemaining === "number") {
-      setSecondsRemaining(Math.max(serverSecondsRemaining, 0));
-    } else {
-      setSecondsRemaining(getSecondsRemaining(endsAt));
-    }
-  }, [endsAt, serverSecondsRemaining]);
-
-  useEffect(() => {
-    if (secondsRemaining <= 0) {
-      return;
-    }
-
-    const timer = setInterval(() => {
-      setSecondsRemaining((current) => {
-        if (typeof serverSecondsRemaining === "number") {
-          return Math.max(current - 1, 0);
-        }
-        return getSecondsRemaining(endsAt);
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [endsAt, secondsRemaining, serverSecondsRemaining]);
-
-  const label =
-    secondsRemaining <= 0
-      ? "Sale ended"
-      : `${labelPrefix} ${formatFlashEndsInLabel(secondsRemaining).replace(/^Ends in /, "")}`;
-
-  const palette =
-    tone === "gold"
-      ? {
-          backgroundColor: colors.inverseSurface,
-          color: colors.warningText,
-        }
-      : {
-          backgroundColor: colors.dangerSoft,
-          color: colors.dangerText,
-        };
-
+  const left = useCountdown(endsAt);
+  const live = left > 0;
   return (
-    <View
-      style={{
-        backgroundColor: palette.backgroundColor,
-        paddingVertical: rV(4),
-        paddingHorizontal: rS(10),
-        borderRadius: rS(999),
-      }}
-    >
-      <Text
-        style={{
-          color: palette.color,
-          fontSize: rS(11),
-          fontWeight: "700",
-          letterSpacing: 0.2,
-        }}
-      >
-        {label}
-      </Text>
+    <View style={[styles.tag, { backgroundColor: live ? colors.accentSoft : colors.surfaceMuted }]}>
+      <Icon name="zap" size={13} color={live ? colors.accentInk : colors.muted} filled />
+      <Txt variant="caption" weight="semibold" tabular color={live ? "accentInk" : "muted"} numberOfLines={1}>
+        {words(left)}
+      </Txt>
     </View>
   );
 }
 
-export default FlashSaleCountdown;
+const two = (value: number) => String(value).padStart(2, "0");
+
+/** The time left, a small box for each part of it. */
+export function FlashClock({ endsAt }: { endsAt?: string | null }) {
+  const { colors } = useTheme();
+  const left = useCountdown(endsAt);
+  if (left <= 0) {
+    return (
+      <Txt variant="small" weight="semibold" color="muted">
+        Sale ended
+      </Txt>
+    );
+  }
+  const { days, hours, minutes, seconds } = splitCountdown(left);
+  const parts = days ? [`${days}d`, `${two(hours)}h`, `${two(minutes)}m`] : [two(hours), two(minutes), two(seconds)];
+  return (
+    <View accessible accessibilityRole="timer" accessibilityLabel={words(left)} style={styles.clock}>
+      {parts.map((part, index) => (
+        <View key={index} style={[styles.part, { backgroundColor: colors.foreground }]}>
+          <Txt variant="caption" weight="bold" color="background" tabular maxFontSizeMultiplier={1.2}>
+            {part}
+          </Txt>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  tag: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 4,
+    borderRadius: radius.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  clock: { flexDirection: "row", gap: 3 },
+  part: { minWidth: 26, alignItems: "center", borderRadius: 5, paddingHorizontal: 5, paddingVertical: 3 },
+});

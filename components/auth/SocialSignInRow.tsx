@@ -1,81 +1,12 @@
-import Fonts from "@/constants/Fonts";
+import { Icon } from "@/components/ui/Icon";
+import { Press } from "@/components/ui/Press";
+import { Txt } from "@/components/ui/Txt";
+import { radius } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
-import { rMS, rS, rV } from "@/styles/responsive";
-import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import {
-  ActivityIndicator,
-  Image,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
 
-const BUTTON_SIZE = rMS(58);
-
-/**
- * The social sign-in options as round buttons, side by side and centred.
- *
- * Replaces a full-width Google card. Two providers stacked as cards would
- * dominate a screen whose primary action is the form above them; as a pair
- * of circles they read as the alternative they are, and the layout stays
- * balanced whether one provider is available or both — Apple is hidden
- * outright on Android and anywhere the OS says it is unavailable.
- */
-
-function SocialButton({
-  onPress,
-  loading,
-  disabled,
-  accessibilityLabel,
-  children,
-  background,
-  borderColor,
-}: {
-  onPress: () => void | Promise<void>;
-  loading?: boolean;
-  disabled?: boolean;
-  accessibilityLabel: string;
-  children: React.ReactNode;
-  background: string;
-  borderColor: string;
-}) {
-  const { colors } = useTheme();
-  const isDisabled = disabled || loading;
-
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      disabled={isDisabled}
-      activeOpacity={0.85}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: Boolean(isDisabled), busy: Boolean(loading) }}
-      style={[
-        styles.button,
-        {
-          backgroundColor: background,
-          borderColor,
-          shadowColor: colors.shadow,
-          opacity: isDisabled ? 0.6 : 1,
-        },
-      ]}
-    >
-      {loading ? <ActivityIndicator size="small" color={colors.primary} /> : children}
-    </TouchableOpacity>
-  );
-}
-
-export default function SocialSignInRow({
-  onGooglePress,
-  googleLoading,
-  onApplePress,
-  appleLoading,
-  showApple,
-  disabled,
-  caption,
-}: {
+type SocialSignInRowProps = {
   onGooglePress: () => void | Promise<void>;
   googleLoading?: boolean;
   onApplePress: () => void | Promise<void>;
@@ -83,90 +14,80 @@ export default function SocialSignInRow({
   /** Apple is iOS-only, and only when the OS reports it available. */
   showApple: boolean;
   disabled?: boolean;
-  caption?: string;
-}) {
+};
+
+/**
+ * Google, and Apple where the phone has it. Alone, Google gets the full width
+ * and its words. Together they are equal halves with the logos only, which both
+ * companies allow and which leaves room for the form on a small phone.
+ */
+export default function SocialSignInRow({
+  onGooglePress,
+  googleLoading = false,
+  onApplePress,
+  appleLoading = false,
+  showApple,
+  disabled = false,
+}: SocialSignInRowProps) {
   const { colors, isDark } = useTheme();
+  const off = disabled || googleLoading || appleLoading;
 
   return (
-    <View style={styles.wrap}>
-      <View style={styles.row}>
-        <SocialButton
-          onPress={onGooglePress}
-          loading={googleLoading}
-          disabled={disabled}
-          accessibilityLabel="Continue with Google"
-          background={colors.card}
-          borderColor={colors.cardBorder}
+    <View style={styles.row}>
+      <Press
+        onPress={() => void onGooglePress()}
+        disabled={off}
+        sink={0.985}
+        accessibilityLabel="Continue with Google"
+        accessibilityState={{ disabled: off, busy: googleLoading }}
+        style={[styles.button, { borderColor: colors.line }]}
+      >
+        {googleLoading ? (
+          <ActivityIndicator size="small" color={colors.foreground} />
+        ) : (
+          <Image source={require("@/assets/images/Icon - Google.png")} style={styles.google} resizeMode="contain" />
+        )}
+        {showApple ? null : (
+          <Txt variant="label" weight="semibold" maxFontSizeMultiplier={1.5}>
+            Continue with Google
+          </Txt>
+        )}
+      </Press>
+
+      {showApple ? (
+        <Press
+          onPress={() => void onApplePress()}
+          disabled={off}
+          sink={0.985}
+          accessibilityLabel="Continue with Apple"
+          accessibilityState={{ disabled: off, busy: appleLoading }}
+          // Apple asks for black on light and white on dark, which ink on paper already is.
+          style={[styles.button, { borderColor: colors.foreground, backgroundColor: colors.foreground }]}
         >
-          <Image
-            source={require("@/assets/images/Icon - Google.png")}
-            style={styles.googleIcon}
-            resizeMode="contain"
-          />
-        </SocialButton>
-
-        {showApple ? (
-          <SocialButton
-            onPress={onApplePress}
-            loading={appleLoading}
-            disabled={disabled}
-            accessibilityLabel="Continue with Apple"
-            // Apple's guidelines: black on light, white on dark. The border
-            // keeps the black button from vanishing into a dark background.
-            background={isDark ? "#FFFFFF" : "#000000"}
-            borderColor={isDark ? "#FFFFFF" : "#000000"}
-          >
-            <Ionicons
-              name="logo-apple"
-              size={rMS(27)}
-              color={isDark ? "#000000" : "#FFFFFF"}
-              // The glyph sits optically low in its box; nudge it up.
-              style={styles.appleGlyph}
-            />
-          </SocialButton>
-        ) : null}
-      </View>
-
-      {caption ? (
-        <Text style={[styles.caption, { color: colors.textMuted }]}>{caption}</Text>
+          {appleLoading ? (
+            <ActivityIndicator size="small" color={colors.background} />
+          ) : (
+            <Icon name="logo-apple" size={22} color={isDark ? colors.background : colors.surface} />
+          )}
+        </Press>
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    alignItems: "center",
-    gap: rV(10),
-  },
-  row: {
+  row: { flexDirection: "row", gap: 12 },
+  button: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: rS(16),
+    gap: 10,
+    minHeight: 50,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    borderCurve: "continuous",
+    paddingHorizontal: 16,
   },
-  button: {
-    width: BUTTON_SIZE,
-    height: BUTTON_SIZE,
-    borderRadius: BUTTON_SIZE / 2,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
-  },
-  googleIcon: {
-    width: rMS(26),
-    height: rMS(26),
-  },
-  appleGlyph: {
-    marginTop: -rV(2),
-  },
-  caption: {
-    fontFamily: Fonts.text,
-    fontSize: rMS(12.5),
-    textAlign: "center",
-  },
+  google: { width: 20, height: 20 },
 });

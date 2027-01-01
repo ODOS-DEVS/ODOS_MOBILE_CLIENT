@@ -1,72 +1,26 @@
-import CatalogScrollFooter from "@/components/catalog/CatalogScrollFooter";
-import {
-  ActivityCard,
-  ActivityEmptyState,
-  ActivityFilter,
-  ActivityFilterChips,
-  ActivityHero,
-  ActivityMarkAllRead,
-  ActivitySectionHeader,
-  ActivitySignedOutState,
-  filterActivitySections,
-} from "@/components/activity/ActivityUi";
-import ScreenLoader from "@/components/loaders/ScreenLoader";
-import ProfileHeader from "@/components/profile/ProfileHeader";
+import { NoticeRow } from "@/components/activity/NoticeRow";
+import { SignInState } from "@/components/orders/SignInState";
+import { Button, Chip, EmptyState, ErrorState, IconButton, RowSkeleton, ScreenHeader, Txt } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
-import { ActivityItem, useActivityFeed } from "@/hooks/useActivityFeed";
-import { rS, rV } from "@/styles/responsive";
-import { openActivityRoute } from "@/utils/activityNavigation";
-import { openSignInFromApp } from "@/utils/authNavigation";
-import { router, useFocusEffect } from "expo-router";
-import React, { useCallback, useMemo, useState } from "react";
+import { useActivityFeed, type ActivityItem } from "@/hooks/useActivityFeed";
+import { useResponsive } from "@/styles/responsive";
+import { router, useFocusEffect, type Href } from "expo-router";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshControl, SectionList, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+const SETTINGS = "/(root)/screens/profileScreens/personalization/Notification" as Href;
 
 export default function NotificationScreen() {
   const { colors } = useTheme();
-  const { user } = useAuth();
-  const [filter, setFilter] = useState<ActivityFilter>("all");
-  const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
-  const {
-    sections,
-    items,
-    unreadCount,
-    totalCount,
-    hasMoreActivity,
-    hasLoadedOnce,
-    isInitialLoading,
-    isPullRefreshing,
-    isLoadingMore,
-    markAsRead,
-    markAllAsRead,
-    loadMoreActivity,
-    pullToRefresh,
-    refreshActivity,
-  } = useActivityFeed();
-
-  const screenStyles = useMemo(
-    () =>
-      StyleSheet.create({
-        container: {
-          flex: 1,
-          backgroundColor: colors.screen,
-        },
-        listContent: {
-          paddingHorizontal: rS(16),
-          paddingTop: rV(8),
-          paddingBottom: rV(36),
-          gap: rV(10),
-        },
-        headerBlock: {
-          gap: rV(12),
-          marginBottom: rV(4),
-        },
-        sectionGap: {
-          gap: rV(10),
-        },
-      }),
-    [colors.screen],
-  );
+  const { horizontalPadding } = useResponsive();
+  const insets = useSafeAreaInsets();
+  const { user, isHydrating } = useAuth();
+  const feed = useActivityFeed();
+  const { hasMoreActivity, isLoadingMore, loadMoreActivity, markAsRead, markAllAsRead, refreshActivity } = feed;
+  const [show, setShow] = useState<"all" | "unread">("all");
+  const [marking, setMarking] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -74,124 +28,116 @@ export default function NotificationScreen() {
     }, [refreshActivity]),
   );
 
-  const filteredSections = useMemo(
-    () => filterActivitySections(sections, filter),
-    [filter, sections],
+  const sections = useMemo(
+    () =>
+      show === "all"
+        ? feed.sections
+        : feed.sections
+            .map((section) => ({ ...section, data: section.data.filter((item) => !item.isRead) }))
+            .filter((section) => section.data.length),
+    [feed.sections, show],
   );
 
-  const openItem = useCallback(
+  // An unread one can be further down than what has been loaded so far.
+  const looking = show === "unread" && feed.unreadCount > 0 && !sections.length && hasMoreActivity && !feed.failed;
+  useEffect(() => {
+    if (looking && !isLoadingMore) void loadMoreActivity();
+  }, [isLoadingMore, loadMoreActivity, looking]);
+
+  const open = useCallback(
     (item: ActivityItem) => {
-      // markAsRead updates local read state synchronously and only then makes
-      // its network call — awaiting the whole thing here was blocking
-      // navigation on that network round-trip. Fire it in the background and
-      // navigate immediately instead.
-      if (!item.isRead) {
-        void markAsRead([item.id]);
-      }
-
-      if (!item.route) {
-        return;
-      }
-
-      void openActivityRoute(item.route);
+      if (!item.isRead) void markAsRead([item.id]);
+      if (item.href) router.push(item.href as Href);
     },
     [markAsRead],
   );
 
-  const markItemRead = useCallback(
-    (id: string) => {
-      void markAsRead([id]);
-    },
-    [markAsRead],
-  );
+  const markAll = async () => {
+    setMarking(true);
+    await markAllAsRead();
+    setMarking(false);
+  };
 
-  const markAllRead = useCallback(() => {
-    setIsMarkingAllRead(true);
-    void markAllAsRead().finally(() => {
-      setIsMarkingAllRead(false);
-    });
-  }, [markAllAsRead]);
-
-  const handleLoadMore = useCallback(() => {
-    void loadMoreActivity();
-  }, [loadMoreActivity]);
-
-  if (!user) {
+  const page = [styles.page, { backgroundColor: colors.background }];
+  if (!user && !isHydrating) {
     return (
-      <View style={screenStyles.container}>
-        <ProfileHeader title="Activity" />
-        <ActivitySignedOutState onSignIn={() => openSignInFromApp(router)} />
+      <View style={page}>
+        <ScreenHeader title="Notifications" />
+        <SignInState icon="bell" title="Log in to see your notifications" message="Updates about your orders and account show up here." />
       </View>
     );
   }
 
-  const showInitialLoader = isInitialLoading && !hasLoadedOnce;
-  const showFilteredEmpty = hasLoadedOnce && filteredSections.length === 0 && items.length > 0;
-  const showEmpty =
-    hasLoadedOnce && items.length === 0 && totalCount === 0;
+  const waiting = !feed.hasLoadedOnce || feed.isInitialLoading || looking;
+  const unread = feed.unreadCount;
 
   return (
-    <View style={screenStyles.container}>
-      <ProfileHeader title="Activity" />
-
-      {showInitialLoader ? (
-        <ScreenLoader label="Loading activity…" />
-      ) : showEmpty || showFilteredEmpty ? (
-        <ActivityEmptyState
-          filter={filter}
-          onShowAll={filter === "unread" ? () => setFilter("all") : undefined}
-        />
-      ) : items.length === 0 && hasLoadedOnce ? (
-        <ScreenLoader label="Loading activity…" />
-      ) : (
-        <SectionList
-          style={{ flex: 1 }}
-          sections={filteredSections}
-          keyExtractor={(item) => item.id}
-          renderSectionHeader={({ section }) => (
-            <ActivitySectionHeader title={section.title} count={section.data.length} />
-          )}
-          renderItem={({ item, index }) => (
-            <ActivityCard
-              item={item}
-              index={index}
-              onOpen={openItem}
-              onMarkRead={markItemRead}
-            />
-          )}
-          ListHeaderComponent={
-            <View style={screenStyles.headerBlock}>
-              <ActivityHero totalCount={totalCount} unreadCount={unreadCount} />
-              <ActivityMarkAllRead
-                unreadCount={unreadCount}
-                onPress={markAllRead}
-                disabled={isMarkingAllRead}
-              />
-              <ActivityFilterChips
-                active={filter}
-                onChange={setFilter}
-                unreadCount={unreadCount}
-                totalCount={totalCount}
-              />
+    <View style={page}>
+      <ScreenHeader
+        title="Notifications"
+        subtitle={waiting || !feed.items.length ? undefined : unread ? `${unread} new` : "All read"}
+        actions={<IconButton icon="settings" label="Notification settings" onPress={() => router.push(SETTINGS)} />}
+      />
+      <SectionList
+        sections={sections}
+        keyExtractor={(item) => item.id}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+        refreshControl={
+          <RefreshControl refreshing={feed.isPullRefreshing} onRefresh={feed.pullToRefresh} tintColor={colors.muted} colors={[colors.accent]} />
+        }
+        onEndReachedThreshold={0.6}
+        onEndReached={() => {
+          if (hasMoreActivity && !isLoadingMore) void loadMoreActivity();
+        }}
+        ListHeaderComponent={
+          feed.items.length ? (
+            <View style={[styles.tools, { paddingHorizontal: horizontalPadding }]}>
+              <Chip label="All" selected={show === "all"} onPress={() => setShow("all")} />
+              <Chip label="Unread" selected={show === "unread"} onPress={() => setShow("unread")} />
+              <View style={styles.grow} />
+              {unread ? <Button label="Mark all read" size="sm" variant="ghost" loading={marking} onPress={() => void markAll()} style={styles.mark} /> : null}
             </View>
-          }
-          contentContainerStyle={screenStyles.listContent}
-          showsVerticalScrollIndicator={false}
-          stickySectionHeadersEnabled={false}
-          removeClippedSubviews={false}
-          onEndReached={handleLoadMore}
-          onEndReachedThreshold={0.35}
-          ListFooterComponent={<CatalogScrollFooter isLoadingMore={isLoadingMore} />}
-          ItemSeparatorComponent={() => <View style={{ height: rV(10) }} />}
-          refreshControl={
-            <RefreshControl
-              refreshing={isPullRefreshing}
-              onRefresh={pullToRefresh}
-              tintColor={colors.primary}
-            />
-          }
-        />
-      )}
+          ) : undefined
+        }
+        renderSectionHeader={({ section }) => (
+          <Txt variant="subheading" accessibilityRole="header" style={[styles.day, { paddingHorizontal: horizontalPadding }]}>
+            {section.title}
+          </Txt>
+        )}
+        renderItem={({ item }) => <NoticeRow item={item} inset={horizontalPadding} onOpen={open} />}
+        ListEmptyComponent={
+          waiting ? (
+            <View style={{ paddingHorizontal: horizontalPadding }}>
+              <RowSkeleton />
+              <RowSkeleton />
+              <RowSkeleton />
+              <RowSkeleton />
+            </View>
+          ) : feed.failed && !feed.items.length ? (
+            <ErrorState title="We couldn’t load your notifications" message="Try again in a moment." onRetry={() => void refreshActivity({ silent: false })} />
+          ) : show === "unread" ? (
+            <EmptyState icon="bell" title="Nothing unread" message="You’re all caught up." action={{ label: "Show all", onPress: () => setShow("all") }} />
+          ) : (
+            <EmptyState icon="bell" title="No notifications yet" message="Updates about your orders and account will show up here." />
+          )
+        }
+        ListFooterComponent={
+          isLoadingMore && sections.length ? (
+            <View style={{ paddingHorizontal: horizontalPadding }}>
+              <RowSkeleton />
+            </View>
+          ) : undefined
+        }
+      />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  page: { flex: 1 },
+  tools: { paddingTop: 4, flexDirection: "row", alignItems: "center", gap: 8 },
+  mark: { paddingHorizontal: 0 },
+  grow: { flex: 1 },
+  day: { paddingTop: 20, paddingBottom: 4 },
+});

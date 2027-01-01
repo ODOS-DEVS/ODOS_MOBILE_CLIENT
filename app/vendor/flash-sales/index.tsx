@@ -1,174 +1,81 @@
-import { AccountEmptyState } from "@/components/account/AccountUi";
-import VendorFlashSaleNominationCard from "@/components/vendor/VendorFlashSaleNominationCard";
-import {
-  VendorPageIntro,
-  VendorScreenShell,
-  vendorStyles,
-} from "@/components/vendor/VendorUi";
-import { useRequireVendor } from "@/hooks/useRequireVendor";
+import { BottomBar, Button, ErrorState, formatPrice, RowSkeleton } from "@/components/ui";
+import { ReviewedProduct } from "@/components/vendor/marketing/ReviewedProduct";
+import { VerifyFirst } from "@/components/vendor/marketing/VerifyFirst";
+import { SellerScreen, SellerScroll } from "@/components/vendor/SellerScreen";
+import { SellerSection, StateCard } from "@/components/vendor/SellerSection";
+import { useUpcomingFlashSaleEvents } from "@/hooks/useFlashSaleEvents";
+import { useSellerQuery } from "@/hooks/useSellerQuery";
+import { useVendorSession } from "@/hooks/useVendorSession";
 import { fetchVendorFlashSaleNominations } from "@/services/vendorFlashSaleService";
-import type { VendorFlashSaleNomination } from "@/types/store";
-import { rV, useResponsive } from "@/styles/responsive";
-import { router, useFocusEffect } from "expo-router";
-import React, { useCallback, useMemo, useState } from "react";
-import {
-  FlatList,
-  RefreshControl,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Fonts from "@/constants/Fonts";
-import { useTheme } from "@/context/ThemeContext";
-import { rMS } from "@/styles/responsive";
+import { longDay } from "@/utils/sellerFigures";
+import { router } from "expo-router";
+import React from "react";
+import { StyleSheet, View } from "react-native";
+
+const nominate = () => router.push("/vendor/flash-sales/nominate" as never);
 
 export default function VendorFlashSalesScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
-  const { contentMaxWidth } = useResponsive();
-  const { hasVendorAccess, isCheckingVendorAccess, session } = useRequireVendor();
-  const [nominations, setNominations] = useState<VendorFlashSaleNomination[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadNominations = useCallback(async () => {
-    if (!hasVendorAccess) {
-      return;
-    }
-
-    setError(null);
-    try {
-      const next = await fetchVendorFlashSaleNominations(session);
-      setNominations(next);
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "We couldn't load flash sale nominations.",
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [hasVendorAccess, session]);
-
-  useFocusEffect(
-    useCallback(() => {
-      setIsLoading(nominations.length === 0);
-      void loadNominations();
-      return undefined;
-    }, [loadNominations, nominations.length]),
-  );
-
-  const handleRefresh = useCallback(async () => {
-    setIsRefreshing(true);
-    try {
-      await loadNominations();
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, [loadNominations]);
-
-  const stats = useMemo(() => {
-    return {
-      pending: nominations.filter((item) => item.status === "pending").length,
-      approved: nominations.filter((item) => item.status === "approved").length,
-      rejected: nominations.filter((item) => item.status === "rejected").length,
-    };
-  }, [nominations]);
-
-  const nominateButton = (
-    <TouchableOpacity
-      onPress={() => router.push("/vendor/flash-sales/nominate" as any)}
-      activeOpacity={0.82}
-    >
-      <Text style={[styles.headerAction, { color: colors.primary }]}>Nominate</Text>
-    </TouchableOpacity>
-  );
-
-  if (isCheckingVendorAccess) {
-    return (
-      <VendorScreenShell
-        title="Flash Sales"
-        rightNode={nominateButton}
-        loading
-        loadingLabel="Loading flash sales..."
-      />
-    );
-  }
-
-  if (!hasVendorAccess) {
-    return null;
-  }
-
-  if (isLoading && nominations.length === 0) {
-    return (
-      <VendorScreenShell
-        title="Flash Sales"
-        rightNode={nominateButton}
-        loading
-        loadingLabel="Loading flash sales..."
-      />
-    );
-  }
-
+  const { session } = useVendorSession();
+  const list = useSellerQuery("flash-sales", () => fetchVendorFlashSaleNominations(session));
+  const next = useUpcomingFlashSaleEvents().events[0];
+  const some = Boolean(list.data?.length);
   return (
-    <VendorScreenShell title="Flash Sales" rightNode={nominateButton}>
-      <FlatList
-        data={nominations}
-        keyExtractor={(item) => item.id}
-        showsVerticalScrollIndicator={false}
-        initialNumToRender={8}
-        maxToRenderPerBatch={6}
-        windowSize={7}
-        removeClippedSubviews
-        refreshControl={
-          <RefreshControl refreshing={isRefreshing} onRefresh={() => void handleRefresh()} />
-        }
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[
-          vendorStyles.listContent,
-          { paddingBottom: insets.bottom + rV(28) },
-        ]}
-        ListHeaderComponent={
-          <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth }]}>
-            <VendorPageIntro
-              title="Flash sale nominations"
-              subtitle="Nominate live products for ODOS flash events. Approved picks go live with event pricing."
-              stats={[
-                { value: stats.pending, label: "Pending" },
-                { value: stats.approved, label: "Approved" },
-                { value: stats.rejected, label: "Declined" },
-              ]}
-              error={error}
-            />
-          </View>
-        }
-        ListEmptyComponent={
-          <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth }]}>
-            <AccountEmptyState
-              icon="flash-outline"
-              title="No nominations yet"
-              message="Nominate a live product for the next flash sale event to reach more shoppers."
-              actionLabel="Nominate product"
-              onAction={() => router.push("/vendor/flash-sales/nominate" as any)}
-            />
-          </View>
-        }
-        renderItem={({ item }) => (
-          <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth }]}>
-            <VendorFlashSaleNominationCard nomination={item} />
-          </View>
-        )}
-      />
-    </VendorScreenShell>
+    <SellerScreen
+      title="Flash sales"
+      requires="products"
+      footer={
+        some ? (
+          <BottomBar>
+            <Button label="Enter a product" variant="accent" size="lg" onPress={nominate} style={styles.fill} />
+          </BottomBar>
+        ) : null
+      }
+    >
+      {list.error && !list.data ? (
+        <ErrorState error={list.error} onRetry={() => void list.refresh()} />
+      ) : (
+        <SellerScroll onRefresh={() => void list.refresh()} isRefreshing={list.isRefreshing}>
+          <VerifyFirst />
+          {next || (list.data && !some) ? (
+            <StateCard
+              note={next?.startsAt ? `Next one starts ${longDay(next.startsAt)}` : undefined}
+              title={next?.title ?? "Sell a lot, fast"}
+              body="Offer a product at a lower price for a few hours. ODOS checks it, then shows it to everyone."
+            >
+              {some ? null : <Button variant="accent" label="Enter a product" onPress={nominate} style={styles.start} />}
+            </StateCard>
+          ) : null}
+          {!list.data ? (
+            <View>
+              <RowSkeleton />
+              <RowSkeleton />
+              <RowSkeleton />
+            </View>
+          ) : some ? (
+            <SellerSection title="What you’ve sent" gap={4}>
+              {list.data.map((entry) => (
+                <ReviewedProduct
+                  key={entry.id}
+                  title={entry.productTitle ?? "Product"}
+                  imageUrl={entry.productImageUrl}
+                  lines={[
+                    entry.proposedPrice == null
+                      ? null
+                      : `${formatPrice(entry.proposedPrice)}${entry.proposedOldPrice ? `, down from ${formatPrice(entry.proposedOldPrice)}` : ""}${entry.stockLimit ? `, ${entry.stockLimit} units` : ""}`,
+                    `${entry.eventTitle ?? "Any event"}, sent ${longDay(entry.createdAt)}`,
+                    entry.status === "approved" && entry.unitsSold != null ? `${entry.unitsSold} sold${entry.unitsRemaining != null ? `, ${entry.unitsRemaining} left` : ""}` : null,
+                  ]}
+                  status={entry.status}
+                  notes={entry.reviewNotes}
+                  over={entry.eventEnded}
+                />
+              ))}
+            </SellerSection>
+          ) : null}
+        </SellerScroll>
+      )}
+    </SellerScreen>
   );
 }
 
-const styles = {
-  headerAction: {
-    fontFamily: Fonts.titleBold,
-    fontSize: rMS(13),
-  },
-};
+const styles = StyleSheet.create({ fill: { flex: 1 }, start: { alignSelf: "flex-start" } });

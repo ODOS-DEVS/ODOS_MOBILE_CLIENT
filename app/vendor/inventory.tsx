@@ -1,23 +1,14 @@
-import VendorInventoryPanel from "@/components/vendor/VendorInventoryPanel";
-import { VendorScreenShell } from "@/components/vendor/VendorUi";
-import { useRequireVendor } from "@/hooks/useRequireVendor";
-import { rV } from "@/styles/responsive";
+import { InventoryList, type StockFilter } from "@/components/vendor/catalogue/InventoryList";
+import { SellerScreen } from "@/components/vendor/SellerScreen";
+import { useLocalSearchParams } from "expo-router";
 import React from "react";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function VendorInventoryScreen() {
-  const insets = useSafeAreaInsets();
-  const { hasVendorAccess, isCheckingVendorAccess } = useRequireVendor();
-
-  if (isCheckingVendorAccess || !hasVendorAccess) {
-    return (
-      <VendorScreenShell title="Inventory" loading loadingLabel="Loading inventory..." />
-    );
-  }
-
+  const { show } = useLocalSearchParams<{ show?: string }>();
+  const filter: StockFilter = show === "low" || show === "out" || show === "reorder" ? show : "all";
   return (
-    <VendorScreenShell title="Inventory">
-      <VendorInventoryPanel contentPaddingBottom={insets.bottom + rV(28)} />
-    </VendorScreenShell>
+    <SellerScreen title="Inventory" requires="products">
+      <InventoryList initialFilter={filter} />
+    </SellerScreen>
   );
 }

@@ -28,7 +28,9 @@ async function persist(next: PasswordResetSession | null) {
       await SecureStore.deleteItemAsync(STORAGE_KEY);
       return;
     }
-    await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next));
+    await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next), {
+      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+    });
   } catch {
     // Non-fatal — in-memory session still works for the current process.
   }

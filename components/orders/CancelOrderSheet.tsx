@@ -1,211 +1,80 @@
-import { useTheme } from "@/context/ThemeContext";
-import type { Order } from "@/hooks/useOrders";
-import { rV } from "@/styles/responsive";
-import { SHOPPER_CANCEL_REASONS, cancellability, orderIsPaid } from "@/utils/orderState";
+import { Button, formatMoney, Sheet, TextField, Txt } from "@/components/ui";
+import type { Order } from "@/types/order";
+import { cancellability, isBackAtShop, orderIsPaid, SHOPPER_CANCEL_REASONS } from "@/utils/orderState";
 import React, { useState } from "react";
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-
-const money = (value: number) => `GH₵${value.toLocaleString()}`;
+import { StyleSheet, View } from "react-native";
+import { ChoiceList } from "./ChoiceList";
 
 /**
- * Collects why a shopper is cancelling, and tells them what will happen.
- *
- * What it says depends on what is actually true of this order: a paid one names
- * the refund amount, an unpaid one says nothing was charged, and an order the
- * seller has already accepted asks rather than promises. Reporting the outcome
- * is the screen's job, since only the server's answer says whether the order
- * stopped or the request is merely on its way.
+ * Why the shopper is cancelling, and what will happen when they do: a paid order names the refund,
+ * an unpaid one says nothing was charged, and one the seller has accepted asks rather than promises.
  */
 export default function CancelOrderSheet({
-  visible,
+  open,
   order,
-  isSubmitting,
+  busy,
   onClose,
   onSubmit,
 }: {
-  visible: boolean;
+  open: boolean;
   order: Order;
-  isSubmitting: boolean;
+  busy: boolean;
   onClose: () => void;
   onSubmit: (reasonCode: string, note: string | null) => void;
 }) {
-  const { colors } = useTheme();
-  const [reasonCode, setReasonCode] = useState(SHOPPER_CANCEL_REASONS[0].value);
+  const [reasonCode, setReasonCode] = useState<string | null>(null);
+  const [asked, setAsked] = useState(false);
   const [note, setNote] = useState("");
+  const { requiresReview, reason } = cancellability(order);
 
-  const ability = cancellability(order);
-  const paid = orderIsPaid(order);
+  const outcome = requiresReview
+    ? `${reason} We'll let you know as soon as they respond.`
+    : isBackAtShop(order)
+      ? "Your package is back at the shop, so cancelling starts your refund. The delivery fee is kept when the rider came and couldn't hand it over to you."
+      : orderIsPaid(order)
+        ? `You paid ${formatMoney(order.total_amount)} for this order. Cancelling starts a refund, and we'll confirm here once the money has been sent back.`
+        : (reason ?? "You haven't been charged for this order, so there is nothing to refund.");
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable
-        onPress={onClose}
-        style={{ flex: 1, backgroundColor: colors.backdrop, justifyContent: "flex-end" }}
-      >
-        <Pressable
-          onPress={(event) => event.stopPropagation()}
-          style={{
-            backgroundColor: colors.screen,
-            borderTopLeftRadius: rV(22),
-            borderTopRightRadius: rV(22),
-            maxHeight: "88%",
-          }}
-        >
-          <ScrollView contentContainerStyle={{ padding: rV(20) }}>
-            <Text style={{ color: colors.text, fontWeight: "700", fontSize: rV(18) }}>
-              {ability.requiresReview ? "Ask to cancel this order" : "Cancel this order"}
-            </Text>
-
-            <View
-              style={{
-                marginTop: rV(14),
-                padding: rV(12),
-                borderRadius: rV(14),
-                backgroundColor: colors.surfaceMuted,
-              }}
-            >
-              <Text style={{ color: colors.text, fontWeight: "600", fontSize: rV(13) }}>
-                Order #{order.order_number}
-              </Text>
-              <Text
-                style={{
-                  color: colors.textMuted,
-                  fontSize: rV(12),
-                  marginTop: 6,
-                  lineHeight: rV(18),
-                }}
-              >
-                {ability.requiresReview
-                  ? ability.reason
-                  : paid
-                    ? `You paid ${money(order.total_amount)}. Cancelling starts a refund — we'll confirm once the money has been sent back.`
-                    : "You haven't been charged for this order, so there is nothing to refund."}
-              </Text>
-            </View>
-
-            <Text
-              style={{ color: colors.text, fontWeight: "600", fontSize: rV(13), marginTop: rV(18) }}
-            >
-              Why are you cancelling?
-            </Text>
-            <View style={{ marginTop: rV(10), gap: rV(8) }}>
-              {SHOPPER_CANCEL_REASONS.map((option) => {
-                const selected = option.value === reasonCode;
-                return (
-                  <Pressable
-                    key={option.value}
-                    onPress={() => setReasonCode(option.value)}
-                    disabled={isSubmitting}
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: rV(10),
-                      paddingVertical: rV(11),
-                      paddingHorizontal: rV(12),
-                      borderRadius: rV(12),
-                      borderWidth: 1,
-                      borderColor: selected ? colors.primary : colors.inputBorder,
-                      backgroundColor: selected ? colors.surfaceMuted : "transparent",
-                    }}
-                  >
-                    <View
-                      style={{
-                        width: rV(18),
-                        height: rV(18),
-                        borderRadius: rV(9),
-                        borderWidth: 2,
-                        borderColor: selected ? colors.primary : colors.inputBorder,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      {selected ? (
-                        <View
-                          style={{
-                            width: rV(8),
-                            height: rV(8),
-                            borderRadius: rV(4),
-                            backgroundColor: colors.primary,
-                          }}
-                        />
-                      ) : null}
-                    </View>
-                    <Text style={{ color: colors.text, fontSize: rV(13), flex: 1 }}>
-                      {option.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <Text
-              style={{ color: colors.text, fontWeight: "600", fontSize: rV(13), marginTop: rV(18) }}
-            >
-              Anything else? (optional)
-            </Text>
-            <TextInput
-              value={note}
-              onChangeText={setNote}
-              multiline
-              maxLength={500}
-              editable={!isSubmitting}
-              placeholder="A little more detail helps the seller."
-              placeholderTextColor={colors.placeholder}
-              style={{
-                marginTop: rV(8),
-                borderWidth: 1,
-                borderColor: colors.inputBorder,
-                backgroundColor: colors.inputBg,
-                borderRadius: rV(12),
-                padding: rV(12),
-                minHeight: rV(80),
-                color: colors.text,
-                fontSize: rV(14),
-                textAlignVertical: "top",
-              }}
-            />
-
-            <Pressable
-              onPress={() => onSubmit(reasonCode, note.trim() || null)}
-              disabled={isSubmitting}
-              style={{
-                marginTop: rV(20),
-                backgroundColor: colors.primary,
-                borderRadius: rV(14),
-                paddingVertical: rV(14),
-                alignItems: "center",
-                opacity: isSubmitting ? 0.6 : 1,
-              }}
-            >
-              {isSubmitting ? (
-                <ActivityIndicator color={colors.onPrimary} />
-              ) : (
-                <Text style={{ color: colors.onPrimary, fontWeight: "700", fontSize: rV(14) }}>
-                  {ability.requiresReview ? "Request cancellation" : "Cancel this order"}
-                </Text>
-              )}
-            </Pressable>
-
-            <Pressable
-              onPress={onClose}
-              disabled={isSubmitting}
-              style={{ marginTop: rV(10), paddingVertical: rV(12), alignItems: "center" }}
-            >
-              <Text style={{ color: colors.textMuted, fontWeight: "600", fontSize: rV(13) }}>
-                Keep my order
-              </Text>
-            </Pressable>
-          </ScrollView>
-        </Pressable>
-      </Pressable>
-    </Modal>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={requiresReview ? "Ask to cancel this order?" : "Cancel this order?"}
+      description={`Order ${order.order_number}`}
+      footer={
+        <View style={styles.footer}>
+          <Button
+            full
+            variant="danger"
+            label={requiresReview ? "Request cancellation" : "Cancel order"}
+            loading={busy}
+            onPress={() => {
+              setAsked(true);
+              if (reasonCode) onSubmit(reasonCode, note.trim() || null);
+            }}
+          />
+          <Button full variant="ghost" label="Keep my order" disabled={busy} onPress={onClose} />
+        </View>
+      }
+    >
+      <View style={styles.body}>
+        <Txt color="muted">{outcome}</Txt>
+        <ChoiceList label="Why are you cancelling?" options={SHOPPER_CANCEL_REASONS} value={reasonCode} onChange={setReasonCode} errorMessage={asked && !reasonCode ? "Choose why, so the shop knows." : undefined} />
+        <TextField
+          label="Anything else?"
+          hint="Optional"
+          value={note}
+          onChangeText={setNote}
+          multiline
+          maxLength={500}
+          placeholder="A little more detail helps the seller"
+        />
+      </View>
+    </Sheet>
   );
 }
+
+const styles = StyleSheet.create({
+  body: { gap: 20 },
+  footer: { gap: 4 },
+});

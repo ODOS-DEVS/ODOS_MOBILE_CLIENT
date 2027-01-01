@@ -1,19 +1,8 @@
 import { API_BASE_URL } from "@/constants/auth";
-import { useRealtime } from "@/context/RealtimeContext";
-import { useLiveRefresh } from "@/hooks/useLiveRefresh";
+import { useCachedQuery } from "@/hooks/useCachedQuery";
+import { buildCatalogStoresUrl, CACHE_STALE } from "@/utils/fetchCache";
 import { resolveApiMediaUrl } from "@/utils/media";
-import {
-  buildCatalogStoresUrl,
-  CACHE_STALE,
-  classifyFetchError,
-  fetchJsonCached,
-  hasCachedJson,
-  invalidateCachedUrl,
-  peekCachedJson,
-  subscribeCacheUpdates,
-  type FetchErrorKind,
-} from "@/utils/fetchCache";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 
 export type MarketItem = {
   id: string;
@@ -29,12 +18,16 @@ export type StoreItem = {
   status?: string;
   category?: string;
   audienceSlugs?: string[];
+  marketId?: string;
   marketSlug?: string;
   imageKey?: string;
   imageUrl?: string;
   imageBannerKey?: string;
   imageBannerUrl?: string;
+  /** The logo, or the banner when there is no logo. */
   image: any;
+  /** The logo only. */
+  logoImage?: { uri: string } | null;
   imageBanner?: any;
   rating?: number;
   address?: string;
@@ -64,6 +57,11 @@ export type StoreItem = {
   deliveryBadge?: string;
   /** Standard delivery fee for this shop, after platform fallback. */
   deliveryFeeFrom?: number;
+  /** ODOS has checked the shop's papers. `status` only says the shop is open for business. */
+  verified?: boolean;
+  /** Books services as well as selling products. */
+  offersServices?: boolean;
+  offerings?: string[];
 };
 
 type MarketApiItem = {
@@ -74,13 +72,14 @@ type MarketApiItem = {
   image_url?: string | null;
 };
 
-type StoreApiItem = {
+export type StoreApiItem = {
   id: string;
   slug: string;
   title: string;
   status: string;
   category: string | null;
   audience_slugs?: string[] | null;
+  market_id?: string | null;
   market_slug: string | null;
   image_key: string;
   image_url?: string | null;
@@ -108,10 +107,8 @@ type StoreApiItem = {
   business_hours?: Record<string, { open?: string; close?: string; closed?: boolean }> | null;
   delivery_badge?: string | null;
   delivery_fee_from?: number | null;
-};
-
-type CatalogStoreChangedEvent = {
-  store_id?: string;
+  verification_status?: string | null;
+  offerings?: string[] | null;
 };
 
 function mapMarket(item: MarketApiItem): MarketItem {
@@ -124,7 +121,7 @@ function mapMarket(item: MarketApiItem): MarketItem {
   };
 }
 
-function mapStore(item: StoreApiItem): StoreItem {
+export function mapStore(item: StoreApiItem): StoreItem {
   const primaryStoreImageUrl = item.image_url ?? item.image_banner_url ?? null;
   const resolvedPrimaryImageUrl = resolveApiMediaUrl(primaryStoreImageUrl);
   const resolvedBannerImageUrl = resolveApiMediaUrl(item.image_banner_url ?? item.image_url);
@@ -135,12 +132,14 @@ function mapStore(item: StoreApiItem): StoreItem {
     status: item.status,
     category: item.category ?? undefined,
     audienceSlugs: item.audience_slugs ?? undefined,
+    marketId: item.market_id ?? undefined,
     marketSlug: item.market_slug ?? undefined,
     imageKey: item.image_key || item.image_banner_key || undefined,
     imageUrl: resolvedPrimaryImageUrl,
     imageBannerKey: item.image_banner_key ?? undefined,
     imageBannerUrl: resolvedBannerImageUrl,
     image: resolvedPrimaryImageUrl ? { uri: resolvedPrimaryImageUrl } : null,
+    logoImage: item.image_url && resolvedPrimaryImageUrl ? { uri: resolvedPrimaryImageUrl } : null,
     imageBanner: resolvedBannerImageUrl ? { uri: resolvedBannerImageUrl } : null,
     rating: item.rating ?? undefined,
     address: item.address ?? undefined,
@@ -164,374 +163,74 @@ function mapStore(item: StoreApiItem): StoreItem {
     businessHours: item.business_hours ?? undefined,
     deliveryBadge: item.delivery_badge ?? undefined,
     deliveryFeeFrom: item.delivery_fee_from ?? undefined,
+    verified: item.verification_status === "verified",
+    offersServices: Boolean(item.offerings?.includes("services")),
+    offerings: item.offerings ?? undefined,
   };
 }
 
-function areStringArraysEqual(a: string[] = [], b: string[] = []) {
-  return a.length === b.length && a.every((value, index) => value === b[index]);
-}
-
-function isSameMarket(a: MarketItem, b: MarketItem) {
-  return a.id === b.id && a.slug === b.slug && a.title === b.title;
-}
-
-function areMarketsEqual(current: MarketItem[], next: MarketItem[]) {
-  return (
-    current.length === next.length &&
-    current.every((item, index) => isSameMarket(item, next[index]))
-  );
-}
-
-function isSameStore(a: StoreItem, b: StoreItem) {
-  return (
-    a.id === b.id &&
-    a.slug === b.slug &&
-    a.title === b.title &&
-    a.status === b.status &&
-    a.category === b.category &&
-    areStringArraysEqual(a.audienceSlugs, b.audienceSlugs) &&
-    a.marketSlug === b.marketSlug &&
-    a.imageKey === b.imageKey &&
-    a.imageUrl === b.imageUrl &&
-    a.imageBannerKey === b.imageBannerKey &&
-    a.imageBannerUrl === b.imageBannerUrl &&
-    a.rating === b.rating &&
-    a.address === b.address &&
-    a.phone === b.phone &&
-    a.email === b.email &&
-    a.city === b.city &&
-    a.distanceKm === b.distanceKm &&
-    a.travelMinutes === b.travelMinutes &&
-    a.description === b.description &&
-    a.isOnVacation === b.isOnVacation &&
-    a.vacationMessage === b.vacationMessage &&
-    JSON.stringify(a.businessHours ?? null) === JSON.stringify(b.businessHours ?? null)
-  );
-}
-
-function areStoresEqual(current: StoreItem[], next: StoreItem[]) {
-  return (
-    current.length === next.length &&
-    current.every((item, index) => isSameStore(item, next[index]))
-  );
-}
+const NO_MARKETS: MarketItem[] = [];
+const NO_STORES: StoreItem[] = [];
 
 export function useMarkets() {
-  const marketsUrl = `${API_BASE_URL}/catalog/markets`;
-  const { subscribe } = useRealtime();
-  const [markets, setMarkets] = useState<MarketItem[]>(() => {
-    const cached = peekCachedJson<MarketApiItem[]>(marketsUrl);
-    return cached ? cached.map(mapMarket) : [];
-  });
-  const [isLoading, setIsLoading] = useState(() => !hasCachedJson(marketsUrl));
-  const [error, setError] = useState<string | null>(null);
-  const [errorKind, setErrorKind] = useState<FetchErrorKind>("unknown");
-  const isMountedRef = useRef(false);
-  const isFetchingRef = useRef(false);
-
-  const loadMarkets = useCallback(
-    async ({ background = false }: { background?: boolean } = {}) => {
-      if (isFetchingRef.current) {
-        return;
-      }
-
-      isFetchingRef.current = true;
-
-      if (!background && !hasCachedJson(marketsUrl)) {
-        setIsLoading(true);
-        setError(null);
-      }
-
-      try {
-        const payload = await fetchJsonCached<MarketApiItem[]>(marketsUrl, {
-          staleTimeMs: CACHE_STALE.markets,
-          force: background,
-        });
-        if (!isMountedRef.current) {
-          return;
-        }
-
-        const nextMarkets = payload.map(mapMarket);
-        setMarkets((current) =>
-          areMarketsEqual(current, nextMarkets) ? current : nextMarkets,
-        );
-      } catch (caughtError) {
-        if (isMountedRef.current && !background && !hasCachedJson(marketsUrl)) {
-          setError("We couldn't load markets right now.");
-          setErrorKind(classifyFetchError(caughtError));
-        }
-      } finally {
-        if (isMountedRef.current && !background) {
-          setIsLoading(false);
-        }
-        isFetchingRef.current = false;
-      }
-    },
-    [marketsUrl],
+  const { data, isLoading, problem, errorKind, refresh } = useCachedQuery<MarketApiItem[]>(
+    `${API_BASE_URL}/catalog/markets`,
+    { staleTimeMs: CACHE_STALE.markets, event: "catalog.market.changed" },
   );
+  const markets = useMemo(() => data?.map(mapMarket) ?? NO_MARKETS, [data]);
 
-  useEffect(() => {
-    isMountedRef.current = true;
-    void loadMarkets();
-
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, [loadMarkets]);
-
-  useLiveRefresh(() => loadMarkets({ background: true }));
-
-  useEffect(() => {
-    return subscribeCacheUpdates((url, data) => {
-      if (url !== marketsUrl) {
-        return;
-      }
-
-      const nextMarkets = (data as MarketApiItem[]).map(mapMarket);
-      setMarkets((current) =>
-        areMarketsEqual(current, nextMarkets) ? current : nextMarkets,
-      );
-      setIsLoading(false);
-      setError(null);
-    });
-  }, [marketsUrl]);
-
-  useEffect(() => {
-    return subscribe("catalog.market.changed", () => {
-      invalidateCachedUrl(marketsUrl);
-      void loadMarkets({ background: true });
-    });
-  }, [loadMarkets, marketsUrl, subscribe]);
-
-  return { markets, isLoading, error, errorKind, refresh: loadMarkets };
+  return {
+    markets,
+    isLoading,
+    error: problem ? "We couldn't load markets right now." : null,
+    problem,
+    errorKind,
+    refresh,
+  };
 }
 
 export function useStores({
   marketSlug,
   audience,
+  enabled = true,
 }: {
   marketSlug?: string;
   audience?: string;
+  enabled?: boolean;
 }) {
-  const storesUrl = useMemo(
-    () => buildCatalogStoresUrl({ marketSlug, audience }),
-    [audience, marketSlug],
+  const { data, isLoading, problem, errorKind, refresh } = useCachedQuery<StoreApiItem[]>(
+    enabled ? buildCatalogStoresUrl({ marketSlug, audience }) : null,
+    { staleTimeMs: CACHE_STALE.stores, event: "catalog.store.changed" },
   );
-  const [stores, setStores] = useState<StoreItem[]>(() => {
-    const cached = peekCachedJson<StoreApiItem[]>(storesUrl);
-    return cached ? cached.map(mapStore) : [];
-  });
-  const [isLoading, setIsLoading] = useState(() => !hasCachedJson(storesUrl));
-  const [error, setError] = useState<string | null>(null);
-  const [errorKind, setErrorKind] = useState<FetchErrorKind>("unknown");
-  const { subscribe } = useRealtime();
-  const isMountedRef = useRef(false);
-  const isFetchingRef = useRef(false);
+  const stores = useMemo(() => data?.map(mapStore) ?? NO_STORES, [data]);
 
-  useEffect(() => {
-    const cached = peekCachedJson<StoreApiItem[]>(storesUrl);
-    setStores(cached ? cached.map(mapStore) : []);
-    setIsLoading(!cached);
-    setError(null);
-  }, [storesUrl]);
-
-  const loadStores = useCallback(
-    async ({ background = false }: { background?: boolean } = {}) => {
-      if (isFetchingRef.current) {
-        return;
-      }
-
-      isFetchingRef.current = true;
-
-      if (!background && !hasCachedJson(storesUrl)) {
-        setIsLoading(true);
-        setError(null);
-      }
-
-      try {
-        const payload = await fetchJsonCached<StoreApiItem[]>(storesUrl, {
-          staleTimeMs: CACHE_STALE.stores,
-          force: background,
-        });
-        if (!isMountedRef.current) {
-          return;
-        }
-
-        const nextStores = payload.map(mapStore);
-        setStores((current) =>
-          areStoresEqual(current, nextStores) ? current : nextStores,
-        );
-      } catch (caughtError) {
-        if (isMountedRef.current && !background && !hasCachedJson(storesUrl)) {
-          setError("We couldn't load stores right now.");
-          setErrorKind(classifyFetchError(caughtError));
-        }
-      } finally {
-        if (isMountedRef.current && !background) {
-          setIsLoading(false);
-        }
-        isFetchingRef.current = false;
-      }
-    },
-    [storesUrl],
-  );
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    void loadStores();
-
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, [loadStores]);
-
-  useEffect(() => {
-    return subscribeCacheUpdates((url, data) => {
-      if (url !== storesUrl) {
-        return;
-      }
-
-      const nextStores = (data as StoreApiItem[]).map(mapStore);
-      setStores((current) =>
-        areStoresEqual(current, nextStores) ? current : nextStores,
-      );
-      setIsLoading(false);
-      setError(null);
-    });
-  }, [storesUrl]);
-
-  useEffect(() => {
-    return subscribe("catalog.store.changed", () => {
-      invalidateCachedUrl(storesUrl);
-      void loadStores({ background: true });
-    });
-  }, [loadStores, storesUrl, subscribe]);
-
-  return { stores, isLoading, error, errorKind, refresh: loadStores };
+  return {
+    stores,
+    isLoading,
+    error: problem ? "We couldn't load shops right now." : null,
+    problem,
+    errorKind,
+    refresh,
+  };
 }
 
-export function useStore({
-  storeId,
-  fallback,
-}: {
-  storeId?: string;
-  fallback?: StoreItem | null;
-}) {
-  const storeUrl = storeId
-    ? `${API_BASE_URL}/catalog/stores/${encodeURIComponent(storeId)}`
-    : "";
-  const [store, setStore] = useState<StoreItem | null>(() => {
-    if (!storeUrl) {
-      return fallback ?? null;
-    }
-
-    const cached = peekCachedJson<StoreApiItem>(storeUrl);
-    return cached ? mapStore(cached) : fallback ?? null;
-  });
-  const [isLoading, setIsLoading] = useState(
-    () => Boolean(storeId) && !hasCachedJson(storeUrl),
-  );
-  const [error, setError] = useState<string | null>(null);
-  const [errorKind, setErrorKind] = useState<FetchErrorKind>("unknown");
-  const { subscribe } = useRealtime();
-  const isMountedRef = useRef(false);
-  const isFetchingRef = useRef(false);
-
-  const loadStore = useCallback(
-    async ({ background = false }: { background?: boolean } = {}) => {
-      if (!storeId || !storeUrl || isFetchingRef.current) {
-        return;
-      }
-
-      isFetchingRef.current = true;
-
-      if (!background && !hasCachedJson(storeUrl)) {
-        setIsLoading(true);
-        setError(null);
-      }
-
-      try {
-        const payload = await fetchJsonCached<StoreApiItem>(storeUrl, {
-          staleTimeMs: CACHE_STALE.detail,
-          force: background,
-        });
-        if (!isMountedRef.current) {
-          return;
-        }
-
-        const nextStore = mapStore(payload);
-        setStore((current) =>
-          current && isSameStore(current, nextStore) ? current : nextStore,
-        );
-      } catch (caughtError) {
-        if (isMountedRef.current && !background && !hasCachedJson(storeUrl)) {
-          setError("We couldn't load this store right now.");
-          setErrorKind(classifyFetchError(caughtError));
-        }
-      } finally {
-        if (isMountedRef.current && !background) {
-          setIsLoading(false);
-        }
-        isFetchingRef.current = false;
-      }
+export function useStore({ storeId, fallback }: { storeId?: string; fallback?: StoreItem | null }) {
+  const { data, isLoading, problem, errorKind, refresh } = useCachedQuery<StoreApiItem>(
+    storeId ? `${API_BASE_URL}/catalog/stores/${encodeURIComponent(storeId)}` : null,
+    {
+      staleTimeMs: CACHE_STALE.detail,
+      event: "catalog.store.changed",
+      concerns: (payload) => (payload as { store_id?: string } | undefined)?.store_id === storeId,
     },
-    [storeId, storeUrl],
   );
+  const store = useMemo(() => (data ? mapStore(data) : (fallback ?? null)), [data, fallback]);
 
-  useEffect(() => {
-    setStore(fallback ?? null);
-  }, [fallback]);
-
-  useEffect(() => {
-    return subscribeCacheUpdates((url, data) => {
-      if (!storeUrl || url !== storeUrl) {
-        return;
-      }
-
-      const nextStore = mapStore(data as StoreApiItem);
-      setStore((current) =>
-        current && isSameStore(current, nextStore) ? current : nextStore,
-      );
-      setIsLoading(false);
-      setError(null);
-    });
-  }, [storeUrl]);
-
-  useEffect(() => {
-    if (!storeId) {
-      setIsLoading(false);
-      return;
-    }
-
-    isMountedRef.current = true;
-    void loadStore();
-
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, [loadStore, storeId]);
-
-  useEffect(() => {
-    if (!storeId) {
-      return;
-    }
-
-    return subscribe("catalog.store.changed", (event) => {
-      const payload = event.payload as CatalogStoreChangedEvent | undefined;
-      if (!payload?.store_id || payload.store_id !== storeId) {
-        return;
-      }
-
-      invalidateCachedUrl(storeUrl);
-      void loadStore({ background: true });
-    });
-  }, [loadStore, storeId, storeUrl, subscribe]);
-
-  return { store, isLoading, error, errorKind, refresh: loadStore };
-}
-
-export function useMarketLookup(markets: MarketItem[]) {
-  return useMemo(() => {
-    return new Map(markets.map((market) => [market.title.toLowerCase(), market.slug]));
-  }, [markets]);
+  return {
+    store,
+    isLoading,
+    error: problem ? "We couldn't load this shop right now." : null,
+    problem,
+    errorKind,
+    refresh,
+  };
 }

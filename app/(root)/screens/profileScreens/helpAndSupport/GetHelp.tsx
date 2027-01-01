@@ -1,249 +1,169 @@
-import ProfileHeader from "@/components/profile/ProfileHeader";
-import {
-  AccountInsightCard,
-  AccountLinkRow,
-  AccountListCard,
-  AccountTipBanner,
-  useAccountStyles,
-} from "@/components/profile/ProfileHubUi";
-import Fonts from "@/constants/Fonts";
-import { SUPPORT_EMAIL } from "@/constants/legal";
-import type { ThemeColors } from "@/constants/theme";
+import { Disclosure } from "@/components/help/Disclosure";
+import { HowOdosWorks } from "@/components/help/HowOdosWorks";
+import SearchField from "@/components/search/SearchField";
+import { QuickActions } from "@/components/services/QuickActions";
+import { Chip, ChipRow, EmptyState, ListRow, RowGroup, ScreenHeader, SectionHeader, Txt } from "@/components/ui";
+import { ODOS_PHONE_DISPLAY, ODOS_PHONE_URL, ODOS_WHATSAPP_URL, SUPPORT_EMAIL, SUPPORT_EMAIL_URL } from "@/constants/contact";
+import { FAQ_CATEGORIES, FAQ_ITEMS, matchFaq, type FaqCategory, type FaqItem } from "@/constants/faqContent";
 import { useTheme } from "@/context/ThemeContext";
-import { useAuth } from "@/context/AuthContext";
+import { useToast } from "@/context/ToastContext";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
-import { rMS, rS, rV } from "@/styles/responsive";
-import { Ionicons } from "@expo/vector-icons";
-import { router, type Href } from "expo-router";
-import React, { useMemo } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useResponsive } from "@/styles/responsive";
+import { goBackOr } from "@/utils/navigation";
+import { router, useLocalSearchParams, type Href } from "expo-router";
+import React, { useMemo, useState } from "react";
+import { Linking, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-/**
- * Support triage.
- *
- * Most "I need help" moments are really "I need that screen" — where is my
- * order, how do I return this, why did my card fail. So this routes first and
- * escalates second: the common problems link straight to the screen that
- * solves them, and the two channels that actually exist sit underneath.
- *
- * It deliberately lists no channel ODOS does not staff. The previous version
- * showed greyed-out Facebook and Twitter cards, which read as neglect rather
- * than as a roadmap.
- */
+const go = (path: string) => router.push(path as Href);
+const policy = (doc: string) => go(`/(root)/screens/profileScreens/helpAndSupport/LegalPolicy?doc=${doc}`);
 
-type HelpTopic = {
-  icon: keyof typeof Ionicons.glyphMap;
-  title: string;
-  subtitle: string;
-  href: string;
-  requiresAuth?: boolean;
-};
+/** The questions asked before a first order. */
+const ASKED_FIRST = ["faq-account-2", "faq-delivery-1", "faq-delivery-2", "faq-orders-1", "faq-returns-1", "faq-markets-2"];
 
-const HELP_TOPICS: HelpTopic[] = [
-  {
-    icon: "cube-outline",
-    title: "Where is my order?",
-    subtitle: "Track every stage, or report a delivery that never arrived.",
-    href: "/(root)/screens/profileScreens/orders",
-    requiresAuth: true,
-  },
-  {
-    icon: "return-down-back-outline",
-    title: "I need to return something",
-    subtitle: "Raise a return on a delivered item and follow the decision.",
-    href: "/(root)/screens/profileScreens/Account/Returns",
-    requiresAuth: true,
-  },
-  {
-    icon: "card-outline",
-    title: "A payment failed",
-    subtitle: "Wallet, card and mobile money, and what to try next.",
-    href: "/(root)/screens/resources/paying-on-odos",
-  },
-  {
-    icon: "pricetag-outline",
-    title: "My voucher won't apply",
-    subtitle: "Check its expiry, minimum spend, and whether it's been used.",
-    href: "/(root)/screens/profileScreens/Account/Vouchers",
-    requiresAuth: true,
-  },
-  {
-    icon: "person-outline",
-    title: "Something about my account",
-    subtitle: "Details, password, notifications and deletion.",
-    href: "/(root)/screens/resources/account-security",
-  },
-];
+const POLICIES = [
+  { doc: "returns", icon: "rotate-cw", title: "Returns, refunds and delivery" },
+  { doc: "terms", icon: "file-text", title: "Terms of service" },
+  { doc: "privacy", icon: "shield-check", title: "Privacy policy" },
+  { doc: "sell", icon: "store", title: "Selling on ODOS" },
+] as const;
 
-export default function GetHelp() {
-  const accountStyles = useAccountStyles();
-  const { requireAuth } = useRequireAuth();
-  const { user } = useAuth();
+function Answers({ items }: { items: FaqItem[] }) {
+  return (
+    <RowGroup>
+      {items.map((item, index) => (
+        <Disclosure key={item.id} grouped last={index === items.length - 1} title={item.question}>
+          {item.answer.map((line) => (
+            <Txt key={line} variant="small" color="muted">
+              {line}
+            </Txt>
+          ))}
+        </Disclosure>
+      ))}
+    </RowGroup>
+  );
+}
+
+/** Help: answers first, then every way to reach a person. */
+export default function HelpCentreScreen() {
   const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { horizontalPadding } = useResponsive();
+  const insets = useSafeAreaInsets();
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const { requireAuth } = useRequireAuth();
+  const { showErrorToast } = useToast();
+  const [query, setQuery] = useState(typeof q === "string" ? q : "");
+  const [topic, setTopic] = useState<FaqCategory | null>(null);
 
-  const openTopic = (topic: HelpTopic) => {
-    if (
-      topic.requiresAuth &&
-      !requireAuth({
-        title: "Sign in to continue",
-        message: "Log in so we can show you your own orders and requests.",
-      })
-    ) {
-      return;
-    }
-    router.push(topic.href as Href);
+  const found = useMemo(() => FAQ_ITEMS.filter((item) => (!topic || item.category === topic) && matchFaq(item, query)), [query, topic]);
+  const browsing = !topic && !query.trim();
+
+  const messageOdos = () => {
+    if (!requireAuth({ title: "Log in to message ODOS", message: "Your conversation stays with your account, so you can come back to it." })) return;
+    go("/(root)/screens/support/chat");
+  };
+  const mine = (path: string) => {
+    if (requireAuth({ title: "Log in to continue", message: "Your orders and conversations are in your account." })) go(path);
+  };
+  /** Not every phone can call or has an email app set up, so the number or address is named. */
+  const reach = (url: string, by: string) => {
+    Linking.openURL(url).catch(() => showErrorToast(`This phone can't open that. Reach us at ${by}.`));
   };
 
-  const openAssistant = () => {
-    router.push("/(root)/screens/assistant" as Href);
-  };
-
-  const openSupportChat = () => {
-    if (
-      !requireAuth({
-        title: "Sign in to chat with support",
-        message:
-          "Create an account or log in so the admin team can keep your support history in one place.",
-      })
-    ) {
-      return;
-    }
-
-    router.push({
-      pathname: "/screens/support/chat",
-      params: {
-        subject: "General account or order help",
-        fallback: "/(root)/screens/profileScreens/helpAndSupport/GetHelp",
-      },
-    } as never);
-  };
+  const contact = (
+    <View>
+      <SectionHeader title="Contact us" />
+      <QuickActions
+        actions={[
+          { icon: "headset", label: "Message", hint: "Opens your chat with the ODOS team", onPress: messageOdos },
+          { icon: "phone", label: "Call", hint: ODOS_PHONE_DISPLAY, onPress: () => reach(ODOS_PHONE_URL, ODOS_PHONE_DISPLAY) },
+          { icon: "message-circle", label: "WhatsApp", hint: ODOS_PHONE_DISPLAY, onPress: () => reach(ODOS_WHATSAPP_URL, ODOS_PHONE_DISPLAY) },
+          { icon: "mail", label: "Email", hint: SUPPORT_EMAIL, onPress: () => reach(SUPPORT_EMAIL_URL, SUPPORT_EMAIL) },
+        ]}
+      />
+      <Txt variant="small" color="muted" selectable style={styles.address}>
+        {ODOS_PHONE_DISPLAY} or {SUPPORT_EMAIL}
+      </Txt>
+    </View>
+  );
 
   return (
-    <View style={accountStyles.screen}>
-      <ProfileHeader title="Get Help" />
-
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={accountStyles.content}>
-        <AccountInsightCard
-          title="What do you need?"
-          subtitle="Most answers are one tap away. If none of these fit, the assistant is instant and support replies within a business day."
-          stats={[
-            { value: "24/7", label: "Assistant" },
-            { value: "Mon–Sat", label: "Live chat" },
-            { value: "1 day", label: "Email reply" },
-          ]}
-        />
-
-        <Text style={styles.groupLabel}>Common problems</Text>
-        <AccountListCard>
-          {HELP_TOPICS.map((topic, index) => (
-            <AccountLinkRow
-              key={topic.href}
-              icon={topic.icon}
-              title={topic.title}
-              subtitle={topic.subtitle}
-              isLast={index === HELP_TOPICS.length - 1}
-              onPress={() => openTopic(topic)}
-            />
+    <View style={[styles.page, { backgroundColor: colors.background }]}>
+      <ScreenHeader title="Help" onBack={() => goBackOr(router, { fallback: "/(root)/(tabs)/profile" as Href })} />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+      >
+        <View style={{ paddingHorizontal: horizontalPadding }}>
+          <SearchField embedded placeholder="Search help, such as refund" value={query} onChangeText={setQuery} />
+        </View>
+        <ChipRow inset={horizontalPadding} style={styles.topics}>
+          {FAQ_CATEGORIES.map((name) => (
+            <Chip key={name} label={name} selected={topic === name} onPress={() => setTopic(topic === name ? null : name)} />
           ))}
-        </AccountListCard>
+        </ChipRow>
 
-        <Text style={styles.groupLabel}>Talk to someone</Text>
-        <AccountListCard>
-          <AccountLinkRow
-            icon="sparkles-outline"
-            title="ODOS Assistant"
-            subtitle="Instant answers, any hour. Start here."
-            badge="24/7"
-            onPress={openAssistant}
-          />
-          <AccountLinkRow
-            icon="chatbubble-ellipses-outline"
-            title="Message support"
-            subtitle={
-              user
-                ? "Goes to the admin team and stays attached to your account."
-                : "Sign in so your conversation stays with your account."
-            }
-            onPress={openSupportChat}
-          />
-          <AccountLinkRow
-            icon="mail-outline"
-            title="Email us"
-            subtitle={SUPPORT_EMAIL}
-            isLast
-            onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)}
-          />
-        </AccountListCard>
+        <View style={[styles.sections, { paddingHorizontal: horizontalPadding }]}>
+          {browsing ? (
+            <>
+              <View>
+                <SectionHeader title="Common questions" />
+                <Answers items={ASKED_FIRST.flatMap((id) => FAQ_ITEMS.filter((item) => item.id === id))} />
+              </View>
+              {contact}
+            </>
+          ) : found.length ? (
+            <View>
+              <Txt variant="small" color="muted" accessibilityLiveRegion="polite" style={styles.found}>
+                {found.length} {found.length === 1 ? "answer" : "answers"}
+              </Txt>
+              <Answers items={found} />
+            </View>
+          ) : (
+            <EmptyState
+              compact
+              icon="search"
+              title="No answer matches"
+              message="Try different words, or write to us below."
+              action={{
+                label: "Clear the search",
+                variant: "outline",
+                onPress: () => {
+                  setQuery("");
+                  setTopic(null);
+                },
+              }}
+            />
+          )}
 
-        <Text style={styles.groupLabel}>Read it yourself</Text>
-        <AccountListCard>
-          <AccountLinkRow
-            icon="library-outline"
-            title="Guide center"
-            subtitle="Step-by-step walkthroughs for buying, paying and tracking."
-            onPress={() =>
-              router.push("/(root)/screens/profileScreens/helpAndSupport/Resources" as Href)
-            }
-          />
-          <AccountLinkRow
-            icon="help-circle-outline"
-            title="FAQ"
-            subtitle="Short answers to the questions we get most."
-            isLast
-            onPress={() =>
-              router.push("/(root)/screens/profileScreens/helpAndSupport/FAQ" as Href)
-            }
-          />
-        </AccountListCard>
+          {browsing ? <HowOdosWorks /> : contact}
 
-        <AccountTipBanner
-          title="Have your order number ready"
-          message="If your question is about an order, include the number that starts with ORD- from its detail screen. It gets you answered in one reply instead of three."
-          icon="receipt-outline"
-        />
+          <RowGroup>
+            <ListRow divider icon="store" title="Ask a shop about an order" onPress={() => mine("/(root)/screens/profileScreens/orders")} />
+            <ListRow divider icon="messages-square" title="Messages" onPress={() => mine("/(root)/screens/profileScreens/Account/Chats")} />
+            <ListRow icon="book-open" title="Guides and videos" onPress={() => go("/(root)/screens/profileScreens/helpAndSupport/Resources")} />
+          </RowGroup>
 
-        <Pressable
-          style={styles.hoursRow}
-          onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)}
-        >
-          <Ionicons name="time-outline" size={rMS(15)} color={colors.textMuted} />
-          <Text style={styles.hoursText}>
-            Live chat is staffed Monday to Saturday, 8:00 AM – 8:00 PM GMT. Messages sent outside
-            those hours are answered the next business day.
-          </Text>
-        </Pressable>
+          <View>
+            <SectionHeader title="Policies" />
+            <RowGroup>
+              {POLICIES.map(({ doc, icon, title }, index) => (
+                <ListRow key={doc} icon={icon} title={title} divider={index < POLICIES.length - 1} onPress={() => policy(doc)} />
+              ))}
+            </RowGroup>
+          </View>
+        </View>
       </ScrollView>
     </View>
   );
 }
 
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    groupLabel: {
-      fontFamily: Fonts.titleBold,
-      fontSize: rMS(12),
-      color: colors.textMuted,
-      textTransform: "uppercase",
-      letterSpacing: 0.5,
-      marginTop: rV(6),
-      marginBottom: rV(-4),
-    },
-    hoursRow: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      gap: rS(9),
-      paddingHorizontal: rS(14),
-      paddingVertical: rV(12),
-      borderRadius: rMS(14),
-      backgroundColor: colors.surfaceSubtle,
-    },
-    hoursText: {
-      flex: 1,
-      fontFamily: Fonts.text,
-      fontSize: rMS(11.5),
-      lineHeight: rMS(17),
-      color: colors.textMuted,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  page: { flex: 1 },
+  topics: { marginTop: 10, marginBottom: 18 },
+  sections: { gap: 26 },
+  found: { marginBottom: 8 },
+  address: { marginTop: 8 },
+});

@@ -7,16 +7,11 @@ export type VendorProductStatus =
   | "suspended"
   | "out_of_stock";
 
-export type VendorOrderStatus =
-  | "pending"
-  | "confirmed"
-  | "processing"
-  | "ready"
-  | "out_for_delivery"
-  | "delivered"
-  | "cancelled";
 export type VendorVoucherAvailability = "auto" | "claim" | "assigned";
-export type VendorVoucherDiscountType = "percent" | "fixed";
+export type VendorVoucherDiscountType = "percent" | "fixed" | "free_shipping";
+
+export type BusinessOffering = "products" | "services";
+export type StoreVerificationStatus = "unverified" | "pending" | "verified";
 
 export type ManagedStoreProfile = {
   id: string;
@@ -45,32 +40,52 @@ export type ManagedStoreProfile = {
   isOnVacation?: boolean;
   vacationMessage?: string | null;
   businessHours?: Record<string, { open?: string; close?: string; closed?: boolean }> | null;
+  email?: string | null;
+  /** Whether phone, email and WhatsApp show on the public store page. */
+  contactPublic: boolean;
+  /** When the seller last saved these details. Until then they stay private. */
+  contactConfirmedAt?: string | null;
+  offerings: BusinessOffering[];
+  providerVerification: string;
+  verificationStatus: StoreVerificationStatus;
+  verifiedAt?: string | null;
+  hasBusinessCertificate: boolean;
 };
 
+/**
+ * The API replaces the whole record: a link, phone, pin or market left out of a
+ * save is cleared. So the fields it would clear are required here.
+ */
 export type ManagedStoreUpdateInput = {
   name: string;
   description: string;
   category: string;
-  marketId?: string;
-  location?: string;
-  phone?: string;
-  latitude?: number | null;
-  longitude?: number | null;
-  instagramUrl?: string;
-  facebookUrl?: string;
-  tiktokUrl?: string;
-  twitterUrl?: string;
-  whatsappUrl?: string;
-  websiteUrl?: string;
+  marketId: string;
+  location: string;
+  phone: string;
+  latitude: number | null;
+  longitude: number | null;
+  instagramUrl: string;
+  facebookUrl: string;
+  tiktokUrl: string;
+  twitterUrl: string;
+  whatsappUrl: string;
+  websiteUrl: string;
   region: string;
   city: string;
   bannerImage?: string;
   logoImage?: string;
-  audienceSlugs?: string[];
+  audienceSlugs: string[];
   isOnVacation?: boolean;
-  vacationMessage?: string | null;
+  vacationMessage: string | null;
   businessHours?: Record<string, { open?: string; close?: string; closed?: boolean }> | null;
+  /** "" clears it. */
+  email: string;
+  contactPublic: boolean;
 };
+
+/** Once packed: fits a backpack, a delivery box, or needs a car. Decides which rider can carry it. */
+export type PackageSize = "small" | "medium" | "large";
 
 export type VendorProductInput = {
   name: string;
@@ -91,6 +106,35 @@ export type VendorProductInput = {
   sizeOptions?: string[];
   specifications?: string[];
   isReturnable?: boolean;
+  packageSize?: PackageSize;
+  isNegotiable?: boolean;
+  /** The seller's private floor. Never shown to shoppers. */
+  minAcceptablePrice?: number;
+  negotiationMaxQuantity?: number;
+  negotiationNote?: string;
+};
+
+/** The parts of a product being changed. A part left out is left alone. */
+export type VendorProductChanges = {
+  name?: string;
+  description?: string;
+  category?: string;
+  categorySlug?: string;
+  subcategory?: string;
+  price?: number;
+  /** Null takes the discount off. */
+  oldPrice?: number | null;
+  stock?: number;
+  /** The count they were looking at, so a sale made since is not undone. */
+  stockWas?: number;
+  colorOptions?: string[];
+  sizeOptions?: string[];
+  specifications?: string[];
+  isReturnable?: boolean;
+  packageSize?: PackageSize;
+  negotiation?: { on: boolean; floor?: number; maxQuantity?: number; note?: string };
+  /** The whole gallery in order, saved and new. */
+  photos?: { uri: string; stored?: string }[];
 };
 
 export type VendorProduct = VendorProductInput & {
@@ -101,101 +145,17 @@ export type VendorProduct = VendorProductInput & {
   status: VendorProductStatus;
   image?: any;
   imageUrls?: string[];
+  /** The gallery in order, with each address as the API holds it. */
+  photos: { uri: string; stored?: string }[];
   createdAt: string;
   updatedAt: string;
 };
-
-export type VendorOrderItem = {
-  id: string;
-  productId: string;
-  title: string;
-  quantity: number;
-  unitPrice: number;
-  imageUrl?: string | null;
-  selectedColor?: string | null;
-  selectedSize?: string | null;
-};
-
-export type VendorOrderStatusEvent = {
-  id: string;
-  status: string;
-  actorRole: string;
-  note?: string | null;
-  occurredAt: string;
-};
-
-export type VendorOrder = {
-  id: string;
-  orderNumber: string;
-  customerName?: string | null;
-  customerPhone?: string | null;
-  deliveryMethod?: string | null;
-  addressStreet?: string | null;
-  addressCity?: string | null;
-  addressRegion?: string | null;
-  paymentLabel?: string | null;
-  productCount: number;
-  totalAmount: number;
-  grossAmount?: number | null;
-  commissionAmount?: number | null;
-  netAmount?: number | null;
-  isSettled?: boolean;
-  currency?: string;
-  status: VendorOrderStatus;
-  deliveryStatus?: string;
-  deliveryProblemReason?: string | null;
-  deliveryInstructions?: string | null;
-  rescheduleRequestedAt?: string | null;
-  rescheduleNote?: string | null;
-  dispatchPhotoUrl?: string | null;
-  departureNotifiedAt?: string | null;
-  placedAt?: string | null;
-  paidAt?: string | null;
-  createdAt: string;
-  items: VendorOrderItem[];
-  timeline: VendorOrderStatusEvent[];
-};
-
-export type VendorReturnRequest = {
-  id: string;
-  orderId: string;
-  orderNumber: string;
-  orderItemId: string;
-  productId: string;
-  productTitle: string;
-  productImageUrl?: string | null;
-  customerName?: string | null;
-  requestType: string;
-  status: string;
-  quantity: number;
-  reason: string;
-  details?: string | null;
-  evidenceImageUrls?: string[] | null;
-  adminNote?: string | null;
-  refundAmount?: number | null;
-  createdAt: string;
-  updatedAt: string;
-};
-
-export type VendorReturnQueueTab = "open" | "resolved";
-
-// "overdue" is a lens across new and active rather than a status: anything
-// still awaiting the vendor that has passed the SLA window.
-export type VendorOrderQueueTab = "overdue" | "new" | "active" | "done";
-
-// "attention" is a lens over the others rather than a status of its own:
-// anything live that is sold out, nearly sold out, or missing a photo or price.
-export type VendorProductCatalogTab =
-  | "attention"
-  | "all"
-  | "live"
-  | "pending"
-  | "hidden";
 
 export type VendorFlashSaleNomination = {
   id: string;
   eventId?: string | null;
   eventTitle?: string | null;
+  eventEnded: boolean;
   productId: string;
   productTitle?: string | null;
   productImageUrl?: string | null;
@@ -246,6 +206,8 @@ export type VendorVoucher = {
   createdAt: string;
   approvalStatus?: string;
   reviewNotes?: string | null;
+  productIds: string[] | null;
+  excludedProductIds: string[] | null;
 };
 
 export type VendorVoucherInput = {
@@ -263,4 +225,7 @@ export type VendorVoucherInput = {
   isActive: boolean;
   startsAt?: string | null;
   endsAt?: string | null;
+  /** Limits the voucher to these products. Left out of a save, the limit is lost. */
+  productIds?: string[] | null;
+  excludedProductIds?: string[] | null;
 };

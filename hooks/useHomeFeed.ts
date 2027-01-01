@@ -1,115 +1,53 @@
-import { useCallback, useEffect, useState } from 'react';
-import { apiClient } from '@/utils/apiClient';
+import { API_BASE_URL } from "@/constants/auth";
+import { useAuth } from "@/context/AuthContext";
+import { mapProduct, type CatalogProductItem, type ProductApiItem } from "@/hooks/useCatalog";
+import { useCachedQuery } from "@/hooks/useCachedQuery";
+import { useMemo } from "react";
 
-export interface FeedProduct {
-  id: string;
-  title: string;
-  price: number;
-  old_price?: number;
-  image_url?: string;
-  rating?: number;
-  reviews?: string;
-}
-
-export interface FeedSection {
+export type FeedSection = {
+  key: string;
   title: string;
   subtitle?: string;
+  /** Set on a row about one category. */
   category?: string;
-  count?: number;
-  products: FeedProduct[];
-  has_more?: boolean;
-}
+  products: CatalogProductItem[];
+};
 
-export interface HomeFeed {
-  sections: Record<string, FeedSection>;
-  personalized: boolean;
-  generated_at: string;
-}
+type FeedApi = {
+  sections: Record<
+    string,
+    { title: string; subtitle?: string | null; category?: string | null; products?: ProductApiItem[] } | null
+  >;
+};
 
-export interface FeedSectionPage {
-  section: string;
-  title: string;
-  subtitle?: string;
-  products: FeedProduct[];
-  total_count: number;
-  offset: number;
-  limit: number;
-  has_more: boolean;
-}
+/** Most personal first. */
+const ORDER = ["recommended", "trending", "recently_viewed", "wishlist", "category_spotlight"];
+const NONE: FeedSection[] = [];
 
-export function useHomeFeed() {
-  const [feed, setFeed] = useState<HomeFeed | null>(null);
-  const [sectionProducts, setSectionProducts] = useState<Record<string, FeedProduct[]>>({});
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchFeed = useCallback(async (fullProducts = false) => {
-    try {
-      setLoading(true);
-      setError(null);
-      // Trailing slash matches the server route (GET /api/home-feed/); without
-      // it the request takes a 307 redirect on every load.
-      const homeFeed = await apiClient.get<HomeFeed>('/home-feed/', {
-        params: {
-          full_products: fullProducts,
-          limit_per_section: 12,
+/** The rows ODOS picks for this shopper, or for anyone when signed out. */
+export function useHomeFeed({ enabled = true }: { enabled?: boolean } = {}) {
+  const { user, accessToken } = useAuth();
+  // The part after the hash never leaves the phone. It keeps one person's rows out of another's.
+  const { data, isLoading, problem, refresh } = useCachedQuery<FeedApi>(
+    enabled && (!user || accessToken) ? `${API_BASE_URL}/home-feed/?full_products=true&limit_per_section=8#${user?.id ?? "guest"}` : null,
+    { staleTimeMs: 2 * 60_000, accessToken },
+  );
+  const sections = useMemo(() => {
+    if (!data) return NONE;
+    return ORDER.flatMap((key): FeedSection[] => {
+      const section = data.sections?.[key];
+      const products = (section?.products ?? []).map(mapProduct).filter((product) => product.stock !== 0);
+      if (!section || !products.length) return [];
+      return [
+        {
+          key,
+          title: section.title,
+          subtitle: section.subtitle ?? undefined,
+          category: section.category ?? undefined,
+          products,
         },
-      });
-      setFeed(homeFeed);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch home feed');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const fetchSection = useCallback(
-    async (sectionKey: string, limit = 30, offset = 0) => {
-      try {
-        setError(null);
-        const page = await apiClient.get<FeedSectionPage>(
-          `/home-feed/section/${sectionKey}`,
-          { params: { limit, offset } }
-        );
-        setSectionProducts((prev) => ({
-          ...prev,
-          [sectionKey]: page.products ?? [],
-        }));
-        return page;
-      } catch (err) {
-        setError(err instanceof Error ? err.message : `Failed to fetch ${sectionKey}`);
-        return null;
-      }
-    },
-    []
-  );
-
-  const getSectionProductCount = useCallback(
-    (sectionKey: string) => {
-      if (feed?.sections[sectionKey]) {
-        return feed.sections[sectionKey].count || feed.sections[sectionKey].products.length;
-      }
-      return 0;
-    },
-    [feed]
-  );
-
-  const refreshFeed = useCallback(async () => {
-    await fetchFeed(false);
-  }, [fetchFeed]);
-
-  useEffect(() => {
-    fetchFeed(true);
-  }, [fetchFeed]);
-
-  return {
-    feed,
-    sectionProducts,
-    loading,
-    error,
-    fetchFeed,
-    fetchSection,
-    getSectionProductCount,
-    refreshFeed,
-  };
+      ];
+    });
+  }, [data]);
+  return { sections, isLoading, problem, refresh };
 }

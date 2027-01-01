@@ -1,3 +1,4 @@
+import type { BusinessOffering } from "@/types/store";
 export type AppRole = "customer" | "vendor" | "admin";
 
 export type VendorStatus =
@@ -20,50 +21,39 @@ export type VendorSessionContext = {
   vendorRejectionReason?: string | null;
 };
 
-export type VendorApplicationInput = {
-  businessName: string;
-  businessCategory: string;
-  businessDescription: string;
-  phoneNumber: string;
-  whatsappNumber?: string;
-  region: string;
-  city: string;
-  marketId?: string;
-  storeLocation?: string;
-  storeLatitude?: number | null;
-  storeLongitude?: number | null;
-  storeInstagramUrl?: string;
-  storeFacebookUrl?: string;
-  storeTiktokUrl?: string;
-  storeTwitterUrl?: string;
-  storeWhatsappUrl?: string;
-  storeWebsiteUrl?: string;
-  storeName: string;
-  storeDescription?: string;
-  ghanaCardNumber?: string;
-  businessRegistrationNumber?: string;
-  /**
-   * Local URI of a photo of the business certificate.
-   *
-   * A photo rather than a file: the app has an image picker and no document
-   * picker, and photographing the paper copy is how this document usually
-   * arrives anyway. The web accepts a PDF as well.
-   */
-  businessCertificate?: string;
-  logoImage?: string;
-  bannerImage?: string;
-  shopImage?: string;
-};
-
-export type VendorApplication = VendorApplicationInput & {
-  /** Whether a certificate is already stored, so a reapply can say so. */
-  hasBusinessCertificate?: boolean;
+export type VendorApplication = {
   id: string;
   userId: string;
   status: VendorStatus;
   submittedAt: string;
-  reviewedAt?: string | null;
-  rejectionReason?: string | null;
+  reviewedAt: string | null;
+  rejectionReason: string | null;
+  offerings: BusinessOffering[];
+  businessName: string;
+  businessCategory: string;
+  businessDescription: string;
+  phoneNumber: string;
+  whatsappNumber: string | null;
+  region: string;
+  city: string;
+  marketId: string | null;
+  storeName: string;
+  storeDescription: string;
+  storeLocation: string;
+  storeLatitude: number | null;
+  storeLongitude: number | null;
+  ghanaCardNumber: string;
+  businessRegistrationNumber: string;
+  logoImage: string | null;
+  bannerImage: string | null;
+  shopImage: string | null;
+  serviceCategoryIds: string[];
+  serviceAreas: string[];
+  serviceLocationModes: string[];
+  yearsExperience: number | null;
+  qualifications: string[];
+  hasPhysicalPremises: boolean | null;
+  portfolioImages: string[];
 };
 
 export type VendorProfile = {
@@ -131,148 +121,7 @@ export type VendorCustomer = {
   currency: string;
 };
 
-export type VendorTopProduct = {
-  productId: string;
-  productTitle: string;
-  productImageUrl?: string | null;
-  unitsSold: number;
-  grossSales: number;
-};
-
 export type VendorAnalyticsPeriod = "7d" | "30d" | "90d";
-
-export type VendorAnalyticsDailyPoint = {
-  date: string;
-  sales: number;
-  orders: number;
-};
-
-export type VendorAnalytics = {
-  currency: string;
-  todaySales: number;
-  weekSales: number;
-  todayOrders: number;
-  weekOrders: number;
-  openReturns: number;
-  topProducts: VendorTopProduct[];
-  period?: VendorAnalyticsPeriod;
-  periodSales?: number;
-  periodOrders?: number;
-  dailyPoints?: VendorAnalyticsDailyPoint[];
-};
-
-export type VendorDailySales = {
-  label: string;
-  sales: number;
-  orders: number;
-};
-
-export type VendorAnalyticsInsights = {
-  currency: string;
-  usedFallback: boolean;
-  period: {
-    today: { sales: number; orders: number };
-    week: { sales: number; orders: number; avgOrderValue: number; dailyAverage: number };
-    month: { sales: number; orders: number };
-  };
-  operations: {
-    pending: number;
-    delivered: number;
-    cancelled: number;
-    fulfillmentRate: number;
-    openReturns: number;
-  };
-  finance: {
-    availableBalance: number;
-    lifetimeEarnings: number;
-    totalSales: number;
-  };
-  catalog: {
-    totalProducts: number;
-    activeProducts: number;
-  };
-  topProducts: VendorTopProduct[];
-  dailyTrend: VendorDailySales[];
-};
-
-export type VendorWalletTransaction = {
-  id: string;
-  kind: string;
-  title: string;
-  amount: number;
-  grossAmount?: number | null;
-  commissionAmount?: number | null;
-  balanceAfter: number;
-  orderId?: string | null;
-  returnRequestId?: string | null;
-  withdrawalRequestId?: string | null;
-  createdAt: string;
-};
-
-export type VendorWithdrawalStatus =
-  | "pending"
-  | "approved"
-  | "processing"
-  | "rejected"
-  | "failed"
-  | "paid";
-
-export type VendorWithdrawalRequest = {
-  id: string;
-  status: VendorWithdrawalStatus;
-  amount: number;
-  note?: string | null;
-  adminNote?: string | null;
-  payoutMethodType: string;
-  payoutAccountName: string;
-  payoutAccountNumberMasked: string;
-  payoutProvider?: string | null;
-  transferFailureReason?: string | null;
-  reviewedByUserId?: string | null;
-  reviewedByName?: string | null;
-  reviewedAt?: string | null;
-  paidAt?: string | null;
-  transferInitiatedAt?: string | null;
-  createdAt: string;
-  updatedAt: string;
-};
-
-export type VendorWallet = {
-  id: string;
-  vendorUserId: string;
-  currency: string;
-  availableBalance: number;
-  pendingWithdrawalBalance: number;
-  lifetimeEarnings: number;
-  totalWithdrawn: number;
-  totalCommission: number;
-  commissionRate: number;
-  payoutMethodType?: string | null;
-  payoutAccountName?: string | null;
-  payoutAccountNumberMasked?: string | null;
-  payoutProvider?: string | null;
-  recentTransactions: VendorWalletTransaction[];
-  withdrawalRequests: VendorWithdrawalRequest[];
-};
-
-export type VendorPayoutDetailsInput = {
-  payoutMethodType: "mobile_money" | "bank_transfer";
-  payoutAccountName: string;
-  payoutAccountNumber: string;
-  payoutProvider: string;
-};
-
-export type VendorPayoutInstitution = {
-  code: string;
-  name: string;
-  payoutMethodType: "mobile_money" | "bank_transfer";
-  currency: string;
-};
-
-export type VendorWithdrawalInput = {
-  amount: number;
-  note?: string;
-};
 
 const VALID_ROLES: AppRole[] = ["customer", "vendor", "admin"];
 const VALID_VENDOR_STATUSES: VendorStatus[] = [
@@ -346,6 +195,8 @@ export type StoreSection = {
   id: string;
   title: string;
   slug: string;
+  description: string;
+  coverImageUrl: string | null;
   sortOrder: number;
   isActive: boolean;
   productCount: number;

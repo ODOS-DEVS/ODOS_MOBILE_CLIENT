@@ -1,5 +1,4 @@
 import { API_BASE_URL } from "@/constants/auth";
-import type { Order, OrderItem } from "@/hooks/useOrders";
 import { resolveApiMediaUrl, resolveImageSource } from "@/utils/media";
 import type { ImageSourcePropType } from "react-native";
 
@@ -76,64 +75,4 @@ export async function getProductImageSnapshot(
   } catch {
     return null;
   }
-}
-
-function mergeOrderItemWithProductSnapshot(
-  item: OrderItem,
-  snapshot: ProductImageSnapshot | null,
-): OrderItem {
-  if (!snapshot) {
-    return item;
-  }
-
-  const productUrl = resolveApiMediaUrl(snapshot.image_url);
-  if (productUrl) {
-    return {
-      ...item,
-      image_url: snapshot.image_url,
-      image_key: snapshot.image_key ?? item.image_key,
-    };
-  }
-
-  if (resolveApiMediaUrl(item.image_url)) {
-    return item;
-  }
-
-  if (snapshot.image_key) {
-    return {
-      ...item,
-      image_key: snapshot.image_key,
-    };
-  }
-
-  return item;
-}
-
-export async function enrichOrderWithProductImages(order: Order): Promise<Order> {
-  const items = await Promise.all(
-    order.items.map(async (item) => {
-      const snapshot = await getProductImageSnapshot(item.product_id);
-      return mergeOrderItemWithProductSnapshot(item, snapshot);
-    }),
-  );
-
-  return { ...order, items };
-}
-
-export async function enrichOrdersWithProductImages(orders: Order[]): Promise<Order[]> {
-  const productIds = [
-    ...new Set(orders.flatMap((order) => order.items.map((item) => item.product_id))),
-  ];
-
-  await Promise.all(productIds.map((productId) => getProductImageSnapshot(productId)));
-
-  return orders.map((order) => ({
-    ...order,
-    items: order.items.map((item) =>
-      mergeOrderItemWithProductSnapshot(
-        item,
-        productImageCache.get(item.product_id) ?? null,
-      ),
-    ),
-  }));
 }

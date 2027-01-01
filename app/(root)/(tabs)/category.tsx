@@ -1,197 +1,213 @@
-import { CategoryCollectionTile } from "@/components/category/CategoryUi";
-import { CategoryListSkeleton } from "@/components/loaders/CommerceSkeletons";
-import { AccountEmptyState } from "@/components/account/AccountUi";
-import { NetworkErrorState } from "@/components/empty/NetworkErrorState";
-import SearchField from "@/components/search/SearchField";
+import { ProductTile } from "@/components/cards/ProductTile";
 import { useTabBarContentInsetFromContext } from "@/components/navigation/TabBarMetricsContext";
-import Fonts from "@/constants/Fonts";
-import { useCatalogCategories } from "@/hooks/useCatalog";
-import { useFocusRevalidate } from "@/hooks/useLiveRefresh";
-import { buildCategoryRouteParams } from "@/utils/catalogLanes";
+import SearchField from "@/components/search/SearchField";
+import { Button, CardSkeleton, Chip, ChipRow, EmptyState, ErrorState, haptic, Icon, IconButton, Media, Press, Skeleton, Txt } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
-import { productCardGapX, rMS, rV, useResponsive } from "@/styles/responsive";
-import { router, useFocusEffect } from "expo-router";
-import React, { useCallback, useMemo, useState } from "react";
-import { FlatList, RefreshControl, Text, TouchableOpacity, View } from "react-native";
+import { useCatalogProducts } from "@/hooks/useCatalog";
+import { useAisles, type StockedCategory } from "@/hooks/useStockedCategories";
+import { useResponsive } from "@/styles/responsive";
+import { readDevice, writeDevice } from "@/utils/deviceStorage";
+import { initialsFrom, openCategory } from "@/utils/categoryNavigation";
+import { openProductDetail } from "@/utils/productNavigation";
+import { router } from "expo-router";
+import React, { useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { AppColors } from "@/constants/Colors";
 
-const NUM_COLUMNS = 2;
+const RAIL = 88;
+/** Whether the side list was folded away, for next time. */
+const FOLDED = "odos-categories-folded";
+const GAP = 10;
+/** Enough to show what a department is like. The rest are on its own page. */
+const SHOWN = 12;
 
-const CategoryScreen = () => {
+/** One department in the list down the side. */
+function Department({ category, selected, onPress }: { category: StockedCategory; selected: boolean; onPress: () => void }) {
   const { colors } = useTheme();
-  const tabBarInset = useTabBarContentInsetFromContext();
-  const { horizontalPadding, gridCardWidth } = useResponsive();
-  const gridGap = productCardGapX();
-  const cardWidth = gridCardWidth(NUM_COLUMNS, gridGap);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [query, setQuery] = useState("");
-  const { categories: catalogCategories, isLoading, error, errorKind, refresh } =
-    useCatalogCategories();
-
-  const revalidateCategories = useFocusRevalidate(
-    useCallback(() => refresh({ background: true }), [refresh]),
+  return (
+    <Press
+      accessibilityRole="tab"
+      accessibilityState={{ selected }}
+      accessibilityLabel={category.title}
+      sink={0.96}
+      onPress={() => {
+        if (selected) return;
+        haptic.tap();
+        onPress();
+      }}
+      style={[styles.department, { backgroundColor: selected ? colors.background : "transparent" }]}
+    >
+      {selected ? <View style={[styles.mark, { backgroundColor: colors.accent }]} /> : null}
+      <Media source={category.imageUrl ?? category.productPhoto} name={initialsFrom(category.title)} width={44} style={styles.round} />
+      <Txt variant="caption" weight={selected ? "bold" : "medium"} color={selected ? "foreground" : "muted"} align="center" numberOfLines={2} maxFontSizeMultiplier={1.2}>
+        {category.title}
+      </Txt>
+    </Press>
   );
-  useFocusEffect(revalidateCategories);
+}
 
-  const handleRefresh = useCallback(async () => {
+/** What is in the chosen department: its types, then some of its products. */
+function Inside({ category, width, bleed }: { category: StockedCategory; width: number; /** The space to its left, which the row of types scrolls over. */ bleed: number }) {
+  const { colors } = useTheme();
+  const { products, isLoading, problem, refresh } = useCatalogProducts({ category: category.slug, limit: SHOWN });
+  const columns = Math.max(2, Math.floor(width / 190));
+  const tile = Math.floor((width - GAP * (columns - 1)) / columns);
+  const types = category.subcategories ?? [];
+  return (
+    <>
+      <Press onPress={() => openCategory(category)} accessibilityRole="link" hitSlop={2} accessibilityLabel={`${category.title}. See all`} style={styles.title}>
+        <Txt variant="heading" numberOfLines={2} style={styles.grow}>
+          {category.title}
+        </Txt>
+        <Txt variant="label" color="muted">
+          See all
+        </Txt>
+        <Icon name="chevron-right" size={15} color={colors.muted} />
+      </Press>
+      {types.length ? (
+        <ChipRow inset={bleed} style={[styles.kinds, { marginLeft: -bleed }]}>
+          {types.map((name) => (
+            <Chip
+              key={name}
+              label={name}
+              onPress={() => router.push({ pathname: "/(root)/screens/categories/[slug]", params: { slug: category.slug, title: category.title, subcategory: name } })}
+              style={styles.type}
+            />
+          ))}
+        </ChipRow>
+      ) : null}
+      {problem && !products.length ? (
+        <ErrorState compact error={problem} onRetry={() => void refresh()} />
+      ) : (
+        <View style={styles.grid}>
+          {isLoading
+            ? Array.from({ length: columns * 2 }, (_, index) => <CardSkeleton key={index} width={tile} />)
+            : products.map((product) => (
+                <ProductTile
+                  key={product.id}
+                  product={product}
+                  width={tile}
+                  hideSeller
+                  onPress={() => openProductDetail(product, { sourceScreen: "categories", storeId: product.storeId })}
+                />
+              ))}
+        </View>
+      )}
+      {products.length >= SHOWN ? <Button full variant="outline" label="See all" accessibilityLabel={`See all ${category.title}`} onPress={() => openCategory(category)} /> : null}
+    </>
+  );
+}
+
+export default function CategoriesScreen() {
+  const { colors } = useTheme();
+  const { width, horizontalPadding: pad } = useResponsive();
+  const bottom = useTabBarContentInsetFromContext();
+  const { aisles, empty, isLoading, problem, refresh } = useAisles();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [folded, setFolded] = useState(() => readDevice(FOLDED) === "1");
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const category = aisles.find(({ slug }) => slug === chosen) ?? aisles[0];
+  const room = folded ? width - pad * 2 : width - RAIL - 12 - pad;
+
+  const fold = () => {
+    haptic.tap();
+    writeDevice(FOLDED, folded ? "0" : "1");
+    setFolded(!folded);
+  };
+
+  const pull = async () => {
     setIsRefreshing(true);
-    try {
-      await refresh();
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, [refresh]);
-
-  /**
-   * Filtering happens here rather than on the product search screen.
-   *
-   * Tapping search on a screen of categories used to jump to product search,
-   * which threw away the context the shopper was already in: they were looking
-   * for a *category*, and landed somewhere that searches products. Matching
-   * covers subcategory names too, so "sneakers" finds Footwear even when no
-   * category is called that.
-   */
-  const visibleCategories = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) {
-      return catalogCategories;
-    }
-    return catalogCategories.filter((category) => {
-      const haystack = [
-        category.title,
-        category.subtitle,
-        ...(category.subcategories ?? []),
-      ];
-      return haystack.some((value) => value?.toLowerCase().includes(needle));
-    });
-  }, [catalogCategories, query]);
-
-  const handlePress = useCallback((category: (typeof catalogCategories)[number]) => {
-    router.push({
-      pathname: "/screens/categories/[slug]" as any,
-      params: buildCategoryRouteParams(category),
-    });
-  }, []);
+    await refresh();
+    setIsRefreshing(false);
+  };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.screen }} edges={["top"]}>
-      <FlatList
-        data={visibleCategories}
-        keyExtractor={(item) => item.id}
-        style={{ flex: 1 }}
-        numColumns={NUM_COLUMNS}
-        contentInsetAdjustmentBehavior="automatic"
-        columnWrapperStyle={{
-          justifyContent: "space-between",
-          columnGap: gridGap,
-          paddingHorizontal: horizontalPadding,
-        }}
-        renderItem={({ item }) => (
-          <View style={{ width: cardWidth, marginBottom: rV(12) }}>
-            <CategoryCollectionTile
-              title={item.title}
-              subtitle={item.subtitle}
-              image={item.image ?? null}
-              subcategoryCount={item.subcategories?.length}
-              onPress={() => handlePress(item)}
-            />
-          </View>
-        )}
-        ListHeaderComponent={
-          <View style={{ paddingHorizontal: horizontalPadding, paddingBottom: rV(14), gap: rV(14) }}>
-            <SearchField
-              embedded
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Search categories"
-            />
-            <View>
-              <Text style={{ fontFamily: Fonts.titleBold, fontSize: rMS(20), color: colors.text }}>
-                Shop by category
-              </Text>
-              <Text
-                style={{
-                  marginTop: rV(4),
-                  fontFamily: Fonts.text,
-                  fontSize: rMS(12.5),
-                  color: colors.textMuted,
-                }}
-              >
-                {query.trim()
-                  ? `${visibleCategories.length} match${
-                      visibleCategories.length === 1 ? "" : "es"
-                    } for "${query.trim()}"`
-                  : `${catalogCategories.length} categor${
-                      catalogCategories.length === 1 ? "y" : "ies"
-                    } to explore`}
-              </Text>
-            </View>
-          </View>
-        }
-        contentContainerStyle={{
-          paddingBottom: tabBarInset,
-        }}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          visibleCategories.length > 0 ? undefined : query.trim() ? (
-            <View style={{ paddingHorizontal: horizontalPadding, gap: rV(10) }}>
-              <AccountEmptyState
-                icon="search-outline"
-                title="No matching category"
-                message={`Nothing here matches "${query.trim()}".`}
-              />
-              {/* The search box filters categories, so product search stays
-                  reachable as an explicit next step rather than hijacking it. */}
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={() =>
-                  router.push({
-                    pathname: "/screens/search" as any,
-                    params: { query: query.trim() },
-                  })
-                }
-              >
-                <Text
-                  style={{
-                    textAlign: "center",
-                    fontFamily: Fonts.titleBold,
-                    fontSize: rMS(13.5),
-                    color: AppColors.primary,
-                  }}
-                >
-                  Search products for “{query.trim()}”
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ) : isLoading ? (
-            <View style={{ paddingHorizontal: horizontalPadding }}>
-              <CategoryListSkeleton />
-            </View>
-          ) : error ? (
-            <View style={{ paddingHorizontal: horizontalPadding }}>
-              <NetworkErrorState kind={errorKind} onRetry={() => void refresh()} />
-            </View>
-          ) : (
-            <View style={{ paddingHorizontal: horizontalPadding }}>
-              <AccountEmptyState
-                icon="grid-outline"
-                title="No categories yet"
-                message="Categories you enable in admin will show up here automatically."
-              />
-            </View>
-          )
-        }
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={() => void handleRefresh()}
-            tintColor={AppColors.primary}
-          />
-        }
-      />
+    <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: colors.background }]}>
+      <View style={[styles.search, { paddingLeft: pad - 10, paddingRight: pad }]}>
+        <IconButton
+          icon="panel-left"
+          label={folded ? "Show the category list" : "Hide the category list"}
+          onPress={fold}
+        />
+        <View style={styles.grow}>
+          <SearchField embedded placeholder="Search products" onPress={() => router.push("/(root)/screens/search")} />
+        </View>
+      </View>
+      {folded && aisles.length ? (
+        <ChipRow inset={pad} style={styles.across}>
+          {aisles.map((item) => (
+            <Chip key={item.id} label={item.title} selected={item.id === category?.id} onPress={() => setChosen(item.slug)} />
+          ))}
+        </ChipRow>
+      ) : null}
+      {isLoading ? (
+        <View accessibilityLabel="Loading categories" style={[styles.waiting, { paddingHorizontal: pad }]}>
+          <Skeleton height={28} width="60%" />
+          <Skeleton height={320} />
+        </View>
+      ) : problem && !aisles.length ? (
+        <ErrorState error={problem} onRetry={() => void refresh()} />
+      ) : !category ? (
+        <EmptyState icon="layout-grid" title="No categories yet" message="They will appear here as shops list their products." />
+      ) : (
+        <View style={styles.body}>
+          {folded ? null : (
+            <ScrollView
+              accessibilityRole="tablist"
+              showsVerticalScrollIndicator={false}
+              style={[styles.rail, { backgroundColor: colors.surfaceMuted }]}
+              contentContainerStyle={{ paddingBottom: bottom }}
+            >
+              {aisles.map((item) => (
+                <Department key={item.id} category={item} selected={item.id === category.id} onPress={() => setChosen(item.slug)} />
+              ))}
+            </ScrollView>
+          )}
+          <ScrollView
+            // Another department starts at its top.
+            key={category.slug}
+            showsVerticalScrollIndicator={false}
+            style={styles.grow}
+            contentContainerStyle={[styles.inside, { paddingLeft: folded ? pad : 12, paddingRight: pad, paddingBottom: bottom + 16 }]}
+            refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void pull()} tintColor={colors.muted} />}
+          >
+            <Inside category={category} width={room} bleed={folded ? pad : 12} />
+            {empty.length && category === aisles[aisles.length - 1] ? (
+              <View style={styles.soon}>
+                <Txt variant="label" accessibilityRole="header">
+                  Waiting for their first seller
+                </Txt>
+                <View style={styles.types}>
+                  {empty.map((item) => (
+                    <Chip key={item.id} label={item.title} onPress={() => openCategory(item)} style={styles.type} />
+                  ))}
+                </View>
+              </View>
+            ) : null}
+          </ScrollView>
+        </View>
+      )}
     </SafeAreaView>
   );
-};
+}
 
-export default CategoryScreen;
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  grow: { flex: 1 },
+  across: { marginBottom: 8 },
+  search: { flexDirection: "row", alignItems: "center", gap: 4, paddingTop: 6, paddingBottom: 10 },
+  waiting: { gap: 14 },
+  body: { flex: 1, flexDirection: "row" },
+  rail: { width: RAIL, flexGrow: 0, flexShrink: 0 },
+  department: { alignItems: "center", justifyContent: "center", gap: 5, minHeight: 86, paddingHorizontal: 6, paddingVertical: 10 },
+  mark: { position: "absolute", left: 0, top: 24, bottom: 24, width: 3, borderTopRightRadius: 3, borderBottomRightRadius: 3 },
+  round: { width: 44, height: 44, borderRadius: 22 },
+  inside: { gap: 12, paddingTop: 4 },
+  title: { flexDirection: "row", alignItems: "center", gap: 2, minHeight: 40 },
+  types: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  // Out to the edges of this side of the page.
+  kinds: { marginRight: -20 },
+  type: { minHeight: 32, paddingHorizontal: 11 },
+  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: GAP, rowGap: 16 },
+  soon: { gap: 10, marginTop: 16 },
+});

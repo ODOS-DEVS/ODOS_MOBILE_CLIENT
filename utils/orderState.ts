@@ -1,4 +1,13 @@
-import type { Order } from "@/hooks/useOrders";
+import type { Order } from "@/types/order";
+import {
+  isCollect,
+  orderView,
+  packageIsBack,
+  packageIsGoingBack,
+  STATUS_LABEL,
+  type FulfilmentStatus,
+  type PackageView,
+} from "@/utils/orderView";
 
 /**
  * What an order's four state fields mean, said in words a shopper can act on.
@@ -9,7 +18,7 @@ import type { Order } from "@/hooks/useOrders";
  * that outruns what has actually happened. An order cancelled with its money
  * still in transit says exactly that.
  *
- * Mirrors `libs/order-state.ts` in web_odos; keep the two in step.
+ * The same rules as the website's `libs/order-state.ts`; keep the two in step.
  */
 
 export type OrderTone = "pending" | "active" | "good" | "warning" | "dead";
@@ -86,7 +95,10 @@ export function orderStateCopy(order: Order): OrderStateCopy {
   }
 
   if (status === "cancelled") {
-    if (refund === "successful") {
+    // Less than the total when a delivery fee is kept, which the API calls partial. Every refund paid is still done.
+    const refunds = order.refunds ?? [];
+    const allPaid = refund === "partially_refunded" && refunds.length > 0 && refunds.every((r) => norm(r.status) === "successful");
+    if (refund === "successful" || allPaid) {
       return {
         label: "Cancelled and refunded",
         detail: "This order was cancelled and your refund has been paid out.",
@@ -95,7 +107,7 @@ export function orderStateCopy(order: Order): OrderStateCopy {
     }
     if (refund === "failed") {
       return {
-        label: "Cancelled · refund needs attention",
+        label: "Cancelled, refund needs attention",
         detail:
           "This order was cancelled but your refund didn't go through. We're looking into it and will be in touch.",
         tone: "warning",
@@ -103,7 +115,7 @@ export function orderStateCopy(order: Order): OrderStateCopy {
     }
     if (refund !== "not_applicable") {
       return {
-        label: "Cancelled · refund on the way",
+        label: "Cancelled, refund on the way",
         detail:
           "This order was cancelled. Your refund has been started and we'll confirm here once the money has been sent.",
         tone: "warning",
@@ -120,7 +132,7 @@ export function orderStateCopy(order: Order): OrderStateCopy {
     return {
       label: "Expired",
       detail:
-        "This order expired because payment wasn't completed in time. Nothing was charged — you can order again any time.",
+        "This order expired because payment wasn't completed in time. Nothing was charged. You can order again any time.",
       tone: "dead",
     };
   }
@@ -136,67 +148,81 @@ export function orderStateCopy(order: Order): OrderStateCopy {
   if (status === "pending_payment") {
     if (norm(order.payment_status) === "pending") {
       return {
-        label: "Checking your payment",
+        label: "Waiting for your payment",
         detail:
-          "We're confirming your payment with the provider. Please don't pay again — we'll update this order as soon as we hear back.",
+          "If you've already paid, there's no need to pay again. This order updates as soon as your payment is confirmed.",
         tone: "pending",
       };
     }
     return {
       label: "Awaiting payment",
       detail:
-        "We have your order details, but payment hasn't been completed — so this order isn't confirmed yet.",
+        "We have your order details, but payment hasn't been completed, so this order isn't confirmed yet.",
       tone: "pending",
     };
   }
 
   if (status === "delivered" || status === "completed") {
-    return { label: "Delivered", detail: "This order has been delivered.", tone: "good" };
+    return isCollect(order)
+      ? { label: "Collected", detail: "You've collected this order.", tone: "good" }
+      : { label: "Delivered", detail: "This order has been delivered.", tone: "good" };
   }
 
-  // Alive and paid for: the vendor stage is the most useful thing to say.
-  const stage = norm(order.vendor_status) || "pending";
-  const STAGE: Record<string, { label: string; detail: string; tone: OrderTone }> = {
-    pending: {
-      label: "Confirmed",
-      detail: "Your payment is confirmed. The seller has the order and hasn't accepted it yet.",
-      tone: "active",
-    },
-    confirmed: {
-      label: "Accepted",
-      detail: "The seller has accepted your order and will start preparing it.",
-      tone: "active",
-    },
-    processing: {
-      label: "Being prepared",
-      detail: "The seller is packing your order now.",
-      tone: "active",
-    },
-    ready: {
-      label: "Ready to go",
-      detail: "Your order is packed and waiting to be picked up for delivery.",
-      tone: "active",
-    },
-    out_for_delivery: {
-      label: "On its way",
-      detail: "Your order has left the seller and is on its way to you.",
-      tone: "active",
-    },
+  const { status: stage, packages } = orderView(order);
+  if (goingBack(packages)) {
+    return {
+      label: "Going back to the shop",
+      detail: "The rider couldn't hand your order over, so it's on its way back to the shop.",
+      tone: "warning",
+    };
+  }
+
+  // Alive and paid for: where the packages have got to is the most useful thing to say.
+  return {
+    label: STATUS_LABEL[stage],
+    detail: LIVE_DETAIL[stage],
+    tone: stage === "delayed" || stage === "rescheduled" ? "warning" : "active",
   };
-  return (
-    STAGE[stage] ?? {
-      label: "In progress",
-      detail: "Your payment is confirmed and the seller is working on your order.",
-      tone: "active",
-    }
-  );
+}
+
+/** What each stage means for the shopper, in their terms. */
+const LIVE_DETAIL: Record<FulfilmentStatus, string> = {
+  pending: "Your payment is confirmed. The seller has the order and hasn't accepted it yet.",
+  confirmed: "The seller has accepted your order and will start preparing it.",
+  preparing: "The seller is packing your order now.",
+  ready_to_collect: "Your order is packed and waiting for you at the shop.",
+  out_for_delivery: "Your order has left the seller and is on its way to you.",
+  rescheduled: "This delivery is waiting to go out again. The shop will be in touch about a new time.",
+  delivered: "This order has been delivered.",
+  delayed: "Something has held this order up. We're on it. The package below says what happened.",
+  cancelled: "This order was cancelled.",
+};
+
+const livePackages = (packages: PackageView[]) => packages.filter((pkg) => pkg.status !== "cancelled");
+
+/** Every package still in the order came back undelivered, so the goods are on the shelf again. */
+export function isBackAtShop(order: Order): boolean {
+  const live = livePackages(orderView(order).packages);
+  return live.length > 0 && live.every(packageIsBack);
+}
+
+/** Everything still out is on its way back to its shop. */
+function goingBack(packages: PackageView[]): boolean {
+  const out = livePackages(packages).filter((p) => p.dispatchedAt && !p.deliveredAt && p.status === "out_for_delivery");
+  return out.length > 0 && out.every(packageIsGoingBack);
+}
+
+/** One of several shops has sent its part, so the order can't be cancelled as a whole. */
+function partIsSent(packages: PackageView[]): boolean {
+  const live = livePackages(packages);
+  return live.length > 1 && live.some((p) => (p.dispatchedAt || p.deliveredAt) && !packageIsBack(p));
 }
 
 export type Cancellability = {
   can: boolean;
   /** Why not — or, when `can`, what will actually happen. Null when nothing needs saying. */
   reason: string | null;
-  /** True when the request goes to the seller or waits on the payment provider. */
+  /** True when the seller has to agree first. */
   requiresReview: boolean;
 };
 
@@ -206,7 +232,7 @@ export type Cancellability = {
  *
  * Mirrors `can_request_cancellation` in `app/services/order_state_service.py`
  * clause for clause, reading the same order-level `vendor_status` the server
- * reads — so the button never appears on an order the API will refuse, and
+ * reads, so the button never appears on an order the API will refuse and
  * never promises an outright cancellation when the seller has to agree.
  */
 export function cancellability(order: Order): Cancellability {
@@ -228,30 +254,52 @@ export function cancellability(order: Order): Cancellability {
     return { can: false, reason: null, requiresReview: false };
   }
 
+  const { packages, status: progress } = orderView(order);
+  const delivered = ["delivered", "completed"].includes(status);
+  if (!delivered && partIsSent(packages)) {
+    return {
+      can: false,
+      reason:
+        "Part of this order has already been sent, so it can't be cancelled as a whole. Ask the shop that hasn't sent its part to cancel it, or contact support.",
+      requiresReview: false,
+    };
+  }
+
   if (AFTER_DISPATCH.includes(stage) || ["delivered", "completed"].includes(status)) {
-    if (["delivered", "completed"].includes(status)) {
+    if (delivered) {
       return {
         can: false,
-        reason: "This order has been delivered. Start a return instead and we'll refund you once it's back.",
+        reason: (order.items ?? []).some((item) => item.is_returnable !== false)
+          ? "To send something back, use \"Return or refund\" next to the item."
+          : "The seller doesn't accept returns for these items. Contact support if something is wrong.",
+        requiresReview: false,
+      };
+    }
+    if (isBackAtShop(order)) {
+      return {
+        can: true,
+        reason:
+          "Your package is back at the shop. If you cancel, you're refunded. The delivery fee is kept when the rider came and couldn't hand it over to you.",
         requiresReview: false,
       };
     }
     return {
       can: false,
-      reason:
-        "This order is already on its way. Contact support to try to intercept it, or refuse the delivery and we'll refund you.",
+      reason: goingBack(packages)
+        ? "This order is on its way back to the shop. Once it's there you can cancel it for a refund."
+        : progress === "rescheduled"
+          ? "This order is being sent out again, so it can't be cancelled here. Contact support if you'd rather have a refund."
+          : "This order is already on its way. Contact support to try to intercept it, or refuse the delivery and we'll refund you.",
       requiresReview: false,
     };
   }
 
-  // Payment in flight: the provider has been asked and hasn't answered, so the
-  // server records the request and settles it once the outcome is known.
+  // The API cancels at once here, and refunds in full if the payment still lands afterwards.
   if (status === "pending_payment" && norm(order.payment_status) === "pending") {
     return {
       can: true,
-      reason:
-        "Your payment is still being confirmed. We'll finish the cancellation as soon as we know the outcome.",
-      requiresReview: true,
+      reason: "Your payment is still being confirmed. If it goes through after you cancel, we'll refund it in full.",
+      requiresReview: false,
     };
   }
 
@@ -274,7 +322,7 @@ export function cancellability(order: Order): Cancellability {
  * The payment in plain words.
  *
  * `payment_status` has historically held values that answer the wrong question
- * — "cancelled" says nothing about whether money moved — so nothing raw from
+ * ("cancelled" says nothing about whether money moved), so nothing raw from
  * that column is ever shown to a shopper.
  */
 export function paymentStateLabel(order: Order): string {
@@ -316,8 +364,7 @@ export function isOrderLive(order: Order): boolean {
 }
 
 export function isOrderDelivered(order: Order): boolean {
-  const status = norm(order.status);
-  return ["delivered", "completed"].includes(status);
+  return ["delivered", "completed"].includes(norm(order.status));
 }
 
 /**

@@ -1,236 +1,131 @@
-import AuthErrorBanner from "@/components/auth/AuthErrorBanner";
-import AuthFormCard from "@/components/auth/AuthFormCard";
+import { AskLink } from "@/components/auth/AuthLinks";
 import AuthScreenLayout from "@/components/auth/AuthScreenLayout";
-import PrimaryButton from "@/components/buttons/PrimaryButton";
-import TextInputField from "@/components/TextInputField";
+import NewPasswordField from "@/components/auth/NewPasswordField";
+import { Button } from "@/components/ui/Button";
+import { Notice } from "@/components/ui/Notice";
+import { haptic } from "@/components/ui/haptics";
+import { passwordRejectionReason } from "@/constants/password";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
-import { useTheme } from "@/context/ThemeContext";
 import { useBlockBackNavigation } from "@/hooks/useBlockBackNavigation";
-import Fonts from "@/constants/Fonts";
-import { rMS, rV } from "@/styles/responsive";
-import {
-  openForgotPassword,
-  resetAuthStackToSignIn,
-} from "@/utils/authNavigation";
-import {
-  clearPasswordResetSession,
-  getPasswordResetToken,
-  loadPasswordResetToken,
-} from "@/utils/passwordResetSession";
-import { router, useLocalSearchParams } from "expo-router";
+import { openForgotPassword, resetAuthStackToSignIn } from "@/utils/authNavigation";
+import { clearPasswordResetSession, getPasswordResetToken, loadPasswordResetToken } from "@/utils/passwordResetSession";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View, type TextInputInstance } from "react-native";
+import { StyleSheet, type TextInputInstance } from "react-native";
 
 export default function CreatePasswordScreen() {
-  const { colors } = useTheme();
-  const params = useLocalSearchParams<{
-    email?: string | string[];
-  }>();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ email?: string | string[] }>();
+  const email = Array.isArray(params.email) ? params.email[0] : params.email;
   const { resetPassword, isResettingPassword } = useAuth();
-  const { showToast } = useToast();
-  const routeEmail = Array.isArray(params.email) ? params.email[0] : params.email;
-  const [resetToken, setResetToken] = useState<string | null>(
-    () => getPasswordResetToken(routeEmail),
-  );
-  const [isResolvingSession, setIsResolvingSession] = useState(!resetToken);
-  const [sessionMissing, setSessionMissing] = useState(false);
-  useBlockBackNavigation(true);
+  const { showSuccessToast } = useToast();
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const stored = await loadPasswordResetToken(routeEmail);
-      if (cancelled) return;
-      const next = stored ?? null;
-      setResetToken(next);
-      setSessionMissing(!routeEmail || !next);
-      setIsResolvingSession(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [routeEmail]);
-
+  const [token, setToken] = useState<string | null>(() => getPasswordResetToken(email));
+  const [state, setState] = useState<"looking" | "ready" | "expired">(token && email ? "ready" : "looking");
+  const [changed, setChanged] = useState(false);
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordError, setPasswordError] = useState("");
-  const [confirmPasswordError, setConfirmPasswordError] = useState("");
   const [generalError, setGeneralError] = useState("");
+  const passwordRef = useRef<TextInputInstance>(null);
 
-  const restartReset = () => {
+  // Going back to the login screen underneath counts as a step back, so the
+  // block has to be lifted first.
+  useBlockBackNavigation(!changed);
+  useEffect(() => {
+    if (changed) resetAuthStackToSignIn(router);
+  }, [changed, router]);
+
+  // Closing the app halfway leaves the reset saved on the phone for a few minutes.
+  useEffect(() => {
+    let gone = false;
+    void loadPasswordResetToken(email).then((saved) => {
+      if (gone) return;
+      setToken(saved ?? null);
+      setState(email && saved ? "ready" : "expired");
+    });
+    return () => {
+      gone = true;
+    };
+  }, [email]);
+
+  const startAgain = () => {
     clearPasswordResetSession();
-    openForgotPassword(router, routeEmail, { replace: true });
+    openForgotPassword(router, email, { replace: true });
   };
 
-  const confirmPasswordRef = useRef<TextInputInstance>(null);
-
-  const handleSubmit = async () => {
-    setPasswordError("");
-    setConfirmPasswordError("");
+  const save = async () => {
+    if (isResettingPassword) return;
+    const badPassword = passwordRejectionReason(password) ?? "";
+    setPasswordError(badPassword);
     setGeneralError("");
-
-    if (!routeEmail || !resetToken) {
-      setSessionMissing(true);
+    if (badPassword) {
+      haptic.error();
+      passwordRef.current?.focus();
+      return;
+    }
+    if (!email || !token) {
+      setState("expired");
       return;
     }
 
-    if (!password) {
-      setPasswordError("Enter your new password.");
-      return;
-    }
-
-    if (password.length < 12) {
-      setPasswordError("Password must be at least 12 characters.");
-      return;
-    }
-
-    if (!confirmPassword) {
-      setConfirmPasswordError("Confirm your new password.");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setConfirmPasswordError("Passwords do not match.");
-      return;
-    }
-
-    const result = await resetPassword(routeEmail, resetToken, password);
+    const result = await resetPassword(email, token, password);
     if (!result.success) {
-      setPasswordError(result.fieldErrors?.password || "");
-      setGeneralError(
-        result.fieldErrors?.general ||
-          result.fieldErrors?.password ||
-          "We couldn't update your password right now.",
-      );
+      const about = result.fieldErrors?.password || "";
+      setPasswordError(about);
+      setGeneralError(about ? "" : result.fieldErrors?.general || "We couldn’t change your password. Try again shortly.");
       return;
     }
-
     clearPasswordResetSession();
-    showToast(result.message || "Password updated successfully.");
-    resetAuthStackToSignIn(router);
+    showSuccessToast("Password changed. Log in with the new one.");
+    setChanged(true);
   };
 
-  if (isResolvingSession) {
+  if (state === "expired") {
     return (
       <AuthScreenLayout
-        mode="plain"
-        plain={{
-          title: "Create new password",
-          subtitle: "Checking your reset session…",
-          onBack: restartReset,
-        }}
-      >
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
-      </AuthScreenLayout>
-    );
-  }
-
-  if (sessionMissing) {
-    return (
-      <AuthScreenLayout
-        mode="plain"
-        plain={{
-          title: "Reset session expired",
-          subtitle:
-            "This password reset link is no longer valid. Request a new code to continue.",
-          onBack: restartReset,
-        }}
-      >
-        <AuthFormCard>
-          <PrimaryButton title="Start password reset again" onPress={restartReset} />
-        </AuthFormCard>
-      </AuthScreenLayout>
+        title="This reset has run out"
+        subtitle="Codes only last a few minutes. Send yourself a new one to carry on."
+        onBack={startAgain}
+        action={<Button variant="accent" size="lg" full label="Send a new code" onPress={startAgain} />}
+      />
     );
   }
 
   return (
     <AuthScreenLayout
-      mode="plain"
-      plain={{
-        title: "Create new password",
-        subtitle:
-          "Choose a strong password you haven't used on ODOS before. Finish here so your reset stays valid.",
-        onBack: restartReset,
-      }}
+      title="Set a new password"
+      subtitle="Code accepted. Choose one that’s different from your old password."
+      onBack={startAgain}
+      action={
+        <>
+          <Notice tone="danger" message={generalError} style={styles.notice} />
+          <Button
+            variant="accent"
+            size="lg"
+            full
+            label="Change password"
+            onPress={() => void save()}
+            loading={isResettingPassword || state === "looking"}
+          />
+        </>
+      }
+      footer={generalError ? <AskLink label="Start the reset again" onPress={startAgain} /> : null}
     >
-      <AuthFormCard>
-        <TextInputField
-          label="New password"
-          icon="lock-closed-outline"
-          placeholder="At least 12 characters"
-          secureTextEntry
-          value={password}
-          onChangeText={(text) => {
-            setPassword(text);
-            if (passwordError) setPasswordError("");
-            if (generalError) setGeneralError("");
-          }}
-          errorMessage={passwordError}
-          autoCapitalize="none"
-          autoCorrect={false}
-          textContentType="newPassword"
-          autoComplete="new-password"
-          returnKeyType="next"
-          blurOnSubmit={false}
-          onSubmitEditing={() => confirmPasswordRef.current?.focus()}
-        />
-        <TextInputField
-          ref={confirmPasswordRef}
-          label="Confirm password"
-          icon="shield-checkmark-outline"
-          placeholder="Re-enter your password"
-          secureTextEntry
-          value={confirmPassword}
-          onChangeText={(text) => {
-            setConfirmPassword(text);
-            if (confirmPasswordError) setConfirmPasswordError("");
-            if (generalError) setGeneralError("");
-          }}
-          errorMessage={confirmPasswordError}
-          autoCapitalize="none"
-          autoCorrect={false}
-          textContentType="newPassword"
-          autoComplete="new-password"
-          returnKeyType="go"
-          onSubmitEditing={() => void handleSubmit()}
-        />
-
-        <AuthErrorBanner message={generalError} />
-
-        <PrimaryButton
-          title="Save new password"
-          onPress={handleSubmit}
-          isLoading={isResettingPassword}
-          disabled={isResettingPassword || !password || !confirmPassword}
-          className="mt-2"
-        />
-      </AuthFormCard>
-
-      <TouchableOpacity onPress={restartReset} style={styles.restart}>
-        <Text style={[styles.link, { color: colors.primary }]}>
-          Start password reset again
-        </Text>
-      </TouchableOpacity>
+      <NewPasswordField
+        ref={passwordRef}
+        label="New password"
+        value={password}
+        onChangeText={(text) => {
+          setPassword(text);
+          setPasswordError(passwordError ? passwordRejectionReason(text) ?? "" : "");
+          setGeneralError("");
+        }}
+        errorMessage={passwordError}
+        onSubmitEditing={() => void save()}
+      />
     </AuthScreenLayout>
   );
 }
 
-const styles = StyleSheet.create({
-  loadingWrap: {
-    minHeight: rV(120),
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  restart: {
-    alignItems: "center",
-    marginTop: rV(22),
-    paddingVertical: rV(8),
-  },
-  link: {
-    fontFamily: Fonts.titleBold,
-    fontSize: rMS(14),
-  },
-});
+const styles = StyleSheet.create({ notice: { marginBottom: 10 } });

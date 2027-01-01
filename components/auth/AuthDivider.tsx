@@ -1,39 +1,19 @@
-import Fonts from "@/constants/Fonts";
-import { useTheme } from "@/context/ThemeContext";
-import { rMS, rS, rV } from "@/styles/responsive";
+import { Rule } from "@/components/ui/Card";
+import { Txt } from "@/components/ui/Txt";
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
-type AuthDividerProps = {
-  label?: string;
-};
-
-export default function AuthDivider({ label = "or continue with" }: AuthDividerProps) {
-  const { colors } = useTheme();
-
+export default function AuthDivider({ label = "or" }: { label?: string }) {
   return (
     <View style={styles.wrap}>
-      <View style={[styles.line, { backgroundColor: colors.border }]} />
-      <Text style={[styles.label, { color: colors.textMuted }]}>{label}</Text>
-      <View style={[styles.line, { backgroundColor: colors.border }]} />
+      <View style={styles.line}><Rule /></View>
+      <Txt variant="small" color="muted">{label}</Txt>
+      <View style={styles.line}><Rule /></View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginVertical: rV(20),
-    gap: rS(12),
-  },
-  line: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-  },
-  label: {
-    fontFamily: Fonts.text,
-    fontSize: rMS(12.5),
-    textTransform: "lowercase",
-  },
+  wrap: { flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 14 },
+  line: { flex: 1 },
 });

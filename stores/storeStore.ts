@@ -1,39 +1,24 @@
 import { create } from "zustand";
 
-import {
-  acknowledgeVendorOrderApi,
-  bulkUpdateVendorProducts,
-  createVendorProduct,
-  deleteVendorProduct,
-  fetchVendorOrder,
-  fetchVendorOrders,
-  fetchVendorProductPerformance,
-  fetchVendorProducts,
-  fetchVendorStore,
-  notifyVendorOrderDepartureApi,
-  patchVendorProductStock,
-  updateVendorProduct,
-  updateVendorProductStatus,
-  updateVendorOrderStatus,
-  updateVendorStore,
-  uploadVendorOrderDispatchPhoto,
-} from "@/services/storeService";
-import type { VendorProductPerformance } from "@/services/storeService";
+import { ApiError } from "@/services/apiClient";
+import { bulkUpdateVendorProducts, createVendorProduct, deleteVendorProduct, fetchVendorProducts, findVendorProduct, patchVendorProductPrice, patchVendorProductStock, updateVendorProduct, updateVendorProductStatus } from "@/services/sellerProductsService";
+import { VENDOR_MAX_PAGE } from "@/services/sellerRequest";
+import { fetchVendorProductPerformance } from "@/services/sellerStockService";
+import { fetchVendorStore, updateVendorStore } from "@/services/storeService";
+import type { VendorProductPerformance } from "@/services/sellerStockService";
 import type {
   ManagedStoreProfile,
   ManagedStoreUpdateInput,
-  VendorOrder,
-  VendorOrderStatus,
   VendorProduct,
+  VendorProductChanges,
   VendorProductInput,
 } from "@/types/store";
 import type { VendorSessionContext } from "@/types/vendor";
-import { acknowledgeVendorOrder } from "@/utils/vendorOrderReminders";
+import { clearSellerAnswers } from "@/utils/sellerAnswers";
 
 type StoreStoreState = {
   storeProfile: ManagedStoreProfile | null;
   products: VendorProduct[];
-  orders: VendorOrder[];
   /** Units and revenue per SKU over `performanceWindowDays`, keyed by product id. */
   productPerformance: Record<string, VendorProductPerformance>;
   performanceWindowDays: number;
@@ -42,36 +27,36 @@ type StoreStoreState = {
   isSavingStore: boolean;
   isLoadingProducts: boolean;
   isSavingProduct: boolean;
-  isLoadingOrders: boolean;
-  isUpdatingOrder: boolean;
-  updatingOrderId: string | null;
   updatingProductId: string | null;
-  /** Server paging: one page in flight, and whether another page exists. */
-  productsHasMore: boolean;
-  ordersHasMore: boolean;
-  isLoadingMoreProducts: boolean;
-  isLoadingMoreOrders: boolean;
-  productsQuery: string;
-  ordersQuery: string;
+  /** Every product is in `products`. Until then, counts and filters cover part of the shop. */
+  productsComplete: boolean;
+  /** Why the last read of the products stopped, kept apart from other failures. */
+  productsError: unknown;
   error: string | null;
   fetchStoreProfile: (session: VendorSessionContext) => Promise<void>;
+  setStoreProfile: (profile: ManagedStoreProfile) => void;
   updateStoreProfile: (
     session: VendorSessionContext,
     input: ManagedStoreUpdateInput,
   ) => Promise<ManagedStoreProfile>;
-  fetchProducts: (
-    session: VendorSessionContext,
-    options?: { q?: string; append?: boolean },
-  ) => Promise<void>;
-  loadMoreProducts: (session: VendorSessionContext) => Promise<void>;
+  /** Reads the whole catalogue, showing each page as it lands. */
+  fetchProducts: (session: VendorSessionContext) => Promise<void>;
+  /** One product, looked up on the server when it isn't in the list yet. */
+  fetchProduct: (session: VendorSessionContext, productId: string) => Promise<VendorProduct | null>;
   createProduct: (
     session: VendorSessionContext,
     input: VendorProductInput,
+    idempotencyKey?: string,
+  ) => Promise<VendorProduct>;
+  patchProductPrice: (
+    session: VendorSessionContext,
+    productId: string,
+    input: { price: number; oldPrice?: number },
   ) => Promise<VendorProduct>;
   updateProduct: (
     session: VendorSessionContext,
     productId: string,
-    input: VendorProductInput,
+    changes: VendorProductChanges,
   ) => Promise<VendorProduct>;
   deleteProduct: (session: VendorSessionContext, productId: string) => Promise<void>;
   setProductStatus: (
@@ -83,6 +68,7 @@ type StoreStoreState = {
     session: VendorSessionContext,
     productId: string,
     stock: number,
+    stockWas: number,
   ) => Promise<VendorProduct>;
   bulkUpdateProducts: (
     session: VendorSessionContext,
@@ -96,33 +82,13 @@ type StoreStoreState = {
     session: VendorSessionContext,
     options?: { days?: number },
   ) => Promise<void>;
-  fetchOrders: (
-    session: VendorSessionContext,
-    options?: { q?: string; append?: boolean },
-  ) => Promise<void>;
-  loadMoreOrders: (session: VendorSessionContext) => Promise<void>;
-  fetchOrder: (session: VendorSessionContext, orderId: string) => Promise<VendorOrder>;
-  updateOrderStatus: (
-    session: VendorSessionContext,
-    orderId: string,
-    status: VendorOrderStatus,
-  ) => Promise<VendorOrder>;
-  acknowledgeOrder: (session: VendorSessionContext, orderId: string) => Promise<VendorOrder>;
-  uploadOrderDispatchPhoto: (
-    session: VendorSessionContext,
-    orderId: string,
-    photoUri: string,
-  ) => Promise<VendorOrder>;
-  notifyOrderDeparture: (session: VendorSessionContext, orderId: string) => Promise<VendorOrder>;
   upsertRealtimeProduct: (product: VendorProduct) => void;
-  upsertRealtimeOrder: (order: VendorOrder) => void;
   clearStoreState: () => void;
 };
 
 const initialState = {
   storeProfile: null,
   products: [],
-  orders: [],
   productPerformance: {},
   performanceWindowDays: 30,
   isLoadingPerformance: false,
@@ -130,21 +96,40 @@ const initialState = {
   isSavingStore: false,
   isLoadingProducts: false,
   isSavingProduct: false,
-  isLoadingOrders: false,
-  isUpdatingOrder: false,
-  updatingOrderId: null,
   updatingProductId: null,
-  productsHasMore: true,
-  ordersHasMore: true,
-  isLoadingMoreProducts: false,
-  isLoadingMoreOrders: false,
-  productsQuery: "",
-  ordersQuery: "",
+  productsComplete: false,
+  productsError: null,
   error: null,
 };
 
-/** One screen of rows. The API caps `limit` at 100. */
-export const VENDOR_PAGE_SIZE = 20;
+/** The most products the seller lists read, as on the website. */
+const CATALOGUE_BUDGET = 2000;
+
+let catalogueRead: Promise<void> | null = null;
+let catalogueReader: string | null = null;
+
+/**
+ * Lays a fresh read over what is on screen. A product changed here while the read
+ * was under way keeps the newer copy, and products not read yet stay until the end.
+ */
+function mergeCatalogue(shown: VendorProduct[], read: VendorProduct[], complete: boolean) {
+  const kept = new Map(shown.map((product) => [product.id, product]));
+  const merged = read.map((product) => {
+    const mine = kept.get(product.id);
+    kept.delete(product.id);
+    return mine && mine.updatedAt > product.updatedAt ? mine : product;
+  });
+  return complete ? merged : [...merged, ...kept.values()];
+}
+
+/** After a refusal that says this phone is behind: another phone deleted the product, or a sale changed its stock. */
+async function catchUp(session: VendorSessionContext, productId: string, error: unknown) {
+  const status = error instanceof ApiError ? error.status : 0;
+  if (status !== 404 && status !== 409) return;
+  const fresh = status === 409 ? await findVendorProduct(session, productId).catch(() => undefined) : null;
+  if (fresh) useStoreStore.getState().upsertRealtimeProduct(fresh);
+  else if (fresh === null) useStoreStore.setState((state) => ({ products: state.products.filter((product) => product.id !== productId) }));
+}
 
 export const useStoreStore = create<StoreStoreState>((set, get) => ({
   ...initialState,
@@ -170,6 +155,8 @@ export const useStoreStore = create<StoreStoreState>((set, get) => ({
     }
   },
 
+  setStoreProfile: (storeProfile) => set({ storeProfile }),
+
   updateStoreProfile: async (session, input) => {
     set({ isSavingStore: true, error: null });
     try {
@@ -189,57 +176,42 @@ export const useStoreStore = create<StoreStoreState>((set, get) => ({
     }
   },
 
-  fetchProducts: async (session, options = {}) => {
-    const { q, append = false } = options;
-    const state = get();
-    const query = q ?? state.productsQuery;
-
-    if (append) {
-      // Guard against onEndReached firing repeatedly while a page is in flight.
-      if (state.isLoadingMoreProducts || !state.productsHasMore) {
-        return;
+  fetchProducts: async (session) => {
+    if (catalogueRead) return catalogueRead;
+    catalogueRead = (async () => {
+      const reader = session.userId;
+      set({ isLoadingProducts: true, productsError: null });
+      const read: VendorProduct[] = [];
+      try {
+        for (let offset = 0; offset < CATALOGUE_BUDGET; offset += VENDOR_MAX_PAGE) {
+          const page = await fetchVendorProducts(session, { limit: VENDOR_MAX_PAGE, offset });
+          if (catalogueReader !== reader) return;
+          read.push(...page);
+          const last = page.length < VENDOR_MAX_PAGE;
+          set((state) => ({
+            products: mergeCatalogue(state.products, read, last),
+            productsComplete: last || state.productsComplete,
+          }));
+          if (last) break;
+        }
+      } catch (error) {
+        if (catalogueReader === reader) set({ productsError: error });
+      } finally {
+        if (catalogueReader === reader) set({ isLoadingProducts: false });
       }
-      set({ isLoadingMoreProducts: true, error: null });
-    } else if (state.products.length === 0 || query !== state.productsQuery) {
-      set({ isLoadingProducts: true, error: null, productsQuery: query });
-    } else {
-      set({ error: null, productsQuery: query });
-    }
-
-    const offset = append ? get().products.length : 0;
-
+    })();
+    catalogueReader = session.userId;
     try {
-      const page = await fetchVendorProducts(session, {
-        q: query,
-        limit: VENDOR_PAGE_SIZE,
-        offset,
-      });
-
-      set((current) => {
-        const products = append ? [...current.products, ...page] : page;
-        return {
-          products,
-          // A short page means the server has nothing left to give.
-          productsHasMore: page.length === VENDOR_PAGE_SIZE,
-          isLoadingProducts: false,
-          isLoadingMoreProducts: false,
-          productsQuery: query,
-        };
-      });
-    } catch (error) {
-      set({
-        isLoadingProducts: false,
-        isLoadingMoreProducts: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "We couldn't load the vendor products right now.",
-      });
+      await catalogueRead;
+    } finally {
+      catalogueRead = null;
     }
   },
 
-  loadMoreProducts: async (session) => {
-    await get().fetchProducts(session, { append: true });
+  fetchProduct: async (session, productId) => {
+    const kept = get().products.find((product) => product.id === productId);
+    if (kept) return kept;
+    return findVendorProduct(session, productId);
   },
 
   /**
@@ -265,12 +237,30 @@ export const useStoreStore = create<StoreStoreState>((set, get) => ({
     }
   },
 
-  createProduct: async (session, input) => {
+  patchProductPrice: async (session, productId, input) => {
+    set({ updatingProductId: productId, error: null });
+    try {
+      const updatedProduct = await patchVendorProductPrice(session, productId, input);
+      set((state) => ({
+        products: state.products.map((product) =>
+          product.id === updatedProduct.id ? updatedProduct : product,
+        ),
+      }));
+      return updatedProduct;
+    } catch (error) {
+      await catchUp(session, productId, error);
+      throw error;
+    } finally {
+      set({ updatingProductId: null });
+    }
+  },
+
+  createProduct: async (session, input, idempotencyKey) => {
     set({ isSavingProduct: true, error: null });
     try {
-      const nextProduct = await createVendorProduct(session, input);
+      const nextProduct = await createVendorProduct(session, input, idempotencyKey);
       set((state) => ({
-        products: [nextProduct, ...state.products],
+        products: [nextProduct, ...state.products.filter((product) => product.id !== nextProduct.id)],
         isSavingProduct: false,
       }));
       return nextProduct;
@@ -287,10 +277,10 @@ export const useStoreStore = create<StoreStoreState>((set, get) => ({
     }
   },
 
-  updateProduct: async (session, productId, input) => {
+  updateProduct: async (session, productId, changes) => {
     set({ isSavingProduct: true, error: null });
     try {
-      const updatedProduct = await updateVendorProduct(session, productId, input);
+      const updatedProduct = await updateVendorProduct(session, productId, changes);
       set((state) => ({
         products: state.products.map((product) =>
           product.id === updatedProduct.id ? updatedProduct : product,
@@ -299,6 +289,7 @@ export const useStoreStore = create<StoreStoreState>((set, get) => ({
       }));
       return updatedProduct;
     } catch (error) {
+      await catchUp(session, productId, error);
       const nextMessage =
         error instanceof Error
           ? error.message
@@ -320,6 +311,7 @@ export const useStoreStore = create<StoreStoreState>((set, get) => ({
         updatingProductId: null,
       }));
     } catch (error) {
+      await catchUp(session, productId, error);
       const nextMessage =
         error instanceof Error
           ? error.message
@@ -344,6 +336,7 @@ export const useStoreStore = create<StoreStoreState>((set, get) => ({
       }));
       return updatedProduct;
     } catch (error) {
+      await catchUp(session, productId, error);
       const nextMessage =
         error instanceof Error
           ? error.message
@@ -356,10 +349,10 @@ export const useStoreStore = create<StoreStoreState>((set, get) => ({
     }
   },
 
-  patchProductStock: async (session, productId, stock) => {
+  patchProductStock: async (session, productId, stock, stockWas) => {
     set({ updatingProductId: productId, error: null });
     try {
-      const updatedProduct = await patchVendorProductStock(session, productId, stock);
+      const updatedProduct = await patchVendorProductStock(session, productId, stock, stockWas);
       set((state) => ({
         products: state.products.map((product) =>
           product.id === updatedProduct.id ? updatedProduct : product,
@@ -368,6 +361,7 @@ export const useStoreStore = create<StoreStoreState>((set, get) => ({
       }));
       return updatedProduct;
     } catch (error) {
+      await catchUp(session, productId, error);
       const nextMessage =
         error instanceof Error
           ? error.message
@@ -403,169 +397,6 @@ export const useStoreStore = create<StoreStoreState>((set, get) => ({
     }
   },
 
-  fetchOrders: async (session, options = {}) => {
-    const { q, append = false } = options;
-    const state = get();
-    const query = q ?? state.ordersQuery;
-
-    if (append) {
-      if (state.isLoadingMoreOrders || !state.ordersHasMore) {
-        return;
-      }
-      set({ isLoadingMoreOrders: true, error: null });
-    } else if (state.orders.length === 0 || query !== state.ordersQuery) {
-      set({ isLoadingOrders: true, error: null, ordersQuery: query });
-    } else {
-      set({ error: null, ordersQuery: query });
-    }
-
-    const offset = append ? get().orders.length : 0;
-
-    try {
-      const page = await fetchVendorOrders(session, {
-        q: query,
-        limit: VENDOR_PAGE_SIZE,
-        offset,
-      });
-
-      set((current) => {
-        const orders = append ? [...current.orders, ...page] : page;
-        return {
-          orders,
-          ordersHasMore: page.length === VENDOR_PAGE_SIZE,
-          isLoadingOrders: false,
-          isLoadingMoreOrders: false,
-          ordersQuery: query,
-        };
-      });
-    } catch (error) {
-      set({
-        isLoadingOrders: false,
-        isLoadingMoreOrders: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "We couldn't load vendor orders right now.",
-      });
-    }
-  },
-
-  loadMoreOrders: async (session) => {
-    await get().fetchOrders(session, { append: true });
-  },
-
-  fetchOrder: async (session, orderId) => {
-    const order = await fetchVendorOrder(session, orderId);
-    set((state) => {
-      const existingIndex = state.orders.findIndex((item) => item.id === order.id);
-      if (existingIndex < 0) {
-        return { orders: [order, ...state.orders] };
-      }
-      const next = [...state.orders];
-      next[existingIndex] = order;
-      return { orders: next };
-    });
-    return order;
-  },
-
-  updateOrderStatus: async (session, orderId, status) => {
-    set({ isUpdatingOrder: true, updatingOrderId: orderId, error: null });
-    try {
-      const updatedOrder = await updateVendorOrderStatus(session, orderId, status);
-      set((state) => ({
-        orders: state.orders.map((order) =>
-          order.id === updatedOrder.id ? updatedOrder : order,
-        ),
-        isUpdatingOrder: false,
-        updatingOrderId: null,
-      }));
-      if (status === "delivered" || status === "cancelled") {
-        queueMicrotask(() => {
-          void acknowledgeVendorOrder(orderId);
-        });
-      }
-      return updatedOrder;
-    } catch (error) {
-      const nextMessage =
-        error instanceof Error
-          ? error.message
-          : "We couldn't update that order right now.";
-      set({
-        isUpdatingOrder: false,
-        updatingOrderId: null,
-        error: nextMessage,
-      });
-      throw error;
-    }
-  },
-
-  acknowledgeOrder: async (session, orderId) => {
-    set({ isUpdatingOrder: true, updatingOrderId: orderId, error: null });
-    try {
-      const updatedOrder = await acknowledgeVendorOrderApi(session, orderId);
-      await acknowledgeVendorOrder(orderId);
-      set((state) => ({
-        orders: state.orders.map((order) =>
-          order.id === updatedOrder.id ? updatedOrder : order,
-        ),
-        isUpdatingOrder: false,
-        updatingOrderId: null,
-      }));
-      return updatedOrder;
-    } catch (error) {
-      const nextMessage =
-        error instanceof Error
-          ? error.message
-          : "We couldn't acknowledge that order right now.";
-      set({
-        isUpdatingOrder: false,
-        updatingOrderId: null,
-        error: nextMessage,
-      });
-      throw error;
-    }
-  },
-
-  uploadOrderDispatchPhoto: async (session, orderId, photoUri) => {
-    set({ isUpdatingOrder: true, updatingOrderId: orderId, error: null });
-    try {
-      const updatedOrder = await uploadVendorOrderDispatchPhoto(session, orderId, photoUri);
-      set((state) => ({
-        orders: state.orders.map((order) =>
-          order.id === updatedOrder.id ? updatedOrder : order,
-        ),
-        isUpdatingOrder: false,
-        updatingOrderId: null,
-      }));
-      return updatedOrder;
-    } catch (error) {
-      const nextMessage =
-        error instanceof Error ? error.message : "We couldn't attach that photo right now.";
-      set({ isUpdatingOrder: false, updatingOrderId: null, error: nextMessage });
-      throw error;
-    }
-  },
-
-  notifyOrderDeparture: async (session, orderId) => {
-    set({ isUpdatingOrder: true, updatingOrderId: orderId, error: null });
-    try {
-      const updatedOrder = await notifyVendorOrderDepartureApi(session, orderId);
-      set((state) => ({
-        orders: state.orders.map((order) =>
-          order.id === updatedOrder.id ? updatedOrder : order,
-        ),
-        isUpdatingOrder: false,
-        updatingOrderId: null,
-      }));
-      return updatedOrder;
-    } catch (error) {
-      const nextMessage =
-        error instanceof Error ? error.message : "We couldn't send that heads-up right now.";
-      set({ isUpdatingOrder: false, updatingOrderId: null, error: nextMessage });
-      throw error;
-    }
-  },
-
   upsertRealtimeProduct: (product) => {
     set((state) => {
       const existingIndex = state.products.findIndex((item) => item.id === product.id);
@@ -579,36 +410,11 @@ export const useStoreStore = create<StoreStoreState>((set, get) => ({
     });
   },
 
-  upsertRealtimeOrder: (order) => {
-    set((state) => {
-      const existingIndex = state.orders.findIndex((item) => item.id === order.id);
-      if (existingIndex < 0) {
-        return { orders: [order, ...state.orders] };
-      }
-
-      const existing = state.orders[existingIndex];
-      const mergedOrder = {
-        ...existing,
-        ...order,
-        items: order.items.length > 0 ? order.items : existing.items,
-      };
-
-      if (
-        existing.status === mergedOrder.status &&
-        existing.totalAmount === mergedOrder.totalAmount &&
-        existing.productCount === mergedOrder.productCount &&
-        existing.items.length === mergedOrder.items.length
-      ) {
-        return state;
-      }
-
-      const next = [...state.orders];
-      next[existingIndex] = mergedOrder;
-      return { orders: next };
-    });
-  },
-
   clearStoreState: () => {
+    // A read still under way belongs to whoever was signed in before.
+    catalogueReader = null;
+    catalogueRead = null;
+    clearSellerAnswers();
     set({ ...initialState });
   },
 }));

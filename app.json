@@ -1,19 +1,24 @@
 {
   "expo": {
-    "name": "Odos Market",
+    "name": "OdosMarket",
     "slug": "odos-mobile-expo",
     "version": "1.2.0",
     "orientation": "portrait",
     "scheme": "odosmobileexpo",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#000000",
+    "backgroundColor": "#ffffff",
     "ios": {
+      "icon": {
+        "light": "./assets/images/icon.png",
+        "dark": "./assets/images/icon-dark.png",
+        "tinted": "./assets/images/icon-tinted.png"
+      },
       "supportsTablet": false,
       "bundleIdentifier": "com.paul.odos",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSLocationWhenInUseUsageDescription": "ODOS uses your location to pin your store on the map and show directions to shoppers."
+        "NSLocationWhenInUseUsageDescription": "ODOS uses your location to show shops near you, pin a delivery address and put your own shop on the map."
       },
       "usesAppleSignIn": true
     },
@@ -23,27 +28,23 @@
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#000000"
+        "monochromeImage": "./assets/images/adaptive-icon-monochrome.png",
+        "backgroundColor": "#ffffff"
       },
-      "backgroundColor": "#000000"
+      "backgroundColor": "#ffffff"
     },
     "web": {
-      "output": "static",
-      "favicon": "./assets/images/icon.png"
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#000000",
+          "backgroundColor": "#ff6a2b",
           "dark": {
-            "backgroundColor": "#000000"
-          },
-          "android": {
-            "image": "./assets/images/splash.png",
-            "imageWidth": 240,
-            "resizeMode": "contain"
+            "backgroundColor": "#ff6a2b"
           }
         }
       ],
@@ -52,8 +53,8 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/images/icon.png",
-          "color": "#696969",
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#ff6a2b",
           "defaultChannel": "default",
           "sounds": [
             "./assets/sounds/vendor_order.wav"
@@ -67,7 +68,15 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "ODOS uses your location to pin your store on the map and show directions to shoppers."
+          "locationWhenInUsePermission": "ODOS uses your location to show shops near you, pin a delivery address and put your own shop on the map."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "ODOS uses your photos so you can add pictures to products, reviews, returns and chats.",
+          "cameraPermission": "ODOS uses your camera to take pictures of products and of anything wrong with an order.",
+          "microphonePermission": false
         }
       ],
       [

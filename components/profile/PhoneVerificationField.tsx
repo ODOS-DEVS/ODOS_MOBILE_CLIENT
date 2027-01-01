@@ -1,96 +1,16 @@
-import { AccountFormField } from "@/components/account/AccountUi";
-import PhoneVerificationPanel from "@/components/profile/PhoneVerificationPanel";
-import Fonts from "@/constants/Fonts";
+import OtpCodeInput, { OTP_LENGTH } from "@/components/auth/OtpCodeInput";
+import { useCooldown } from "@/components/auth/useCooldown";
+import { Button, Icon, TextField, Txt } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
 import type { usePhoneVerification } from "@/hooks/usePhoneVerification";
-import { formatGhanaPhoneDisplay } from "@/utils/phone";
-import { rMS, rS, rV } from "@/styles/responsive";
-import { Ionicons } from "@expo/vector-icons";
-import React, { useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import Reanimated from "react-native-reanimated";
+import React, { useState } from "react";
+import { StyleSheet, View } from "react-native";
 
 type PhoneVerificationState = ReturnType<typeof usePhoneVerification>;
 
-type PhoneVerificationFieldProps = {
-  label?: string;
-  placeholder?: string;
-  value: string;
-  onChangeText: (value: string) => void;
-  fieldError?: string;
-  verification: PhoneVerificationState;
-  onSendCode: () => void | Promise<void>;
-  onVerify: (code: string) => void | Promise<void>;
-  verifiedTitle?: string;
-};
+const noDigits = () => Array.from({ length: OTP_LENGTH }, () => "");
 
-function PhoneVerifiedBanner({
-  phoneNumber,
-  title,
-}: {
-  phoneNumber: string;
-  title: string;
-}) {
-  const { colors } = useTheme();
-  const styles = useMemo(
-    () =>
-      StyleSheet.create({
-        chip: {
-          alignSelf: "flex-start",
-          marginTop: rV(8),
-          marginBottom: rV(12),
-          flexDirection: "row",
-          alignItems: "center",
-          gap: rS(6),
-          maxWidth: "100%",
-          paddingHorizontal: rS(10),
-          paddingVertical: rV(6),
-          borderRadius: rMS(999),
-          backgroundColor: colors.successSoft,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: `${colors.successText}28`,
-        },
-        label: {
-          fontFamily: Fonts.titleBold,
-          fontSize: rMS(11.5),
-          color: colors.successText,
-        },
-        divider: {
-          fontFamily: Fonts.text,
-          fontSize: rMS(11),
-          color: `${colors.successText}66`,
-        },
-        phone: {
-          flexShrink: 1,
-          fontFamily: Fonts.text,
-          fontSize: rMS(11.5),
-          color: colors.textMuted,
-          letterSpacing: 0.2,
-        },
-      }),
-    [colors],
-  );
-
-  return (
-    <Reanimated.View style={styles.chip}>
-      <Ionicons name="checkmark-circle" size={rMS(14)} color={colors.successText} />
-      <Text style={styles.label}>{title}</Text>
-      <Text style={styles.divider}>·</Text>
-      <Text style={styles.phone} numberOfLines={1}>
-        {formatGhanaPhoneDisplay(phoneNumber)}
-      </Text>
-    </Reanimated.View>
-  );
-}
-
-export function isPhoneVerificationRequired(verification: PhoneVerificationState) {
-  return Boolean(
-    verification.normalizedPhone &&
-      !verification.phoneValidationError &&
-      !verification.isVerified,
-  );
-}
-
+/** A phone number, and the text message that proves it is theirs. */
 export default function PhoneVerificationField({
   label = "Phone number",
   placeholder = "0541234567",
@@ -101,48 +21,125 @@ export default function PhoneVerificationField({
   onSendCode,
   onVerify,
   verifiedTitle = "Verified",
-}: PhoneVerificationFieldProps) {
-  const showVerifiedBanner = Boolean(
-    verification.isVerified && verification.normalizedPhone,
-  );
-
+}: {
+  label?: string;
+  placeholder?: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  fieldError?: string;
+  verification: PhoneVerificationState;
+  /** Whether a code went out. The wait before another starts only then. */
+  onSendCode: () => Promise<boolean>;
+  onVerify: (code: string) => void | Promise<void>;
+  verifiedTitle?: string;
+}) {
+  const { colors } = useTheme();
+  const proved = Boolean(verification.isVerified && verification.normalizedPhone);
   return (
     <View>
-      <AccountFormField
+      <TextField
         label={label}
-        icon="call-outline"
+        icon="phone"
         placeholder={placeholder}
         value={value}
         keyboardType="phone-pad"
-        autoCapitalize="none"
-        autoCorrect={false}
-        maxLength={10}
-        onChangeText={(nextValue) => {
-          onChangeText(nextValue);
+        textContentType="telephoneNumber"
+        autoComplete="tel"
+        maxLength={24}
+        onChangeText={(next) => {
+          onChangeText(next);
           verification.setVerificationError("");
         }}
-        error={fieldError}
+        // What was asked for has been done, whatever the form last said.
+        errorMessage={proved ? undefined : fieldError}
+        hint={
+          proved ? (
+            <View style={styles.proved}>
+              <Icon name="circle-check" size={16} color={colors.success} />
+              <Txt variant="small" color="success">
+                {verifiedTitle}
+              </Txt>
+            </View>
+          ) : undefined
+        }
       />
-
-      {showVerifiedBanner ? (
-        <PhoneVerifiedBanner
-          phoneNumber={verification.normalizedPhone!}
-          title={verifiedTitle}
-        />
-      ) : null}
-
       {verification.showVerificationPanel && verification.normalizedPhone ? (
-        <PhoneVerificationPanel
-          phoneNumber={verification.normalizedPhone}
-          codeSent={verification.codeSent}
-          isSendingCode={verification.isSendingCode}
-          isVerifying={verification.isVerifying}
-          error={verification.verificationError}
-          onDismissError={() => verification.setVerificationError("")}
-          onSendCode={onSendCode}
-          onVerify={onVerify}
-        />
+        // A new number starts again, with empty boxes.
+        <CodeStep key={verification.normalizedPhone} verification={verification} onSendCode={onSendCode} onVerify={onVerify} />
       ) : null}
     </View>
   );
 }
+
+function CodeStep({
+  verification,
+  onSendCode,
+  onVerify,
+}: {
+  verification: PhoneVerificationState;
+  /** Whether a code went out. The wait before another starts only then. */
+  onSendCode: () => Promise<boolean>;
+  onVerify: (code: string) => void | Promise<void>;
+}) {
+  const { codeSent, isSendingCode, isVerifying, verificationError, setVerificationError } = verification;
+  const [code, setCode] = useState(noDigits);
+  const { left, restart } = useCooldown(0);
+
+  const send = async () => {
+    setCode(noDigits());
+    if (await onSendCode()) restart(45);
+  };
+
+  const check = async (digits: string) => {
+    await onVerify(digits);
+    // A right code takes this step away. A wrong one leaves empty boxes to try again in.
+    setCode(noDigits());
+  };
+
+  return (
+    <View style={styles.step}>
+      {codeSent ? (
+        <>
+          <Txt variant="label">Enter the code we sent by text message</Txt>
+          <OtpCodeInput
+            value={code}
+            onChange={(next) => {
+              setCode(next);
+              setVerificationError("");
+            }}
+            onComplete={(digits) => void check(digits)}
+            compact
+            autoFocus
+            source="sms"
+            editable={!isVerifying}
+            invalid={Boolean(verificationError)}
+          />
+        </>
+      ) : (
+        <Txt variant="small" color="muted">
+          We’ll text you a code to check it is your number.
+        </Txt>
+      )}
+      {verificationError ? (
+        <Txt variant="small" color="danger" accessibilityLiveRegion="polite">
+          {verificationError}
+        </Txt>
+      ) : null}
+      <Button
+        size="sm"
+        variant="outline"
+        style={styles.button}
+        label={!codeSent ? "Text me a code" : left ? `Send again in ${left}s` : "Send again"}
+        disabled={codeSent && left > 0}
+        loading={isSendingCode || isVerifying}
+        onPress={() => void send()}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  proved: { flexDirection: "row", alignItems: "center", gap: 4 },
+  step: { gap: 10, marginBottom: 20 },
+  button: { alignSelf: "flex-start" },
+});

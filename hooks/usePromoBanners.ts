@@ -1,5 +1,7 @@
 import { API_BASE_URL } from "@/constants/auth";
-import { useCallback, useEffect, useState } from "react";
+import { useCachedQuery } from "@/hooks/useCachedQuery";
+import { resolveApiMediaUrl } from "@/utils/media";
+import { useMemo } from "react";
 
 export type PromoBannerItem = {
   id: string;
@@ -8,88 +10,49 @@ export type PromoBannerItem = {
   ctaLabel: string;
   ctaLink?: string | null;
   imageUrl?: string | null;
-  accent?: "gold" | "default" | "teal" | null;
+  /** The colour behind the words: any hex an administrator chose. */
+  accent?: string | null;
   sortOrder: number;
   campaignTag?: string | null;
   linkType?: string | null;
   placement?: string | null;
 };
 
-type PromoBannerApiItem = {
+export type PromoBannerApiItem = {
   id: string;
   title: string;
   subtitle?: string | null;
-  cta_label: string;
+  cta_label?: string | null;
   cta_link?: string | null;
   image_url?: string | null;
   accent?: string | null;
-  sort_order: number;
+  sort_order?: number;
   campaign_tag?: string | null;
   link_type?: string | null;
   placement?: string | null;
 };
 
-function mapPromoBanner(item: PromoBannerApiItem): PromoBannerItem {
-  return {
-    id: item.id,
-    title: item.title,
-    subtitle: item.subtitle ?? undefined,
-    ctaLabel: item.cta_label,
-    ctaLink: item.cta_link ?? undefined,
-    imageUrl: item.image_url ?? undefined,
-    accent: (item.accent as PromoBannerItem["accent"]) ?? undefined,
-    sortOrder: item.sort_order,
-    campaignTag: item.campaign_tag ?? undefined,
-    linkType: item.link_type ?? undefined,
-    placement: item.placement ?? undefined,
-  };
-}
+export const mapPromoBanner = (item: PromoBannerApiItem): PromoBannerItem => ({
+  id: item.id,
+  title: item.title,
+  subtitle: item.subtitle,
+  ctaLabel: item.cta_label?.trim() || "See the offer",
+  ctaLink: item.cta_link,
+  imageUrl: resolveApiMediaUrl(item.image_url),
+  accent: item.accent,
+  sortOrder: item.sort_order ?? 0,
+  campaignTag: item.campaign_tag,
+  linkType: item.link_type,
+  placement: item.placement,
+});
 
-export function usePromoBanners(placement = "home") {
-  const [banners, setBanners] = useState<PromoBannerItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+const NONE: PromoBannerItem[] = [];
 
-  const refresh = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/catalog/promo-banners?placement=${encodeURIComponent(placement)}&_=${Date.now()}`,
-        {
-          headers: {
-            Accept: "application/json",
-            "Cache-Control": "no-cache",
-          },
-        },
-      );
-      if (!response.ok) {
-        throw new Error("Unable to load promo banners.");
-      }
-
-      const payload = (await response.json()) as PromoBannerApiItem[];
-      setBanners(payload.map(mapPromoBanner));
-    } catch (loadError) {
-      setBanners([]);
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "Unable to load promo banners.",
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [placement]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  return {
-    banners,
-    isLoading,
-    error,
-    refresh,
-  };
+export function usePromoBanners(placement = "home", enabled = true) {
+  const { data, isLoading, problem, refresh } = useCachedQuery<PromoBannerApiItem[]>(
+    enabled ? `${API_BASE_URL}/catalog/promo-banners?placement=${encodeURIComponent(placement)}` : null,
+    { staleTimeMs: 2 * 60_000 },
+  );
+  const banners = useMemo(() => data?.map(mapPromoBanner) ?? NONE, [data]);
+  return { banners, isLoading, problem, refresh };
 }

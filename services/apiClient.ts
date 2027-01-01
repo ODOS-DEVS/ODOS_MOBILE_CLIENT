@@ -4,15 +4,21 @@ export class ApiError extends Error {
   status: number;
   detail: unknown;
   code: string | null;
+  /** What was wrong with each field, when the API says. */
+  issues: unknown;
 
-  constructor(message: string, status: number, detail?: unknown, code?: string | null) {
+  constructor(message: string, status: number, detail?: unknown, code?: string | null, issues?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.detail = detail ?? message;
     this.code = code ?? null;
+    this.issues = issues ?? null;
   }
 }
+
+/** The API puts this in front of the reasons it words itself. */
+export const withoutPrefix = (message: string) => message.replace(/^Value error, /, "");
 
 /** Normalize FastAPI `detail` (string | validation array | object) into a user-facing message. */
 export function formatApiDetail(detail: unknown, fallback = "Something went wrong."): string {
@@ -27,13 +33,13 @@ export function formatApiDetail(detail: unknown, fallback = "Something went wron
   }
 
   if (typeof detail === "string" && detail.trim()) {
-    return detail.trim();
+    return withoutPrefix(detail.trim());
   }
 
   if (Array.isArray(detail) && detail.length > 0) {
     const first = detail[0];
     if (first && typeof first === "object" && typeof (first as { msg?: unknown }).msg === "string") {
-      return (first as { msg: string }).msg;
+      return withoutPrefix((first as { msg: string }).msg);
     }
   }
 
@@ -48,7 +54,10 @@ export async function parseApiErrorMessage(
   // a deploy problem, and the person reading this screen is a shop owner who
   // cannot deploy anything — so they get a plain sentence, and the actionable
   // detail goes to the console where a developer will actually see it.
-  if (response.status === 404 || response.status === 405) {
+  // A record that is gone answers 404 too, with a sentence of its own.
+  const reason = response.status === 404 ? await response.clone().json().then((body) => (body as { detail?: unknown } | null)?.detail, () => null) : null;
+  const gone = typeof reason === "string" && reason.trim() !== "" && reason !== "Not Found";
+  if ((response.status === 404 && !gone) || response.status === 405) {
     if (__DEV__) {
       console.warn(
         `[ODOS] ${response.status} on ${response.url} — the app expects an endpoint this ` +
@@ -77,17 +86,38 @@ export async function parseApiErrorMessage(
   return response.statusText?.trim() || fallback;
 }
 
+type Query = Record<string, string | number | boolean | null | undefined>;
+
 type ApiFetchOptions = RequestInit & {
   accessToken?: string | null;
   json?: unknown;
+  /** Added to the address. Empty values are left out rather than sent as "null". */
+  query?: Query;
 };
+
+function withQuery(url: string, query?: Query) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(query ?? {})) {
+    if (value !== null && value !== undefined) search.append(key, String(value));
+  }
+  const text = search.toString();
+  return text ? `${url}${url.includes("?") ? "&" : "?"}${text}` : url;
+}
+
+/** The API's machine-readable reason, such as `email_unverified`: in the body, or in a header for older ones. */
+function reasonCode(payload: { code?: unknown; detail?: unknown } | null, response: Response) {
+  const nested = payload?.detail as { code?: unknown } | null | undefined;
+  for (const code of [payload?.code, nested?.code]) if (typeof code === "string") return code;
+  return response.headers.get("X-Error-Code");
+}
 
 /** Shared fetch for marketplace APIs — auth header, JSON body, consistent errors. */
 export async function apiFetch(path: string, options: ApiFetchOptions = {}) {
-  const { accessToken, json, headers, body, ...rest } = options;
-  const url = path.startsWith("http")
-    ? path
-    : `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+  const { accessToken, json, query, headers, body, ...rest } = options;
+  const url = withQuery(
+    path.startsWith("http") ? path : `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`,
+    query,
+  );
 
   const nextHeaders = new Headers(headers);
   if (accessToken) {
@@ -104,9 +134,13 @@ export async function apiFetch(path: string, options: ApiFetchOptions = {}) {
   });
 
   if (!response.ok) {
+    const payload = (await response.clone().json().catch(() => null)) as {
+      code?: unknown;
+      detail?: unknown;
+      errors?: unknown;
+    } | null;
     const message = await parseApiErrorMessage(response);
-    const code = response.headers.get("X-Error-Code");
-    throw new ApiError(message, response.status, message, code);
+    throw new ApiError(message, response.status, payload?.detail, reasonCode(payload, response), payload?.errors);
   }
 
   return response;

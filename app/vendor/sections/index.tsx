@@ -1,528 +1,177 @@
-import { AccountEmptyState, AccountListCard } from "@/components/account/AccountUi";
-import {
-  VendorPageIntro,
-  VendorScreenShell,
-  vendorStyles,
-} from "@/components/vendor/VendorUi";
-import Fonts from "@/constants/Fonts";
-import { useTheme } from "@/context/ThemeContext";
-import { useRequireVendor } from "@/hooks/useRequireVendor";
-import {
-  createStoreSection,
-  deleteStoreSection,
-  fetchStoreSectionSuggestions,
-  fetchStoreSections,
-  renameStoreSection,
-  reorderStoreSections,
-} from "@/services/vendorService";
-import { rMS, rS, rV, useResponsive } from "@/styles/responsive";
+import { Badge, Button, Chip, confirm, EmptyState, ErrorState, IconButton, ListRow, Media, Press, RowSkeleton, Sheet, TextField, Txt } from "@/components/ui";
+import { SellerScreen, SellerScroll } from "@/components/vendor/SellerScreen";
+import { SellerSection } from "@/components/vendor/SellerSection";
+import { radius } from "@/constants/theme";
+import { useToast } from "@/context/ToastContext";
+import { useSellerQuery } from "@/hooks/useSellerQuery";
+import { useVendorSession } from "@/hooks/useVendorSession";
+import { addSection, changeSection, getSectionIdeas, getSections, orderSections, removeSection } from "@/services/sellerMarketingService";
+import { useStoreStore } from "@/stores/storeStore";
 import type { StoreSection } from "@/types/vendor";
-import { Ionicons } from "@expo/vector-icons";
-import { router, useFocusEffect } from "expo-router";
-import React, { useCallback, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { plural } from "@/utils/sellerFigures";
+import { router } from "expo-router";
+import React, { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import Animated, { LinearTransition, useReducedMotion } from "react-native-reanimated";
 
 export default function VendorSectionsScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
-  const { contentMaxWidth } = useResponsive();
-  const { hasVendorAccess, isCheckingVendorAccess, session } = useRequireVendor();
+  const calm = useReducedMotion();
+  const { session } = useVendorSession();
+  const storeId = useStoreStore((state) => state.storeProfile?.id);
+  const { showSuccessToast, showErrorToast } = useToast();
+  const sections = useSellerQuery("sections", getSections);
+  const ideas = useSellerQuery("section-ideas", getSectionIdeas);
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState("");
+  const [more, setMore] = useState<StoreSection | null>(null);
+  const [busy, setBusy] = useState(false);
+  const rows = sections.data;
 
-  const [sections, setSections] = useState<StoreSection[]>([]);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [newTitle, setNewTitle] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingTitle, setEditingTitle] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const sectionsCountRef = useRef(0);
-  sectionsCountRef.current = sections.length;
-
-  const styles = useMemo(() => createStyles(colors), [colors]);
-
-  const load = useCallback(async () => {
+  const run = async (job: () => Promise<void>) => {
+    setBusy(true);
     try {
-      setError(null);
-      const [rows, starters] = await Promise.all([
-        fetchStoreSections(session),
-        // Only needed for the empty state, but fetching both together avoids a
-        // second spinner the moment the list turns out to be empty.
-        fetchStoreSectionSuggestions(session).catch(() => [] as string[]),
-      ]);
-      setSections(rows);
-      setSuggestions(starters);
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error ? loadError.message : "Could not load sections.",
-      );
+      await job();
+    } catch (error) {
+      showErrorToast(error instanceof Error ? error.message : "That didn’t save. Try again.");
+      void sections.refresh();
     } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      setBusy(false);
     }
-  }, [session]);
+  };
+  const add = (name: string) =>
+    run(async () => {
+      const made = await addSection(session.accessToken, name.trim());
+      sections.setData((now) => [...(now ?? []), made]);
+      setAdding(false);
+      setTitle("");
+      router.push(`/vendor/sections/${made.id}` as never);
+    });
+  const move = (section: StoreSection, by: -1 | 1) =>
+    run(async () => {
+      const next = [...(rows ?? [])];
+      const from = next.findIndex((entry) => entry.id === section.id);
+      if (from < 0 || !next[from + by]) return;
+      [next[from], next[from + by]] = [next[from + by], next[from]];
+      sections.setData(() => next);
+      await orderSections(session.accessToken, next.map((entry) => entry.id));
+    });
+  const show = (section: StoreSection) =>
+    run(async () => {
+      const saved = await changeSection(session.accessToken, section.id, { isActive: !section.isActive });
+      sections.setData((now) => now?.map((entry) => (entry.id === saved.id ? saved : entry)));
+      setMore(null);
+      showSuccessToast(saved.isActive ? "Shoppers can see it again" : "Hidden from your shop page");
+    });
+  const remove = async (section: StoreSection) => {
+    setMore(null);
+    const sure = await confirm({
+      title: `Delete ${section.title}?`,
+      message: "The section disappears from your shop page. The products in it stay in your catalogue.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!sure) return;
+    await run(async () => {
+      await removeSection(session.accessToken, section.id);
+      sections.setData((now) => now?.filter((entry) => entry.id !== section.id));
+      showSuccessToast("Section deleted");
+    });
+  };
 
-  useFocusEffect(
-    useCallback(() => {
-      if (!hasVendorAccess) return undefined;
-      if (sectionsCountRef.current === 0) {
-        setIsLoading(true);
-      }
-      void load();
-      return undefined;
-    }, [hasVendorAccess, load]),
-  );
-
-  const addSection = useCallback(
-    async (title: string) => {
-      const trimmed = title.trim();
-      if (!trimmed) return;
-      setBusyId("new");
-      try {
-        const created = await createStoreSection(session, trimmed);
-        setSections((current) => [...current, created]);
-        setSuggestions((current) => current.filter((item) => item !== trimmed));
-        setNewTitle("");
-      } catch (addError) {
-        Alert.alert(
-          "Couldn't add section",
-          addError instanceof Error ? addError.message : "Please try again.",
-        );
-      } finally {
-        setBusyId(null);
-      }
-    },
-    [session],
-  );
-
-  // Renaming edits the row in place rather than opening a system prompt.
-  // Alert.prompt is iOS-only: on Android it is undefined, so a prompt-based
-  // rename would leave the button doing nothing at all with no error.
-  const beginRename = useCallback((section: StoreSection) => {
-    setEditingId(section.id);
-    setEditingTitle(section.title);
-  }, []);
-
-  const cancelRename = useCallback(() => {
-    setEditingId(null);
-    setEditingTitle("");
-  }, []);
-
-  const commitRename = useCallback(
-    async (section: StoreSection) => {
-      const trimmed = editingTitle.trim();
-      if (!trimmed || trimmed === section.title) {
-        cancelRename();
-        return;
-      }
-      setBusyId(section.id);
-      try {
-        const updated = await renameStoreSection(session, section.id, trimmed);
-        setSections((current) =>
-          current.map((item) => (item.id === updated.id ? updated : item)),
-        );
-        cancelRename();
-      } catch (renameError) {
-        Alert.alert(
-          "Couldn't rename",
-          renameError instanceof Error ? renameError.message : "Please try again.",
-        );
-      } finally {
-        setBusyId(null);
-      }
-    },
-    [cancelRename, editingTitle, session],
-  );
-
-  const remove = useCallback(
-    (section: StoreSection) => {
-      Alert.alert(
-        `Remove "${section.title}"?`,
-        section.productCount > 0
-          ? `${section.productCount} product${section.productCount === 1 ? "" : "s"} will stay in your store — they just won't be in this section any more.`
-          : "This section is empty, so nothing else changes.",
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Remove",
-            style: "destructive",
-            onPress: async () => {
-              setBusyId(section.id);
-              try {
-                await deleteStoreSection(session, section.id);
-                setSections((current) =>
-                  current.filter((item) => item.id !== section.id),
-                );
-              } catch (removeError) {
-                Alert.alert(
-                  "Couldn't remove",
-                  removeError instanceof Error
-                    ? removeError.message
-                    : "Please try again.",
-                );
-              } finally {
-                setBusyId(null);
-              }
-            },
-          },
-        ],
-      );
-    },
-    [session],
-  );
-
-  const move = useCallback(
-    async (index: number, direction: -1 | 1) => {
-      const target = index + direction;
-      if (target < 0 || target >= sections.length) return;
-
-      const reordered = [...sections];
-      [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
-      // Optimistic: the arrows should feel instant. If the server disagrees the
-      // reload below puts the real order back.
-      setSections(reordered);
-      try {
-        const saved = await reorderStoreSections(
-          session,
-          reordered.map((item) => item.id),
-        );
-        setSections(saved);
-      } catch {
-        void load();
-      }
-    },
-    [load, sections, session],
-  );
-
-  if (isCheckingVendorAccess || !hasVendorAccess) {
-    return (
-      <VendorScreenShell title="Sections" loading loadingLabel="Loading sections..." />
-    );
-  }
+  const taken = new Set((rows ?? []).map((entry) => entry.title.toLowerCase()));
+  const offers = (ideas.data ?? []).filter((idea) => !taken.has(idea.toLowerCase())).slice(0, 8);
+  const at = more ? (rows ?? []).findIndex((entry) => entry.id === more.id) : -1;
 
   return (
-    <VendorScreenShell title="Sections">
-      <FlatList
-        data={sections}
-        keyExtractor={(item) => item.id}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={() => {
-              setIsRefreshing(true);
-              void load();
-            }}
-          />
-        }
-        contentContainerStyle={[
-          vendorStyles.listContent,
-          { paddingBottom: insets.bottom + rV(28) },
-        ]}
-        ListHeaderComponent={
-          <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth }]}>
-            <VendorPageIntro
-              title="Organise your shop"
-              subtitle="Add a section, then tap it to choose which products go in it. Shoppers see these as rows on your store page."
-              stats={[
-                { value: sections.length, label: "Sections" },
-                {
-                  value: sections.reduce((sum, item) => sum + item.productCount, 0),
-                  label: "Placed",
-                },
-              ]}
-              error={error}
-            />
-
-            <View style={styles.addRow}>
-              <TextInput
-                value={newTitle}
-                onChangeText={setNewTitle}
-                placeholder="Add a section, e.g. Trousers"
-                placeholderTextColor={colors.textMuted}
-                style={styles.input}
-                returnKeyType="done"
-                onSubmitEditing={() => void addSection(newTitle)}
-                maxLength={80}
-              />
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel="Add section"
-                onPress={() => void addSection(newTitle)}
-                disabled={!newTitle.trim() || busyId === "new"}
-                style={[
-                  styles.addButton,
-                  (!newTitle.trim() || busyId === "new") && styles.addButtonDisabled,
-                ]}
-              >
-                {busyId === "new" ? (
-                  <ActivityIndicator size="small" color={colors.onPrimary} />
-                ) : (
-                  <Ionicons name="add" size={rMS(20)} color={colors.onPrimary} />
-                )}
-              </TouchableOpacity>
+    <SellerScreen title="Shop sections" requires="products" actions={<IconButton icon="plus" variant="accent" label="New section" onPress={() => setAdding(true)} />}>
+      {sections.error && !rows ? (
+        <ErrorState error={sections.error} onRetry={() => void sections.refresh()} />
+      ) : (
+        <SellerScroll onRefresh={() => void sections.refresh()} isRefreshing={sections.isRefreshing}>
+          {!rows ? (
+            <View>
+              <RowSkeleton />
+              <RowSkeleton />
+              <RowSkeleton />
             </View>
-          </View>
-        }
-        renderItem={({ item, index }) => (
-          <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth }]}>
-            <AccountListCard>
-              <View style={styles.row}>
-                <View style={styles.orderControls}>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel={`Move ${item.title} up`}
-                    disabled={index === 0}
-                    onPress={() => void move(index, -1)}
-                    style={styles.arrow}
-                  >
-                    <Ionicons
-                      name="chevron-up"
-                      size={rMS(16)}
-                      color={index === 0 ? colors.textMuted : colors.text}
-                    />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel={`Move ${item.title} down`}
-                    disabled={index === sections.length - 1}
-                    onPress={() => void move(index, 1)}
-                    style={styles.arrow}
-                  >
-                    <Ionicons
-                      name="chevron-down"
-                      size={rMS(16)}
-                      color={
-                        index === sections.length - 1
-                          ? colors.textMuted
-                          : colors.text
-                      }
-                    />
-                  </TouchableOpacity>
-                </View>
-
-                <View style={styles.details}>
-                  {editingId === item.id ? (
-                    <TextInput
-                      value={editingTitle}
-                      onChangeText={setEditingTitle}
-                      style={styles.renameInput}
-                      autoFocus
-                      selectTextOnFocus
-                      maxLength={80}
-                      returnKeyType="done"
-                      onSubmitEditing={() => void commitRename(item)}
-                      onBlur={() => void commitRename(item)}
-                      accessibilityLabel={`Rename ${item.title}`}
-                    />
-                  ) : (
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel={`Choose products for ${item.title}`}
-                      activeOpacity={0.7}
-                      onPress={() =>
-                        router.push({
-                          pathname: "/vendor/sections/[sectionId]" as any,
-                          params: { sectionId: item.id, title: item.title },
-                        })
-                      }
-                    >
-                      <Text style={styles.title}>{item.title}</Text>
-                      <Text style={styles.meta}>
-                        {item.productCount === 0
-                          ? "Tap to add products — empty sections stay hidden"
-                          : `${item.productCount} product${item.productCount === 1 ? "" : "s"} · tap to edit`}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-
-                {busyId === item.id ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
-                ) : (
-                  <View style={styles.actions}>
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        editingId === item.id
-                          ? `Save ${item.title}`
-                          : `Rename ${item.title}`
-                      }
-                      onPress={() =>
-                        editingId === item.id
-                          ? void commitRename(item)
-                          : beginRename(item)
-                      }
-                      style={styles.action}
-                    >
-                      <Ionicons
-                        name={
-                          editingId === item.id ? "checkmark" : "create-outline"
-                        }
-                        size={rMS(18)}
-                        color={colors.text}
-                      />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remove ${item.title}`}
-                      onPress={() => remove(item)}
-                      style={styles.action}
-                    >
-                      <Ionicons
-                        name="trash-outline"
-                        size={rMS(18)}
-                        color={colors.dangerText}
-                      />
-                    </TouchableOpacity>
-                  </View>
-                )}
+          ) : rows.length ? (
+            <>
+              <Txt variant="small" color="muted">Rows on your shop page, in this order.</Txt>
+              <View>
+                {rows.map((section) => (
+                  <Animated.View key={section.id} layout={calm ? undefined : LinearTransition.duration(220)} style={styles.row}>
+                    <Press onPress={() => router.push(`/vendor/sections/${section.id}` as never)} sink={0.99} accessibilityLabel={`${section.title}, ${plural(section.productCount, "product")}${section.isActive ? "" : ", hidden"}. Edit`} style={styles.main}>
+                      <Media source={section.coverImageUrl} name={section.title} style={styles.cover} />
+                      <View style={styles.words}>
+                        <Txt variant="label" numberOfLines={2}>
+                          {section.title}
+                        </Txt>
+                        <Txt variant="small" color={section.productCount ? "muted" : "warning"}>
+                          {section.productCount ? plural(section.productCount, "product") : "Empty, so shoppers don’t see it"}
+                        </Txt>
+                        {section.isActive ? null : (
+                          <View style={styles.badge}>
+                            <Badge label="Hidden" />
+                          </View>
+                        )}
+                      </View>
+                    </Press>
+                    <IconButton icon="ellipsis-vertical" label={`More for ${section.title}`} onPress={() => setMore(section)} />
+                  </Animated.View>
+                ))}
               </View>
-            </AccountListCard>
+              {storeId ? <Button label="See your shop page" icon="store" variant="outline" onPress={() => router.push(`/screens/stores/${storeId}` as never)} /> : null}
+            </>
+          ) : (
+            <EmptyState
+              icon="layout-grid"
+              title="No sections yet"
+              message="Without sections your shop page shows one long product list. Add a few to group what you sell."
+              action={{ label: "Add a section", onPress: () => setAdding(true) }}
+            />
+          )}
+          {rows && rows.length < 4 && offers.length ? (
+            <SellerSection title="Ideas" description="Names that fit what you sell. Tap one to add it.">
+              <View style={styles.ideas}>
+                {offers.map((idea) => (
+                  <Chip key={idea} label={idea} icon="plus" disabled={busy} onPress={() => void add(idea)} />
+                ))}
+              </View>
+            </SellerSection>
+          ) : null}
+        </SellerScroll>
+      )}
+
+      <Sheet
+        open={adding}
+        onClose={() => setAdding(false)}
+        title="New section"
+        footer={<Button label="Add and choose products" variant="accent" size="lg" loading={busy} disabled={!title.trim()} onPress={() => void add(title)} />}
+      >
+        <TextField label="Section name" value={title} onChangeText={setTitle} maxLength={80} placeholder="New arrivals" autoFocus returnKeyType="done" />
+      </Sheet>
+      <Sheet open={more !== null} onClose={() => setMore(null)} title={more?.title ?? "Section"}>
+        {more ? (
+          <View style={styles.menu}>
+            <ListRow icon="arrow-up" title="Move up" disabled={busy || at <= 0} onPress={() => void move(more, -1)} />
+            <ListRow icon="arrow-down" title="Move down" disabled={busy || at === (rows?.length ?? 0) - 1} onPress={() => void move(more, 1)} />
+            <ListRow icon={more.isActive ? "eye-off" : "eye"} title={more.isActive ? "Hide from shoppers" : "Show to shoppers"} disabled={busy} onPress={() => void show(more)} />
+            <ListRow icon="trash-2" title="Delete" destructive disabled={busy} onPress={() => void remove(more)} />
           </View>
+        ) : (
+          <View />
         )}
-        ListEmptyComponent={
-          <View style={[vendorStyles.contentWrap, { maxWidth: contentMaxWidth }]}>
-            {isLoading ? (
-              <AccountEmptyState
-                icon="albums-outline"
-                title="Loading sections"
-                message="One moment."
-              />
-            ) : suggestions.length > 0 ? (
-              <AccountListCard>
-                <Text style={styles.suggestTitle}>Start with these</Text>
-                <Text style={styles.suggestBody}>
-                  Common sections for a shop like yours. Tap to add — you can rename or
-                  remove any of them later.
-                </Text>
-                <View style={styles.chips}>
-                  {suggestions.map((title) => (
-                    <TouchableOpacity
-                      key={title}
-                      accessibilityRole="button"
-                      onPress={() => void addSection(title)}
-                      style={styles.chip}
-                      disabled={busyId === "new"}
-                    >
-                      <Ionicons name="add" size={rMS(14)} color={colors.primary} />
-                      <Text style={styles.chipText}>{title}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </AccountListCard>
-            ) : (
-              <AccountEmptyState
-                icon="albums-outline"
-                title={error ? "Couldn't load sections" : "No sections yet"}
-                message={
-                  error ?? "Add your first section above to start grouping products."
-                }
-              />
-            )}
-          </View>
-        }
-      />
-    </VendorScreenShell>
+      </Sheet>
+    </SellerScreen>
   );
 }
 
-function createStyles(colors: ReturnType<typeof useTheme>["colors"]) {
-  return StyleSheet.create({
-    addRow: {
-      flexDirection: "row",
-      gap: rS(8),
-      marginBottom: rV(12),
-    },
-    input: {
-      flex: 1,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: rMS(12),
-      paddingHorizontal: rS(14),
-      paddingVertical: rV(10),
-      fontFamily: Fonts.text,
-      fontSize: rMS(14),
-      color: colors.text,
-    },
-    addButton: {
-      width: rMS(46),
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: colors.primary,
-      borderRadius: rMS(12),
-    },
-    addButtonDisabled: { opacity: 0.5 },
-    row: { flexDirection: "row", alignItems: "center", gap: rS(10) },
-    orderControls: { gap: rV(2) },
-    arrow: {
-      width: rMS(28),
-      height: rMS(22),
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    details: { flex: 1 },
-    renameInput: {
-      fontFamily: Fonts.textBold,
-      fontSize: rMS(15),
-      color: colors.text,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.primary,
-      paddingVertical: rV(2),
-    },
-    title: {
-      fontFamily: Fonts.textBold,
-      fontSize: rMS(15),
-      color: colors.text,
-    },
-    meta: {
-      fontFamily: Fonts.text,
-      fontSize: rMS(12),
-      color: colors.textMuted,
-      marginTop: rV(2),
-    },
-    actions: { flexDirection: "row", gap: rS(4) },
-    action: { padding: rMS(6) },
-    suggestTitle: {
-      fontFamily: Fonts.textBold,
-      fontSize: rMS(15),
-      color: colors.text,
-    },
-    suggestBody: {
-      fontFamily: Fonts.text,
-      fontSize: rMS(13),
-      color: colors.textMuted,
-      marginTop: rV(4),
-      marginBottom: rV(12),
-    },
-    chips: { flexDirection: "row", flexWrap: "wrap", gap: rS(8) },
-    chip: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: rS(4),
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: rMS(20),
-      paddingHorizontal: rS(12),
-      paddingVertical: rV(7),
-    },
-    chipText: {
-      fontFamily: Fonts.text,
-      fontSize: rMS(13),
-      color: colors.text,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", paddingVertical: 6 },
+  main: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56 },
+  cover: { width: 60, height: 60, borderRadius: radius.md },
+  words: { flex: 1, minWidth: 0, gap: 2 },
+  badge: { flexDirection: "row", marginTop: 2 },
+  ideas: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  menu: { marginHorizontal: -16, marginTop: -8 },
+});

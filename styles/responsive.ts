@@ -1,10 +1,22 @@
 import { Dimensions, Platform, useWindowDimensions } from "react-native";
 import { useMemo } from "react";
-import { moderateScale, scale, verticalScale } from "react-native-size-matters";
 
 // Base design width/height (e.g. iPhone 14 ~390x844)
 const BASE_WIDTH = 390;
 const BASE_HEIGHT = 844;
+
+// The size older screens were drawn at.
+const GUIDE_WIDTH = 350;
+const GUIDE_HEIGHT = 680;
+
+/**
+ * How much larger than the drawing this screen is. Capped, because a tablet
+ * shows more of a page rather than the same page twice the size.
+ */
+const widthRatio = ({ width, height }: { width: number; height: number }) =>
+  Math.min(Math.min(width, height) / GUIDE_WIDTH, 1.24);
+const heightRatio = ({ width, height }: { width: number; height: number }) =>
+  Math.min(Math.max(width, height) / GUIDE_HEIGHT, 1.38);
 
 const getViewport = () => Dimensions.get("window");
 
@@ -58,18 +70,18 @@ const getFinalUiScale = (width: number, height: number) => {
 };
 
 export const rS = (size: number) => {
-  const { width, height } = getViewport();
-  return scale(size) * getFinalUiScale(width, height);
+  const view = getViewport();
+  return size * widthRatio(view) * getFinalUiScale(view.width, view.height);
 };
 
 export const rV = (size: number) => {
-  const { width, height } = getViewport();
-  return verticalScale(size) * Math.min(getFinalUiScale(width, height) + 0.025, 0.985);
+  const view = getViewport();
+  return size * heightRatio(view) * Math.min(getFinalUiScale(view.width, view.height) + 0.025, 0.985);
 };
 
-export const rMS = (size: number, factor?: number) => {
-  const { width, height } = getViewport();
-  return moderateScale(size, factor) * getFinalUiScale(width, height);
+export const rMS = (size: number, factor = 0.5) => {
+  const view = getViewport();
+  return size * (1 + (widthRatio(view) - 1) * factor) * getFinalUiScale(view.width, view.height);
 };
 
 export const wp = (percent: number, width: number) => {
@@ -97,8 +109,8 @@ export const sectionSpacing = (height: number) => {
 };
 
 /** Shared product/store card grid gaps — one token for every screen. */
-export const PRODUCT_CARD_GAP_X = 8;
-export const PRODUCT_CARD_GAP_Y = 10;
+export const PRODUCT_CARD_GAP_X = 12;
+export const PRODUCT_CARD_GAP_Y = 18;
 
 /** Horizontal gap between cards in a grid/list (same on iOS and Android). */
 export const productCardGapX = () => rS(PRODUCT_CARD_GAP_X);

@@ -1,252 +1,125 @@
-import CommerceImage from "@/components/media/CommerceImage";
-import { productCardGapX, productCardGapY, rS, rV } from "@/styles/responsive";
-import { useCatalogCardTextStyles, useCommerceTheme } from "@/styles/themedCommerce";
-import {
-  computeStoreOpenStatus,
-  formatNextOpenLabel,
-  type BusinessHoursMap,
-} from "@/utils/storeHours";
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "@/components/ui/Icon";
+import { formatPrice } from "@/components/ui/formatMoney";
+import { Media } from "@/components/ui/Media";
+import { Press } from "@/components/ui/Press";
+import { Txt } from "@/components/ui/Txt";
+import { radius } from "@/constants/theme";
+import { useTheme } from "@/context/ThemeContext";
+import type { StoreItem } from "@/hooks/useCommerce";
+import { computeStoreOpenStatus, formatNextOpenLabel } from "@/utils/storeHours";
 import { router } from "expo-router";
-import { useMemo } from "react";
-import { Text, TouchableOpacity, View } from "react-native";
+import React, { useMemo } from "react";
+import { StyleSheet, View } from "react-native";
 
-interface StoreCardProps {
-  id: string;
-  image: any;
-  imageKey?: string;
-  imageUrl?: string;
-  imageBannerUrl?: string;
-  title: string;
-  category?: string;
-  city?: string;
-  rating?: number;
-  reviews?: string;
-  status?: string;
-  isOnVacation?: boolean;
-  businessHours?: BusinessHoursMap | null;
-  /** Optional width override to match product cards */
-  cardWidth?: number;
-  /** Optional override for horizontal spacing (margin-right) */
-  horizontalSpacing?: number;
+export const openStore = (store: Pick<StoreItem, "id" | "title" | "imageUrl" | "imageBannerUrl">) =>
+  router.push({
+    pathname: "/(root)/screens/stores/[id]",
+    params: {
+      id: store.id,
+      title: store.title,
+      ...(store.imageUrl ? { image: store.imageUrl } : {}),
+      ...(store.imageBannerUrl ? { imageBanner: store.imageBannerUrl } : {}),
+    },
+  });
+
+/** What this shop asks to deliver, in its own words when it has an offer. */
+export function deliveryWords({ deliveryBadge, deliveryFeeFrom }: Pick<StoreItem, "deliveryBadge" | "deliveryFeeFrom">) {
+  if (deliveryBadge) return deliveryBadge.replace(/^Free over/, "Free delivery over");
+  if (typeof deliveryFeeFrom !== "number") return null;
+  return deliveryFeeFrom > 0 ? `Delivery from ${formatPrice(deliveryFeeFrom)}` : "Free delivery";
 }
 
-const StoreCard: React.FC<StoreCardProps> = ({
-  id,
-  image,
-  imageKey,
-  imageUrl,
-  imageBannerUrl,
-  title,
-  category,
-  city,
-  rating,
-  reviews,
-  status,
-  isOnVacation,
-  businessHours,
-  cardWidth,
-  horizontalSpacing,
-}) => {
-  const { cardShell, colors } = useCommerceTheme();
-  const textStyles = useCatalogCardTextStyles();
-  const width = cardWidth ?? rS(160);
-  const imageHeight = rV(130);
-  const spacingRight = horizontalSpacing ?? productCardGapX();
-  const hasRating = typeof rating === "number" && Number.isFinite(rating);
-  const isVerified = status === "active";
-  const subtitle = category || city;
-  const openStatus = useMemo(() => computeStoreOpenStatus(businessHours), [businessHours]);
-  const showClosedBadge = isOnVacation || (openStatus && !openStatus.isOpen);
-  const nextOpenLabel = useMemo(
-    () => (showClosedBadge && !isOnVacation ? formatNextOpenLabel(businessHours) : null),
-    [businessHours, isOnVacation, showClosedBadge],
-  );
+/** Why a shop cannot serve someone now, or nothing when it can. */
+export function closedWords({ isOnVacation, businessHours }: Pick<StoreItem, "isOnVacation" | "businessHours">) {
+  if (isOnVacation) return "On vacation";
+  const hours = computeStoreOpenStatus(businessHours);
+  return hours && !hours.isOpen ? (formatNextOpenLabel(businessHours)?.replace(":00", "") ?? "Closed") : null;
+}
+
+type StoreCardProps = {
+  store: StoreItem;
+  width: number;
+  /** Takes the place of the town when the list is sorted by it. */
+  distance?: string | null;
+  /** The cover's width over its height. A card as wide as the page takes a slimmer one. */
+  ratio?: number;
+};
+
+/** A shop: its picture and mark, then its name, rating, place and delivery. */
+const StoreCard = React.memo(function StoreCard({ store, width, distance, ratio = 2 }: StoreCardProps) {
+  const { colors } = useTheme();
+  const { title, verified, rating } = store;
+  const closed = useMemo(() => closedWords(store), [store]);
+  const place = distance ?? store.city ?? store.category;
+  const delivery = deliveryWords(store);
+  const rated = typeof rating === "number" && rating > 0;
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.9}
-      onPress={() =>
-        router.push({
-          pathname: "/(root)/screens/stores/[id]" as any,
-          params: {
-            id,
-            image: imageUrl ?? undefined,
-            imageKey,
-            imageUrl,
-            imageBanner: imageBannerUrl ?? undefined,
-            title,
-          },
-        })
-      }
+    <Press
+      sink={0.98}
+      accessibilityLabel={[title, verified ? "verified" : null, closed, rated ? `rated ${rating.toFixed(1)}` : null, place, delivery].filter(Boolean).join(", ")}
+      accessibilityHint="Opens the shop"
+      style={[styles.shop, { width, borderColor: colors.line }]}
+      onPress={() => openStore(store)}
     >
-      <View
-        style={{
-          width,
-          borderRadius: rS(16),
-          marginRight: spacingRight,
-          marginBottom: productCardGapY(),
-          marginTop: rV(2),
-          ...cardShell,
-        }}
-      >
-        <View
-          style={{
-            position: "relative",
-            height: imageHeight,
-            backgroundColor: colors.imagePlaceholder,
-            borderTopLeftRadius: rS(16),
-            borderTopRightRadius: rS(16),
-            borderBottomLeftRadius: rS(16),
-            borderBottomRightRadius: rS(16),
-            overflow: "hidden",
-          }}
-        >
-          {image ? (
-            <CommerceImage
-              source={image}
-              trackingId={`store-${id}`}
-              recyclingKey={imageKey || imageUrl || id}
-              placeholderColor={colors.imagePlaceholder}
-            />
-          ) : (
-            <View
-              style={{
-                width: "100%",
-                height: "100%",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: rV(6),
-                backgroundColor: colors.imagePlaceholder,
-              }}
-            >
-              <Ionicons name="storefront-outline" size={rS(22)} color={colors.iconMuted} />
-              <Text style={{ fontSize: rS(11), ...textStyles.placeholderLabel }}>
-                Store image pending
-              </Text>
+      <Media source={store.imageBanner ?? store.image} name={title} width={width} style={{ aspectRatio: ratio }}>
+        {/* A closed shop steps back before a word is read. It still opens: people browse and plan. */}
+        {closed ? (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}>
+            <View style={[styles.closed, { backgroundColor: colors.surface }]}>
+              <Txt variant="caption" weight="semibold" numberOfLines={1}>
+                {closed}
+              </Txt>
             </View>
-          )}
-          {/*
-            A closed store reads as closed before a word is read.
-
-            This used to be a small red pill in the corner, which competed with
-            the artwork rather than qualifying it — a shopper scanning a row of
-            bright, identical-looking cards had to find and parse a badge on
-            each one to learn that half of them could not be ordered from.
-
-            Dimming the image does that work pre-attentively: the closed cards
-            recede, the open ones stay forward, and the row sorts itself
-            visually. The scrim then gives the one fact the dimming cannot —
-            when to come back — so the card answers "can I order now?" and
-            "when can I?" in a single glance.
-
-            Still tappable on purpose: browsing a closed shop and scheduling is
-            exactly what "Scheduled only" exists for, so this must not read as
-            a disabled control.
-          */}
-          {showClosedBadge ? (
-            <View
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                alignItems: "center",
-                justifyContent: "center",
-                paddingHorizontal: rS(10),
-                gap: rV(6),
-                backgroundColor: "rgba(9, 12, 18, 0.62)",
-              }}
-            >
-              <Text
-                style={{
-                  color: "#FFFFFF",
-                  fontSize: rS(12),
-                  fontWeight: "700",
-                  textAlign: "center",
-                }}
-                numberOfLines={2}
-              >
-                {isOnVacation ? "On a break" : (nextOpenLabel ?? "Closed")}
-              </Text>
-              <View
-                style={{
-                  paddingHorizontal: rS(9),
-                  paddingVertical: rV(4),
-                  borderRadius: rS(999),
-                  backgroundColor: "rgba(255, 255, 255, 0.94)",
-                }}
-              >
-                <Text
-                  style={{ color: "#111827", fontSize: rS(10), fontWeight: "700" }}
-                  numberOfLines={1}
-                >
-                  {isOnVacation ? "Back soon" : "Scheduled only"}
-                </Text>
-              </View>
-            </View>
-          ) : null}
+          </View>
+        ) : null}
+        {store.logoImage ? (
+          <Media source={store.logoImage} name={title} width={46} style={[styles.logo, { backgroundColor: colors.surface, borderColor: colors.surface }]} />
+        ) : null}
+      </Media>
+      <View style={styles.words}>
+        <View style={styles.nameRow}>
+          <Txt variant="subheading" numberOfLines={1} style={styles.shrink}>
+            {title}
+          </Txt>
+          {verified ? <Icon name="badge-check" size={14} color={colors.accentInk} strokeWidth={2.25} /> : null}
         </View>
-
-        <View style={{ padding: rS(12) }}>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: rS(8),
-            }}
-          >
-            <Text
-              style={{ ...textStyles.title, fontSize: rS(13), flex: 1, textAlign: "left" }}
-              numberOfLines={1}
-            >
-              {title}
-            </Text>
-
-            {hasRating ? (
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  flexShrink: 0,
-                  gap: rS(2),
-                }}
-              >
-                <Ionicons name="star" size={rS(13)} color="#facc15" />
-                <Text
-                  style={{ ...textStyles.category, fontSize: rS(11), marginLeft: rS(2) }}
-                >
-                  {rating!.toFixed(1)}
-                </Text>
+        {rated || place ? (
+          <View style={styles.about}>
+            {rated ? (
+              <View style={styles.rating}>
+                <Icon name="star" size={12} color={colors.accent} filled />
+                <Txt variant="small" weight="bold" tabular>
+                  {rating.toFixed(1)}
+                </Txt>
               </View>
-            ) : isVerified ? (
-              <Ionicons name="checkmark-circle" size={rS(14)} color={colors.textMuted} />
+            ) : null}
+            {place ? (
+              <Txt variant="small" color="muted" numberOfLines={1} style={styles.shrink}>
+                {place}
+              </Txt>
             ) : null}
           </View>
-
-          {subtitle || reviews ? (
-            <View style={{ flexDirection: "row", alignItems: "center", marginTop: rV(3), gap: rS(4) }}>
-              {subtitle ? (
-                <Text
-                  style={{ ...textStyles.category, fontSize: rS(11), flex: 1 }}
-                  numberOfLines={1}
-                >
-                  {subtitle}
-                </Text>
-              ) : null}
-              {reviews ? (
-                <Text style={{ ...textStyles.category, fontSize: rS(10.5) }}>
-                  {reviews}
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-        </View>
+        ) : null}
+        {delivery ? (
+          <Txt variant="small" color="muted" numberOfLines={1}>
+            {delivery}
+          </Txt>
+        ) : null}
       </View>
-    </TouchableOpacity>
+    </Press>
   );
-};
+});
+
+const styles = StyleSheet.create({
+  shop: { borderWidth: 1, borderRadius: radius.lg, borderCurve: "continuous", overflow: "hidden" },
+  words: { gap: 2, padding: 12 },
+  rating: { flexDirection: "row", alignItems: "center", gap: 3 },
+  closed: { position: "absolute", bottom: 8, right: 8, maxWidth: "86%", borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 4 },
+  logo: { position: "absolute", left: 10, bottom: 10, width: 46, height: 46, borderWidth: 2, borderRadius: 23 },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  shrink: { flexShrink: 1 },
+  about: { flexDirection: "row", alignItems: "center", gap: 8 },
+});
 
 export default StoreCard;

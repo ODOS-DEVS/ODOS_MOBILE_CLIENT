@@ -1,5 +1,5 @@
 import { API_BASE_URL } from "@/constants/auth";
-import { parseApiErrorMessage } from "@/services/apiClient";
+import { apiJson, parseApiErrorMessage } from "@/services/apiClient";
 import type {
   VendorVoucher,
   VendorVoucherInput,
@@ -30,6 +30,8 @@ type VendorVoucherApi = {
   created_at?: string;
   approval_status?: string;
   review_notes?: string | null;
+  product_ids?: string[] | null;
+  excluded_product_ids?: string[] | null;
 };
 
 function requireToken(session: VendorSessionContext) {
@@ -67,6 +69,8 @@ function mapVoucher(payload: VendorVoucherApi): VendorVoucher {
     createdAt: payload.created_at ?? new Date().toISOString(),
     approvalStatus: payload.approval_status ?? "approved",
     reviewNotes: payload.review_notes ?? undefined,
+    productIds: payload.product_ids ?? null,
+    excludedProductIds: payload.excluded_product_ids ?? null,
   };
 }
 
@@ -86,6 +90,8 @@ function toPayload(input: VendorVoucherInput) {
     is_active: input.isActive,
     starts_at: input.startsAt ?? null,
     ends_at: input.endsAt ?? null,
+    product_ids: input.productIds ?? null,
+    excluded_product_ids: input.excludedProductIds ?? null,
   };
 }
 
@@ -103,11 +109,12 @@ export async function fetchVendorVouchers(session: VendorSessionContext) {
   return payload.map(mapVoucher);
 }
 
-export async function createVendorVoucher(session: VendorSessionContext, input: VendorVoucherInput) {
+export async function createVendorVoucher(session: VendorSessionContext, input: VendorVoucherInput, key: string) {
   requireToken(session);
   const response = await fetch(`${API_BASE_URL}/vendor/vouchers`, {
     method: "POST",
     headers: {
+      "Idempotency-Key": key,
       "Content-Type": "application/json",
       Authorization: `Bearer ${session.accessToken}`,
     },
@@ -177,4 +184,14 @@ export async function giftVendorVoucher(
     throw new Error(await parseErrorMessage(response));
   }
   return mapVoucher((await response.json()) as VendorVoucherApi);
+}
+
+export type VoucherUse = { id: string; orderId: string; discount: number; usedAt: string };
+
+export async function fetchVoucherUses(accessToken: string, voucherId: string): Promise<VoucherUse[]> {
+  const rows = await apiJson<{ id: string; order_id: string; discount_amount: number; created_at: string }[]>(
+    `/vendor/vouchers/${encodeURIComponent(voucherId)}/redemptions`,
+    { accessToken },
+  );
+  return rows.map((row) => ({ id: row.id, orderId: row.order_id, discount: row.discount_amount, usedAt: row.created_at }));
 }

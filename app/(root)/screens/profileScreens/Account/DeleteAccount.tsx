@@ -1,227 +1,206 @@
-import { AccountActionButton, AccountFormField, AccountListCard } from "@/components/account/AccountUi";
-import ScreenLoader from "@/components/loaders/ScreenLoader";
-import ProfileHeader from "@/components/profile/ProfileHeader";
+import KeyboardAwareScrollView from "@/components/layout/KeyboardAwareScrollView";
+import { SignInState } from "@/components/orders/SignInState";
+import { Button, Card, confirm, haptic, Icon, Notice, Press, ScreenHeader, Skeleton, TextField, Txt } from "@/components/ui";
+import { radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
-import { apiFetch, apiJson, formatApiDetail } from "@/services/apiClient";
-import { rMS, rS, rV } from "@/styles/responsive";
-import { resetAuthStackToSignIn } from "@/utils/authNavigation";
-import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { authApi, type DeletionCheck } from "@/services/authApi";
+import { useResponsive } from "@/styles/responsive";
+import { problemText } from "@/utils/problemText";
+import { router, usePreventRemove, type Href } from "expo-router";
+import React, { useCallback, useEffect, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-type Eligibility = {
-  can_delete: boolean;
-  blockers: string[];
-  requires_password: boolean;
-};
+const RULES = [
+  { title: "It’s for good", body: "ODOS can’t bring the account back. To shop with one again you’d start a new one." },
+  {
+    title: "It closes your whole ODOS account",
+    body: "The website and the rider app use the same one. A shop you run closes with it.",
+  },
+  {
+    title: "What is deleted",
+    body: "Your name, email, phone number, photo and birthday, your saved addresses and payment methods, your cart, wishlist and browsing history.",
+  },
+  {
+    title: "What is kept, without your name",
+    body: "Orders, payments and wallet records, because sellers and tax rules need them. Reviews you wrote stay up.",
+  },
+  { title: "What must be settled first", body: "Orders on their way, open returns, service bookings and money still in your wallet." },
+];
 
-/**
- * Deleting your own account.
- *
- * Required by App Store Guideline 5.1.1(v), but the shape of this screen comes
- * from what deletion actually means on a marketplace rather than from the
- * guideline. Two things are load-bearing:
- *
- * The reasons deletion is refused are fetched and shown *before* the person
- * commits to anything. Being told "you have an order in progress" after typing
- * your password is a worse experience than being told at the start, and the
- * server returns every reason at once so they can all be listed.
- *
- * What survives deletion is stated plainly. Orders and receipts stay, because
- * they are a vendor's sales record too, and it is better to say so than to let
- * someone discover it later.
- */
+/** For people who log in with Google or Apple, who have no password to give. */
+const WORD = "DELETE";
+
 export default function DeleteAccountScreen() {
-  const router = useRouter();
   const { colors } = useTheme();
-  const { accessToken, signOut } = useAuth();
-  const { showToast } = useToast();
+  const insets = useSafeAreaInsets();
+  const { horizontalPadding } = useResponsive();
+  const { user, accessToken, isHydrating, isSigningOut: deleting, deleteAccount } = useAuth();
+  const { showSuccessToast } = useToast();
+  const [check, setCheck] = useState<DeletionCheck | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [understood, setUnderstood] = useState(false);
+  const [proof, setProof] = useState("");
+  const [problem, setProblem] = useState("");
+  usePreventRemove(deleting, () => undefined);
 
-  const [eligibility, setEligibility] = useState<Eligibility | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [password, setPassword] = useState("");
-  const [confirmText, setConfirmText] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  // Kept free of setState so the effect below does not set state synchronously,
-  // which schedules a second render before the first has committed.
-  const fetchEligibility = useCallback(async (): Promise<Eligibility | null> => {
-    if (!accessToken) return null;
+  const load = useCallback(async () => {
+    if (!accessToken) return;
+    setChecking(true);
     try {
-      return await apiJson<Eligibility>("/account/deletion-eligibility", { accessToken });
-    } catch (err) {
-      showToast(formatApiDetail(err, "Could not check your account. Try again."), "error");
-      return null;
+      setCheck(await authApi.deletionCheck(accessToken));
+      setProblem("");
+    } catch (error) {
+      setProblem(problemText(error, "We couldn’t check your account. Check your connection and try again."));
+    } finally {
+      setChecking(false);
     }
-  }, [accessToken, showToast]);
+  }, [accessToken]);
 
   useEffect(() => {
-    let cancelled = false;
-    void fetchEligibility().then((data) => {
-      if (cancelled) return;
-      if (data) setEligibility(data);
-      setLoading(false);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- marks the check as running before asking
+    void load();
+  }, [load]);
+
+  const byPassword = Boolean(check?.requires_password);
+  const blocked = check !== null && !check.can_delete;
+  const ready = understood && (byPassword ? proof.length > 0 : proof.trim().toUpperCase() === WORD);
+
+  const remove = async () => {
+    const sure = await confirm({
+      title: "Delete your account?",
+      message: "This can’t be undone.",
+      confirmLabel: "Delete account",
+      cancelLabel: "Keep my account",
+      destructive: true,
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [fetchEligibility]);
-
-  const recheck = useCallback(async () => {
-    const data = await fetchEligibility();
-    if (data) setEligibility(data);
-  }, [fetchEligibility]);
-
-  // Typing the word is deliberate friction. This cannot be undone, and a
-  // mis-tap on a red button should not be enough to trigger it.
-  const confirmed = confirmText.trim().toUpperCase() === "DELETE";
-  const passwordReady = !eligibility?.requires_password || password.length > 0;
-  const canSubmit = Boolean(eligibility?.can_delete) && confirmed && passwordReady && !submitting;
-
-  const handleDelete = useCallback(async () => {
-    if (!canSubmit || !accessToken) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      await apiFetch("/account", {
-        method: "DELETE",
-        accessToken,
-        json: { password: eligibility?.requires_password ? password : null },
-      });
-      // Sign out locally before navigating: the token is dead server-side now,
-      // and any screen that refetches on focus would fail noisily otherwise.
-      await signOut();
-      showToast("Your account has been deleted.", "success");
-      resetAuthStackToSignIn(router);
-    } catch (err) {
-      setError(formatApiDetail(err, "Could not delete your account. Try again."));
-      setSubmitting(false);
+    if (!sure) return;
+    setProblem("");
+    const result = await deleteAccount(byPassword ? proof : null);
+    if (result.success) {
+      haptic.success();
+      showSuccessToast("Your account has been deleted");
+      router.replace("/(root)/(tabs)" as Href);
+      return;
     }
-  }, [accessToken, canSubmit, eligibility, password, router, showToast, signOut]);
+    haptic.error();
+    await load();
+    setProblem(result.fieldErrors?.general ?? "We couldn’t delete your account. Try again.");
+  };
 
-  const styles = StyleSheet.create({
-    body: { padding: rS(16), gap: rV(14), paddingBottom: rV(40) },
-    lead: { fontSize: rMS(14), lineHeight: rMS(21), color: colors.textMuted },
-    card: { padding: rS(14), gap: rV(10) },
-    cardTitle: { fontSize: rMS(14), fontWeight: "700", color: colors.text },
-    row: { flexDirection: "row", gap: rS(9), alignItems: "flex-start" },
-    rowText: { flex: 1, fontSize: rMS(13), lineHeight: rMS(19), color: colors.textMuted },
-    blocker: { flex: 1, fontSize: rMS(13), lineHeight: rMS(19), color: colors.text },
-    errorText: { fontSize: rMS(13), color: colors.dangerText, lineHeight: rMS(19) },
-  });
-
-  if (loading) {
+  const page = [styles.page, { backgroundColor: colors.background }];
+  // Still on the way out, once the account is gone.
+  if (!user && !deleting && !isHydrating) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.screen }}>
-        <ProfileHeader title="Delete account" />
-        <ScreenLoader />
+      <View style={page}>
+        <ScreenHeader title="Delete account" />
+        <SignInState icon="user" title="Log in first" message="You can only delete the account you are logged in to." />
       </View>
     );
   }
 
-  const blocked = eligibility ? !eligibility.can_delete : false;
-
   return (
-    <View style={{ flex: 1, backgroundColor: colors.screen }}>
-      <ProfileHeader title="Delete account" />
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        {blocked ? (
-          <>
-            <Text style={styles.lead}>
-              Your account can&apos;t be deleted just yet. Here&apos;s what&apos;s outstanding:
-            </Text>
-            <AccountListCard style={styles.card}>
-              {eligibility?.blockers.map((reason) => (
-                <View key={reason} style={styles.row}>
-                  <Ionicons name="alert-circle-outline" size={rMS(18)} color={colors.dangerText} />
-                  <Text style={styles.blocker}>{reason}</Text>
-                </View>
-              ))}
-            </AccountListCard>
-            <AccountActionButton
-              label="Check again"
-              icon="refresh-outline"
-              variant="secondary"
-              onPress={() => void recheck()}
-            />
-          </>
-        ) : (
-          <>
-            <Text style={styles.lead}>
-              This permanently removes your personal information and signs you out everywhere.
-              It can&apos;t be undone.
-            </Text>
+    <View style={page}>
+      <ScreenHeader title="Delete account" />
+      <KeyboardAwareScrollView contentContainerStyle={{ paddingTop: 8, paddingHorizontal: horizontalPadding, paddingBottom: insets.bottom + 40 }}>
+        <View style={styles.column}>
+          <Txt color="muted">This deletes the account for {user?.email}. Please read this first.</Txt>
+          {blocked ? <Notice tone="warning" title="You can’t delete it yet" message={check.blockers.join("\n\n")} /> : null}
+          <Card outline style={styles.rules}>
+            {RULES.map((rule) => (
+              <View key={rule.title} style={styles.rule}>
+                <Txt variant="label">{rule.title}</Txt>
+                <Txt variant="label" weight="regular" color="muted">
+                  {rule.body}
+                </Txt>
+              </View>
+            ))}
+          </Card>
 
-            <AccountListCard style={styles.card}>
-              <Text style={styles.cardTitle}>What gets removed</Text>
-              {[
-                "Your name, email, phone number and photo",
-                "Saved addresses and payment methods",
-                "Your cart, wishlist and browsing history",
-              ].map((line) => (
-                <View key={line} style={styles.row}>
-                  <Ionicons name="close-circle-outline" size={rMS(17)} color={colors.dangerText} />
-                  <Text style={styles.rowText}>{line}</Text>
-                </View>
-              ))}
-            </AccountListCard>
-
-            <AccountListCard style={styles.card}>
-              <Text style={styles.cardTitle}>What stays</Text>
-              {[
-                "Past orders and receipts, with your name removed",
-                "Reviews you left, shown without your name",
-              ].map((line) => (
-                <View key={line} style={styles.row}>
-                  <Ionicons name="receipt-outline" size={rMS(17)} color={colors.textMuted} />
-                  <Text style={styles.rowText}>{line}</Text>
-                </View>
-              ))}
-              <Text style={styles.rowText}>
-                Orders are kept because they&apos;re also the seller&apos;s record of the sale and
-                are needed for tax. They no longer point to you.
-              </Text>
-            </AccountListCard>
-
-            {eligibility?.requires_password ? (
-              <AccountFormField
-                label="Confirm your password"
-                icon="lock-closed-outline"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                autoCapitalize="none"
-                textContentType="password"
-                placeholder="Your password"
+          {!check && checking ? <Skeleton height={120} /> : null}
+          {check && !blocked ? (
+            <View>
+              <Tick
+                label="I understand that my account is deleted for good."
+                checked={understood}
+                disabled={deleting}
+                onChange={setUnderstood}
               />
-            ) : null}
-
-            <AccountFormField
-              label='Type DELETE to confirm'
-              icon="create-outline"
-              value={confirmText}
-              onChangeText={setConfirmText}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              placeholder="DELETE"
+              <TextField
+                label={byPassword ? "Your password" : `Type ${WORD} to confirm`}
+                icon={byPassword ? "lock" : undefined}
+                placeholder={byPassword ? "Your ODOS password" : WORD}
+                value={proof}
+                onChangeText={(text) => {
+                  setProof(text);
+                  setProblem("");
+                }}
+                secureTextEntry={byPassword}
+                autoCapitalize={byPassword ? "none" : "characters"}
+                autoCorrect={false}
+                autoComplete={byPassword ? "current-password" : "off"}
+                textContentType={byPassword ? "password" : "none"}
+                editable={!deleting}
+                returnKeyType="done"
+                containerStyle={styles.proof}
+              />
+            </View>
+          ) : null}
+          <Notice tone="danger" message={problem} />
+          {check && !blocked ? (
+            <Button size="lg" full variant="danger" label="Delete my account" disabled={!ready} loading={deleting} onPress={() => void remove()} />
+          ) : (
+            <Button
+              size="lg"
+              full
+              variant="outline"
+              label={blocked ? "Check again" : "Try again"}
+              loading={checking}
+              onPress={() => void load()}
             />
-
-            {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
-            <AccountActionButton
-              label={submitting ? "Deleting..." : "Delete my account"}
-              icon="trash-outline"
-              variant="danger"
-              disabled={!canSubmit}
-              onPress={() => void handleDelete()}
-            />
-          </>
-        )}
-      </ScrollView>
+          )}
+        </View>
+      </KeyboardAwareScrollView>
     </View>
   );
 }
+
+function Tick({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled: boolean; onChange: (next: boolean) => void }) {
+  const { colors } = useTheme();
+  return (
+    <Press
+      onPress={() => {
+        haptic.tap();
+        onChange(!checked);
+      }}
+      disabled={disabled}
+      sink={0.99}
+      accessibilityRole="checkbox"
+      accessibilityLabel={label}
+      accessibilityState={{ checked, disabled }}
+      style={styles.tick}
+    >
+      <View
+        style={[
+          styles.box,
+          { borderColor: checked ? colors.foreground : colors.muted, backgroundColor: checked ? colors.foreground : colors.surface },
+        ]}
+      >
+        {checked ? <Icon name="check" size={16} strokeWidth={3} color={colors.background} /> : null}
+      </View>
+      <Txt style={styles.page}>{label}</Txt>
+    </Press>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1 },
+  column: { gap: 20, width: "100%", maxWidth: 640, alignSelf: "center" },
+  rules: { gap: 14 },
+  rule: { gap: 2 },
+  tick: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
+  box: { width: 24, height: 24, borderRadius: radius.sm, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  proof: { marginTop: 14, marginBottom: 0 },
+});

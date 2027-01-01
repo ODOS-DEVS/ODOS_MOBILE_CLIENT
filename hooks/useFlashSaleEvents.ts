@@ -1,6 +1,7 @@
 import { API_BASE_URL } from "@/constants/auth";
-import { fetchJsonCached } from "@/utils/fetchCache";
-import { useCallback, useEffect, useState } from "react";
+import { useCachedQuery } from "@/hooks/useCachedQuery";
+import { resolveApiMediaUrl } from "@/utils/media";
+import { useMemo } from "react";
 
 export type FlashSaleEventItem = {
   id: string;
@@ -15,7 +16,7 @@ export type FlashSaleEventItem = {
   secondsRemaining: number;
 };
 
-type FlashSaleEventApiItem = {
+export type FlashSaleEventApiItem = {
   id: string;
   slug: string;
   title: string;
@@ -23,95 +24,49 @@ type FlashSaleEventApiItem = {
   image_url?: string | null;
   starts_at?: string | null;
   ends_at: string;
-  sort_order: number;
-  product_count: number;
-  seconds_remaining: number;
+  sort_order?: number;
+  product_count?: number;
+  seconds_remaining?: number;
 };
 
-function mapFlashSaleEvent(item: FlashSaleEventApiItem): FlashSaleEventItem {
-  return {
-    id: item.id,
-    slug: item.slug,
-    title: item.title,
-    subtitle: item.subtitle ?? undefined,
-    imageUrl: item.image_url ?? undefined,
-    startsAt: item.starts_at ?? undefined,
-    endsAt: item.ends_at,
-    sortOrder: item.sort_order,
-    productCount: item.product_count,
-    secondsRemaining: item.seconds_remaining,
-  };
+export const mapFlashSaleEvent = (item: FlashSaleEventApiItem): FlashSaleEventItem => ({
+  id: item.id,
+  slug: item.slug,
+  title: item.title,
+  subtitle: item.subtitle ?? undefined,
+  imageUrl: resolveApiMediaUrl(item.image_url),
+  startsAt: item.starts_at ?? undefined,
+  endsAt: item.ends_at,
+  sortOrder: item.sort_order ?? 0,
+  productCount: item.product_count ?? 0,
+  secondsRemaining: item.seconds_remaining ?? 0,
+});
+
+const NONE: FlashSaleEventItem[] = [];
+
+function useEvents(which: "active" | "upcoming", staleTimeMs: number) {
+  const { data, isLoading, problem, refresh } = useCachedQuery<FlashSaleEventApiItem[]>(
+    `${API_BASE_URL}/catalog/flash-sale-events/${which}`,
+    { staleTimeMs },
+  );
+  const events = useMemo(() => data?.map(mapFlashSaleEvent) ?? NONE, [data]);
+  return { events, isLoading, problem, refresh };
 }
 
+/** Sales running now. */
 export function useFlashSaleEvents() {
-  const [events, setEvents] = useState<FlashSaleEventItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const refresh = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const payload = await fetchJsonCached<FlashSaleEventApiItem[]>(
-        `${API_BASE_URL}/catalog/flash-sale-events/active`,
-        { staleTimeMs: 30_000, force: true },
-      );
-      setEvents(payload.map(mapFlashSaleEvent));
-    } catch (loadError) {
-      setEvents([]);
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "Unable to load flash sale events.",
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  const primaryEvent = events[0] ?? null;
-
+  const { events, isLoading, problem, refresh } = useEvents("active", 30_000);
   return {
     events,
-    primaryEvent,
+    primaryEvent: events[0] ?? null,
     isLoading,
-    error,
+    error: problem ? "We couldn't load flash sales right now." : null,
+    problem,
     refresh,
   };
 }
 
-/**
- * Scheduled-but-unstarted flash sales, soonest first. Separate state from the
- * live list because the two refresh on different rhythms — a live sale ticks,
- * an upcoming one just waits.
- */
+/** Sales with a date that has not come yet, soonest first. */
 export function useUpcomingFlashSaleEvents() {
-  const [events, setEvents] = useState<FlashSaleEventItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const refresh = useCallback(async () => {
-    try {
-      const payload = await fetchJsonCached<FlashSaleEventApiItem[]>(
-        `${API_BASE_URL}/catalog/flash-sale-events/upcoming`,
-        { staleTimeMs: 60_000 },
-      );
-      setEvents(payload.map(mapFlashSaleEvent));
-    } catch {
-      // The rail simply doesn't render — upcoming sales are never worth an error state.
-      setEvents([]);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  return { events, isLoading, refresh };
+  return useEvents("upcoming", 60_000);
 }

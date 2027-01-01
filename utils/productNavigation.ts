@@ -5,6 +5,7 @@ import {
   trackBehaviorEvent,
   type BehaviorEventType,
 } from "@/services/behaviorTracking";
+import { recentlyViewed } from "@/hooks/deviceLists";
 
 export type ProductOpenParams = {
   id: string;
@@ -57,8 +58,12 @@ export function openProductDetail(
     trackProductOpen(params, options);
   }
 
+  if (params.title) {
+    recentlyViewed.add({ id: params.id, title: params.title, imageUrl: params.imageUrl, imageKey: params.imageKey });
+  }
+
   router.push({
-    pathname: "/screens/[id]" as any,
+    pathname: "/(root)/screens/[id]",
     params: {
       id: params.id,
       image: params.imageUrl ?? undefined,
