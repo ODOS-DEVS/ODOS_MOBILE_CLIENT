@@ -76,13 +76,13 @@
         {
           "photosPermission": "ODOS uses your photos so you can add pictures to products, reviews, returns and chats.",
           "cameraPermission": "ODOS uses your camera to take pictures of products and of anything wrong with an order.",
-          "microphonePermission": false
+          "microphonePermission": "ODOS uses your microphone for voice notes in chat and to talk to the shopping assistant."
         }
       ],
       [
         "expo-audio",
         {
-          "microphonePermission": "ODOS uses your microphone to record voice notes you send in chat."
+          "microphonePermission": "ODOS uses your microphone for voice notes in chat and to talk to the shopping assistant."
         }
       ],
       [
