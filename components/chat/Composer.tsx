@@ -23,7 +23,7 @@ type ComposerProps = {
   sending?: boolean;
   /** Photos and voice messages. */
   attachments?: boolean;
-  /** Speaking instead of typing: the words land in the box. */
+  /** Speaking instead of typing: the words land in the box, after what is there. */
   dictation?: { listening: boolean; toggle: (onWords: (text: string) => void) => void } | null;
   onFocusChange?: (focused: boolean) => void;
 };
@@ -59,6 +59,8 @@ export function Composer({ placeholder, onSend, sending = false, attachments = f
     setPhoto((current) => current ?? attached);
   };
 
+  const addWords = (words: string) => setText((current) => [current.trimEnd(), words].filter(Boolean).join(" ").slice(0, LONGEST));
+
   const sendVoice = async () => {
     if (!voice || sending) return;
     haptic.press();
@@ -68,8 +70,7 @@ export function Composer({ placeholder, onSend, sending = false, attachments = f
 
   const pick = async () => {
     const result = await pickChatImage();
-    if (!result.granted) showErrorToast("Allow photos in your phone’s settings to send one.");
-    else if (result.tooLarge) showErrorToast("That photo is too large. Choose a smaller one.");
+    if (result.tooLarge) showErrorToast("That photo is too large. Choose a smaller one.");
     else if (result.asset) {
       setPhoto({ uri: result.asset.uri, name: result.asset.fileName ?? "photo.jpg", type: result.asset.mimeType });
     }
@@ -140,7 +141,7 @@ export function Composer({ placeholder, onSend, sending = false, attachments = f
                 icon={dictation.listening ? "stop" : "mic"}
                 label={dictation.listening ? "Stop listening" : "Speak instead of typing"}
                 selected={dictation.listening}
-                onPress={() => dictation.toggle(setText)}
+                onPress={() => dictation.toggle(addWords)}
               />
             ) : null}
             <View style={box}>
