@@ -1,3 +1,4 @@
+import { GOOGLE_UNAVAILABLE } from "@/constants/googleAuth";
 import Constants from "expo-constants";
 import { useCallback, useState } from "react";
 
@@ -26,9 +27,7 @@ export function useGoogleSignInFallback(): GoogleSignInControls {
       return;
     }
 
-    setError(
-      "Google sign-in isn't set up yet. Add your Google client IDs to the app environment.",
-    );
+    setError(GOOGLE_UNAVAILABLE);
   }, []);
 
   return {

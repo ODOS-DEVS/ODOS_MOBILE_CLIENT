@@ -2,6 +2,7 @@ import {
   getGoogleAuthClientIds,
   getGoogleAuthConfigError,
   getGoogleIosUrlScheme,
+  GOOGLE_UNAVAILABLE,
 } from "@/constants/googleAuth";
 import { useAuth } from "@/context/AuthContext";
 import type { GoogleSignInControls } from "@/hooks/useGoogleSignIn";
@@ -26,11 +27,12 @@ function mapGoogleOAuthError(params: Record<string, string> | undefined): string
   }
 
   if (code === "invalid_request" || /oauth 2\.0 policy|invalid_request/i.test(description)) {
-    return "Google blocked this sign-in (invalid OAuth setup). This build needs the correct iOS/Android client ID — not the Web client ID.";
+    // The build has the wrong kind of client ID: a phone needs its own, not the website's.
+    return GOOGLE_UNAVAILABLE;
   }
 
   if (code) {
-    return description || `Google sign-in failed (${code}). Please try again.`;
+    return "Google sign-in failed. Please try again.";
   }
 
   return "Google sign-in failed. Please try again.";
@@ -73,29 +75,12 @@ export function useGoogleSignInOAuth(): GoogleSignInControls {
   });
 
   useEffect(() => {
-    if (!response) {
-      return;
-    }
-
-    if (response.type === "dismiss" || response.type === "cancel") {
-      return;
-    }
-
-    if (response.type === "error") {
-      setError(mapGoogleOAuthError(response.params as Record<string, string>));
-      return;
-    }
-
-    if (response.type !== "success") {
+    // `signIn` has already said what went wrong.
+    if (response?.type !== "success") {
       return;
     }
 
     const params = response.params as Record<string, string>;
-    if (params.error) {
-      setError(mapGoogleOAuthError(params));
-      return;
-    }
-
     const responseKey = JSON.stringify(params);
     if (handledResponseRef.current === responseKey) {
       return;
@@ -107,12 +92,11 @@ export function useGoogleSignInOAuth(): GoogleSignInControls {
       response.authentication?.idToken ??
       null;
 
-    if (!idToken) {
-      setError("We couldn't get a secure token from Google. Try again.");
-      return;
-    }
-
     void (async () => {
+      if (!idToken) {
+        setError("Google sign-in failed. Please try again.");
+        return;
+      }
       const pictureUrl = await resolveGoogleProfilePicture(
         idToken,
         response.authentication?.accessToken ?? null,
