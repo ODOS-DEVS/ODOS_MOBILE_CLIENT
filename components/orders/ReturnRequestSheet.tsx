@@ -57,8 +57,7 @@ function ReturnForm({ target: { order, item }, open, onClose, onSubmit }: Props 
   const addPhoto = async () => {
     setPhotoNote(null);
     const picked = await pickCroppedImage(undefined, 0.8);
-    if (!picked.granted) setPhotoNote("Allow photos for ODOS in your phone's settings to add one.");
-    else if (picked.tooLarge) setPhotoNote("That photo is over 18 MB. Choose a smaller one.");
+    if (picked.tooLarge) setPhotoNote("That photo is over 18 MB. Choose a smaller one.");
     else if (picked.uri) setPhotos((now) => [...now, picked.uri].slice(0, MAX_RETURN_PHOTOS));
   };
 

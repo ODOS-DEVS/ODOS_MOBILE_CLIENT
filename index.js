@@ -1,26 +1,14 @@
 /**
- * App entry point, wrapped so that a failure during startup is visible.
+ * App entry point: `expo-router/entry`, wrapped so that a failure during startup
+ * is reported and leaves something on the screen.
  *
- * The default entry is `expo-router/entry`. This file replaces it with the
- * same thing inside a try/catch, for one reason: three builds have now reached
- * testers and crashed on launch on both platforms, and every attempt to find
- * out why has come back empty. Sentry reported nothing, the native crash
- * reports carry no JavaScript message, and there is no Android device here to
- * read logcat from.
- *
- * An error thrown while the bundle is being evaluated -- at the top level of
- * any module, including any of the route files expo-router loads eagerly at
- * startup -- happens before React renders and before Sentry initialises. The
- * root error boundary cannot catch it (React does not exist yet) and Sentry
- * cannot report it (it has not been configured yet). The process simply dies,
- * which is precisely the "crash on launch with no feedback" being reported.
- *
- * Catching it here is the earliest point at which anything can be caught at
- * all, and rendering the message means a tester can answer the question with a
- * screenshot instead of a toolchain.
+ * An error thrown while the bundle is being read, in any module, happens before
+ * React renders, so the root error boundary can't catch it and the app would
+ * just close. This is the earliest point at which anything can be caught.
  */
 
-import { AppRegistry, ScrollView, Text, View } from "react-native";
+import { AppRegistry, Text, View } from "react-native";
+import { SUPPORT_EMAIL } from "@/constants/contact";
 import { captureError, initErrorReporting } from "@/utils/errorReporting";
 
 // Armed here rather than in app/_layout.tsx because this is the earliest point
@@ -30,39 +18,19 @@ import { captureError, initErrorReporting } from "@/utils/errorReporting";
 // with nothing listening.
 initErrorReporting();
 
-function renderStartupFailure(error) {
-  const message = error?.message ?? String(error);
-  const stack = error?.stack ?? "";
+/** Plain words for whoever is holding the phone. What went wrong is in the report. */
+function StartupFailure() {
+  return (
+    <View style={{ flex: 1, justifyContent: "center", gap: 10, padding: 28, backgroundColor: "#0B0B0B" }}>
+      <Text style={{ color: "#FFFFFF", fontSize: 19, fontWeight: "600" }}>ODOS couldn’t open</Text>
+      <Text style={{ color: "rgba(255,255,255,0.7)", fontSize: 15, lineHeight: 22 }}>
+        Close the app and open it again. If it keeps happening, check for an update, or write to {SUPPORT_EMAIL}.
+      </Text>
+    </View>
+  );
+}
 
-  function StartupFailure() {
-    return (
-      <ScrollView
-        style={{ flex: 1, backgroundColor: "#0B0B0B" }}
-        contentContainerStyle={{ padding: 24, paddingTop: 72 }}
-      >
-        <Text style={{ color: "#FF6B6B", fontSize: 18, fontWeight: "700", marginBottom: 6 }}>
-          Startup failed
-        </Text>
-        <Text style={{ color: "rgba(255,255,255,0.55)", fontSize: 12, marginBottom: 18 }}>
-          Please screenshot this whole screen and send it over.
-        </Text>
-
-        <Text selectable style={{ color: "#FFFFFF", fontSize: 14, lineHeight: 20, marginBottom: 18 }}>
-          {message}
-        </Text>
-
-        {/*
-          The stack is minified in a release build, but the frame names that
-          survive are still enough to say which module failed -- which is the
-          single fact that has been missing this whole time.
-        */}
-        <Text selectable style={{ color: "rgba(255,255,255,0.45)", fontSize: 10, lineHeight: 15 }}>
-          {stack}
-        </Text>
-      </ScrollView>
-    );
-  }
-
+function renderStartupFailure() {
   // Registered under the name the native host is already looking for, so this
   // replaces the app rather than racing it.
   AppRegistry.registerComponent("main", () => StartupFailure);
@@ -80,7 +48,7 @@ try {
   }
 
   try {
-    renderStartupFailure(error);
+    renderStartupFailure();
   } catch {
     // If even the fallback cannot render, there is nothing further to try.
   }

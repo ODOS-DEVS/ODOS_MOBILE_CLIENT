@@ -2,7 +2,7 @@ import { ACCESS_TOKEN_STORAGE_KEY } from "@/constants/auth";
 import { ApiError, apiFetch, apiJson } from "@/services/apiClient";
 import * as SecureStore from "expo-secure-store";
 
-export type ReportTarget = "chat_message" | "chat_thread" | "review" | "service_review" | "store" | "product";
+export type ReportTarget = "chat_message" | "chat_thread" | "review" | "service_review" | "store" | "product" | "service";
 
 export type ReportReason =
   | "rude"

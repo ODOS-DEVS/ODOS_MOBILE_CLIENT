@@ -22,6 +22,7 @@ export function useAssistant(screen: string, about: AssistantReferenceContext | 
   const [context, setContext] = useState(about);
   const [nudge, setNudge] = useState<AssistantNudge | null>(null);
   const [status, setStatus] = useState<AssistantStatus | null>(null);
+  const [statusFailed, setStatusFailed] = useState(false);
   const [sending, setSending] = useState(false);
   const written = Boolean(status?.enabled);
   const conversationId = useRef<string | null>(null);
@@ -36,7 +37,7 @@ export function useAssistant(screen: string, about: AssistantReferenceContext | 
     assistantService
       .status(control.signal)
       .then(setStatus)
-      .catch(() => undefined);
+      .catch(() => !control.signal.aborted && setStatusFailed(true));
     return () => control.abort();
   }, []);
 
@@ -147,5 +148,5 @@ export function useAssistant(screen: string, about: AssistantReferenceContext | 
     setMessages([welcomeFor(context)]);
   }, [context]);
 
-  return { messages, status, nudge, context, sending, send, again, rate, reset };
+  return { messages, status, statusFailed, nudge, context, sending, send, again, rate, reset };
 }

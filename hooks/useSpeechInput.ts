@@ -1,135 +1,97 @@
-import Constants from "expo-constants";
-import { useCallback, useState } from "react";
-import { NativeModules, Platform } from "react-native";
+import { useToast } from "@/context/ToastContext";
+import { requireOptionalNativeModule } from "expo";
+import type { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
+import { useCallback, useRef, useState } from "react";
+import { Platform } from "react-native";
 
-type SpeechModule = {
-  requestPermissionsAsync: () => Promise<{ granted: boolean }>;
-  start: (options: { lang?: string; interimResults?: boolean }) => void;
-  stop: () => void;
-  isRecognitionAvailable?: () => boolean;
-  addListener: (
-    event: "result" | "error" | "end",
-    callback: (event: { results?: { transcript?: string }[]; error?: string }) => void,
-  ) => { remove: () => void };
-};
+type SpeechModule = typeof ExpoSpeechRecognitionModule;
 
-let speechModule: SpeechModule | null | undefined;
+/**
+ * Null where the app was built without it, as in Expo Go. Taken from the phone
+ * and not from the package, which throws on being loaded when it isn't there.
+ */
+const speech = Platform.OS === "web" ? null : requireOptionalNativeModule<SpeechModule>("ExpoSpeechRecognition");
 
-function isExpoGo(): boolean {
-  return Constants.appOwnership === "expo";
-}
+/** Ghana's English first. Phones that don't have it refuse to listen at all, so the nearest one is used. */
+const LANGUAGES = ["en-GH", "en-GB", "en-US"];
 
-function hasNativeSpeechModule(): boolean {
-  return Boolean((NativeModules as Record<string, unknown>).ExpoSpeechRecognition);
-}
-
-function getSpeechModule(): SpeechModule | null {
-  if (speechModule !== undefined) {
-    return speechModule;
-  }
-
-  speechModule = null;
-
-  // expo-speech-recognition requires a dev/production build — not Expo Go.
-  if (isExpoGo() || !hasNativeSpeechModule()) {
-    return null;
-  }
-
-  try {
-    // The methods live on the `ExpoSpeechRecognitionModule` export, not on the
-    // module namespace. Reading them off the namespace -- as this did -- left
-    // `start` and friends undefined, so voice input silently did nothing and
-    // the try/catch below made it look like an unsupported device.
-    //
-    // `ExpoSpeechRecognitionModuleType` extends Expo's `NativeModule`, which is
-    // where `addListener` comes from. Falling back to the namespace keeps an
-    // older layout working rather than hard-failing on it.
-    const imported = require("expo-speech-recognition");
-    speechModule = (imported?.ExpoSpeechRecognitionModule ?? imported) as SpeechModule;
-  } catch {
-    speechModule = null;
-  }
-
-  return speechModule;
-}
+/** Ends by themselves, or because the person stopped. */
+const QUIET_ERRORS = new Set(["aborted", "no-speech"]);
 
 /** Whether this phone and this build can turn speech into words. */
-function canListen(): boolean {
+function canListen() {
   try {
-    const module = getSpeechModule();
-    return Boolean(module && (module.isRecognitionAvailable?.() ?? Platform.OS !== "web"));
+    return speech?.isRecognitionAvailable() ?? false;
   } catch {
     return false;
   }
 }
 
+async function bestLanguage(module: SpeechModule) {
+  // Older Androids can't say what they know. British English is on nearly all of them.
+  const known = await module.getSupportedLocales({}).then(
+    ({ locales }) => locales.map((locale) => locale.replace("_", "-")),
+    (): string[] => [],
+  );
+  return LANGUAGES.find((language) => known.includes(language)) ?? "en-GB";
+}
+
+/** Speaking instead of typing. `onWords` is given each finished sentence. */
 export function useSpeechInput() {
+  const { showErrorToast } = useToast();
   const [isListening, setIsListening] = useState(false);
   const [isSupported] = useState(canListen);
+  const starting = useRef(false);
 
   const startListening = useCallback(
-    async (onResult: (text: string) => void) => {
-      if (isExpoGo() || isListening) {
-        return;
-      }
+    async (onWords: (words: string) => void) => {
+      if (!speech || isListening || starting.current) return;
+      starting.current = true;
+      const listeners: { remove: () => void }[] = [];
+      const finish = () => {
+        listeners.forEach((listener) => listener.remove());
+        setIsListening(false);
+      };
 
-      let module: SpeechModule | null = null;
       try {
-        module = getSpeechModule();
-      } catch {
-        module = null;
-      }
-
-      if (!module) {
-        return;
-      }
-
-      const permission = await module.requestPermissionsAsync();
-      if (!permission.granted) {
-        return;
-      }
-
-      const resultListener = module.addListener("result", (event) => {
-        const transcript = event.results?.[0]?.transcript?.trim();
-        if (transcript) {
-          onResult(transcript);
+        const permission = await speech.requestPermissionsAsync();
+        if (!permission.granted) {
+          finish();
+          showErrorToast("Allow the microphone and speech recognition in your phone’s settings to speak instead of typing.");
+          return;
         }
-      });
-      const endListener = module.addListener("end", () => {
-        setIsListening(false);
-        resultListener.remove();
-        endListener.remove();
-        errorListener.remove();
-      });
-      const errorListener = module.addListener("error", () => {
-        setIsListening(false);
-        resultListener.remove();
-        endListener.remove();
-        errorListener.remove();
-      });
-
-      setIsListening(true);
-      module.start({
-        lang: "en-GH",
-        interimResults: false,
-      });
+        const lang = await bestLanguage(speech);
+        listeners.push(
+          speech.addListener("result", (event) => {
+            const words = event.results[0]?.transcript.trim();
+            if (words) onWords(words);
+          }),
+          speech.addListener("end", finish),
+          speech.addListener("error", ({ error }) => {
+            finish();
+            if (!QUIET_ERRORS.has(error)) showErrorToast("We couldn’t hear you. Try again, or type it.");
+          }),
+        );
+        setIsListening(true);
+        speech.start({ lang, interimResults: false });
+      } catch {
+        finish();
+        showErrorToast("We couldn’t start listening. Try again, or type it.");
+      } finally {
+        starting.current = false;
+      }
     },
-    [isListening],
+    [isListening, showErrorToast],
   );
 
   const stopListening = useCallback(() => {
     try {
-      getSpeechModule()?.stop();
+      speech?.stop();
     } catch {
-      // Native module may be unavailable.
+      // It had already stopped.
     }
     setIsListening(false);
   }, []);
 
-  return {
-    isListening,
-    isSupported,
-    startListening,
-    stopListening,
-  };
+  return { isListening, isSupported, startListening, stopListening };
 }

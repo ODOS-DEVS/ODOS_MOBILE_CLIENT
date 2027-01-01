@@ -6,6 +6,7 @@ import { PackagePlans } from "@/components/services/PackagePlans";
 import { ProviderAway } from "@/components/services/ProviderAway";
 import { openProvider, ProofNumbers, ProviderCard, ServiceHeader, ServiceHero, useHeroHeight } from "@/components/services/ServiceHero";
 import { ServiceRail } from "@/components/services/ServiceRail";
+import { ReportLink } from "@/components/safety";
 import { ServiceReviews } from "@/components/services/ServiceReviews";
 import { Steps, type StepWords } from "@/components/services/Steps";
 import { WorkGallery } from "@/components/services/WorkGallery";
@@ -250,6 +251,7 @@ function ServicePage({ service }: { service: ServiceDetail }) {
             <Button full label="Send a message" icon="message-circle" variant="outline" disabled={!provider} onPress={message} />
             {quoted ? null : <Button full label="Ask for a price for your job" variant="ghost" onPress={() => goTo("quote")} />}
           </View>
+          <ReportLink target="service" targetId={service.id} />
         </View>
 
         {others.length && provider ? (

@@ -44,20 +44,11 @@ export function isGoogleAuthConfigured() {
   return canUseGoogleAuthRequest();
 }
 
+/** What to tell someone when this build was made without the Google client ID it needs (EXPO_PUBLIC_GOOGLE_*_CLIENT_ID). */
+export const GOOGLE_UNAVAILABLE = "Google sign-in isn’t available right now. Log in with your email instead.";
+
 export function getGoogleAuthConfigError(): string | null {
-  if (Platform.OS === "ios" && !GOOGLE_IOS_CLIENT_ID) {
-    return "Google Sign-In is missing the iOS client ID in this build. Rebuild with EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID set.";
-  }
-
-  if (Platform.OS === "android" && !GOOGLE_ANDROID_CLIENT_ID) {
-    return "Google Sign-In is missing the Android client ID in this build. Add EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID and rebuild.";
-  }
-
-  if (Platform.OS === "web" && !GOOGLE_WEB_CLIENT_ID) {
-    return "Google Sign-In is missing the Web client ID.";
-  }
-
-  return null;
+  return canUseGoogleAuthRequest() ? null : GOOGLE_UNAVAILABLE;
 }
 
 /** iOS reversed client ID URL scheme required for Google OAuth redirect. */
