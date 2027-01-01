@@ -93,8 +93,7 @@ export function OrderDetail({
 
   const addPhoto = async () => {
     const picked = await pickCroppedImage();
-    if (!picked.granted) showToast("Allow ODOS to see your photos in your phone’s settings, then try again.", "warning");
-    else if (picked.tooLarge) showToast("That photo is too large. Choose one under 18 MB.", "error");
+    if (picked.tooLarge) showToast("That photo is too large. Choose one under 18 MB.", "error");
     else if (picked.uri) await run("photo", () => actions.addPhoto(order, picked.uri));
   };
 

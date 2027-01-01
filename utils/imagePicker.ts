@@ -1,5 +1,7 @@
 import * as ImagePicker from "expo-image-picker";
 
+// The phone's own photo picker hands over only the chosen photo, so no permission is asked for.
+
 export type CropAspect = readonly [number, number];
 
 /**
@@ -35,16 +37,6 @@ export async function pickCroppedImage(
 ) {
   // Cropping only when the shape matters — see above.
   const allowsEditing = options?.allowsEditing ?? Boolean(aspect);
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) {
-    return {
-      granted: false as const,
-      canceled: false as const,
-      tooLarge: false as const,
-      uri: null,
-    };
-  }
-
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
     allowsEditing,
@@ -55,7 +47,6 @@ export async function pickCroppedImage(
 
   if (result.canceled || !result.assets.length) {
     return {
-      granted: true as const,
       canceled: true as const,
       tooLarge: false as const,
       uri: null,
@@ -65,7 +56,6 @@ export async function pickCroppedImage(
   const asset = result.assets[0];
   if (typeof asset.fileSize === "number" && asset.fileSize > MAX_IMAGE_BYTES) {
     return {
-      granted: true as const,
       canceled: false as const,
       tooLarge: true as const,
       uri: null,
@@ -73,7 +63,6 @@ export async function pickCroppedImage(
   }
 
   return {
-    granted: true as const,
     canceled: false as const,
     tooLarge: false as const,
     uri: asset.uri,
@@ -84,16 +73,6 @@ export async function pickCroppedImage(
  * photo in a conversation expects it sent as-is, not cropped to a fixed
  * shape the way a profile/product image would be. */
 export async function pickChatImage(quality = 1) {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) {
-    return {
-      granted: false as const,
-      canceled: false as const,
-      tooLarge: false as const,
-      asset: null,
-    };
-  }
-
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
     allowsEditing: false,
@@ -103,7 +82,6 @@ export async function pickChatImage(quality = 1) {
 
   if (result.canceled || !result.assets.length) {
     return {
-      granted: true as const,
       canceled: true as const,
       tooLarge: false as const,
       asset: null,
@@ -113,7 +91,6 @@ export async function pickChatImage(quality = 1) {
   const asset = result.assets[0];
   if (typeof asset.fileSize === "number" && asset.fileSize > MAX_IMAGE_BYTES) {
     return {
-      granted: true as const,
       canceled: false as const,
       tooLarge: true as const,
       asset: null,
@@ -121,7 +98,6 @@ export async function pickChatImage(quality = 1) {
   }
 
   return {
-    granted: true as const,
     canceled: false as const,
     tooLarge: false as const,
     asset: {
