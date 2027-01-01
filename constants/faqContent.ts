@@ -141,8 +141,8 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Returns",
     question: "How long do refunds take?",
     answer: [
-      "After your return is approved, refunds go to your ODOS wallet or back to the way you paid.",
-      "A refund to your bank or mobile money usually takes a few business days.",
+      "The shop has 24 hours to answer. Once the return is settled, the refund goes into your ODOS wallet.",
+      "You get a message when it's there, and you can pay for your next order with it.",
     ],
   },
   {
