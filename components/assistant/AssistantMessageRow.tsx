@@ -1,14 +1,13 @@
 import { AssistantFace } from "@/components/assistant/AssistantFace";
-import ProductCard from "@/components/cards/ProductCard";
+import { Comparison, FoundOrder, FoundProducts, FoundServices, FoundStore } from "@/components/assistant/AssistantFinds";
 import MarkdownText from "@/components/chat/MarkdownText";
-import { Badge, Button, Chip, IconButton, Media, Press, Txt, useReducedMotion } from "@/components/ui";
-import { radius } from "@/constants/theme";
+import { Button, Chip, IconButton, Txt, useReducedMotion } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
-import type { AssistantMessage, AssistantStore } from "@/types/assistant";
+import type { AssistantMessage } from "@/types/assistant";
 import { screenForAction } from "@/utils/assistantRoutes";
 import { router } from "expo-router";
 import React, { memo } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
 type RowProps = {
@@ -27,7 +26,7 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({ message, 
   const { colors } = useTheme();
   const reduced = useReducedMotion();
   const mine = message.role === "user";
-  const { products = [], stores = [], suggestedActions = [] } = message;
+  const { products = [], stores = [], services = [], orderIds = [], comparison, suggestedActions = [] } = message;
   const settled = !mine && !message.pending && message.id !== "welcome";
 
   return (
@@ -51,34 +50,15 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({ message, 
         </View>
       ) : null}
 
-      {products.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.shelf}>
-          {products.map((product) => (
-            <ProductCard
-              key={product.id}
-              id={product.id}
-              image={product.image_url ? { uri: product.image_url } : undefined}
-              imageKey={product.image_key ?? undefined}
-              imageUrl={product.image_url ?? undefined}
-              title={product.title}
-              price={product.price}
-              oldPrice={product.old_price ?? undefined}
-              discount={product.discount ?? undefined}
-              rating={product.rating ?? undefined}
-              storeId={product.store_id ?? undefined}
-              cardWidth={140}
-              horizontalSpacing={0}
-              sourceScreen="assistant"
-              trackingEvent="product_click"
-            />
-          ))}
-        </ScrollView>
-      ) : null}
-
+      {orderIds.map((id) => (
+        <FoundOrder key={id} id={id} />
+      ))}
+      {comparison ? <Comparison comparison={comparison} products={products} /> : products.length ? <FoundProducts products={products} /> : null}
+      {services.length ? <FoundServices services={services} /> : null}
       {stores.length ? (
-        <View style={styles.wrap}>
+        <View style={styles.list}>
           {stores.map((store) => (
-            <StorePill key={store.id} store={store} />
+            <FoundStore key={store.id} store={store} />
           ))}
         </View>
       ) : null}
@@ -98,10 +78,10 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({ message, 
         </View>
       ) : null}
 
-      {message.escalatedToSupport ? (
-        <View style={styles.row}>
-          <Badge tone="warning" label="Passed to the ODOS support team" />
-          <Button label="Open chat" variant="ghost" size="sm" onPress={onSupport} />
+      {/* Nothing reaches the team until the person opens the chat, so this offers it and claims no more. */}
+      {message.escalatedToSupport && !suggestedActions.some((action) => action.route.includes("support/chat")) ? (
+        <View style={styles.wrap}>
+          <Chip label="Chat with support" onPress={onSupport} />
         </View>
       ) : null}
 
@@ -121,29 +101,13 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({ message, 
   );
 });
 
-function StorePill({ store }: { store: AssistantStore }) {
-  const { colors } = useTheme();
-  return (
-    <Press
-      onPress={() => router.push({ pathname: "/(root)/screens/stores/[id]", params: { id: store.id } })}
-      accessibilityLabel={`Visit ${store.title}`}
-      style={[styles.store, { borderColor: colors.line }]}
-    >
-      <Media source={store.image_url} name={store.title} width={28} style={styles.logo} />
-      <Txt variant="label" numberOfLines={1} style={styles.shrink}>
-        {store.title}
-      </Txt>
-    </Press>
-  );
-}
-
 /** Moves while the shops are being looked through. */
 function Searching() {
   return (
     <View style={[styles.row, styles.searching]} accessibilityLiveRegion="polite">
       <AssistantFace size={22} busy />
       <Txt variant="label" weight="regular" color="muted">
-        Looking through the shops…
+        Looking…
       </Txt>
     </View>
   );
@@ -158,10 +122,7 @@ const styles = StyleSheet.create({
   searching: { gap: 12, paddingTop: 6 },
   end: { justifyContent: "flex-end" },
   shrink: { flexShrink: 1 },
-  bleed: { marginHorizontal: -16 },
-  shelf: { gap: 12, paddingHorizontal: 16 },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  store: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, maxWidth: "100%", borderWidth: 1, paddingLeft: 8, paddingRight: 14, borderRadius: radius.full },
-  logo: { width: 28, height: 28, borderRadius: radius.full },
+  list: { gap: 8 },
   tools: { gap: 0, marginTop: -4, marginLeft: -10 },
 });

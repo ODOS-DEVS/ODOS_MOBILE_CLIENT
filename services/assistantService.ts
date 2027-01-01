@@ -1,6 +1,7 @@
 import { ApiError, apiFetch, apiJson } from "@/services/apiClient";
 import type {
   AssistantAction,
+  AssistantComparison,
   AssistantMessage,
   AssistantNudge,
   AssistantProduct,
@@ -8,6 +9,7 @@ import type {
   AssistantStatus,
   AssistantStore,
 } from "@/types/assistant";
+import { toSummary, type Raw } from "@/services/serviceWire";
 import { consumeAssistantStream } from "@/utils/assistantStream";
 import { screenForAction } from "@/utils/assistantRoutes";
 
@@ -17,6 +19,10 @@ type ApiReply = {
   suggested_actions?: AssistantAction[] | null;
   products?: AssistantProduct[] | null;
   stores?: AssistantStore[] | null;
+  services?: Raw[] | null;
+  order_ids?: string[] | null;
+  comparison?: AssistantComparison | null;
+  follow_ups?: string[] | null;
   escalated_to_support?: boolean;
 };
 type ApiStored = ApiReply & { id: string; role: "user" | "assistant"; content: string; feedback_rating?: number | null; created_at?: string | null };
@@ -28,16 +34,21 @@ export type AssistantQuestion = {
   screen: string | null;
   conversation_id: string | null;
   context: AssistantReferenceContext | null;
+  shown_product_ids: string[];
 };
 export type AssistantAnswer = { conversationId: string | null; messageId: string | null; content: string } & Pick<
   AssistantMessage,
-  "suggestedActions" | "products" | "stores" | "escalatedToSupport"
+  "suggestedActions" | "products" | "stores" | "services" | "orderIds" | "comparison" | "followUps" | "escalatedToSupport"
 >;
 
 const extras = (raw: ApiReply) => ({
   suggestedActions: (raw.suggested_actions ?? []).filter((action) => action.label?.trim() && screenForAction({ ...action, params: action.params ?? undefined })),
   products: raw.products ?? [],
   stores: raw.stores ?? [],
+  services: (raw.services ?? []).map(toSummary),
+  orderIds: raw.order_ids ?? [],
+  comparison: raw.comparison ?? null,
+  followUps: raw.follow_ups ?? [],
   escalatedToSupport: Boolean(raw.escalated_to_support),
 });
 

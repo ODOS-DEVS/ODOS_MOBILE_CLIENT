@@ -1,3 +1,5 @@
+import type { ServiceSummary } from "@/types/service";
+
 export type AssistantReferenceContext = {
   type: "store" | "product" | "checkout";
   store_id?: string | null;
@@ -16,6 +18,11 @@ export type AssistantMessage = {
   suggestedActions?: AssistantAction[];
   products?: AssistantProduct[];
   stores?: AssistantStore[];
+  services?: ServiceSummary[];
+  orderIds?: string[];
+  comparison?: AssistantComparison | null;
+  /** What the person may want to ask next. */
+  followUps?: string[];
   escalatedToSupport?: boolean;
   feedbackRating?: number | null;
   createdAt: number;
@@ -41,8 +48,19 @@ export type AssistantProduct = {
   image_url?: string | null;
   image_key?: string | null;
   store_id?: string | null;
+  store_name?: string | null;
   rating?: number | null;
+  reviews?: string | null;
   category?: string | null;
+  stock?: number | null;
+  color_options?: string[] | null;
+  size_options?: string[] | null;
+};
+
+export type AssistantComparison = {
+  product_ids: string[];
+  /** `values` has one entry for each product; `best` is the one that wins the row. */
+  rows: { label: string; values: string[]; best?: number | null }[];
 };
 
 export type AssistantStore = {

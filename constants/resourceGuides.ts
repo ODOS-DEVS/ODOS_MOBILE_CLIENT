@@ -570,7 +570,7 @@ export const RESOURCE_GUIDES: Guide[] = [
       {
         title: "Getting your money back",
         body: [
-          "Approved refunds go back to the method you paid with. Timing after approval depends on your bank or mobile money provider, and is usually a few business days.",
+          "The refund goes into your ODOS wallet, and you get a message when it is there. You can spend it on your next order.",
         ],
       },
     ],

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 /** What the API takes: this many earlier messages, each cut to this length. */
 const HISTORY = 10;
 const LONGEST = 4000;
+const SHOWN = 12;
 
 let count = 0;
 const localId = () => `local-${Date.now()}-${++count}`;
@@ -77,6 +78,8 @@ export function useAssistant(screen: string, about: AssistantReferenceContext | 
         screen,
         conversation_id: conversationId.current,
         context,
+        // "The second one" means the second of these.
+        shown_product_ids: (before.findLast((item) => item.products?.length)?.products ?? []).slice(0, SHOWN).map((product) => product.id),
       };
       try {
         let answer: AssistantAnswer;
