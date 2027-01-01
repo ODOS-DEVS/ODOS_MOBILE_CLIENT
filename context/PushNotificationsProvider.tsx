@@ -6,6 +6,7 @@ import {
   notificationIdFromPushData,
 } from "@/utils/activityNavigation";
 import { syncAppBadgeCount } from "@/utils/appBadge";
+import { captureError } from "@/utils/errorReporting";
 import { registerPushToken } from "@/utils/pushTokenApi";
 import {
   emitVendorOrderAlert,
@@ -13,6 +14,7 @@ import {
 } from "@/utils/vendorOrderAlertBus";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
+import type { NotificationResponse } from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useRef } from "react";
 import { Platform } from "react-native";
@@ -29,6 +31,55 @@ async function getProjectId() {
   );
 }
 
+const pushData = (data: unknown) => (data && typeof data === "object" ? (data as Record<string, unknown>) : {});
+
+/** Best effort: the notice stays unread in the list if it doesn't get through. */
+async function markRead(notificationId: string, currentToken: string | null) {
+  try {
+    const token = await getAccessToken(currentToken);
+    if (!token) return;
+    await fetch(`${API_BASE_URL}/notifications/read-state`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ keys: [notificationId] }),
+    });
+  } catch {
+    // Nothing to tell anyone.
+  }
+}
+
+async function createChannels(Notifications: typeof import("expo-notifications")) {
+  await Notifications.setNotificationChannelAsync("default", {
+    name: "General",
+    importance: Notifications.AndroidImportance.DEFAULT,
+  });
+  await Notifications.setNotificationChannelAsync("vendor-orders", {
+    name: "Shop orders",
+    description: "High-priority alerts when a shopper places a new order.",
+    importance: Notifications.AndroidImportance.MAX,
+    vibrationPattern: [0, 400, 180, 400, 180, 600],
+    lightColor: lightTheme.accent,
+    sound: "vendor_order.wav",
+    enableVibrate: true,
+    bypassDnd: false,
+  });
+  await Notifications.setNotificationChannelAsync("vendor-chats", {
+    name: "Shopper messages",
+    description: "Alerts when a customer sends your shop a chat message.",
+    importance: Notifications.AndroidImportance.HIGH,
+    enableVibrate: true,
+  });
+  await Notifications.setNotificationChannelAsync("customer-chats", {
+    name: "Shop replies",
+    description: "Alerts when a shop replies to your chat message.",
+    importance: Notifications.AndroidImportance.HIGH,
+    enableVibrate: true,
+  });
+}
+
 export function PushNotificationsProvider({
   children,
 }: {
@@ -39,105 +90,49 @@ export function PushNotificationsProvider({
   const registeredTokenRef = useRef<string | null>(null);
   const expoGoWarningShownRef = useRef(false);
   const pendingPushDataRef = useRef<Record<string, unknown> | null>(null);
-  const handledColdStartRef = useRef(false);
+  /** The last tap acted on: a cold start tells of the same one twice. */
+  const openedRef = useRef<string | null>(null);
 
-  const markPushNotificationRead = useCallback(
-    async (notificationId: string) => {
-      const token = await getAccessToken(accessToken);
-      if (!token) {
-        return;
-      }
+  const openPush = useCallback((data: Record<string, unknown>, token: string | null) => {
+    // The page doesn't wait for this.
+    const notificationId = notificationIdFromPushData(data);
+    if (notificationId) void markRead(notificationId, token);
+    navigateFromPushData(data);
+  }, []);
 
-      try {
-        await fetch(`${API_BASE_URL}/notifications/read-state`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ keys: [notificationId] }),
-        });
-      } catch {
-        // Best-effort read sync for push taps.
-      }
-    },
-    [accessToken],
-  );
-
-  const handleNotificationResponse = useCallback(
-    async (data: Record<string, unknown>) => {
-      // Mark-as-read is a fire-and-forget network call with nothing for the
-      // navigation to wait on — awaiting it here just added its round-trip
-      // latency to every notification tap before the app would navigate.
-      const notificationId = notificationIdFromPushData(data);
-      if (notificationId) {
-        void markPushNotificationRead(notificationId);
-      }
-
-      navigateFromPushData(data);
-    },
-    [markPushNotificationRead],
-  );
-
-  const queuePushNavigation = useCallback(
-    (data: Record<string, unknown>) => {
-      if (!user) {
-        pendingPushDataRef.current = data;
-        return;
-      }
-
-      void handleNotificationResponse(data);
-    },
-    [handleNotificationResponse, user],
-  );
+  // Read by the listeners, which are set up once and outlive any one log-in.
+  const sessionRef = useRef({ user, accessToken, isHydrating });
+  useEffect(() => {
+    sessionRef.current = { user, accessToken, isHydrating };
+    const waiting = pendingPushDataRef.current;
+    if (!user || !waiting) return;
+    pendingPushDataRef.current = null;
+    openPush(waiting, accessToken);
+  }, [accessToken, isHydrating, openPush, user]);
 
   useEffect(() => {
-    if (user && pendingPushDataRef.current) {
-      const data = pendingPushDataRef.current;
-      pendingPushDataRef.current = null;
-      void handleNotificationResponse(data);
-    }
-  }, [handleNotificationResponse, user]);
+    if (isExpoGo) return;
+    let cancelled = false;
+    const subscriptions: { remove: () => void }[] = [];
 
-  useEffect(() => {
-    if (isExpoGo) {
-      return;
-    }
-
-    let responseSubscription: { remove: () => void } | undefined;
-    let receivedSubscription: { remove: () => void } | undefined;
-
-    const setupListeners = async () => {
+    const setUp = async () => {
       const Notifications = await import("expo-notifications");
+      if (cancelled) return;
 
-      if (Platform.OS === "android") {
-        await Notifications.setNotificationChannelAsync("default", {
-          name: "General",
-          importance: Notifications.AndroidImportance.DEFAULT,
-        });
-        await Notifications.setNotificationChannelAsync("vendor-orders", {
-          name: "Shop orders",
-          description: "High-priority alerts when a shopper places a new order.",
-          importance: Notifications.AndroidImportance.MAX,
-          vibrationPattern: [0, 400, 180, 400, 180, 600],
-          lightColor: lightTheme.accent,
-          sound: "vendor_order.wav",
-          enableVibrate: true,
-          bypassDnd: false,
-        });
-        await Notifications.setNotificationChannelAsync("vendor-chats", {
-          name: "Shopper messages",
-          description: "Alerts when a customer sends your shop a chat message.",
-          importance: Notifications.AndroidImportance.HIGH,
-          enableVibrate: true,
-        });
-        await Notifications.setNotificationChannelAsync("customer-chats", {
-          name: "Shop replies",
-          description: "Alerts when a shop replies to your chat message.",
-          importance: Notifications.AndroidImportance.HIGH,
-          enableVibrate: true,
-        });
-      }
+      const onTap = (response: NotificationResponse) => {
+        const { request, date } = response.notification;
+        const tap = `${request.identifier} ${date}`;
+        if (openedRef.current === tap) return;
+        openedRef.current = tap;
+        // Or the phone would hand over the same tap again after a reload.
+        if (Platform.OS !== "web") Notifications.clearLastNotificationResponse();
+
+        const data = pushData(request.content.data);
+        const session = sessionRef.current;
+        if (session.user) openPush(data, session.accessToken);
+        // Still finding out who this is. With nobody logged in it is dropped, not kept for the next person.
+        else if (session.isHydrating || session.accessToken) pendingPushDataRef.current = data;
+      };
 
       Notifications.setNotificationHandler({
         handleNotification: async () => ({
@@ -148,57 +143,30 @@ export function PushNotificationsProvider({
         }),
       });
 
-      responseSubscription = Notifications.addNotificationResponseReceivedListener(
-        (response) => {
-          const data = response.notification.request.content.data;
-          queuePushNavigation(
-            data && typeof data === "object"
-              ? (data as Record<string, unknown>)
-              : {},
-          );
-        },
+      subscriptions.push(
+        Notifications.addNotificationResponseReceivedListener(onTap),
+        Notifications.addNotificationReceivedListener((notification) => {
+          const payload = pushData(notification.request.content.data);
+          if (payload.type !== "vendor_order" && payload.type !== "vendor_order_reminder") return;
+          const alertPayload = vendorOrderAlertFromPushData(payload);
+          if (alertPayload) emitVendorOrderAlert(alertPayload);
+        }),
       );
 
-      receivedSubscription = Notifications.addNotificationReceivedListener((notification) => {
-        const data = notification.request.content.data;
-        if (!data || typeof data !== "object") {
-          return;
-        }
+      // The tap that started the app. Browsers have no such call, and a preview should not stop on it.
+      const first = Platform.OS === "web" ? null : Notifications.getLastNotificationResponse();
+      if (first) onTap(first);
 
-        const payload = data as Record<string, unknown>;
-        const pushType = typeof payload.type === "string" ? payload.type : "";
-        if (pushType !== "vendor_order" && pushType !== "vendor_order_reminder") {
-          return;
-        }
-
-        const alertPayload = vendorOrderAlertFromPushData(payload);
-        if (alertPayload) {
-          emitVendorOrderAlert(alertPayload);
-        }
-      });
-
-      if (!handledColdStartRef.current) {
-        handledColdStartRef.current = true;
-        // Browsers have no such call, and a preview should not stop on it.
-        const lastResponse = Platform.OS === "web" ? null : await Notifications.getLastNotificationResponseAsync();
-        if (lastResponse) {
-          const data = lastResponse.notification.request.content.data;
-          queuePushNavigation(
-            data && typeof data === "object"
-              ? (data as Record<string, unknown>)
-              : {},
-          );
-        }
-      }
+      if (Platform.OS === "android") await createChannels(Notifications);
     };
 
-    void setupListeners();
+    void setUp().catch((error) => captureError(error, { phase: "push listeners" }));
 
     return () => {
-      responseSubscription?.remove();
-      receivedSubscription?.remove();
+      cancelled = true;
+      subscriptions.forEach((subscription) => subscription.remove());
     };
-  }, [isExpoGo, queuePushNavigation]);
+  }, [isExpoGo, openPush]);
 
   useEffect(() => {
     let cancelled = false;
@@ -274,7 +242,8 @@ export function PushNotificationsProvider({
       }
     };
 
-    void register();
+    // No connection, or no push service on this phone. The next start tries again.
+    void register().catch((error) => captureError(error, { phase: "push registration" }));
 
     return () => {
       cancelled = true;
